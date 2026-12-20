@@ -28,3 +28,13 @@ dex files: ['classes.dex']
     - `Lm2;`
 - classes implementing GeneratedSerializer: **0**
 
+
+## dependencyInsight @ 99611d7 (per-dep excludes only)
+```
+Downloading https://services.gradle.org/distributions/gradle-9.0.0-bin.zip
+................................................................................................................................
+Unzipping /home/runner/.gradle/wrapper/dists/gradle-9.0.0-bin/d6wjpkvcgsg3oed0qlfss3wgl/gradle-9.0.0-bin.zip to /home/runner/.gradle/wrapper/dists/gradle-9.0.0-bin/d6wjpkvcgsg3oed0qlfss3wgl
+Set executable permissions for: /home/runner/.gradle/wrapper/dists/gradle-9.0.0-bin/d6wjpkvcgsg3oed0qlfss3wgl/gradle-9.0.0/bin/gradle
+--- debugCompileClasspath ---
+--- ksp ---
+```
