@@ -1,0 +1,107 @@
+name: Inspect extension APK
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Download latest HentaiHand extension APK
+        run: |
+          set -euo pipefail
+          curl -sL "https://api.github.com/repos/keiyoushi/extensions/releases?per_page=15" -o /tmp/rel.json
+          python3 - <<'PY'
+          import json, urllib.request
+          rels = json.load(open('/tmp/rel.json'))
+          url = None
+          for r in rels:
+              for a in r.get('assets', []):
+                  if 'hentaihand' in a['name'] and a['name'].endswith('.apk'):
+                      url = a['browser_download_url']
+                      break
+              if url:
+                  break
+          assert url, 'no hentaihand asset found'
+          print('downloading', url)
+          urllib.request.urlretrieve(url, '/tmp/ext.apk')
+          PY
+          ls -la /tmp/ext.apk
+
+      - name: Report serializer methods in ext dex
+        run: |
+          python3 - <<'PY'
+          import zipfile, struct, re
+
+          def uleb(b, i):
+              r = 0; s = 0
+              while True:
+                  x = b[i]; i += 1; r |= (x & 0x7f) << s
+                  if not x & 0x80: break
+                  s += 7
+              return r, i
+
+          TARGETS = {'childSerializers', 'typeParametersSerializers', 'serialize', 'deserialize'}
+
+          def analyze(data, label):
+              string_ids_off, = struct.unpack_from('<I', data, 60)
+              type_ids_off, = struct.unpack_from('<I', data, 68)
+              method_ids_off, = struct.unpack_from('<I', data, 92)
+              class_defs_size, = struct.unpack_from('<I', data, 96)
+              class_defs_off, = struct.unpack_from('<I', data, 100)
+
+              def getstr(idx):
+                  off, = struct.unpack_from('<I', data, string_ids_off + idx * 4)
+                  ln, i = uleb(data, off)
+                  return data[i:i + ln].decode('utf-8', 'replace')
+
+              # 1) are kotlinx.serialization classes bundled in this APK?
+              bundled = 0
+              serializers = []  # (class_name, {method: access})
+              for ci in range(class_defs_size):
+                  base = class_defs_off + ci * 32
+                  cidx, = struct.unpack_from('<I', data, base)
+                  tidx, = struct.unpack_from('<I', data, type_ids_off + cidx * 4)
+                  cls = getstr(tidx)
+                  if cls.startswith('Lkotlinx/serialization/'):
+                      bundled += 1
+                  if '$$serializer' in cls:
+                      cdo, = struct.unpack_from('<I', data, base + 24)
+                      found = {}
+                      if cdo:
+                          j = cdo
+                          sfs, j = uleb(data, j); ifm, j = uleb(data, j)
+                          dfm, j = uleb(data, j); vfm, j = uleb(data, j)
+                          for _ in range(sfs + ifm):
+                              _, j = uleb(data, j); _, j = uleb(data, j)
+                          def readms(cnt, j):
+                              idx = 0
+                              for _ in range(cnt):
+                                  d, j = uleb(data, j); a, j = uleb(data, j); _, j = uleb(data, j); idx += d
+                                  nidx, = struct.unpack_from('<I', data, method_ids_off + idx * 8 + 4)
+                                  nm = getstr(nidx)
+                                  if nm in TARGETS:
+                                      found[nm] = a
+                              return j
+                          j = readms(dfm, j)
+                          j = readms(vfm, j)
+                      serializers.append((cls, found))
+              print(f'[{label}] kotlinx.serialization classes bundled: {bundled}')
+              print(f'[{label}] $$serializer classes: {len(serializers)}')
+              missing_counts = {m: 0 for m in TARGETS}
+              for cls, found in serializers:
+                  for m in TARGETS:
+                      if m not in found:
+                          missing_counts[m] += 1
+              print(f'[{label}] MISSING method counts (out of {len(serializers)}): {missing_counts}')
+              shown = 0
+              for cls, found in serializers:
+                  if shown >= 12: break
+                  status = {m: ('Y' if m in found else 'N') for m in sorted(TARGETS)}
+                  print(f'  {cls}: {status}')
+                  shown += 1
+
+          zf = zipfile.ZipFile('/tmp/ext.apk')
+          for name in sorted(zf.namelist()):
+              if re.fullmatch(r'classes\d*\.dex', name):
+                  analyze(zf.read(name), name)
+          PY
