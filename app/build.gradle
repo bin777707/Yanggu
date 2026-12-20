@@ -29,7 +29,15 @@ android {
 
 	defaultConfig {
 		applicationId 'app.aether'
-		minSdk = 23
+		// 24 is required for kotlinx-serialization: GeneratedSerializer's
+		// typeParametersSerializers() is a concrete interface default method,
+		// and minSdk 23 makes D8 desugar it (interface becomes abstract in the
+		// dex while the one real dispatch call site in
+		// PluginGeneratedSerialDescriptor's lazy delegate stays invokeinterface),
+		// so decoding extension DTOs whose serializers lost the method threw
+		// AbstractMethodError on every device. At minSdk 24 the default method
+		// stays concrete in the dex and ART resolves it natively.
+		minSdk = 24
 		targetSdk = 36
 		versionCode = 1034
 		versionName = '1.0'
@@ -189,13 +197,7 @@ dependencies {
 	implementation libs.okhttp.tls
 	implementation libs.okhttp.dnsoverhttps
 	implementation libs.okio
-
-	// kotlinx-serialization-core arrives transitively with these; the root
-	// build.gradle patches the artifact and serves it from a local Maven repo
-	// listed first in settings.gradle, so every consumer gets the patched copy.
 	implementation libs.kotlinx.serialization.json
-	implementation libs.kotlinx.serialization.json.okio
-	implementation libs.kotlinx.serialization.protobuf
 
 	implementation libs.adapterdelegates
 	implementation libs.adapterdelegates.viewbinding

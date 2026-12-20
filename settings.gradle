@@ -20,12 +20,6 @@ pluginManagement {
 dependencyResolutionManagement {
 	repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 	repositories {
-		// Patched kotlinx-serialization-core under its original coordinates
-		// (written by the root build.gradle configuration step). Listed first
-		// so every consumer resolves the patched copy instead of mavenCentral's.
-		maven {
-			url new File(gradle.gradleUserHomeDir, 'caches/aether-patched-maven').toURI()
-		}
 		google()
 		mavenCentral()
 		maven {

@@ -57,13 +57,11 @@ dependencies {
 	implementation(libs.brotli.dec)
 	implementation(libs.zstd.kmp.okio)
 	implementation(libs.kotlinx.coroutines.android)
+	implementation(libs.kotlinx.serialization.json)
 	// Keiyoushi's host-runtime bundle (compileOnly in extensions): json-okio is the
 	// filter-cache codec (missing class = NoClassDefFoundError crash in the
 	// uncaught background filter fetch), protobuf + QuickJS are used by some
 	// sources, jspecify annotates jsoup API signatures.
-	// kotlinx-serialization-core is patched by the root build.gradle and
-	// served from a local Maven repo listed first in settings.gradle.
-	implementation(libs.kotlinx.serialization.json)
 	implementation(libs.kotlinx.serialization.json.okio)
 	implementation(libs.kotlinx.serialization.protobuf)
 	implementation(libs.jspecify)
