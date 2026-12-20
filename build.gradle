@@ -25,117 +25,108 @@ plugins {
 }
 
 // ---------------------------------------------------------------------------
-// Patch kotlinx-serialization-core: give
-// GeneratedSerializer.typeParametersSerializers() a concrete default body
-// (delegating to GeneratedSerializer$DefaultImpls).
+// Patch kotlinx-serialization-core and expose it under the ORIGINAL
+// coordinates from a local Maven repo that settings.gradle lists FIRST.
 //
-// Background: the library ships this method abstract + DefaultImpls fallback
-// (jvm-default=compat). Extension APKs are R8-shrunk with serialization on
-// compileOnly only, so R8 cannot see that it is an interface override and
-// prunes it from the extension's generated serializers (verified: 9 of 10
-// serializers in the current Keiyoushi HentaiHand APK lack the method).
-// kotlinx.serialization 1.11 calls it while decoding any generated descriptor,
-// so every extension DTO decode threw AbstractMethodError on this host.
-// With a concrete interface method, ART resolves the default for any
-// extension regardless of whether it kept the method.
+// Why: the library declares GeneratedSerializer.typeParametersSerializers()
+// abstract with a DefaultImpls fallback (jvm-default=compat). Extension APKs
+// are R8-shrunk with serialization on compileOnly only, so R8 cannot see the
+// interface and prunes that method from the extensions' generated serializers
+// (verified: 9 of 10 serializers in the current Keiyoushi HentaiHand APK lack
+// it). kotlinx.serialization 1.11 calls the method while decoding, so every
+// extension DTO decode threw AbstractMethodError on this host. Giving the
+// interface method a concrete default body makes ART resolve it for any
+// extension, whether or not it kept the method.
+//
+// The patch runs at configuration time (idempotent, ~100 ms) and writes to
+// GRADLE_USER_HOME/caches so Gradle's cache restore keeps it available even
+// when the configuration cache skips this script.
 // ---------------------------------------------------------------------------
-configurations {
-	serializationCoreOriginal {
-		transitive = false
+def serVersion = libs.versions.serialization.get()
+def localRepoDir = new File(gradle.gradleUserHomeDir, 'caches/aether-patched-maven')
+def artifactDir = new File(localRepoDir, "org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/${serVersion}")
+def localJar = new File(artifactDir, "kotlinx-serialization-core-jvm-${serVersion}.jar")
+def localPom = new File(artifactDir, "kotlinx-serialization-core-jvm-${serVersion}.pom")
+
+if (!localJar.exists() || !localPom.exists()) {
+	// Original jar (unpatched) and its POM, straight from mavenCentral.
+	def jarCfg = configurations.detachedConfiguration(
+		dependencies.create("org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${serVersion}"))
+	jarCfg.transitive = false
+	def pomCfg = configurations.detachedConfiguration(
+		dependencies.create("org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${serVersion}@pom"))
+	pomCfg.transitive = false
+	def origJar = jarCfg.singleFile
+	def origPom = pomCfg.singleFile
+
+	// Read the whole jar into memory (a few MB) so entry order never matters.
+	def entries = new LinkedHashMap<String, byte[]>()
+	new java.util.zip.ZipInputStream(new FileInputStream(origJar)).withCloseable { zin ->
+		java.util.zip.ZipEntry entry
+		while ((entry = zin.nextEntry) != null) {
+			entries[entry.name] = zin.readAllBytes()
+		}
 	}
-}
 
-// Exclude the unpatched serialization-core from EVERY subproject resolution
-// (it may arrive transitively through several artifacts); the patched jar
-// below is added explicitly by :app and :tachiyomi-compat instead.
-subprojects {
-	configurations.all {
-		exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-serialization-core-jvm'
-		exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-serialization-core'
+	def diName = 'kotlinx/serialization/internal/GeneratedSerializer$DefaultImpls.class'
+	def gsName = 'kotlinx/serialization/internal/GeneratedSerializer.class'
+	if (!entries.containsKey(diName) || !entries.containsKey(gsName)) {
+		throw new GradleException("Unexpected serialization-core jar layout (missing ${diName} or ${gsName})")
 	}
-}
 
-dependencies {
-	serializationCoreOriginal "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${libs.versions.serialization.get()}"
-}
-
-def patchedSerializationCore = layout.buildDirectory.file('patched/kotlinx-serialization-core-patched.jar')
-
-tasks.register('patchSerializationCore') {
-	inputs.files(configurations.serializationCoreOriginal)
-	outputs.file(patchedSerializationCore)
-	doLast {
-		def out = patchedSerializationCore.get().asFile
-		out.parentFile.mkdirs()
-		def src = configurations.serializationCoreOriginal.singleFile
-
-		// Read the whole jar into memory (a few MB) so ordering of entries
-		// never matters.
-		def entries = new LinkedHashMap<String, byte[]>()
-		new java.util.zip.ZipInputStream(new FileInputStream(src)).withCloseable { zin ->
-			java.util.zip.ZipEntry entry
-			while ((entry = zin.nextEntry) != null) {
-				entries[entry.name] = zin.readAllBytes()
+	// Discover the DefaultImpls method descriptor instead of hardcoding it.
+	// (holder map: reliably shared with the visitor below)
+	def diHolder = [desc: null]
+	new ClassReader(entries[diName]).accept(new ClassVisitor(Opcodes.ASM9) {
+		@Override
+		MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
+			if (name == 'typeParametersSerializers') {
+				diHolder.desc = desc
 			}
+			return null
 		}
-
-		def diName = 'kotlinx/serialization/internal/GeneratedSerializer$DefaultImpls.class'
-		def gsName = 'kotlinx/serialization/internal/GeneratedSerializer.class'
-		if (!entries.containsKey(diName) || !entries.containsKey(gsName)) {
-			throw new GradleException("Unexpected serialization-core jar layout (missing ${diName} or ${gsName})")
-		}
-
-		// Discover the DefaultImpls method descriptor instead of hardcoding it.
-		// (holder map: reliably shared with the visitor below)
-		def diHolder = [desc: null]
-		new ClassReader(entries[diName]).accept(new ClassVisitor(Opcodes.ASM9) {
-			@Override
-			MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
-				if (name == 'typeParametersSerializers') {
-					diHolder.desc = desc
-				}
-				return null
-			}
-		}, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
-		if (diHolder.desc == null) {
-			throw new GradleException('DefaultImpls.typeParametersSerializers not found in serialization-core')
-		}
-		def defaultImplsDesc = diHolder.desc
-		logger.lifecycle("DefaultImpls.typeParametersSerializers descriptor: ${defaultImplsDesc}")
-
-		// Rewrite the interface method: abstract -> concrete, body = call DefaultImpls.
-		def cr = new ClassReader(entries[gsName])
-		def cw = new ClassWriter(0)
-		def cv = new ClassVisitor(Opcodes.ASM9, cw) {
-			@Override
-			MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
-				if (name == 'typeParametersSerializers' && (access & Opcodes.ACC_ABSTRACT) != 0) {
-					def mv = super.visitMethod(access & ~Opcodes.ACC_ABSTRACT, name, desc, signature, exceptions)
-					mv.visitCode()
-					mv.visitVarInsn(Opcodes.ALOAD, 0)
-					mv.visitMethodInsn(
-						Opcodes.INVOKESTATIC,
-						'kotlinx/serialization/internal/GeneratedSerializer$DefaultImpls',
-						'typeParametersSerializers',
-						diHolder.desc,
-						false)
-					mv.visitInsn(Opcodes.ARETURN)
-					mv.visitMaxs(1, 1)
-					return mv
-				}
-				return super.visitMethod(access, name, desc, signature, exceptions)
-			}
-		}
-		cr.accept(cv, 0)
-		entries[gsName] = cw.toByteArray()
-
-		new java.util.zip.ZipOutputStream(new FileOutputStream(out)).withCloseable { zout ->
-			entries.each { name, bytes ->
-				zout.putNextEntry(new java.util.zip.ZipEntry(name))
-				zout.write(bytes)
-				zout.closeEntry()
-			}
-		}
-		logger.lifecycle("Patched ${src.name} -> ${out}")
+	}, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
+	if (diHolder.desc == null) {
+		throw new GradleException('DefaultImpls.typeParametersSerializers not found in serialization-core')
 	}
+	logger.lifecycle("DefaultImpls.typeParametersSerializers descriptor: ${diHolder.desc}")
+
+	// Rewrite the interface method: abstract -> concrete, body = call DefaultImpls.
+	def cr = new ClassReader(entries[gsName])
+	def cw = new ClassWriter(0)
+	def cv = new ClassVisitor(Opcodes.ASM9, cw) {
+		@Override
+		MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
+			if (name == 'typeParametersSerializers' && (access & Opcodes.ACC_ABSTRACT) != 0) {
+				def mv = super.visitMethod(access & ~Opcodes.ACC_ABSTRACT, name, desc, signature, exceptions)
+				mv.visitCode()
+				mv.visitVarInsn(Opcodes.ALOAD, 0)
+				mv.visitMethodInsn(
+					Opcodes.INVOKESTATIC,
+					'kotlinx/serialization/internal/GeneratedSerializer$DefaultImpls',
+					'typeParametersSerializers',
+					diHolder.desc,
+					false)
+				mv.visitInsn(Opcodes.ARETURN)
+				mv.visitMaxs(1, 1)
+				return mv
+			}
+			return super.visitMethod(access, name, desc, signature, exceptions)
+		}
+	}
+	cr.accept(cv, 0)
+	entries[gsName] = cw.toByteArray()
+
+	artifactDir.mkdirs()
+	new java.util.zip.ZipOutputStream(new FileOutputStream(localJar)).withCloseable { zout ->
+		entries.each { name, bytes ->
+			zout.putNextEntry(new java.util.zip.ZipEntry(name))
+			zout.write(bytes)
+			zout.closeEntry()
+		}
+	}
+	new FileOutputStream(localPom).withCloseable { fos ->
+		fos.write(origPom.bytes)
+	}
+	logger.lifecycle("Wrote patched serialization-core ${serVersion} -> ${localJar}")
 }

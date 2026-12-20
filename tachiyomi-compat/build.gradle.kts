@@ -57,31 +57,15 @@ dependencies {
 	implementation(libs.brotli.dec)
 	implementation(libs.zstd.kmp.okio)
 	implementation(libs.kotlinx.coroutines.android)
-	// Patched serialization-core (root task patchSerializationCore): gives
-	// GeneratedSerializer.typeParametersSerializers() a concrete default body so
-	// R8-shrunk extension serializers that lost the method still decode.
-	// See root build.gradle for details; the core module is excluded from the
-	// three artifacts below and replaced by the patched jar.
-	val patchedSerializationCore =
-		files(rootProject.layout.buildDirectory.file("patched/kotlinx-serialization-core-patched.jar"))
-	patchedSerializationCore.builtBy(rootProject.tasks.named("patchSerializationCore"))
-	implementation(libs.kotlinx.serialization.json) {
-		exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core-jvm")
-		exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core")
-	}
 	// Keiyoushi's host-runtime bundle (compileOnly in extensions): json-okio is the
 	// filter-cache codec (missing class = NoClassDefFoundError crash in the
 	// uncaught background filter fetch), protobuf + QuickJS are used by some
 	// sources, jspecify annotates jsoup API signatures.
-	implementation(libs.kotlinx.serialization.json.okio) {
-		exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core-jvm")
-		exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core")
-	}
-	implementation(libs.kotlinx.serialization.protobuf) {
-		exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core-jvm")
-		exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-serialization-core")
-	}
-	implementation(patchedSerializationCore)
+	// kotlinx-serialization-core is patched by the root build.gradle and
+	// served from a local Maven repo listed first in settings.gradle.
+	implementation(libs.kotlinx.serialization.json)
+	implementation(libs.kotlinx.serialization.json.okio)
+	implementation(libs.kotlinx.serialization.protobuf)
 	implementation(libs.jspecify)
 	implementation(libs.quickjs.android)
 	implementation(libs.jsoup)

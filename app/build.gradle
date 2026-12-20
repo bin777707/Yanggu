@@ -190,17 +190,12 @@ dependencies {
 	implementation libs.okhttp.dnsoverhttps
 	implementation libs.okio
 
-	// kotlinx-serialization-core is swapped for a patched jar (root task
-	// patchSerializationCore): GeneratedSerializer.typeParametersSerializers()
-	// gets a concrete default body so R8-shrunk extension serializers that lost
-	// the method still decode (AbstractMethodError otherwise).
-	def patchedSerializationCore = files(rootProject.layout.buildDirectory.file('patched/kotlinx-serialization-core-patched.jar'))
-	patchedSerializationCore.builtBy(rootProject.tasks.named('patchSerializationCore'))
-	implementation(libs.kotlinx.serialization.json) {
-		exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-serialization-core-jvm'
-		exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-serialization-core'
-	}
-	implementation patchedSerializationCore
+	// kotlinx-serialization-core arrives transitively with these; the root
+	// build.gradle patches the artifact and serves it from a local Maven repo
+	// listed first in settings.gradle, so every consumer gets the patched copy.
+	implementation libs.kotlinx.serialization.json
+	implementation libs.kotlinx.serialization.json.okio
+	implementation libs.kotlinx.serialization.protobuf
 
 	implementation libs.adapterdelegates
 	implementation libs.adapterdelegates.viewbinding
