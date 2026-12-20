@@ -40,7 +40,9 @@ plugins {
 // extension regardless of whether it kept the method.
 // ---------------------------------------------------------------------------
 configurations {
-	serializationCoreOriginal
+	serializationCoreOriginal {
+		transitive = false
+	}
 }
 
 dependencies {
