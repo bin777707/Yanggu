@@ -153,11 +153,11 @@ jobs:
             echo ""
             echo "## dependencyInsight @ 99611d7 (per-dep excludes only)"
             echo '```'
-            (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency kotlinx-serialization-core-jvm --configuration debugRuntimeClasspath --console=plain -q || true)
-            echo "--- debugCompileClasspath ---"
-            (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency kotlinx-serialization-core-jvm --configuration debugCompileClasspath --console=plain -q || true)
-            echo "--- ksp ---"
-            (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency kotlinx-serialization-core-jvm --configuration ksp --console=plain -q || true)
+            for cfg in debugRuntimeClasspath debugCompileClasspath ksp; do
+              echo "--- $cfg ---"
+              (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency "kotlinx-serialization-core.*" --configuration "$cfg" --console=plain 2>&1 \
+                | grep -v "^Download\|^ *$" | sed -n '1,40p' || true)
+            done
             echo '```'
           } | tee -a /tmp/report.md
 
