@@ -5,10 +5,15 @@ on:
     paths:
       - .github/workflows/ext-inspect.yml
 
+permissions:
+  contents: write
+
 jobs:
   inspect:
     runs-on: ubuntu-26.04
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download latest HentaiHand extension APK
         run: |
           set -euo pipefail
@@ -30,9 +35,9 @@ jobs:
           PY
           ls -la /tmp/ext.apk
 
-      - name: Report serializer methods in ext dex
+      - name: Analyze serializer methods in ext dex
         run: |
-          python3 - <<'PY'
+          python3 - <<'PY' | tee /tmp/report.md
           import zipfile, struct, re
 
           def uleb(b, i):
@@ -45,7 +50,7 @@ jobs:
 
           TARGETS = {'childSerializers', 'typeParametersSerializers', 'serialize', 'deserialize'}
 
-          def analyze(data, label):
+          def analyze(data, label, out):
               string_ids_off, = struct.unpack_from('<I', data, 60)
               type_ids_off, = struct.unpack_from('<I', data, 68)
               method_ids_off, = struct.unpack_from('<I', data, 92)
@@ -57,9 +62,8 @@ jobs:
                   ln, i = uleb(data, off)
                   return data[i:i + ln].decode('utf-8', 'replace')
 
-              # 1) are kotlinx.serialization classes bundled in this APK?
               bundled = 0
-              serializers = []  # (class_name, {method: access})
+              serializers = []
               for ci in range(class_defs_size):
                   base = class_defs_off + ci * 32
                   cidx, = struct.unpack_from('<I', data, base)
@@ -88,23 +92,41 @@ jobs:
                           j = readms(dfm, j)
                           j = readms(vfm, j)
                       serializers.append((cls, found))
-              print(f'[{label}] kotlinx.serialization classes bundled: {bundled}')
-              print(f'[{label}] $$serializer classes: {len(serializers)}')
-              missing_counts = {m: 0 for m in TARGETS}
+              out.append(f'### {label}')
+              out.append(f'- kotlinx.serialization classes bundled in APK: **{bundled}**')
+              out.append(f'- $$serializer classes: **{len(serializers)}**')
+              missing = {m: 0 for m in TARGETS}
               for cls, found in serializers:
                   for m in TARGETS:
                       if m not in found:
-                          missing_counts[m] += 1
-              print(f'[{label}] MISSING method counts (out of {len(serializers)}): {missing_counts}')
-              shown = 0
-              for cls, found in serializers:
-                  if shown >= 12: break
-                  status = {m: ('Y' if m in found else 'N') for m in sorted(TARGETS)}
-                  print(f'  {cls}: {status}')
-                  shown += 1
+                          missing[m] += 1
+              out.append(f'- missing method counts: `{missing}`')
+              out.append('')
+              out.append('| class | ' + ' | '.join(sorted(TARGETS)) + ' |')
+              out.append('|---' * (len(TARGETS) + 1) + '|')
+              for cls, found in serializers[:15]:
+                  out.append('| ' + cls.replace('L', '').replace(';', '') + ' | ' +
+                             ' | '.join(('YES' if m in found else '**NO**') for m in sorted(TARGETS)) + ' |')
+              out.append('')
 
+          out = ['# Extension serializer inspection', '']
           zf = zipfile.ZipFile('/tmp/ext.apk')
           for name in sorted(zf.namelist()):
               if re.fullmatch(r'classes\d*\.dex', name):
-                  analyze(zf.read(name), name)
+                  analyze(zf.read(name), name, out)
+          print('\n'.join(out))
           PY
+
+      - name: Commit report to branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp /tmp/report.md ext-inspect-report.md
+          git add ext-inspect-report.md
+          if git diff --cached --quiet; then
+            echo "report unchanged"
+          else
+            git commit -m "ci: extension serializer inspection report"
+            git push
+          fi
