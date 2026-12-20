@@ -48,12 +48,14 @@ jobs:
                   s += 7
               return r, i
 
-          TARGETS = {'childSerializers', 'typeParametersSerializers', 'serialize', 'deserialize'}
+          TARGETS = ['childSerializers', 'typeParametersSerializers', 'serialize', 'deserialize']
+          GS = 'Lkotlinx/serialization/internal/GeneratedSerializer;'
 
           def analyze(data, label, out):
               string_ids_off, = struct.unpack_from('<I', data, 60)
               type_ids_off, = struct.unpack_from('<I', data, 68)
               method_ids_off, = struct.unpack_from('<I', data, 92)
+              method_ids_size, = struct.unpack_from('<I', data, 88)
               class_defs_size, = struct.unpack_from('<I', data, 96)
               class_defs_off, = struct.unpack_from('<I', data, 100)
 
@@ -62,58 +64,82 @@ jobs:
                   ln, i = uleb(data, off)
                   return data[i:i + ln].decode('utf-8', 'replace')
 
-              bundled = 0
-              serializers = []
+              def gettype(idx):
+                  tidx, = struct.unpack_from('<I', data, type_ids_off + idx * 4)
+                  return getstr(tidx)
+
+              out.append(f'### {label}')
+
+              # 1) where do the target method names appear anywhere (method_ids)?
+              hits = {m: [] for m in TARGETS}
+              for mi in range(method_ids_size):
+                  cidx, pidx, nidx = struct.unpack_from('<HHI', data, method_ids_off + mi * 8)
+                  nm = getstr(nidx)
+                  if nm in hits:
+                      hits[nm].append(gettype(cidx))
+              for m in TARGETS:
+                  holders = hits[m]
+                  uniq = sorted(set(holders))
+                  out.append(f'- `{m}`: {len(holders)} method_id(s), {len(uniq)} class(es)')
+                  for h in uniq[:6]:
+                      out.append(f'    - `{h}`')
+
+              # 2) classes implementing GeneratedSerializer + their method names
+              impls = []
               for ci in range(class_defs_size):
                   base = class_defs_off + ci * 32
                   cidx, = struct.unpack_from('<I', data, base)
-                  tidx, = struct.unpack_from('<I', data, type_ids_off + cidx * 4)
-                  cls = getstr(tidx)
-                  if cls.startswith('Lkotlinx/serialization/'):
-                      bundled += 1
-                  if '$$serializer' in cls:
+                  ifos, = struct.unpack_from('<I', data, base + 12)
+                  cls = gettype(cidx)
+                  if not ifos:
+                      continue
+                  cnt, = struct.unpack_from('<H', data, ifos)
+                  interfaces = [gettype(struct.unpack_from('<H', data, ifos + 2 + 2 * k)[0]) for k in range(cnt)]
+                  if GS in interfaces:
+                      impls.append(cls)
+              out.append(f'- classes implementing GeneratedSerializer: **{len(impls)}**')
+
+              # 3) sample: method names of implementors (to see what survived R8)
+              def class_methods(cls_name):
+                  for ci in range(class_defs_size):
+                      base = class_defs_off + ci * 32
+                      cidx, = struct.unpack_from('<I', data, base)
+                      if gettype(cidx) != cls_name:
+                          continue
                       cdo, = struct.unpack_from('<I', data, base + 24)
-                      found = {}
-                      if cdo:
-                          j = cdo
-                          sfs, j = uleb(data, j); ifm, j = uleb(data, j)
-                          dfm, j = uleb(data, j); vfm, j = uleb(data, j)
-                          for _ in range(sfs + ifm):
-                              _, j = uleb(data, j); _, j = uleb(data, j)
-                          def readms(cnt, j):
-                              idx = 0
-                              for _ in range(cnt):
-                                  d, j = uleb(data, j); a, j = uleb(data, j); _, j = uleb(data, j); idx += d
-                                  nidx, = struct.unpack_from('<I', data, method_ids_off + idx * 8 + 4)
-                                  nm = getstr(nidx)
-                                  if nm in TARGETS:
-                                      found[nm] = a
-                              return j
-                          j = readms(dfm, j)
-                          j = readms(vfm, j)
-                      serializers.append((cls, found))
-              out.append(f'### {label}')
-              out.append(f'- kotlinx.serialization classes bundled in APK: **{bundled}**')
-              out.append(f'- $$serializer classes: **{len(serializers)}**')
-              missing = {m: 0 for m in TARGETS}
-              for cls, found in serializers:
-                  for m in TARGETS:
-                      if m not in found:
-                          missing[m] += 1
-              out.append(f'- missing method counts: `{missing}`')
-              out.append('')
-              out.append('| class | ' + ' | '.join(sorted(TARGETS)) + ' |')
-              out.append('|---' * (len(TARGETS) + 1) + '|')
-              for cls, found in serializers[:15]:
-                  out.append('| ' + cls.replace('L', '').replace(';', '') + ' | ' +
-                             ' | '.join(('YES' if m in found else '**NO**') for m in sorted(TARGETS)) + ' |')
+                      if not cdo:
+                          return []
+                      j = cdo
+                      sfs, j = uleb(data, j); ifm, j = uleb(data, j)
+                      dfm, j = uleb(data, j); vfm, j = uleb(data, j)
+                      for _ in range(sfs + ifm):
+                          _, j = uleb(data, j); _, j = uleb(data, j)
+                      names = []
+                      idx = 0
+                      for _ in range(dfm):
+                          d, j = uleb(data, j); _, j = uleb(data, j); _, j = uleb(data, j); idx += d
+                          nidx, = struct.unpack_from('<I', data, method_ids_off + idx * 8 + 4)
+                          names.append(getstr(nidx))
+                      idx = 0
+                      for _ in range(vfm):
+                          d, j = uleb(data, j); _, j = uleb(data, j); _, j = uleb(data, j); idx += d
+                          nidx, = struct.unpack_from('<I', data, method_ids_off + idx * 8 + 4)
+                          names.append(getstr(nidx))
+                      return names
+                  return []
+              for cls in impls[:6]:
+                  names = class_methods(cls)
+                  flags = {m: ('Y' if m in names else 'N') for m in TARGETS}
+                  out.append(f'  - `{cls}` ({len(names)} methods) {flags}')
               out.append('')
 
-          out = ['# Extension serializer inspection', '']
+          out = ['# Extension serializer inspection (v2)', '']
           zf = zipfile.ZipFile('/tmp/ext.apk')
-          for name in sorted(zf.namelist()):
-              if re.fullmatch(r'classes\d*\.dex', name):
-                  analyze(zf.read(name), name, out)
+          dexes = [n for n in sorted(zf.namelist()) if re.fullmatch(r'classes\d*\.dex', n)]
+          out.append(f'dex files: {dexes}')
+          out.append('')
+          for name in dexes:
+              analyze(zf.read(name), name, out)
           print('\n'.join(out))
           PY
 
@@ -127,6 +153,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "report unchanged"
           else
-            git commit -m "ci: extension serializer inspection report"
+            git commit -m "ci: extension serializer inspection report v2"
             git push
           fi
