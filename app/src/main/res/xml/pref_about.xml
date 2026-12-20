@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:title="@string/about">
+
+	<Preference
+		android:key="app_version"
+		android:persistent="false"
+		android:selectable="true" />
+
+	<Preference
+		android:key="about_intro"
+		android:title="@string/about_intro_title"
+		android:summary="@string/about_intro_summary"
+		android:selectable="false" />
+
+	<Preference
+		android:key="about_credits"
+		android:title="@string/about_credits_title"
+		android:summary="@string/about_credits_summary"
+		android:selectable="false" />
+
+</PreferenceScreen>

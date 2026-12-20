@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+	<dimen name="account_avatar_toolbar">36dp</dimen>
+	<dimen name="account_avatar_panel">56dp</dimen>
+	<dimen name="account_sidebar_width">320dp</dimen>
+	<dimen name="account_page_padding_horizontal">16dp</dimen>
+	<dimen name="account_page_padding_bottom">24dp</dimen>
+
+</resources>

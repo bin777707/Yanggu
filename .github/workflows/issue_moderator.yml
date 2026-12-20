@@ -1,0 +1,67 @@
+name: Issue moderator
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+# The archived issue-moderator-action used a retired JavaScript runtime.
+# Keep this workflow on GitHub's maintained Node 24 runtime and grant only issue access.
+permissions:
+  issues: write
+
+jobs:
+  moderate:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Enforce required issue-template fields
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const issue = context.payload.issue;
+            if (!issue) return;
+
+            const checks = [
+              {
+                pattern: /DELETE THIS SECTION IF YOU HAVE READ AND ACKNOWLEDGED IT/i,
+                message: 'The acknowledgment section was not removed.',
+              },
+              {
+                pattern: /\* (Aether version|Android version|Device): \?/,
+                message: 'Requested information in the template was not filled out.',
+              },
+            ];
+            const messages = checks.map(({ message }) => message);
+            const body = issue.body || '';
+            const match = checks.find(({ pattern }) => pattern.test(body));
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo,
+              issue_number: issue.number,
+              per_page: 100,
+            });
+            const botComments = comments.filter(
+              (comment) => comment.user?.type === 'Bot' && messages.includes(comment.body),
+            );
+
+            if (match) {
+              if (!botComments.some((comment) => comment.body === match.message)) {
+                await github.rest.issues.createComment({
+                  ...context.repo,
+                  issue_number: issue.number,
+                  body: match.message,
+                });
+              }
+              if (issue.state !== 'closed') {
+                await github.rest.issues.update({
+                  ...context.repo,
+                  issue_number: issue.number,
+                  state: 'closed',
+                });
+              }
+            } else if (context.payload.action === 'edited' && issue.state === 'closed' && botComments.length > 0) {
+              // Reopen only issues this workflow previously closed after the author fixes the template.
+              await github.rest.issues.update({
+                ...context.repo,
+                issue_number: issue.number,
+                state: 'open',
+              });
+            }

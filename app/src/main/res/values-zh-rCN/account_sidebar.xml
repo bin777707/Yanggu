@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="account_sidebar_animation_entries">
+        <item>快速</item><item>标准</item><item>慢速</item>
+    </string-array>
+    <string-array name="account_sidebar_animation_values">
+        <item>fast</item><item>normal</item><item>slow</item>
+    </string-array>
+</resources>

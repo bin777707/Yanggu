@@ -1,0 +1,44 @@
+pluginManagement {
+	repositories {
+		google {
+			content {
+				includeGroupByRegex("com\\.android.*")
+				includeGroupByRegex("com\\.google.*")
+				includeGroupByRegex("androidx.*")
+			}
+		}
+		mavenCentral()
+		gradlePluginPortal()
+		maven {
+			url 'https://jitpack.io'
+			content {
+				includeGroupByRegex("com\\.github.*")
+			}
+		}
+	}
+}
+dependencyResolutionManagement {
+	repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+	repositories {
+		google()
+		mavenCentral()
+		maven {
+			url 'https://jitpack.io'
+		}
+	}
+}
+
+include ':app'
+include ':ssiv'
+project(':ssiv').projectDir = file('ssiv')
+
+// Tachiyomi extension compatibility runtime (private-extension loader + ABI shim)
+include ':tachiyomi-compat'
+
+// Manga parsers are vendored as a composite build (see parsers/)
+includeBuild('parsers') {
+	dependencySubstitution {
+		substitute module('app.aether:aether-parsers') using project(':')
+	}
+}
+rootProject.name = "Aether"

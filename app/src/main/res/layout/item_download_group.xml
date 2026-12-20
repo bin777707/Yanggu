@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:paddingBottom="12dp">
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/stack_back_second" style="?materialCardViewFilledStyle"
+        android:layout_width="match_parent" android:layout_height="64dp"
+        android:layout_gravity="bottom" android:layout_marginHorizontal="20dp"
+        android:importantForAccessibility="no" android:layout_marginBottom="-12dp" />
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/stack_back" style="?materialCardViewFilledStyle"
+        android:layout_width="match_parent" android:layout_height="64dp"
+        android:layout_gravity="bottom" android:layout_marginHorizontal="10dp"
+        android:importantForAccessibility="no" android:layout_marginBottom="-6dp" />
+    <LinearLayout
+        android:id="@+id/actions_group"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_gravity="center_vertical|end"
+        android:gravity="center_vertical|end"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_pause_group"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="64dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="4dp"
+            android:minWidth="0dp"
+            android:text="@string/pause"
+            android:textSize="12sp"
+            app:cornerRadius="14dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_cancel_group"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="64dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="8dp"
+            android:minWidth="0dp"
+            android:text="@string/cancel"
+            android:textSize="12sp"
+            app:cornerRadius="14dp" />
+    </LinearLayout>
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_group"
+        style="?materialCardViewFilledStyle"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="12dp">
+            <LinearLayout android:id="@+id/group_header" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="horizontal"
+                android:gravity="center_vertical" android:background="?selectableItemBackground"
+                android:clickable="true" android:focusable="true" android:minHeight="48dp">
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView android:id="@+id/textView_title" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:textAppearance="?attr/textAppearanceTitleSmall" />
+                    <TextView android:id="@+id/textView_status" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:layout_marginTop="4dp" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/textView_badge" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_gravity="top"
+                    android:layout_marginTop="2dp" android:layout_marginStart="8dp"
+                    android:paddingHorizontal="8dp" android:paddingVertical="2dp"
+                    android:text="@string/download_in_progress"
+                    android:textAppearance="?attr/textAppearanceLabelSmall" android:visibility="gone" />
+                <app.aether.core.ui.widgets.CheckableImageButton
+                    android:id="@+id/button_expand" android:layout_width="40dp" android:layout_height="40dp"
+                    android:background="?selectableItemBackgroundBorderless" android:scaleType="center"
+                    android:contentDescription="@string/expand" app:srcCompat="?expandCollapseIndicator"
+                    app:tint="?colorControlActivated" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progressBar" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:max="1000" app:trackCornerRadius="4dp" />
+                <TextView android:id="@+id/textView_percent" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                    android:textAppearance="?attr/textAppearanceLabelMedium" />
+            </LinearLayout>
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recyclerView_tasks" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:nestedScrollingEnabled="false" android:visibility="gone"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</FrameLayout>

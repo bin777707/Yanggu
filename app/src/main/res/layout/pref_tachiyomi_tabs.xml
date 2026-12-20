@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tab strip at the top of the 书源管理 hub: switch 书源 / 插件 / 仓库 pages,
+     same MaterialButtonToggleGroup style as the browse page's family switcher. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:gravity="center_vertical"
+	android:orientation="horizontal"
+	android:paddingVertical="4dp">
+
+	<com.google.android.material.button.MaterialButtonToggleGroup
+		android:id="@+id/toggleGroup_tabs"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		app:selectionRequired="true"
+		app:singleSelection="true">
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/button_tab_sources"
+			style="?attr/materialButtonOutlinedStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/tachiyomi_tab_sources" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/button_tab_plugins"
+			style="?attr/materialButtonOutlinedStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/tachiyomi_tab_plugins" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/button_tab_repos"
+			style="?attr/materialButtonOutlinedStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/tachiyomi_tab_repos" />
+	</com.google.android.material.button.MaterialButtonToggleGroup>
+</LinearLayout>
