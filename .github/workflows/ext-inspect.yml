@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download latest HentaiHand extension APK
         run: |
@@ -142,6 +144,22 @@ jobs:
               analyze(zf.read(name), name, out)
           print('\n'.join(out))
           PY
+
+      - name: Dependency insight on pre-global-exclude commit
+        run: |
+          set -euo pipefail
+          git worktree add /tmp/oldsrc 99611d7
+          {
+            echo ""
+            echo "## dependencyInsight @ 99611d7 (per-dep excludes only)"
+            echo '```'
+            (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency kotlinx-serialization-core-jvm --configuration debugRuntimeClasspath --console=plain -q || true)
+            echo "--- debugCompileClasspath ---"
+            (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency kotlinx-serialization-core-jvm --configuration debugCompileClasspath --console=plain -q || true)
+            echo "--- ksp ---"
+            (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency kotlinx-serialization-core-jvm --configuration ksp --console=plain -q || true)
+            echo '```'
+          } | tee -a /tmp/report.md
 
       - name: Commit report to branch
         run: |
