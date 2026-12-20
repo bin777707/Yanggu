@@ -16,6 +16,20 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          set-default: true
+
+      - name: Set up JDK 8 (toolchain for the parsers composite build)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '8'
+          set-default: false
+
       - name: Download latest HentaiHand extension APK
         run: |
           set -euo pipefail
@@ -153,11 +167,14 @@ jobs:
             echo ""
             echo "## dependencyInsight @ 99611d7 (per-dep excludes only)"
             echo '```'
-            for cfg in debugRuntimeClasspath debugCompileClasspath ksp; do
+            for cfg in debugRuntimeClasspath debugCompileClasspath; do
               echo "--- $cfg ---"
               (cd /tmp/oldsrc && ./gradlew :app:dependencyInsight --dependency "kotlinx-serialization-core.*" --configuration "$cfg" --console=plain 2>&1 \
                 | grep -v "^Download\|^ *$" | sed -n '1,40p' || true)
             done
+            echo "--- runtime tree (serialization lines) ---"
+            (cd /tmp/oldsrc && ./gradlew :app:dependencies --configuration debugRuntimeClasspath --console=plain 2>&1 \
+              | grep -B3 -A1 "serialization" | sed -n '1,60p' || true)
             echo '```'
           } | tee -a /tmp/report.md
 
