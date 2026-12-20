@@ -45,6 +45,16 @@ configurations {
 	}
 }
 
+// Exclude the unpatched serialization-core from EVERY subproject resolution
+// (it may arrive transitively through several artifacts); the patched jar
+// below is added explicitly by :app and :tachiyomi-compat instead.
+subprojects {
+	configurations.all {
+		exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-serialization-core-jvm'
+		exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-serialization-core'
+	}
+}
+
 dependencies {
 	serializationCoreOriginal "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${libs.versions.serialization.get()}"
 }
