@@ -1,6 +1,9 @@
 name: Inspect extension APK
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ext-inspect.yml
 
 jobs:
   inspect:
