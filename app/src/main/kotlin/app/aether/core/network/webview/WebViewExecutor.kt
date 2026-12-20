@@ -120,7 +120,16 @@ class WebViewExecutor @Inject constructor(
 
 	private fun MangaSource.getUserAgent(): String? {
 		val repository = mangaRepositoryFactoryProvider.get().create(this) as? ParserMangaRepository
-		return repository?.getRequestHeaders()?.get(CommonHeaders.USER_AGENT)
+		repository?.getRequestHeaders()?.get(CommonHeaders.USER_AGENT)?.let { return it }
+		// Tachiyomi extension sources are not ParserMangaRepository; their
+		// requests (incl. images) go out with the extension's own User-Agent,
+		// so the challenge must be solved with that same UA — cf_clearance is
+		// bound to it, and a WebView-default UA would produce a clearance the
+		// retried request cannot use.
+		(this as? app.aether.compat.tachiyomi.TachiyomiMangaSource)?.let { source ->
+			app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.headersFor(source)
+		}?.get(CommonHeaders.USER_AGENT)?.let { return it }
+		return null
 	}
 
 	@MainThread
