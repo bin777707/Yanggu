@@ -16,6 +16,7 @@ import app.aether.R
 import app.aether.browser.BrowserActivity
 import app.aether.browser.cloudflare.CloudFlareActivity
 import app.aether.core.exceptions.CloudFlareProtectedException
+import app.aether.core.model.UnknownMangaSource
 import app.aether.core.exceptions.EmptyMangaException
 import app.aether.core.exceptions.InteractiveActionRequiredException
 import app.aether.core.exceptions.ProxyConfigException
@@ -24,8 +25,11 @@ import app.aether.core.nav.AppRouter
 import app.aether.core.nav.router
 import app.aether.core.prefs.AppSettings
 import app.aether.core.ui.dialog.buildAlertDialog
+import app.aether.core.util.ext.getCauseUrl
+import app.aether.core.util.ext.isForeignCloudflareProtection
 import app.aether.core.util.ext.isHttpUrl
 import app.aether.core.util.ext.restartApplication
+import okhttp3.Headers
 import app.aether.details.ui.pager.EmptyMangaReason
 import app.aether.parsers.exception.AuthRequiredException
 import app.aether.parsers.exception.NotFoundException
@@ -97,7 +101,20 @@ class ExceptionResolver private constructor(
                 false
             }
 
-            else -> false
+            else -> if (e.isForeignCloudflareProtection()) {
+                // Extension-runtime Cloudflare failure: open the verifier.
+                // Without a failing request URL, target whatever the cause
+                // chain carries; an empty URL just closes the verifier.
+                resolveCF(
+                    CloudFlareProtectedException(
+                        url = e.getCauseUrl().orEmpty(),
+                        source = UnknownMangaSource,
+                        headers = Headers.headersOf(),
+                    ),
+                )
+            } else {
+                false
+            }
         }
     }.await()
 
@@ -209,7 +226,13 @@ class ExceptionResolver private constructor(
     companion object {
 
         @StringRes
-        fun getResolveStringId(e: Throwable) = when (e) {
+        fun getResolveStringId(e: Throwable) = when {
+            e.isForeignCloudflareProtection() -> R.string.captcha_solve
+            else -> getResolveStringIdByType(e)
+        }
+
+        @StringRes
+        private fun getResolveStringIdByType(e: Throwable) = when (e) {
             is CloudFlareProtectedException -> R.string.captcha_solve
             is AuthRequiredException -> R.string.sign_in
 

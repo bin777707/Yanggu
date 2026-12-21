@@ -20,15 +20,19 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import app.aether.R
+import app.aether.compat.tachiyomi.TachiyomiMangaRepository
+import app.aether.core.exceptions.CloudFlareProtectedException
 import app.aether.core.model.MangaSource
 import app.aether.core.model.distinctById
 import app.aether.core.parser.MangaDataRepository
 import app.aether.core.parser.MangaRepository
+import app.aether.core.parser.ParserMangaRepository
 import app.aether.core.prefs.AppSettings
 import app.aether.core.prefs.ListMode
 import app.aether.core.util.ext.MutableEventFlow
 import app.aether.core.util.ext.call
 import app.aether.core.util.ext.getCauseUrl
+import app.aether.core.util.ext.isForeignCloudflareProtection
 import app.aether.core.util.ext.printStackTraceDebug
 import app.aether.explore.data.MangaSourcesRepository
 import app.aether.explore.domain.ExploreRepository
@@ -47,6 +51,7 @@ import app.aether.local.domain.model.LocalManga
 import app.aether.parsers.model.Manga
 import app.aether.parsers.model.MangaParserSource
 import app.aether.parsers.util.sizeOrZero
+import okhttp3.Headers
 import javax.inject.Inject
 
 	private const val FILTER_MIN_INTERVAL = 250L
@@ -201,13 +206,31 @@ open class RemoteListViewModel @Inject constructor(
 				throw e
 			} catch (e: Throwable) {
 				e.printStackTraceDebug()
-				listError.value = e
+				val mapped = e.asListCloudFlare()
+				listError.value = mapped
 				if (!mangaList.value.isNullOrEmpty()) {
-					errorEvent.call(e)
+					errorEvent.call(mapped)
 				}
 				hasNextPage.value = false
 			}
 		}.also { loadingJob = it }
+	}
+
+	/**
+	 * The extension runtime throws its own IOException ("Protected by CloudFlare")
+	 * instead of [CloudFlareProtectedException]; re-wrap it with the source home
+	 * page so the error UI and the verifier both recognise it.
+	 */
+	private fun Throwable.asListCloudFlare(): Throwable {
+		if (!isForeignCloudflareProtection()) return this
+		val home = (repository as? TachiyomiMangaRepository)?.homeUrl()
+			?: (repository as? ParserMangaRepository)?.domains?.firstOrNull()?.let { "https://$it" }
+			?: return this
+		return CloudFlareProtectedException(
+			url = home,
+			source = source,
+			headers = Headers.headersOf(),
+		)
 	}
 
 	protected open fun createEmptyState(canResetFilter: Boolean) = EmptyState(

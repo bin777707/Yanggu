@@ -413,6 +413,11 @@ class TachiyomiMangaRepository(
         return if (base.isEmpty()) url else base.trimEnd('/') + "/" + url.trimStart('/')
     }
 
+    /** Source home page — Cloudflare verifier target when a third-party challenge carries no URL. */
+    fun homeUrl(): String? =
+        (delegate as? eu.kanade.tachiyomi.source.online.HttpSource)?.baseUrl?.trimEnd('/')
+            ?.takeIf { it.isNotBlank() }
+
     private fun stableId(sourceId: Long, key: String): Long {
         val digest = MessageDigest.getInstance("SHA-256").digest("$sourceId/$key".encodeToByteArray())
         var value = 0L

@@ -88,7 +88,22 @@ private fun Throwable.toDiagnosticMessage(): String {
 	return sb.toString()
 }
 
-private fun Throwable.getDisplayMessageOrNull(resources: Resources): String? = when (this) {
+/**
+ * A Cloudflare challenge raised by a third-party stack (the extension runtime
+ * throws its own IOException with this exact message) instead of
+ * [CloudFlareProtectedException]. Treat it identically in messaging and actions.
+ */
+fun Throwable.isForeignCloudflareProtection(): Boolean =
+    this !is app.aether.core.exceptions.CloudFlareException &&
+        this is IOException &&
+        message == "Protected by CloudFlare"
+
+private fun Throwable.getDisplayMessageOrNull(resources: Resources): String? = when {
+    isForeignCloudflareProtection() -> resources.getString(R.string.captcha_required_message)
+    else -> getDisplayMessageByType(resources)
+}
+
+private fun Throwable.getDisplayMessageByType(resources: Resources): String? = when (this) {
     is CancellationException -> cause?.getDisplayMessageOrNull(resources) ?: message
     is CaughtException -> cause.getDisplayMessageOrNull(resources)
     is WrapperIOException -> cause.getDisplayMessageOrNull(resources)
@@ -161,7 +176,12 @@ private fun Throwable.getDisplayMessageOrNull(resources: Resources): String? = w
 }.takeUnless { it.isNullOrBlank() }
 
 @DrawableRes
-fun Throwable.getDisplayIcon(): Int = when (this) {
+fun Throwable.getDisplayIcon(): Int = when {
+    isForeignCloudflareProtection() -> R.drawable.ic_bot_large
+    else -> getDisplayIconByType()
+}
+
+private fun Throwable.getDisplayIconByType(): Int = when (this) {
     is AuthRequiredException -> R.drawable.ic_auth_key_large
     is CloudFlareProtectedException -> R.drawable.ic_bot_large
     is UnknownHostException,
