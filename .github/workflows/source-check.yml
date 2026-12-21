@@ -33,12 +33,14 @@ jobs:
       - name: Run application parser against selected sources
         env:
           AETHER_SOURCES: ${{ inputs.sources || 'HITOMILA' }}
-        run: ./gradlew :parsers:test --no-daemon "-Daether.sources=$AETHER_SOURCES"
+        run: set -o pipefail; ./gradlew :parsers:test --no-daemon --stacktrace "-Daether.sources=$AETHER_SOURCES" 2>&1 | tee source-check.log
       - name: Upload per-check results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: source-check-results
-          path: parsers/build/test-results/test/*.xml
+          path: |
+            source-check.log
+            parsers/build/test-results/test/*.xml
           if-no-files-found: warn
           retention-days: 30
