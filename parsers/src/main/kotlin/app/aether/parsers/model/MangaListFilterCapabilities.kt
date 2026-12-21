@@ -12,6 +12,12 @@ public data class MangaListFilterCapabilities @InternalParsersApi constructor(
 	val isMultipleTagsSupported: Boolean = false,
 
 	/**
+	 * Whether parser supports filtering by one tag. Parsers that support multiple tags
+	 * implicitly support a single tag as well.
+	 */
+	val isTagsSupported: Boolean = isMultipleTagsSupported,
+
+	/**
 	 * Whether parser supports tagsExclude field in filter
 	 * @see [MangaListFilter.tagsExclude]
 	 * @see [MangaListFilterOptions.availableTags]

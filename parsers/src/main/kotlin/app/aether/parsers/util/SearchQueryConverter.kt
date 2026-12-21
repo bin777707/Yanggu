@@ -88,6 +88,7 @@ internal fun convertToMangaListFilter(searchQuery: MangaSearchQuery): MangaListF
 
 internal fun MangaSearchQueryCapabilities.toMangaListFilterCapabilities() = MangaListFilterCapabilities(
 	isMultipleTagsSupported = capabilities.any { x -> x.field == TAG && x.isMultiple },
+	isTagsSupported = capabilities.any { x -> x.field == TAG && x.criteriaTypes.contains(Include::class) },
 	isTagsExclusionSupported = capabilities.any { x -> x.field == TAG && x.criteriaTypes.contains(Exclude::class) },
 	isSearchSupported = capabilities.any { x -> x.field == TITLE_NAME },
 	isSearchWithFiltersSupported = capabilities.any { x -> x.field == TITLE_NAME && !x.isExclusive },
@@ -105,6 +106,13 @@ internal fun MangaListFilterCapabilities.toMangaSearchQueryCapabilities(): Manga
 					field = TAG,
 					criteriaTypes = setOf(Include::class),
 					isMultiple = true,
+				)
+			},
+			(isTagsSupported && !isMultipleTagsSupported).takeIf { it }?.let {
+				SearchCapability(
+					field = TAG,
+					criteriaTypes = setOf(Include::class),
+					isMultiple = false,
 				)
 			},
 			isTagsExclusionSupported.takeIf { it }?.let {

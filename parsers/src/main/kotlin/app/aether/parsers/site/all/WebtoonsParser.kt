@@ -32,6 +32,7 @@ internal abstract class WebtoonsParser(
 
 	override val filterCapabilities: MangaListFilterCapabilities
 		get() = MangaListFilterCapabilities(
+			isTagsSupported = true,
 			isSearchSupported = true,
 		)
 
@@ -86,7 +87,8 @@ internal abstract class WebtoonsParser(
 	}
 
 	override suspend fun getDetails(manga: Manga): Manga = coroutineScope {
-		val titleNo = manga.url.toLong()
+		val titleNo = manga.url.toLongOrNull()
+			?: extractTitleNoFromUrl(manga.publicUrl)
 		val detailsUrl = manga.publicUrl.ifBlank {
 			"https://$domain/$languageCode/drama/placeholder/list?title_no=$titleNo"
 		}
