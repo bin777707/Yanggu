@@ -75,7 +75,7 @@ class FaviconFetcher(
 		}
 	}
 
-	private suspend fun fetchExtensionIcon(source: MangaSource): FetchResult {
+	private suspend fun fetchExtensionIcon(source: app.aether.parsers.model.MangaSource): FetchResult {
 		val pkg = (source as? TachiyomiMangaSource)?.pkg
 			?: throw IllegalArgumentException("Unsupported extension source ${source.name}")
 		val pm = options.context.packageManager
