@@ -34,6 +34,14 @@ jobs:
         env:
           AETHER_SOURCES: ${{ inputs.sources || 'HITOMILA' }}
         run: set -o pipefail; ./gradlew :parsers:test --no-daemon --stacktrace "-Daether.sources=$AETHER_SOURCES" 2>&1 | tee source-check.log
+      - name: Surface failure diagnostics in check annotations
+        if: failure()
+        run: |
+          if [[ -f source-check.log ]]; then
+            tail -n 80 source-check.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
       - name: Upload per-check results
         if: always()
         uses: actions/upload-artifact@v4
