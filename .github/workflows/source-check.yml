@@ -38,7 +38,11 @@ jobs:
         if: failure()
         run: |
           if [[ -f source-check.log ]]; then
-            tail -n 80 source-check.log | while IFS= read -r line; do
+            grep -Ei '(^e:|error|exception|what went wrong|could not|failed|unknown|no such|unable)' source-check.log | tail -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            echo '--- final Gradle lines ---'
+            tail -n 15 source-check.log | while IFS= read -r line; do
               echo "::error::$line"
             done
           fi
