@@ -70,6 +70,14 @@ class FilterCoordinator @Inject constructor(
 
     val capabilities = repository.filterCapabilities
 
+    /**
+     * Tag titles that carry a free-text source value (e.g. "Tags"): selecting
+     * one in the catalog prompts for a value instead of toggling it.
+     */
+    val editableTagNames: StateFlow<Set<String>> = filterOptions.asFlow()
+        .map { it.getOrNull()?.editableTagNames.orEmpty() }
+        .stateIn(coroutineScope, SharingStarted.Lazily, emptySet())
+
     val mangaSource: MangaSource
         get() = repository.source
 

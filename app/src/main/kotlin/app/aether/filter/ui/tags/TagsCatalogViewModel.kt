@@ -25,6 +25,7 @@ import app.aether.list.ui.model.toErrorFooter
 import app.aether.list.ui.model.toErrorState
 import app.aether.parsers.model.MangaParserSource
 import app.aether.parsers.model.MangaTag
+import java.util.Locale
 
 @HiltViewModel(assistedFactory = TagsCatalogViewModel.Factory::class)
 class TagsCatalogViewModel @AssistedInject constructor(
@@ -58,6 +59,41 @@ class TagsCatalogViewModel @AssistedInject constructor(
 			filter.toggleTagExclude(tag, !isChecked)
 		} else {
 			filter.toggleTag(tag, !isChecked)
+		}
+	}
+
+	/** Free-text tag names (source text filters) that prompt for a value. */
+	val editableNames: StateFlow<Set<String>>
+		get() = filter.editableTagNames
+
+	fun isExcludeMode(): Boolean = isExcluded
+
+	/** Currently applied value of the "Name: Value" tag, if any. */
+	fun currentTextValue(name: String): String? =
+		filterProperty.value.selectedItems
+			.firstOrNull { it.title.startsWith("$name: ", ignoreCase = true) }
+			?.title?.substringAfter(": ")
+
+	/**
+	 * Applies (or clears) a free-text filter value: drops any previous
+	 * "Name: Value" tag and, when [value] is non-blank, selects a fresh one.
+	 */
+	fun handleTextValue(name: String, value: String) {
+		val prefix = "$name: "
+		filterProperty.value.selectedItems
+			.filter { it.title.startsWith(prefix, ignoreCase = true) }
+			.forEach { filter.toggleTag(it, isSelected = false) }
+		val trimmed = value.trim()
+		if (trimmed.isNotEmpty()) {
+			val title = "$prefix$trimmed"
+			filter.toggleTag(
+				MangaTag(
+					title = title,
+					key = title.lowercase(Locale.ENGLISH).replace(' ', '_'),
+					source = filter.mangaSource,
+				),
+				isSelected = true,
+			)
 		}
 	}
 

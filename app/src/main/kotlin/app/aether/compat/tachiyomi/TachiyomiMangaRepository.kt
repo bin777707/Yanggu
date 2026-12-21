@@ -177,37 +177,60 @@ class TachiyomiMangaRepository(
 
     override suspend fun getFilterOptions(): MangaListFilterOptions {
         val tags = LinkedHashSet<MangaTag>()
+        val editable = LinkedHashSet<String>()
         val list = runCatching { delegate.getFilterList() }.getOrDefault(FilterList())
-        collectTags(list, tags)
+        collectTags(list, tags, editable)
         val locales = delegate.lang.takeIf { it.isNotBlank() && it != "all" }
             ?.let { setOf(Locale.forLanguageTag(it)) }
             ?: emptySet()
         return MangaListFilterOptions(
             availableTags = tags,
             availableLocales = locales,
+            editableTagNames = editable,
         )
     }
 
-    private fun collectTags(filters: List<*>, out: MutableSet<MangaTag>) {
+    private fun collectTags(filters: List<*>, out: MutableSet<MangaTag>, editable: MutableSet<String>) {
         for (f in filters) {
             when (f) {
                 is Filter<*> -> {
                     val name = f.name
-                    if (f is Filter.Group<*>) {
-                        collectTags(f.state, out)
-                    } else if (f is Filter.Select<*>) {
-                        // Expose every selectable value as its own option, e.g.
-                        // "Type: Pools". A bare Select name cannot be mapped back to
-                        // a concrete value when the filter is applied later.
-                        if (name.isNotBlank()) {
-                            f.values.forEach { value ->
-                                if (value.toString().isNotBlank()) {
-                                    out.add(tag("$name: $value"))
+                    when {
+                        f is Filter.Group<*> -> collectTags(f.state, out, editable)
+                        f is Filter.Select<*> -> {
+                            // Expose every selectable value as its own option, e.g.
+                            // "Type: Pools". A bare Select name cannot be mapped back to
+                            // a concrete value when the filter is applied later.
+                            if (name.isNotBlank()) {
+                                f.values.forEach { value ->
+                                    if (value.toString().isNotBlank()) {
+                                        out.add(tag("$name: $value"))
+                                    }
                                 }
                             }
                         }
-                    } else if (f is Filter.CheckBox || f is Filter.TriState) {
-                        if (name.isNotBlank()) out.add(tag(name))
+                        f is Filter.Text -> {
+                            // Free-text source filters (e.g. "Tags", "Description").
+                            // Exposed as the bare name; selecting prompts for a value
+                            // and applies it as "Name: Value" (see applyTags).
+                            if (name.isNotBlank()) {
+                                out.add(tag(name))
+                                editable.add(name)
+                            }
+                        }
+                        f is Filter.Sort -> {
+                            // Flatten to "Order: Last updated", like Select values.
+                            if (name.isNotBlank()) {
+                                f.values.forEach { value ->
+                                    if (value.isNotBlank()) {
+                                        out.add(tag("$name: $value"))
+                                    }
+                                }
+                            }
+                        }
+                        f is Filter.CheckBox || f is Filter.TriState -> {
+                            if (name.isNotBlank()) out.add(tag(name))
+                        }
                     }
                 }
             }
@@ -217,8 +240,9 @@ class TachiyomiMangaRepository(
     private fun buildFilterList(filter: MangaListFilter?): FilterList {
         val list = runCatching { delegate.getFilterList() }.getOrDefault(FilterList())
         if (filter == null) return list
-        val included = filter.tags.map { it.title.lowercase() }
-        val excluded = filter.tagsExclude.map { it.title.lowercase() }
+        // Original titles (not lowercased): free-text values must keep their case.
+        val included = filter.tags.map { it.title }
+        val excluded = filter.tagsExclude.map { it.title }
         applyTags(list, included, excluded)
         filter.author?.let { author ->
             // Best effort: many sources expose an author Text filter.
@@ -232,21 +256,21 @@ class TachiyomiMangaRepository(
             when (f) {
                 is Filter.Group<*> -> applyTags(f.state, included, excluded)
                 is Filter.TriState -> {
-                    val n = f.name.lowercase()
+                    val n = f.name
                     f.state = when {
-                        n in included -> 1
-                        n in excluded -> 2
+                        included.any { it.equals(n, true) } -> 1
+                        excluded.any { it.equals(n, true) } -> 2
                         else -> f.state
                     }
                 }
                 is Filter.CheckBox -> {
-                    val n = f.name.lowercase()
-                    if (n in included) f.state = true
+                    val n = f.name
+                    if (included.any { it.equals(n, true) }) f.state = true
                 }
                 is Filter.Select<*> -> {
-                    val n = f.name.lowercase()
+                    val n = f.name
                     // Options are collected as "FilterName: Value" (see collectTags).
-                    val wanted = included.firstOrNull { it.startsWith("$n:") }
+                    val wanted = included.firstOrNull { it.startsWith("$n:", ignoreCase = true) }
                     if (wanted != null) {
                         val value = wanted.substringAfter(':').trim()
                         val idx = f.values.indexOfFirst { it.toString().equals(value, ignoreCase = true) }
@@ -255,10 +279,30 @@ class TachiyomiMangaRepository(
                         }
                     } else {
                         // Legacy entries equal to one of the values.
-                        val legacy = included.firstOrNull { it == n }
+                        val legacy = included.firstOrNull { it.equals(n, true) }
                         if (legacy != null) {
-                            val idx = f.values.indexOfFirst { it.toString().lowercase() == legacy }
+                            val idx = f.values.indexOfFirst { it.toString().equals(legacy, ignoreCase = true) }
                             if (idx >= 0) f.state = idx
+                        }
+                    }
+                }
+                is Filter.Text -> {
+                    // Free-text filters applied as "Name: Value" tags (see collectTags).
+                    val n = f.name
+                    val wanted = included.firstOrNull { it.startsWith("$n:", ignoreCase = true) }
+                    if (wanted != null) {
+                        f.state = wanted.substringAfter(':').trim()
+                    }
+                }
+                is Filter.Sort -> {
+                    // Order options collected as "Order: <value>" (see collectTags).
+                    val n = f.name
+                    val wanted = included.firstOrNull { it.startsWith("$n:", ignoreCase = true) }
+                    if (wanted != null) {
+                        val value = wanted.substringAfter(':').trim()
+                        val idx = f.values.indexOfFirst { it.equals(value, ignoreCase = true) }
+                        if (idx >= 0) {
+                            f.state = Filter.Sort.Selection(idx, false)
                         }
                     }
                 }

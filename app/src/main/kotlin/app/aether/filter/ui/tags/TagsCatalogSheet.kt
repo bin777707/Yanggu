@@ -13,6 +13,8 @@ import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import app.aether.core.nav.AppRouter
+import app.aether.core.ui.dialog.buildAlertDialog
+import app.aether.core.ui.dialog.setEditText
 import app.aether.core.ui.list.OnListItemClickListener
 import app.aether.core.ui.sheet.AdaptiveSheetBehavior
 import app.aether.core.ui.sheet.AdaptiveSheetCallback
@@ -74,7 +76,30 @@ class TagsCatalogSheet : BaseAdaptiveSheet<SheetTagsBinding>(),
 	}
 
 	override fun onItemClick(item: TagCatalogItem, view: View) {
-		viewModel.handleTagClick(item.tag, item.isChecked)
+		val name = item.tag.title
+		if (!item.isChecked && !viewModel.isExcludeMode() && name in viewModel.editableNames.value) {
+			// Free-text source filter (e.g. "Tags"): prompt for a value instead
+			// of toggling the bare name, which would apply nothing.
+			showTextValueDialog(name)
+		} else {
+			viewModel.handleTagClick(item.tag, item.isChecked)
+		}
+	}
+
+	private fun showTextValueDialog(name: String) {
+		val context = context ?: return
+		buildAlertDialog(context) {
+			setTitle(name)
+			val input = setEditText(
+				inputType = EditorInfo.TYPE_CLASS_TEXT,
+				singleLine = true,
+			)
+			input.setText(viewModel.currentTextValue(name))
+			setPositiveButton(R.string.confirm) { _, _ ->
+				viewModel.handleTextValue(name, input.text?.toString().orEmpty())
+			}
+			setNegativeButton(R.string.cancel, null)
+		}.show()
 	}
 
 	override fun onFocusChange(v: View?, hasFocus: Boolean) {
