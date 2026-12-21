@@ -39,14 +39,20 @@ jobs:
       - name: Surface failure diagnostics in check annotations
         if: failure()
         run: |
-          if [[ -f source-check.log ]]; then
-            grep -Ei '(^e:|error|exception|what went wrong|could not|failed|unknown|no such|unable)' source-check.log | tail -n 20 | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-            echo '--- final Gradle lines ---'
-            tail -n 15 source-check.log | while IFS= read -r line; do
-              echo "::error::$line"
-            done
+          python3 - <<'PY' > /tmp/source-failures.txt
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob('parsers/build/test-results/test/*.xml'):
+              root = ET.parse(path).getroot()
+              for case in root.iter('testcase'):
+                  failure = case.find('failure')
+                  if failure is not None:
+                      detail = ' '.join((failure.get('message', '') + ' ' + (failure.text or '')).split())
+                      print(f"{case.get('classname')} / {case.get('name')}: {detail[:1600]}")
+          PY
+          if [[ -s /tmp/source-failures.txt ]]; then
+            while IFS= read -r line; do echo "::error::$line"; done < /tmp/source-failures.txt
+          elif [[ -f source-check.log ]]; then
+            tail -n 40 source-check.log | while IFS= read -r line; do echo "::error::$line"; done
           fi
       - name: Upload per-check results
         if: always()
