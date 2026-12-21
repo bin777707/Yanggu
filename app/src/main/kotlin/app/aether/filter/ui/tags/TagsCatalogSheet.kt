@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
+import app.aether.R
 import app.aether.core.nav.AppRouter
 import app.aether.core.ui.dialog.buildAlertDialog
 import app.aether.core.ui.dialog.setEditText
