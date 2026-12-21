@@ -417,6 +417,15 @@ class ReaderViewModel @Inject constructor(
                 )
                     .collect { details ->
                         loadedDetails = details
+                        if (mangaDetails.value != null && mangaDetails.value!!.toManga().id != details.toManga().id) {
+                            // Defensive reset: this view model somehow outlived a previous
+                            // book (retained scope / re-delivered intent). Drop every piece
+                            // of the old book so its pages can never be shown for this one.
+                            mangaDetails.value = null
+                            readingState.value = null
+                            readerMode.value = null
+                            content.value = ReaderContent(emptyList(), null)
+                        }
                         if (mangaDetails.value == null) {
                             mangaDetails.value = details
                         }
@@ -627,13 +636,11 @@ class ReaderViewModel @Inject constructor(
         }
         // specific state is requested
         val requestedState: ReaderState? = savedStateHandle[ReaderIntent.EXTRA_STATE]
-        if (requestedState != null) {
-            return if (manga.findChapterById(requestedState.chapterId) != null) {
-                requestedState
-            } else {
-                null
-            }
+        if (requestedState != null && manga.findChapterById(requestedState.chapterId) != null) {
+            return requestedState
         }
+        // A requested state whose chapter is not part of this book must not wedge the
+        // loader: fall through to history / start from the beginning instead.
 
         val requestedBranch: String? = savedStateHandle[ReaderIntent.EXTRA_BRANCH]
         // continue reading

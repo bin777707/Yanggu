@@ -155,6 +155,15 @@ class LocalMangaParser(private val uri: Uri) {
 		}
 	}
 
+	/**
+	 * Whether this root's file name equals [title]. Used to recognise copies that
+	 * carry no index.json (e.g. books moved to another device): without an index
+	 * their id is derived from the local path and can never match the remote id,
+	 * so the file name — which is the book title — is the only reliable identity.
+	 */
+	fun hasTitle(title: String): Boolean =
+		rootFile.name.fileNameToTitle().equals(title, ignoreCase = true)
+
 	suspend fun getPages(chapter: MangaChapter): List<MangaPage> = runInterruptible(Dispatchers.IO) {
 		val chapterUri = chapter.url.toUri().resolve()
 		chapterUri.resolveFsAndPath().use { (fileSystem, rootPath) ->
@@ -266,9 +275,17 @@ class LocalMangaParser(private val uri: Uri) {
 			for (root in roots) {
 				launch {
 					val parser = getOrNull(File(root, fileName)) ?: getOrNull(File(root, "$fileName.cbz"))
-					val info = runCatchingCancellable { parser?.getMangaInfo() }.getOrNull()
-					if (info?.id == manga.id) {
-						send(parser)
+					if (parser != null) {
+						val info = runCatchingCancellable { parser.getMangaInfo() }.getOrNull()
+						if (info != null) {
+							if (info.id == manga.id) {
+								send(parser)
+							}
+						} else {
+							// No index.json: the candidate was located by exact title,
+							// so accept it (covers copies from another device).
+							send(parser)
+						}
 					}
 				}
 			}

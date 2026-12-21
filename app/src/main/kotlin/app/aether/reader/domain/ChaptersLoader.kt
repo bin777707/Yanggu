@@ -23,10 +23,20 @@ class ChaptersLoader @Inject constructor(
 	private val chapterPages = ChapterPages()
 	private val mutex = Mutex()
 
+	/** Book currently held in [chapters]; used to detect a book switch in [init]. */
+	private var loadedMangaId = 0L
+
 	val size: Int
 		get() = chapters.size()
 
 	suspend fun init(manga: MangaDetails) = mutex.withLock {
+		val mangaId = manga.toManga().id
+		if (mangaId != loadedMangaId) {
+			// Book switch: drop pages of the previous book so its content can never be
+			// rendered for the new one. Re-emissions for the same book keep their pages.
+			chapterPages.clear()
+			loadedMangaId = mangaId
+		}
 		chapters.clear()
 		manga.allChapters.forEach {
 			chapters.put(it.id, it)

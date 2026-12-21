@@ -46,7 +46,11 @@ fun downloadGroupAD(
 	binding.buttonPauseGroup.setOnClickListener { listener.onGroupPauseClick(item) }
 	binding.buttonCancelGroup.setOnClickListener { listener.onGroupCancelClick(item) }
 	bind {
-		val source = item.children.firstOrNull()?.manga?.source?.getTitle(context).orEmpty()
+		val sourceModel = item.children.firstOrNull()?.manga?.source
+		if (sourceModel != null) {
+			binding.imageViewIcon.setImageAsync(sourceModel)
+		}
+		val source = sourceModel?.getTitle(context).orEmpty()
 		binding.textViewTitle.text = context.getString(R.string.download_sequence_title, source)
 		binding.textViewStatus.text = context.getString(
 			R.string.download_sequence_status, item.completed, item.children.size, item.failed,

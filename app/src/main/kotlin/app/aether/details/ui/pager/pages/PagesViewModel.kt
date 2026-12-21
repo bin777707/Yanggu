@@ -100,6 +100,9 @@ class PagesViewModel @Inject constructor(
 	}
 
 	private suspend fun doInit(state: State) {
+		// Never keep showing thumbnails of the previously viewed book while the new
+		// one is loading (or when its load fails).
+		thumbnails.value = emptyList()
 		chaptersLoader.init(state.details)
 		val initialChapterId = state.readerState?.chapterId?.takeIf {
 			chaptersLoader.peekChapter(it) != null

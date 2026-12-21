@@ -47,6 +47,9 @@ import javax.inject.Singleton
 private const val MAX_PARALLELISM = 4
 private const val FILENAME_SKIP = ".notamanga"
 
+/** How deep below a storage root to look for manga folders (tolerates nested copies). */
+private const val MAX_SCAN_DEPTH = 3
+
 @Singleton
 class LocalMangaRepository @Inject constructor(
 	private val storageManager: LocalStorageManager,
@@ -188,8 +191,13 @@ class LocalMangaRepository @Inject constructor(
 					val mangaInput = LocalMangaParser.getOrNull(file)
 					runCatchingCancellable {
 						val mangaInfo = mangaInput?.getMangaInfo()
-						if (mangaInfo != null && mangaInfo.id == remoteManga.id) {
-							send(mangaInput)
+						when {
+							mangaInput == null -> Unit
+							mangaInfo != null && mangaInfo.id == remoteManga.id -> send(mangaInput)
+							// No index.json (e.g. a book copied from another device):
+							// its id is path-derived and can never match, so fall back
+							// to an exact file-name/title match.
+							mangaInfo == null && mangaInput.hasTitle(remoteManga.title) -> send(mangaInput)
 						}
 					}.onFailure {
 						it.printStackTraceDebug()
@@ -280,15 +288,53 @@ class LocalMangaRepository @Inject constructor(
 		return accountRoots().any { it.absolutePath == parent }
 	}
 
-	private suspend fun getAllFiles() = accountRoots()
+	private suspend fun getAllFiles(): Sequence<File> = accountRoots()
 		.asSequence()
-		.flatMap { dir ->
-			dir.withChildren { children ->
-				children.filterNot {
-					it.isHidden || it.shouldSkip() || isAccountsContainer(it)
-				}.toList()
+		.flatMap { dir -> collectMangaCandidates(dir, depth = 0).asSequence() }
+
+	/**
+	 * Manga candidates directly inside [dir]. Plain container folders (a copy that
+	 * ended up one or two levels too deep, e.g. `manga/backup/Book/`) are descended
+	 * into up to [MAX_SCAN_DEPTH]; folders that already look like a manga root are
+	 * never descended into — their children are chapters, not books.
+	 */
+	private fun collectMangaCandidates(dir: File, depth: Int): List<File> {
+		val children = dir.withChildren { children ->
+			children.filterNot {
+				it.isHidden || it.shouldSkip() || isAccountsContainer(it)
+			}.toList()
+		}
+		if (depth >= MAX_SCAN_DEPTH) return children
+		val result = ArrayList<File>(children.size)
+		for (child in children) {
+			if (child.isFile) {
+				result.add(child)
+			} else if (child.isDirectory && looksLikeMangaDir(child)) {
+				result.add(child)
+			} else if (child.isDirectory) {
+				result.addAll(collectMangaCandidates(child, depth + 1))
 			}
 		}
+		return result
+	}
+
+	/** A directory with an index or with images/archives on top is a real manga root. */
+	private fun looksLikeMangaDir(dir: File): Boolean {
+		if (File(dir, LocalMangaOutput.ENTRY_NAME_INDEX).exists()) return true
+		val children = dir.listFiles() ?: return false
+		return children.any { f ->
+			f.isFile && (
+				f.name.endsWith(".zip", ignoreCase = true) ||
+					f.name.endsWith(".cbz", ignoreCase = true) ||
+					f.name.endsWith(".jpg", ignoreCase = true) ||
+					f.name.endsWith(".jpeg", ignoreCase = true) ||
+					f.name.endsWith(".png", ignoreCase = true) ||
+					f.name.endsWith(".webp", ignoreCase = true) ||
+					f.name.endsWith(".gif", ignoreCase = true) ||
+					f.name.endsWith(".avif", ignoreCase = true)
+				)
+		}
+	}
 
 	/** The default account keeps legacy files at the root; the `accounts` folder is not a manga. */
 	private fun isAccountsContainer(file: File): Boolean = accountSession.isDefaultAccount &&

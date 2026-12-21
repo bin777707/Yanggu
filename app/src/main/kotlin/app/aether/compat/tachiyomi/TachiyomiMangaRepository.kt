@@ -99,9 +99,17 @@ class TachiyomiMangaRepository(
 
     private suspend fun fetchPage(page: Int, order: SortOrder?, filter: MangaListFilter?): TachiPage {
         val query = filter?.query
+        val hasActiveFilter = filter != null && filter.isNotEmpty()
         return when {
             !query.isNullOrEmpty() -> {
                 val mp = delegate.getSearchManga(page, query, buildFilterList(filter))
+                TachiPage(mp.mangas.map { fromSManga(it) }, mp.hasNextPage)
+            }
+            // Popular/latest endpoints ignore FilterList entirely; when the user has
+            // applied any filter, route through search (with an empty query) so the
+            // selection actually takes effect on those screens as well.
+            hasActiveFilter -> {
+                val mp = delegate.getSearchManga(page, query.orEmpty(), buildFilterList(filter))
                 TachiPage(mp.mangas.map { fromSManga(it) }, mp.hasNextPage)
             }
             order == SortOrder.UPDATED && delegate.supportsLatest -> {
@@ -187,7 +195,18 @@ class TachiyomiMangaRepository(
                     val name = f.name
                     if (f is Filter.Group<*>) {
                         collectTags(f.state, out)
-                    } else if (f is Filter.CheckBox || f is Filter.TriState || f is Filter.Select<*>) {
+                    } else if (f is Filter.Select<*>) {
+                        // Expose every selectable value as its own option, e.g.
+                        // "Type: Pools". A bare Select name cannot be mapped back to
+                        // a concrete value when the filter is applied later.
+                        if (name.isNotBlank()) {
+                            f.values.forEach { value ->
+                                if (value.toString().isNotBlank()) {
+                                    out.add(tag("$name: $value"))
+                                }
+                            }
+                        }
+                    } else if (f is Filter.CheckBox || f is Filter.TriState) {
                         if (name.isNotBlank()) out.add(tag(name))
                     }
                 }
@@ -226,10 +245,21 @@ class TachiyomiMangaRepository(
                 }
                 is Filter.Select<*> -> {
                     val n = f.name.lowercase()
-                    val wanted = included.firstOrNull { it == n }
+                    // Options are collected as "FilterName: Value" (see collectTags).
+                    val wanted = included.firstOrNull { it.startsWith("$n:") }
                     if (wanted != null) {
-                        val idx = f.values.indexOfFirst { it.toString().lowercase() == wanted }
-                        if (idx >= 0) f.state = idx
+                        val value = wanted.substringAfter(':').trim()
+                        val idx = f.values.indexOfFirst { it.toString().equals(value, ignoreCase = true) }
+                        if (idx >= 0) {
+                            f.state = idx
+                        }
+                    } else {
+                        // Legacy entries equal to one of the values.
+                        val legacy = included.firstOrNull { it == n }
+                        if (legacy != null) {
+                            val idx = f.values.indexOfFirst { it.toString().lowercase() == legacy }
+                            if (idx >= 0) f.state = idx
+                        }
                     }
                 }
                 else -> Unit

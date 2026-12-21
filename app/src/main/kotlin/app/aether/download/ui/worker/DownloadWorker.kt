@@ -77,6 +77,8 @@ import app.aether.core.util.ext.toMimeType
 import app.aether.core.util.ext.toMimeTypeOrNull
 import app.aether.core.util.ext.withTicker
 import app.aether.core.util.ext.cancellable
+import app.aether.core.exceptions.CloudFlareException
+import app.aether.core.exceptions.resolve.CaptchaHandler
 import app.aether.core.util.progress.RealtimeEtaEstimator
 import app.aether.download.domain.DownloadProgress
 import app.aether.download.domain.DownloadState
@@ -121,6 +123,7 @@ class DownloadWorker @AssistedInject constructor(
 	private val slowdownDispatcher: DownloadSlowdownDispatcher,
 	private val imageProxyInterceptor: ImageProxyInterceptor,
 	private val downloadQueue: DownloadQueue,
+	private val captchaHandler: CaptchaHandler,
 	notificationFactoryFactory: DownloadNotificationFactory.Factory,
 ) : CoroutineWorker(appContext, params) {
 
@@ -376,6 +379,13 @@ class DownloadWorker @AssistedInject constructor(
 			try {
 				return block()
 			} catch (e: IOException) {
+				if (e is CloudFlareException && captchaHandler.handle(e)) {
+					// Human verification completed (WebView challenge solved or already
+					// cleared): reset the attempt budget and retry this page right away
+					// instead of parking the download in an error-pause at ~90%.
+					countDown = MAX_FAILSAFE_ATTEMPTS
+					continue
+				}
 				val retryDelay = if (e is TooManyRequestExceptions) {
 					e.getRetryDelay()
 				} else {
