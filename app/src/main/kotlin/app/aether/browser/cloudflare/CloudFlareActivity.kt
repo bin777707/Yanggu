@@ -106,11 +106,14 @@ class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 	}
 
 	override fun onLoopDetected() {
+		// Do not push the user out to an external browser from here: the check
+		// loop may simply be an image URL that never hosts a challenge page.
+		// Keep them in-app with a retry instead.
 		Snackbar.make(
 			viewBinding.webView,
 			R.string.cf_solve_failed,
 			Snackbar.LENGTH_LONG,
-		).setAction(R.string.open_in_browser) { openInBrowser() }.show()
+		).show()
 		restartCheck()
 	}
 

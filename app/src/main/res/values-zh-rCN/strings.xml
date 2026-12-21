@@ -26,7 +26,7 @@
     <string name="reader_mode_hint">所选模式仅应用于当前漫画</string>
     <string name="captcha_required">需要通过人机验证</string>
     <string name="captcha_solve">开始验证</string>
-    <string name="cf_solve_failed">自动验证未通过，可点击「在浏览器打开」手动验证</string>
+    <string name="cf_solve_failed">自动验证未通过，已自动重试；也可关闭后重新加载页面</string>
     <string name="today">今天</string>
     <string name="clear_cookies">清除 Cookies</string>
     <string name="new_sources_text">发现了新的可用图源</string>
