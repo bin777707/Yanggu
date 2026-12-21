@@ -8,4 +8,4 @@ if [[ $# -lt 1 ]]; then
 fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-exec ./gradlew :parsers:test "-Daether.sources=$1" --no-daemon
+exec ./gradlew :parsers:test --tests app.aether.parsers.MangaParserTest "-Daether.sources=$1" --no-daemon

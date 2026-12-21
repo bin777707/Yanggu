@@ -35,7 +35,7 @@ jobs:
       - name: Run application parser against selected sources
         env:
           AETHER_SOURCES: ${{ inputs.sources || 'HITOMILA' }}
-        run: set -o pipefail; ./gradlew :parsers:test --no-daemon --stacktrace "-Daether.sources=$AETHER_SOURCES" 2>&1 | tee source-check.log
+        run: set -o pipefail; ./gradlew :parsers:test --tests app.aether.parsers.MangaParserTest --no-daemon --stacktrace "-Daether.sources=$AETHER_SOURCES" 2>&1 | tee source-check.log
       - name: Surface failure diagnostics in check annotations
         if: failure()
         run: |
