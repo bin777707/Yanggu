@@ -27,7 +27,14 @@ internal class MangaParserTest {
 	@MangaSources
 	fun list(source: MangaParserSource) = runTest(timeout = timeout) {
 		val parser = context.newParserInstance(source)
-		val list = parser.getList(MangaSearchQuery.Builder().build())
+		val list = try {
+			parser.getList(MangaSearchQuery.Builder().build())
+		} catch (failure: Throwable) {
+			throw AssertionError("List request failed for $source. ${diagnoseSourceResponse(source, parser.domain)}", failure)
+		}
+		if (list.isEmpty()) {
+			throw AssertionError("List request returned zero entries for $source. ${diagnoseSourceResponse(source, parser.domain)}")
+		}
 		checkMangaList(list, "list")
 		assert(list.all { it.source == source })
 	}
@@ -258,6 +265,20 @@ internal class MangaParserTest {
 			assert(username.isNotBlank()) { "Username is blank" }
 			println("Signed in to ${source.name} as $username")
 		}
+	}
+
+	private suspend fun diagnoseSourceResponse(source: MangaParserSource, domain: String): String {
+		val url = when (source) {
+			MangaParserSource.MANGADEX -> "https://api.$domain/manga?limit=1"
+			MangaParserSource.MANGAFIRE_EN -> "https://$domain/filter?page=1&language%5B%5D=en&sort=recently_updated"
+			else -> "https://$domain/"
+		}
+		return runCatching {
+			context.doRequest(url, source).use { response ->
+				val body = response.body?.string().orEmpty().replace(Regex("\\s+"), " ").take(700)
+				"Probe ${response.code} ${response.request.url}; content-type=${response.mimeType}; body=$body"
+			}
+		}.getOrElse { "Probe failed: ${it::class.simpleName}: ${it.message}" }
 	}
 
 	private suspend fun checkMangaList(list: List<Manga>, cause: String) {
