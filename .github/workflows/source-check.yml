@@ -1,11 +1,19 @@
 name: Live source checks
 
 on:
+  push:
+    branches:
+      - 'arena/**'
+    paths:
+      - '.github/workflows/source-check.yml'
+      - 'parsers/**'
+      - 'tools/test-source.sh'
   workflow_dispatch:
     inputs:
       sources:
         description: Comma-separated MangaParserSource enum names (e.g. HITOMILA,MANGADEX)
-        required: true
+        required: false
+        default: HITOMILA
         type: string
 
 permissions:
@@ -24,7 +32,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Run application parser against selected sources
         env:
-          AETHER_SOURCES: ${{ inputs.sources }}
+          AETHER_SOURCES: ${{ inputs.sources || 'HITOMILA' }}
         run: ./gradlew :parsers:test --no-daemon "-Daether.sources=$AETHER_SOURCES"
       - name: Upload per-check results
         if: always()
