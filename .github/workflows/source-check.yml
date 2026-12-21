@@ -6,7 +6,9 @@ on:
       - 'arena/**'
     paths:
       - '.github/workflows/source-check.yml'
-      - 'parsers/**'
+      - 'parsers/src/**'
+      - 'parsers/build.gradle.kts'
+      - 'parsers/aether-parsers-ksp/**'
       - 'tools/test-source.sh'
   workflow_dispatch:
     inputs:
