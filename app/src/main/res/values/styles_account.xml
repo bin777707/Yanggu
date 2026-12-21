@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+	<style name="ShapeAppearanceOverlay.Aether.Avatar" parent="">
+		<item name="cornerFamily">rounded</item>
+		<item name="cornerSize">50%</item>
+	</style>
+
+	<style name="Widget.Aether.AccountPanelRow" parent="">
+		<item name="android:background">?attr/selectableItemBackground</item>
+		<item name="android:clickable">true</item>
+		<item name="android:focusable">true</item>
+		<item name="android:gravity">center_vertical</item>
+		<item name="android:orientation">horizontal</item>
+		<item name="android:paddingStart">20dp</item>
+		<item name="android:paddingEnd">20dp</item>
+	</style>
+
+	<style name="Widget.Aether.AccountPanelRowIcon" parent="">
+		<item name="android:importantForAccessibility">no</item>
+	</style>
+
+	<style name="Widget.Aether.AccountPanelRowTitle" parent="">
+		<item name="android:layout_marginStart">20dp</item>
+		<item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+		<item name="android:textColor">?attr/colorOnSurface</item>
+	</style>
+
+
+	<!-- Account sidebar: one floating rounded panel that slides from the right edge -->
+
+	<style name="ThemeOverlay.Aether.AccountSidebar" parent="ThemeOverlay.Material3.SideSheetDialog">
+		<item name="sideSheetModalStyle">@style/Widget.Aether.AccountSidebar.Sheet</item>
+	</style>
+
+	<style name="Widget.Aether.AccountSidebar.Sheet" parent="Widget.Material3.SideSheet.Modal.Detached">
+		<item name="android:layout_width">@dimen/account_sidebar_width</item>
+		<item name="android:layout_marginStart">16dp</item>
+		<item name="android:layout_marginTop">16dp</item>
+		<item name="android:layout_marginBottom">16dp</item>
+		<item name="android:layout_marginEnd">0dp</item>
+		<item name="shapeAppearance">@style/ShapeAppearance.Aether.AccountSidebar</item>
+		<item name="backgroundTint">?attr/colorSurfaceContainer</item>
+	</style>
+
+	<style name="ThemeOverlay.Aether.AccountSidebar.Fast" parent="ThemeOverlay.Aether.AccountSidebar">
+		<item name="android:windowAnimationStyle">@style/Animation.Aether.AccountSidebar.Fast</item>
+	</style>
+
+	<style name="ThemeOverlay.Aether.AccountSidebar.Normal" parent="ThemeOverlay.Aether.AccountSidebar">
+		<item name="android:windowAnimationStyle">@style/Animation.Aether.AccountSidebar.Normal</item>
+	</style>
+
+	<style name="ThemeOverlay.Aether.AccountSidebar.Slow" parent="ThemeOverlay.Aether.AccountSidebar">
+		<item name="android:windowAnimationStyle">@style/Animation.Aether.AccountSidebar.Slow</item>
+	</style>
+
+	<style name="Animation.Aether.AccountSidebar.Fast" parent="">
+		<item name="android:windowEnterAnimation">@anim/account_sidebar_enter_fast</item>
+		<item name="android:windowExitAnimation">@anim/account_sidebar_exit_fast</item>
+	</style>
+
+	<style name="Animation.Aether.AccountSidebar.Normal" parent="">
+		<item name="android:windowEnterAnimation">@anim/account_sidebar_enter_normal</item>
+		<item name="android:windowExitAnimation">@anim/account_sidebar_exit_normal</item>
+	</style>
+
+	<style name="Animation.Aether.AccountSidebar.Slow" parent="">
+		<item name="android:windowEnterAnimation">@anim/account_sidebar_enter_slow</item>
+		<item name="android:windowExitAnimation">@anim/account_sidebar_exit_slow</item>
+	</style>
+
+	<style name="ShapeAppearance.Aether.AccountSidebar" parent="">
+		<item name="cornerFamily">rounded</item>
+		<item name="cornerSize">28dp</item>
+	</style>
+
+	<style name="Widget.Aether.AccountSidebarOption" parent="">
+		<item name="android:background">?attr/selectableItemBackground</item>
+		<item name="android:clickable">true</item>
+		<item name="android:focusable">true</item>
+		<item name="android:gravity">center_vertical</item>
+		<item name="android:orientation">horizontal</item>
+		<item name="android:paddingStart">20dp</item>
+		<item name="android:paddingEnd">20dp</item>
+	</style>
+
+</resources>

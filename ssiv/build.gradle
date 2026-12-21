@@ -1,0 +1,33 @@
+// Vendored from the Apache-2.0 SubsamplingScaleImageView fork (see LICENSE in this folder).
+plugins {
+	id 'com.android.library'
+	id 'kotlin-android'
+	id 'kotlin-parcelize'
+}
+
+android {
+	compileSdk = 36
+	namespace = 'com.davemorrissey.labs.subscaleview'
+
+	defaultConfig {
+		minSdk = 21
+		consumerProguardFiles 'proguard-rules.txt'
+	}
+
+	compileOptions {
+		sourceCompatibility JavaVersion.VERSION_11
+		targetCompatibility JavaVersion.VERSION_11
+	}
+
+	kotlinOptions {
+		jvmTarget = JavaVersion.VERSION_11.toString()
+	}
+}
+
+dependencies {
+	implementation 'androidx.customview:customview:1.2.0'
+	implementation 'androidx.annotation:annotation:1.9.1'
+	implementation 'androidx.exifinterface:exifinterface:1.4.1'
+	implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.9.1'
+	implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+}

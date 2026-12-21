@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	style="@style/Widget.Aether.AccountSidebarOption"
+	android:layout_width="match_parent"
+	android:layout_height="56dp">
+
+	<TextView
+		android:id="@+id/textView_option_title"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_weight="1"
+		android:ellipsize="end"
+		android:maxLines="2"
+		android:textAppearance="?attr/textAppearanceBodyLarge"
+		android:textColor="?attr/colorOnSurface" />
+
+	<ImageView
+		android:id="@+id/imageView_check"
+		android:layout_width="24dp"
+		android:layout_height="24dp"
+		android:layout_marginStart="12dp"
+		android:importantForAccessibility="no"
+		android:src="@drawable/ic_check"
+		android:visibility="gone"
+		app:tint="?attr/colorPrimary" />
+
+</LinearLayout>
