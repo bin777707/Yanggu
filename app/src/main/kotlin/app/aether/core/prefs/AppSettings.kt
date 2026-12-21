@@ -142,7 +142,22 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	/** Extension repository links (index.json URLs). */
 	var tachiyomiRepositories: Set<String>
-		get() = prefs.getStringSet(KEY_TACHIIOMI_REPOS, emptySet()).orEmpty().filter { it.isNotBlank() }.toSet()
+		get() {
+			if (!prefs.getBoolean(KEY_TACHIIOMI_REPOS_SEEDED, false)) {
+				// One-time seed: ship the curated repositories built in. They are
+				// ordinary entries afterwards — the user can delete any of them.
+				val stored = prefs.getStringSet(KEY_TACHIIOMI_REPOS, null)
+					.orEmpty()
+					.filter { it.isNotBlank() }
+					.toSet()
+				prefs.edit {
+					putBoolean(KEY_TACHIIOMI_REPOS_SEEDED, true)
+					putStringSet(KEY_TACHIIOMI_REPOS, stored + DEFAULT_TACHIYOMI_REPOSITORIES)
+				}
+			}
+			return prefs.getStringSet(KEY_TACHIIOMI_REPOS, emptySet()).orEmpty()
+				.filter { it.isNotBlank() }.toSet()
+		}
 		set(value) = prefs.edit { putStringSet(KEY_TACHIIOMI_REPOS, value.filter { it.isNotBlank() }.toSet()) }
 
 	var appLocales: LocaleListCompat
@@ -682,6 +697,20 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_TACHIIOMI_ENABLED = "tachiyomi_enabled"
 		const val KEY_TACHIIOMI_FAMILY = "tachiyomi_family"
 		const val KEY_TACHIIOMI_REPOS = "tachiyomi_repos"
+		const val KEY_TACHIIOMI_REPOS_SEEDED = "tachiyomi_repos_seeded"
+
+		/**
+		 * Curated extension repositories shipped built in (seeded once, then
+		 * ordinary removable entries): Keiyoushi's broad main repo, the
+		 * CopyManga-focused Chinese supplement, and MangaDock's Chinese sources
+		 * (its root index is Tachiyomi-format; the aidoku/ listing is separate).
+		 * Root URLs resolve to index.json first, falling back to index.min.json.
+		 */
+		val DEFAULT_TACHIYOMI_REPOSITORIES: Set<String> = setOf(
+			"https://raw.githubusercontent.com/keiyoushi/extensions/repo",
+			"https://raw.githubusercontent.com/LittleSurvival/copymanga-copy20/repo",
+			"https://raw.githubusercontent.com/dddinmx/MangaDock-extensions/main",
+		)
 		const val KEY_ADBLOCK = "adblock"
 		const val KEY_LIST_MODE = "list_mode_2"
 		const val KEY_LIST_MODE_HISTORY = "list_mode_history"

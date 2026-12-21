@@ -438,6 +438,7 @@ class TachiyomiSourcesFragment : BasePreferenceFragment(R.string.tachiyomi_page_
 
 	private fun loadAvailable() {
 		val repos = settings.tachiyomiRepositories
+			.distinctBy { TachiyomiExtensionRepoClient.normalizeIndexUrl(it).firstOrNull() ?: it }
 		if (repos.isEmpty()) {
 			available = emptyList()
 			availableError = null
@@ -531,7 +532,11 @@ class TachiyomiSourcesFragment : BasePreferenceFragment(R.string.tachiyomi_page_
 			}
 		})
 
-		val repos = settings.tachiyomiRepositories.sorted()
+		// Deduplicate hand-added aliases of a built-in repo (root URL vs direct
+		// index link) so seeding never leaves two entries for one repository.
+		val repos = settings.tachiyomiRepositories
+			.distinctBy { TachiyomiExtensionRepoClient.normalizeIndexUrl(it).firstOrNull() ?: it }
+			.sorted()
 		if (repos.isEmpty()) {
 			screen.addPreference(Preference(context).apply {
 				key = "tachiyomi_no_repos_hint"
