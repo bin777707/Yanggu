@@ -12,7 +12,9 @@ All results below are from the live `MangaParserTest` suite on a GitHub-hosted r
 - **MANGAPLUSPARSER_EN**: the public homepage returned HTTP 200 and identified itself as MANGA Plus, but API requests to `jumpg-webapi.tokyo-cdn.com/api/title_list/updated?format=json` returned HTTP 403 from the CI runner. This is an API access denial, not evidence the site is closed; no parser change/removal was made.
 - **COMICK_FUN**: `comick.io` returned a 200 migration page identifying `comick.dev` as the new home, while the old API returned 522. Updated the configurable domain to `comick.dev` and removed the stale `@Broken("Original site closed")` marker. The app-parser tests confirmed the new API supports list/search/filtering and manga details, so the source is not dead. Remaining live failures expose changed API behavior: some chapter records have no `images` array (record contains `external_type`, `external`, and `previews`, suggesting externally hosted chapters), and the current chapter list contains duplicate chapter numbers within the same branch. Link resolution also returns a valid alternative title rather than the test's old exact expected title. No global weakening of link assertions was retained; further targeted API/schema work is needed before calling the source fully healthy.
 
-### Batch check: five sources (workflow run `50933920862`)
+### Batch check: five sources (workflow runs `50933920862` and `50961900727`)
+
+The newer run `50961900727` was executed through the new `tools/source-check.py` CLI via the GitHub Actions workflow, validating the CLI-to-Gradle-to-application-parser path. In this run, COMICK_FUN and WEBTOONS_EN had no failure annotations; MANGAFIRE_EN had empty-sample failures; MANGAREADERTO returned HTTP 522; MANHUAGUI timed out. The overall job failed due to those individual checks, not CLI startup; it ran for 6m57s and produced source-specific JUnit failure diagnostics.
 
 One invocation tested **COMICK_FUN, MANGAFIRE_EN, WEBTOONS_EN, MANGAREADERTO, and MANHUAGUI** with the application's `MangaParserTest` suite. This is five distinct parser sources, not a separate HTTP-based reimplementation.
 
