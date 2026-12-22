@@ -440,7 +440,6 @@ class TachiyomiMangaRepository(
      * through the source's text filter ("Tags: value") when applying it.
      */
     suspend fun searchOnlineTags(query: String): List<MangaTag> {
-        if (!TachiyomiHttp::client.isInitialized) return emptyList()
         val base = homeUrl() ?: return emptyList()
         val q = query.trim()
         val url = (base + "/tags.json").toHttpUrl().newBuilder()
@@ -473,11 +472,6 @@ class TachiyomiMangaRepository(
                 )
             }
             .toList()
-    }
-
-    companion object {
-        /** Marks a tag that came from [searchOnlineTags] rather than the filter list. */
-        const val ONLINE_TAG_KEY_PREFIX = "online:"
     }
 
     private fun stableId(sourceId: Long, key: String): Long {
