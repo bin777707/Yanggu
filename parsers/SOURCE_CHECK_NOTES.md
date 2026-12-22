@@ -28,4 +28,32 @@ One invocation tested **COMICK_FUN, MANGAFIRE_EN, WEBTOONS_EN, MANGAREADERTO, an
 
 The source-check run failed overall because some individual source checks failed; results above are per-source. The ComicK domain migration was the repair made from verified migration evidence; this batch adds no additional source-code change because its other errors do not establish a reproducible parser defect. Next checks should continue in batches of at least five sources, prioritizing sites with concrete app-parser evidence rather than treating 522, timeouts, challenges, or empty samples as grounds for removal.
 
+### Batch check: five additional sources via CLI (workflow run `50963093741`)
+
+Run `50963093741` used `tools/source-check.py` for **MANGAFIRE_ES, MANGAFIRE_FR, MANGAFLAME, MANGAFORFREE, and MANGAFOXFULL**. The application parser suite ran for 4m33s.
+
+| Source | Observed result | Decision |
+|---|---|---|
+| MANGAFIRE_ES | Cloudflare protection on `mangafire.to` (domain, favicon, details) | Runner challenge; don't infer site death or change parser based on it. |
+| MANGAFIRE_FR | Same Cloudflare protection on shared `mangafire.to` | Runner challenge; no source-specific conclusion. |
+| MANGAFLAME | Details operation raised `AuthRequiredException: Authorization required` | Could reflect source/login policy or parser requirement. Investigate supported auth/config before deciding; not enough to remove. |
+| MANGAFORFREE | Details test got an empty collection | Inconclusive sample-dependent failure. |
+| MANGAFOXFULL | `/manga/` and `/favicon.ico` returned HTTP 404 (tags, locale, favicon checks) | Concrete stale-route/domain candidate. Not removed yet; repeat and inspect whether the site migrated before changing catalog/parser. |
+
+The overall run failed from these source-level checks; no source was removed or modified on this evidence. MANGAFOXFULL is the best candidate for a focused follow-up because its failures are actual 404 responses rather than runner challenges/timeouts.
+
+### Batch check: five more sources via CLI (workflow run `50963862326`)
+
+Run `50963862326` exercised **COMICEXTRA, COMICSVALLEY, MANGAACTION, MANGADNA, and MANGADOOR** through `tools/source-check.py` and the app parser suite (4m26s).
+
+| Source | Observed result | Decision |
+|---|---|---|
+| COMICEXTRA | `azcomix.me/favicon.ico` returned 404; another check got an empty collection. Parser still carries `@Broken("Original site closed")`. | Insufficient evidence to remove or restore; verify current site/domain before editing. |
+| COMICSVALLEY | Details test hit an empty collection. | Inconclusive sample failure. |
+| MANGAACTION | Parser could not find expected `/manga/` root; one HTTP/2 stream reset and an empty sample also occurred. | Likely site-layout/domain change, but no successful page evidence to derive a repair. Keep pending targeted follow-up. |
+| MANGADNA | Parser could not find expected root at `https://mangadna.com/manga`. | Concrete layout/route mismatch candidate; verify current page markup before adjusting parser. |
+| MANGADOOR | Site returned HTTP 403 on `www.mangadoor.com/manga-list/` and homepage. | Access denial, not evidence of closure; no removal. |
+
+This run failed overall; no source was changed because the available evidence does not yet identify a safe fix or prove a source is fully dead. The most actionable follow-ups are MANGAACTION and MANGADNA root/selector changes, requiring access to actual current HTML rather than guessing selectors.
+
 The parser suite also contains unrelated pre-existing utility tests with redacted URL fixtures and a generated-file test that expects `out/test/resources` to exist. The live-source workflow now selects `MangaParserTest` specifically, so those unrelated tests do not contaminate source health results.
