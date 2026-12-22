@@ -10,6 +10,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import app.aether.compat.tachiyomi.builtin.BilibiliBuiltin
 import app.aether.compat.tachiyomi.model.LoadedExtension
 import app.aether.compat.tachiyomi.model.TachiyomiExtension
 import eu.kanade.tachiyomi.AppInfo
@@ -80,6 +81,7 @@ object TachiyomiExtensionRegistry {
             val appContext = context.applicationContext
             this.appContext = appContext
             fillAppInfo(appContext)
+            BilibiliBuiltin.install(appContext)
             registerDi(appContext)
             reload(appContext)
         }
@@ -88,8 +90,14 @@ object TachiyomiExtensionRegistry {
     /** Rescan private extension dir; safe to call after install/uninstall. */
     fun reload(context: Context = appContextOrThrow()) {
         synchronized(lock) {
-            val loaded = TachiyomiExtensionLoader.loadPrivateExtensions(context) { _, signatures ->
-                trustAllSignatures || signatures.any { it in trustedSignatures }
+            val loaded = buildList {
+                addAll(
+                    TachiyomiExtensionLoader.loadPrivateExtensions(context) { _, signatures ->
+                        trustAllSignatures || signatures.any { it in trustedSignatures }
+                    },
+                )
+                // Host-shipped sources that need no APK (bilibili manga, …).
+                BilibiliBuiltin.createExtension()?.let { add(it) }
             }
             extensionList = loaded
             val map = LinkedHashMap<String, Pair<TachiyomiMangaSource, eu.kanade.tachiyomi.source.Source>>()

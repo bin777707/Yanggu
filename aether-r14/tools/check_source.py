@@ -45,6 +45,20 @@ checks += [
  (".exceptionOrNull()" in frag and 'append(reason)' in frag, "r27b install error surfaced"),
 ]
 
+# --- r28: built-in bilibili sources + repo trim ---
+builtin = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/builtin/BilibiliMangaSource.kt")
+crypto = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/builtin/BilibiliCrypto.kt")
+registry = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/TachiyomiExtensionRegistry.kt")
+settings = f("app/src/main/kotlin/app/aether/core/prefs/AppSettings.kt")
+checks += [
+ ("BilibiliMangaSource(\"哔哩漫画\")" in builtin and "BilibiliMangaSource(\"bilibili漫画\")" in builtin, "r28 two built-in sources"),
+ ("twirp/comic.v1.Comic" in builtin, "r28 twirp endpoint"),
+ ("object UltraSign" in crypto and "object ImageCipher" in crypto and "object BytesData" in crypto and "object M2" in crypto, "r28 crypto stack"),
+ ("BilibiliBuiltin.install" in registry and "BilibiliBuiltin.createExtension" in registry, "r28 registry injection"),
+ ("LittleSurvival" not in settings and "dddinmx" not in settings, "r28 repo trim"),
+ ("keiyoushi/extensions/repo" in settings, "r28 keiyoushi kept"),
+]
+
 fails = []
 for ok, label in checks:
     print(("OK  " if ok else "FAIL") + " | " + label)

@@ -701,15 +701,13 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 		/**
 		 * Curated extension repositories shipped built in (seeded once, then
-		 * ordinary removable entries): Keiyoushi's broad main repo, the
-		 * CopyManga-focused Chinese supplement, and MangaDock's Chinese sources
-		 * (its root index is Tachiyomi-format; the aidoku/ listing is separate).
-		 * Root URLs resolve to index.json first, falling back to index.min.json.
+		 * ordinary removable entries): Keiyoushi's broad main repo — the only
+		 * one kept after the CopyManga/MangaDock supplements proved too low
+		 * value to justify their index weight. Root URLs resolve to index.json
+		 * first, falling back to index.min.json.
 		 */
 		val DEFAULT_TACHIYOMI_REPOSITORIES: Set<String> = setOf(
 			"https://raw.githubusercontent.com/keiyoushi/extensions/repo",
-			"https://raw.githubusercontent.com/LittleSurvival/copymanga-copy20/repo",
-			"https://raw.githubusercontent.com/dddinmx/MangaDock-extensions/main",
 		)
 		const val KEY_ADBLOCK = "adblock"
 		const val KEY_LIST_MODE = "list_mode_2"
