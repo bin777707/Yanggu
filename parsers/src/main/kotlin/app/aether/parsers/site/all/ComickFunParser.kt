@@ -243,10 +243,12 @@ internal class ComickFunParser(context: MangaLoaderContext) :
 	}
 
 	override suspend fun getPages(chapter: MangaChapter): List<MangaPage> {
-		val jo = webClient.httpGet(
-			"https://api.${domain}/chapter/${chapter.url}?tachiyomi=true",
-		).parseJson().getJSONObject("chapter")
-		return jo.getJSONArray("images").mapJSON {
+		val url = "https://api.${domain}/chapter/${chapter.url}?tachiyomi=true"
+		val jo = webClient.httpGet(url).parseJson().getJSONObject("chapter")
+		val images = jo.optJSONArray("images") ?: throw IllegalArgumentException(
+			"ComicK chapter ${chapter.url} has no 'images' array; fields=" + jo.keys().asSequence().toList(),
+		)
+		return images.mapJSON {
 			val url = it.getString("url")
 			MangaPage(
 				id = generateUid(url),
