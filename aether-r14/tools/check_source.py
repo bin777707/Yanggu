@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Aether source-level assertions — r27 web tags + kept r21/r23/r25/r26 fixes."""
+import pathlib, sys
+R = pathlib.Path("/home/user/Yanggu")
+def f(p): return (R / p).read_text(encoding="utf-8", errors="replace")
+vm = f("app/src/main/kotlin/app/aether/filter/ui/tags/TagsCatalogViewModel.kt")
+repo = f("app/src/main/kotlin/app/aether/compat/tachiyomi/TachiyomiMangaRepository.kt")
+fc = f("app/src/main/kotlin/app/aether/filter/ui/FilterCoordinator.kt")
+listvm = f("app/src/main/kotlin/app/aether/remotelist/ui/RemoteListViewModel.kt")
+throwable = f("app/src/main/kotlin/app/aether/core/util/ext/Throwable.kt")
+cf = f("app/src/main/kotlin/app/aether/browser/cloudflare/CloudFlareClient.kt")
+resolver = f("app/src/main/kotlin/app/aether/core/exceptions/resolve/ExceptionResolver.kt")
+gradle = f("app/build.gradle")
+checks = [
+ ("suspend fun searchOnlineTags(query: String): List<MangaTag>" in repo, "r27 searchOnlineTags declared"),
+ ("/tags.json" in repo, "r27 tags.json endpoint"),
+ ('addQueryParameter("search[name_matches]", "*$q*")' in repo, "r27 name_matches query"),
+ ('ONLINE_TAG_KEY_PREFIX = "online:"' in repo, "r27 online key prefix"),
+ ("awaitSuccess" in repo, "r27 awaitSuccess"),
+ ("TachiyomiHttp.client.newCall" in repo, "r27 TachiyomiHttp client"),
+ ("suspend fun searchOnlineTags(query: String): List<MangaTag> = runCatching" in fc, "r27 coordinator forwarder"),
+ ("import app.aether.compat.tachiyomi.TachiyomiMangaRepository" in fc, "r27 coordinator import"),
+ (".debounce(400)" in vm, "r27 query debounce"),
+ (".mapLatest { query -> filter.searchOnlineTags(query) }" in vm, "r27 onlineTags flow"),
+ ("combine(tags, searchQuery, onlineTags)" in vm, "r27 content merge"),
+ ("TachiyomiMangaRepository.ONLINE_TAG_KEY_PREFIX" in vm, "r27 online detection"),
+ ('it.title.substringAfter(": ") == value' in vm, "r27 deselect maps back"),
+ ('editable.firstOrNull { it.contains("tag", ignoreCase = true) }' in vm, "r27 text-filter preference"),
+ ("import kotlinx.coroutines.flow.debounce" in vm and "import kotlinx.coroutines.flow.mapLatest" in vm, "r27 flow imports"),
+ ("fun Throwable.asListCloudFlare" in listvm, "r26 list CF translator"),
+ ("fun Throwable.isForeignCloudflareProtection" in throwable, "r26 foreign CF detection"),
+ ("scheduleReachablePassCheck(" in cf, "r26 verifier schedule"),
+ ("CHALLENGE_ASSET_PATHS" in cf, "r26 asset paths"),
+ ("is CloudFlareProtectedException -> R.string.captcha_solve" in resolver, "r21 captcha solve"),
+ ("isForeignCloudflareProtection() -> R.string.captcha_solve" in resolver, "r26 foreign captcha label"),
+ ("tags: StateFlow<List<ListModel>>" in vm, "r23 dual tag sources"),
+ ("keiyoushi/extensions" in f("app/src/main/kotlin/app/aether/core/prefs/AppSettings.kt"), "r25 built-in repo url"),
+ ("AETHER_KEYSTORE_FILE" in gradle, "signing keystore env"),
+]
+fails = []
+for ok, label in checks:
+    print(("OK  " if ok else "FAIL") + " | " + label)
+    if not ok: fails.append(label)
+print(f"{len(checks) - len(fails)}/{len(checks)} OK")
+sys.exit(1 if fails else 0)

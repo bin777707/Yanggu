@@ -29,8 +29,17 @@ import eu.kanade.tachiyomi.source.model.SMangaImpl
 import eu.kanade.tachiyomi.source.model.Page as SPage
 import eu.kanade.tachiyomi.source.Source as TachiSource
 import android.util.Log
+import eu.kanade.tachiyomi.network.TachiyomiHttp
+import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -418,6 +427,59 @@ class TachiyomiMangaRepository(
         (delegate as? eu.kanade.tachiyomi.source.online.HttpSource)?.baseUrl?.trimEnd('/')
             ?.takeIf { it.isNotBlank() }
 
+    /**
+     * Pulls tags straight from the source website's booru-style `tags.json`
+     * endpoint (Danbooru/Gelbooru family) — the same "fetch tags from the web"
+     * behaviour native parsers provide via `getFilterOptions().availableTags`.
+     * A blank query returns the most-used tags; a non-blank query matches
+     * `search[name_matches]` server-side. Sources without that endpoint (or a
+     * rate limit / Cloudflare failure) simply return an empty list and the
+     * catalog falls back to locally cached tags.
+     *
+     * Returned tags use a `online:` key prefix so the catalog can map a tap
+     * through the source's text filter ("Tags: value") when applying it.
+     */
+    suspend fun searchOnlineTags(query: String): List<MangaTag> {
+        if (!TachiyomiHttp::client.isInitialized) return emptyList()
+        val base = homeUrl() ?: return emptyList()
+        val q = query.trim()
+        val url = (base + "/tags.json").toHttpUrl().newBuilder()
+            .addQueryParameter("limit", "50")
+            .addQueryParameter("order", "count")
+            .apply {
+                if (q.isNotEmpty()) addQueryParameter("search[name_matches]", "*$q*")
+            }
+            .build()
+        val body = runCatching {
+            TachiyomiHttp.client.newCall(
+                Request.Builder()
+                    .url(url)
+                    .tag(MangaSource::class.java, source)
+                    .build(),
+            ).awaitSuccess().use { it.body.string() }
+        }.getOrDefault("")
+        if (body.isEmpty()) return emptyList()
+        val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonArray
+            ?: return emptyList()
+        return root.asSequence()
+            .filterIsInstance<JsonObject>()
+            .mapNotNull { o -> (o["name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
+            .distinct()
+            .map { title ->
+                MangaTag(
+                    title = title,
+                    key = "$ONLINE_TAG_KEY_PREFIX${title.lowercase(Locale.ENGLISH)}",
+                    source = tachiSource,
+                )
+            }
+            .toList()
+    }
+
+    companion object {
+        /** Marks a tag that came from [searchOnlineTags] rather than the filter list. */
+        const val ONLINE_TAG_KEY_PREFIX = "online:"
+    }
+
     private fun stableId(sourceId: Long, key: String): Long {
         val digest = MessageDigest.getInstance("SHA-256").digest("$sourceId/$key".encodeToByteArray())
         var value = 0L
@@ -427,7 +489,10 @@ class TachiyomiMangaRepository(
         return value and Long.MAX_VALUE
     }
 
-    private companion object {
-        const val PAGE_SIZE = 25
+    companion object {
+        /** Marks a tag that came from [searchOnlineTags] rather than the filter list. */
+        const val ONLINE_TAG_KEY_PREFIX = "online:"
+
+        private const val PAGE_SIZE = 25
     }
 }

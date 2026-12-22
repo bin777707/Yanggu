@@ -26,6 +26,7 @@ import app.aether.core.util.ext.asFlow
 import app.aether.core.util.ext.lifecycleScope
 import app.aether.core.util.ext.sortedByOrdinal
 import app.aether.core.util.ext.sortedWithSafe
+import app.aether.compat.tachiyomi.TachiyomiMangaRepository
 import app.aether.filter.data.PersistableFilter
 import app.aether.filter.data.SavedFiltersRepository
 import app.aether.filter.ui.model.FilterProperty
@@ -458,6 +459,14 @@ class FilterCoordinator @Inject constructor(
     fun getAllTags(): Flow<Result<List<MangaTag>>> = filterOptions.asFlow().map {
         it.map { x -> x.availableTags.sortedWithSafe(TagTitleComparator(sourceLocale)) }
     }
+
+    /**
+     * Web-sourced tag search (booru-style `tags.json`); empty for repositories
+     * that do not implement it. Blank query returns the source's most-used tags.
+     */
+    suspend fun searchOnlineTags(query: String): List<MangaTag> = runCatching {
+        (repository as? TachiyomiMangaRepository)?.searchOnlineTags(query).orEmpty()
+    }.getOrDefault(emptyList())
 
     private fun MangaListFilter.takeQueryIfSupported() = when {
         capabilities.isSearchWithFiltersSupported -> query
