@@ -12,4 +12,18 @@ All results below are from the live `MangaParserTest` suite on a GitHub-hosted r
 - **MANGAPLUSPARSER_EN**: the public homepage returned HTTP 200 and identified itself as MANGA Plus, but API requests to `jumpg-webapi.tokyo-cdn.com/api/title_list/updated?format=json` returned HTTP 403 from the CI runner. This is an API access denial, not evidence the site is closed; no parser change/removal was made.
 - **COMICK_FUN**: `comick.io` returned a 200 migration page identifying `comick.dev` as the new home, while the old API returned 522. Updated the configurable domain to `comick.dev` and removed the stale `@Broken("Original site closed")` marker. The app-parser tests confirmed the new API supports list/search/filtering and manga details, so the source is not dead. Remaining live failures expose changed API behavior: some chapter records have no `images` array (record contains `external_type`, `external`, and `previews`, suggesting externally hosted chapters), and the current chapter list contains duplicate chapter numbers within the same branch. Link resolution also returns a valid alternative title rather than the test's old exact expected title. No global weakening of link assertions was retained; further targeted API/schema work is needed before calling the source fully healthy.
 
+### Batch check: five sources (workflow run `50933920862`)
+
+One invocation tested **COMICK_FUN, MANGAFIRE_EN, WEBTOONS_EN, MANGAREADERTO, and MANHUAGUI** with the application's `MangaParserTest` suite. This is five distinct parser sources, not a separate HTTP-based reimplementation.
+
+| Source | Result from this run | Action / interpretation |
+|---|---|---|
+| COMICK_FUN | List/search/details worked on the migrated API, but a sampled multi-tag query returned no entries. The earlier run also found externally hosted chapter records without `images` and duplicate branch/number pairs. | Keep the `comick.dev` migration fix. Empty results for a particular two-tag combination do not prove the filter is broken. External chapters and chapter deduplication remain concrete repair work; not marked healthy yet. |
+| MANGAFIRE_EN | Sample-dependent link/details tests had empty collections; the multi-tag test was passed an empty tag set. | Inconclusive, and consistent with the earlier Cloudflare block. No parser change based on empty fixtures or runner filtering. |
+| WEBTOONS_EN | No failure annotations for this source in the batch. | Current parser fixes remain in place; no further change. |
+| MANGAREADERTO | Multiple checks received HTTP 522 from `mangareader.to`. | Treat as endpoint/runner connectivity failure, not proof of site closure. No removal. |
+| MANHUAGUI | Domain, favicon, and locale checks timed out connecting. | Treat as runner/network timeout, not proof of source failure. No removal. |
+
+The source-check run failed overall because some individual source checks failed; results above are per-source. The ComicK domain migration was the repair made from verified migration evidence; this batch adds no additional source-code change because its other errors do not establish a reproducible parser defect. Next checks should continue in batches of at least five sources, prioritizing sites with concrete app-parser evidence rather than treating 522, timeouts, challenges, or empty samples as grounds for removal.
+
 The parser suite also contains unrelated pre-existing utility tests with redacted URL fixtures and a generated-file test that expects `out/test/resources` to exist. The live-source workflow now selects `MangaParserTest` specifically, so those unrelated tests do not contaminate source health results.
