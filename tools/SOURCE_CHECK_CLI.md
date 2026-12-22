@@ -25,7 +25,7 @@ py -3 tools/source-check.py HITOMILA
 py -3 tools/source-check.py COMICK_FUN,WEBTOONS_EN MANGAFIRE_EN --report reports/live-sources.json
 ```
 
-The CLI selects `:parsers:test --tests app.aether.parsers.MangaParserTest` and passes `-Daether.sources=...`; it returns Gradle's exit code (zero only when the selected tests pass). The optional JSON report collects each JUnit testcase result from `parsers/build/test-results/test/` and includes the selected names, duration, summary, and failure messages. Use `--dry-run` to inspect the invocation without network/build activity.
+The CLI selects `:parsers:test --tests app.aether.parsers.MangaParserTest` and passes `-Daether.sources=...`; it returns Gradle's exit code (zero only when the selected tests pass). The optional JSON report collects each JUnit testcase result from `parsers/build/test-results/test/` and includes the selected names, duration, summary, and failure messages. If Gradle exits successfully but no JUnit testcases were produced, the CLI fails closed with exit code 3 rather than presenting an empty report as a pass. Use `--dry-run` to inspect the invocation without network/build activity.
 
 ## AI-agent and GitHub Actions use
 

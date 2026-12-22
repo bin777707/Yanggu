@@ -99,6 +99,9 @@ def main() -> int:
         output.write_text(rendered + "\n", encoding="utf-8")
         print(f"\nJSON report: {output}")
     print(f"\nSource check summary: {report['summary']['passed']} passed, {report['summary']['failed']} failed; Gradle exit {result.returncode}.")
+    if result.returncode == 0 and not cases:
+        print("error: Gradle succeeded but produced no JUnit testcase results; refusing to report a false pass.", file=sys.stderr)
+        return 3
     return result.returncode
 
 
