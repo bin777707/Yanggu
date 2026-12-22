@@ -56,4 +56,18 @@ Run `50963862326` exercised **COMICEXTRA, COMICSVALLEY, MANGAACTION, MANGADNA, a
 
 This run failed overall; no source was changed because the available evidence does not yet identify a safe fix or prove a source is fully dead. The most actionable follow-ups are MANGAACTION and MANGADNA root/selector changes, requiring access to actual current HTML rather than guessing selectors.
 
+### Batch check: five more sources via CLI (workflow run `51089687450`)
+
+Run `51089687450` tested **MANGA68, MANGA689, MANGA168, MANGA1ST, and MANGA1K** using the app parser suite (7m56s).
+
+| Source | Observed result | Action |
+|---|---|---|
+| MANGA68 | Details test received an empty collection. | Inconclusive sample; no change. |
+| MANGA689 | HTTP 522 on `/read` and `/read/?order=update&page=1`. | Upstream/runner connectivity issue; no removal. |
+| MANGA168 | Connection timed out. | Not evidence of closure; no change. |
+| MANGA1ST | Expected Madara root not found at `manga1st.online/manga/`, plus a stream reset. | Potential layout or access issue; needs page evidence before repair. |
+| MANGA1K | `manga1k.com` redirected to `expireddomains.com`, whose page identified the expired-domain destination; parser checks also failed on the resulting unrelated domain. | Removed the parser implementation `Manga1k.kt` from the catalog. This is explicit expired-domain evidence, rather than a transient runner challenge. |
+
+Other than the confirmed MANGA1K removal, this batch did not support safe source changes.
+
 The parser suite also contains unrelated pre-existing utility tests with redacted URL fixtures and a generated-file test that expects `out/test/resources` to exist. The live-source workflow now selects `MangaParserTest` specifically, so those unrelated tests do not contaminate source health results.
