@@ -25,6 +25,9 @@ import java.security.MessageDigest
 object TachiyomiExtensionLoader {
 
     const val EXTENSION_FEATURE = "tachiyomi.extension"
+
+    /** Package-name rule shared by all official / Keiyoushi Tachiyomi extensions. */
+    const val EXTENSION_PACKAGE_PREFIX = "eu.kanade.tachiyomi.extension."
     const val METADATA_SOURCE_CLASS = "tachiyomi.extension.class"
     const val METADATA_SOURCE_FACTORY = "tachiyomi.extension.factory"
     const val METADATA_NAME = "tachiyomix.name"
@@ -41,10 +44,6 @@ object TachiyomiExtensionLoader {
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
         PackageManager.GET_META_DATA or
         PackageManager.GET_SIGNATURES or
-        // Without GET_REQUIRED_FEATURES the archive's reqFeatures stay null and
-        // isPackageAnExtension() rejects every extension ("Not an extension" →
-        // the generic "not installed" dialog on install).
-        PackageManager.GET_REQUIRED_FEATURES or
         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             PackageManager.GET_SIGNING_CERTIFICATES
         } else {
@@ -85,7 +84,12 @@ object TachiyomiExtensionLoader {
     }
 
     fun isPackageAnExtension(pkgInfo: PackageInfo): Boolean {
-        return pkgInfo.reqFeatures.orEmpty().any { it.name == EXTENSION_FEATURE }
+        if (pkgInfo.reqFeatures.orEmpty().any { it.name == EXTENSION_FEATURE }) return true
+        // Some package-manager builds leave reqFeatures null for archives even
+        // with GET_CONFIGURATIONS (documented Android GET_CONFIGURATIONS
+        // contract, known archive-path gaps) — the Tachiyomi package-name rule
+        // covers every official/Keiyoushi extension as a fallback.
+        return pkgInfo.packageName?.startsWith(EXTENSION_PACKAGE_PREFIX) == true
     }
 
     /** SHA-256 digests of the signing certificates (trust keys). */

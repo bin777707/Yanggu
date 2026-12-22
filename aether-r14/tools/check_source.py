@@ -41,7 +41,7 @@ checks = [
 loader = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/TachiyomiExtensionLoader.kt")
 frag = f("app/src/main/kotlin/app/aether/settings/tachiyomi/TachiyomiSourcesFragment.kt")
 checks += [
- ("PackageManager.GET_REQUIRED_FEATURES" in loader, "r27b archive reqFeatures flag"),
+ ("EXTENSION_PACKAGE_PREFIX" in loader and "startsWith(EXTENSION_PACKAGE_PREFIX)" in loader, "r27b extension package-name fallback"),
  (".exceptionOrNull()" in frag and 'append(reason)' in frag, "r27b install error surfaced"),
 ]
 
