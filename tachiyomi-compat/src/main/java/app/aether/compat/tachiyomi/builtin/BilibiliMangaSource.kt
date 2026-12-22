@@ -251,6 +251,8 @@ open class BilibiliMangaSource(
 
         private inline fun <reified T> String.parseAs(): T = JSON.decodeFromString(this)
 
+        private inline fun <reified T> JsonElement.parseAs(): T = JSON.decodeFromJsonElement(this)
+
         private inline fun <reified T> T.toJsonString(): String = JSON.encodeToString(this)
     }
 }
