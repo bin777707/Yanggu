@@ -167,9 +167,19 @@ jobs:
           errors = [
               line.strip()
               for line in lines
-              if line.strip().startswith("e: ") and "warning" not in line.lower()
+              if (line.strip().startswith("e: ") and "warning" not in line.lower())
+              or (
+                  patterns.search(line)
+                  and "BUILD FAILED" not in line
+                  and "out of date" not in line
+                  and "command_line_interface" not in line
+              )
           ]
-          picked = (causes + errors)[:6]
+          # The "What went wrong:" block carries the actual task error even when
+          # it does not match any pattern above — capture it verbatim.
+          wtw = next((i for i, l in enumerate(lines) if "What went wrong:" in l), None)
+          block = lines[wtw:wtw + 14] if wtw is not None else []
+          picked = [l.strip() for l in causes + errors + block if l.strip()][:16]
           for line in picked:
               safe = " ".join(line.split())[:700]
               print(f"::error title=Gradle cause::{safe}")
