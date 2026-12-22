@@ -41,6 +41,10 @@ object TachiyomiExtensionLoader {
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
         PackageManager.GET_META_DATA or
         PackageManager.GET_SIGNATURES or
+        // Without GET_REQUIRED_FEATURES the archive's reqFeatures stay null and
+        // isPackageAnExtension() rejects every extension ("Not an extension" →
+        // the generic "not installed" dialog on install).
+        PackageManager.GET_REQUIRED_FEATURES or
         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             PackageManager.GET_SIGNING_CERTIFICATES
         } else {

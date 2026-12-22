@@ -37,6 +37,14 @@ checks = [
  ("keiyoushi/extensions" in f("app/src/main/kotlin/app/aether/core/prefs/AppSettings.kt"), "r25 built-in repo url"),
  ("AETHER_KEYSTORE_FILE" in gradle, "signing keystore env"),
 ]
+# --- r27b: extension install fix ---
+loader = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/TachiyomiExtensionLoader.kt")
+frag = f("app/src/main/kotlin/app/aether/settings/tachiyomi/TachiyomiSourcesFragment.kt")
+checks += [
+ ("PackageManager.GET_REQUIRED_FEATURES" in loader, "r27b archive reqFeatures flag"),
+ (".exceptionOrNull()" in frag and 'append(reason)' in frag, "r27b install error surfaced"),
+]
+
 fails = []
 for ok, label in checks:
     print(("OK  " if ok else "FAIL") + " | " + label)

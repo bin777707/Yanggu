@@ -770,7 +770,7 @@ class TachiyomiSourcesFragment : BasePreferenceFragment(R.string.tachiyomi_page_
 
 	private fun installPlugin(entry: TachiyomiExtensionIndexEntry) {
 		lifecycleScope.launch {
-			val ok = withContext(Dispatchers.IO) {
+			val error = withContext(Dispatchers.IO) {
 				runCatching {
 					val target = File(requireContext().cacheDir, "tachi-dl/${entry.pkg}.apk")
 					TachiyomiExtensionRepoClient.downloadApk(httpClient, entry.apk, target)
@@ -783,12 +783,23 @@ class TachiyomiSourcesFragment : BasePreferenceFragment(R.string.tachiyomi_page_
 							TachiyomiExtensionLoader.getSignatures(pkgInfo)
 					TachiyomiExtensionLoader.installPrivateExtensionFile(requireContext(), target, pkgInfo)
 					TachiyomiExtensionRegistry.reload()
-				}.isSuccess
+				}.exceptionOrNull()
 			}
-			if (!ok) {
+			if (error != null) {
+				// Surface the real cause (download, package or feature check) —
+				// the bare "not installed" text hid every failure the same way.
+				val reason = error.message ?: error::class.simpleName
 				MaterialAlertDialogBuilder(requireContext())
 					.setTitle(entry.name)
-					.setMessage(R.string.tachiyomi_not_installed)
+					.setMessage(
+						buildString {
+							append(getString(R.string.tachiyomi_not_installed))
+							if (!reason.isNullOrBlank()) {
+								append("\n\n")
+								append(reason)
+							}
+						},
+					)
 					.setPositiveButton(android.R.string.ok, null)
 					.show()
 			}
