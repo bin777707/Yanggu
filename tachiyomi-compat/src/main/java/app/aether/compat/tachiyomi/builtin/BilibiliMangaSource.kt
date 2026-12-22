@@ -148,7 +148,7 @@ open class BilibiliMangaSource(
         val urls = listOf(pageUrl.fragment + IMAGE_QUALITY_DEFAULT).toJsonString()
         val body = ImageTokenBody(urls, m1).toJsonString()
         // The urls field doubles as ImageToken's id field for the response key.
-        val token = twirp("ImageToken", body, pageUrl.newBuilder().nullFragment().build().toString(), urls)
+        val token = twirp("ImageToken", body, pageUrl.newBuilder().fragment(null).build().toString(), urls)
             .parseAs<List<ImageTokenDto>>().single()
         return token.completeUrl.toHttpUrl().newBuilder().addQueryParameter("code", "DanmakuInfo").build().toString()
     }
@@ -251,7 +251,7 @@ open class BilibiliMangaSource(
 
         private inline fun <reified T> String.parseAs(): T = JSON.decodeFromString(this)
 
-        private fun <T> T.toJsonString(): String = JSON.encodeToString(this)
+        private inline fun <reified T> T.toJsonString(): String = JSON.encodeToString(this)
     }
 }
 
