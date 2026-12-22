@@ -5,7 +5,6 @@ import androidx.collection.SparseArrayCompat
 import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
-import app.aether.parsers.Broken
 import app.aether.parsers.MangaLoaderContext
 import app.aether.parsers.MangaSourceParser
 import app.aether.parsers.config.ConfigKey
@@ -19,12 +18,11 @@ import java.util.*
 
 private const val CHAPTERS_LIMIT = 99999
 
-@Broken("Original site closed")
 @MangaSourceParser("COMICK_FUN", "ComicK")
 internal class ComickFunParser(context: MangaLoaderContext) :
 	PagedMangaParser(context, MangaParserSource.COMICK_FUN, 20) {
 
-	override val configKeyDomain = ConfigKey.Domain("comick.io")
+	override val configKeyDomain = ConfigKey.Domain("comick.dev")
 
 	override fun onCreateConfig(keys: MutableCollection<ConfigKey<*>>) {
 		super.onCreateConfig(keys)
