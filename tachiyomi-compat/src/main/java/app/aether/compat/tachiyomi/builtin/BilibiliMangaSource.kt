@@ -98,7 +98,7 @@ open class BilibiliMangaSource(
         }
         return classPage(
             page,
-            order = filters.firstInstanceOrNull<OrderFilter>()?.state ?: 0,
+            order = (filters.firstOrNull { it is OrderFilter } as? OrderFilter)?.state ?: 0,
         )
     }
 
@@ -228,6 +228,7 @@ open class BilibiliMangaSource(
     }
 
     companion object {
+        private const val PREFS_NAME = "bilibili_manga_builtin"
         private const val PAGE_SIZE = 15
         private const val BUVID_URL = "https://api.bilibili.com/x/frontend/finger/spi"
         private const val DATA_SN = "1E74C20E5720FBF3BB351965D7A9DFC1"
@@ -255,9 +256,6 @@ open class BilibiliMangaSource(
 }
 
 private class OrderFilter : Filter.Select<String>("排序", arrayOf("热度", "最新"))
-
-private inline fun <reified T> List<Filter<*>>.firstInstanceOrNull(): T? =
-    firstOrNull { it is T } as? T
 
 /**
  * Built-in extension entry for the bilibili manga sources: registered by the

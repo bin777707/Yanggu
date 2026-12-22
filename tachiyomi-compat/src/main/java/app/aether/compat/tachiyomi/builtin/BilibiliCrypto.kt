@@ -335,7 +335,9 @@ object ImageCipher {
 
         val iv = IvParameterSpec(cpx.copyOfRange(mode.ivOffset, mode.ivOffset + 16))
         val head = image.readByteArray(minOf(mode.encryptedLength, imageLength).toLong())
-        val plainHead = aesCipher(mode.transformation, sharedSecret(serverKey, privateKey), iv, Cipher.DECRYPT_MODE).doFinal(head)
+        val plainHead = Cipher.getInstance(mode.transformation).apply {
+            init(Cipher.DECRYPT_MODE, SecretKeySpec(sharedSecret(serverKey, privateKey), "AES"), iv)
+        }.doFinal(head)
         return Buffer().write(plainHead).apply { writeAll(image) }
     }
 
