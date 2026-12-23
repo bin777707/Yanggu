@@ -204,7 +204,7 @@ table.t-table{border-collapse:collapse;width:100%;min-width:760px}
 .t-focus-banner{border:1.5px solid rgba(251,191,36,.55);background:rgba(251,191,36,.08);border-radius:14px;padding:.7rem 1rem;color:#fde68a;margin-bottom:.9rem;font-weight:600}
 
 /* 按类型反查：类型分页签 + 值列表 */
-.fab-types{display:flex;gap:.4rem;overflow-x:auto;padding:.1rem .1rem .45rem;scrollbar-width:thin}
+.fab-types{display:flex;flex-wrap:wrap;gap:.4rem}
 .fab-type{flex:none;border:1.5px solid var(--line);background:#0a1e33;color:#c7dcee;border-radius:999px;padding:.55rem .9rem;font-size:.92rem;font-weight:800;cursor:pointer;min-height:44px;font-family:inherit}
 .fab-type:hover{border-color:var(--cyan)}
 .fab-type.on{background:var(--cyan);border-color:var(--cyan);color:#05222e}
