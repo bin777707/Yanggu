@@ -13,7 +13,7 @@
   <div class="top-in">
     <div class="top-title">
       <h1>排布大师 · 教师端</h1>
-      <p>一键出齐综合题的全部 10 项答案：原子序数 / 元素符号 / 核外排布式 / 简化排布式 / 核外排布图 / 价电子排布式 / 价电子排布图 / 未成对电子数 / 成对电子数（对）/ 原子结构示意图。点右下角悬浮球三步查答案：①在列表里任选一项要问的（价电子排布式、元素序数、元素符号……）②确认搜索范围（序数范围或具体元素）③点「看综合答案」得到该项及其余九项的综合数据（单元素→答案卡置顶高亮；多元素→答案表，所选列在首列金色显示）。</p>
+      <p>一键出齐综合题的全部 10 项答案：原子序数 / 元素符号 / 核外排布式 / 简化排布式 / 核外排布图 / 价电子排布式 / 价电子排布图 / 未成对电子数 / 成对电子数（对）/ 原子结构示意图。点右下角悬浮球按类型反查：先选查询类型（要问什么），再在该类型的值列表里点中原始问题给出的那个数据（如元素符号选 S、某条排布式、未成对电子数选 4），立刻得到它的相关答案——综合题十项全套（所选置顶高亮，其余九项紧随）；同值有多个元素时进答案表逐个列出，点行打开单个元素卡。</p>
     </div>
     <div class="top-actions">
       <button type="button" class="btn ghost" id="tCopyBtn">📋 复制答案文本</button>
@@ -26,7 +26,7 @@
 <main class="wrap">
   <section class="card t-no-print" id="selCard">
     <h2>1 · 当前状态 <span class="muted" id="tSelInfo"></span></h2>
-    <p class="muted small">选择入口在右下角悬浮球：点开后先选一项答案（元素符号、价电子排布式、结构示意图……），再点元素符号，答案卡立刻同步刷新为该元素的全部十项，所选那一项会置顶并高亮。对答案表和出题，面板里可多选元素。带 ★ 的是 Cr、Cu 两个排布特例。</p>
+    <p class="muted small">查答案点右下角悬浮球：它管的是「要问什么」——先选查询类型（价电子排布式、元素序数、元素符号等，类型分开），再在该类型的值列表里点中原始问题给出的那个数据（如符号 S、一条排布式），立刻得到它在综合题中的全部相关答案。答案表/出题的选范围在面板下部的折叠区。带 ★ 的是 Cr、Cu 两个排布特例。</p>
   </section>
 
   <section class="card t-no-print" id="modeCard">
@@ -47,45 +47,48 @@
 </footer>
 
 <div class="fab-wrap t-no-print" id="tFabWrap">
-  <div class="fab-panel" id="tFabPanel" hidden role="dialog" aria-label="悬浮选择面板">
+  <div class="fab-panel" id="tFabPanel" hidden role="dialog" aria-label="悬浮查询面板">
     <div class="fab-head">
-      <strong>🎛 按项查综合答案</strong>
+      <strong>🎛 按已知量查相关答案</strong>
       <button type="button" class="fab-x" id="tFabClose" aria-label="关闭面板">✕</button>
     </div>
-    <div class="fab-sec">① 在列表里任选一项要问的</div>
-    <div class="fab-chips" id="tFabCats" role="group" aria-label="答案类别"></div>
-    <div class="fab-sec">② 确认搜索范围（元素序数范围 / 区域 / 具体元素）</div>
-    <div class="presets fab-presets" id="tPresets">
-      <button type="button" class="preset" data-preset="all">全部 1—36 号</button>
-      <button type="button" class="preset" data-preset="r1">1—18 号</button>
-      <button type="button" class="preset" data-preset="r2">19—36 号</button>
-      <button type="button" class="preset" data-preset="s">只要 s 区</button>
-      <button type="button" class="preset" data-preset="p">只要 p 区</button>
-      <button type="button" class="preset" data-preset="d">只要 d 区</button>
-      <button type="button" class="preset" data-preset="special">只选特例 Cr·Cu</button>
-      <button type="button" class="preset" data-preset="random">随机选 5 个</button>
-      <button type="button" class="preset" data-preset="clear">清空</button>
-    </div>
+    <div class="fab-sec">要问什么？选择查询类型（类型分开）</div>
+    <div class="fab-types" id="tFabTypes" role="group" aria-label="查询类型"></div>
+    <div class="fab-sec" id="tQSecLabel">原始问题给的数据（点一个值即可）</div>
     <div class="fab-tools">
-      <span class="range-box">序数
-        <input type="number" id="tFrom" min="1" max="36" value="21" aria-label="起始原子序数"> 至
-        <input type="number" id="tTo" min="1" max="36" value="30" aria-label="结束原子序数">
-        <button type="button" class="btn ghost sm" id="tRangeApply">按范围选择</button>
-      </span>
+      <label class="search-box">🔍 <input type="search" id="tQSearch" placeholder="按值搜索，如 S / 1s2 / 3d6 / 4" aria-label="按值搜索"></label>
     </div>
-    <p class="fab-scope" id="tFabScope"></p>
-    <div class="fab-sec">③ 点元素符号精确定位（可多选，当前元素描边）</div>
-    <div class="fab-tools">
-      <label class="search-box">🔍 <input type="search" id="tFabSearch" placeholder="搜符号 / 名字 / 序数" aria-label="搜索元素"></label>
-    </div>
-    <div class="fab-grid" id="tGrid" role="group" aria-label="元素符号选择"></div>
-    <div class="fab-foot">
-      <button type="button" class="btn ghost sm" data-fact="prev">‹ 上一个元素</button>
-      <span class="muted small" id="tFabInfo"></span>
-      <button type="button" class="btn ghost sm" data-fact="next">下一个元素 ›</button>
-    </div>
-    <button type="button" class="btn primary fab-go" id="tFabGo">✓ 确认范围 · 看综合答案（所选项 ＋ 其余九项）</button>
-    <p class="muted small fab-hint">单元素范围→答案卡（所选项置顶高亮，其余九项紧随）；多元素范围→答案表（所选列居首金色，其余列为每个元素的综合数据）。面板开着时改选会实时同步刷新下方卡片。</p>
+    <div class="qv-list" id="tQValues" role="group" aria-label="该类型的值列表"></div>
+    <p class="muted small fab-hint">点中一个值：若只对应一个元素，直接上卡看它综合题十项的相关答案（该项置顶高亮）；若好几个元素同值，进答案表逐个列出（该项居首金色），点任意一行打开那个元素的卡。</p>
+    <details class="fab-more" id="tFabMore">
+      <summary>⚙ 按元素选范围（答案表 / 出题用）</summary>
+      <div class="presets fab-presets" id="tPresets">
+        <button type="button" class="preset" data-preset="all">全部 1—36 号</button>
+        <button type="button" class="preset" data-preset="r1">1—18 号</button>
+        <button type="button" class="preset" data-preset="r2">19—36 号</button>
+        <button type="button" class="preset" data-preset="s">只要 s 区</button>
+        <button type="button" class="preset" data-preset="p">只要 p 区</button>
+        <button type="button" class="preset" data-preset="d">只要 d 区</button>
+        <button type="button" class="preset" data-preset="special">只选特例 Cr·Cu</button>
+        <button type="button" class="preset" data-preset="random">随机选 5 个</button>
+        <button type="button" class="preset" data-preset="clear">清空</button>
+      </div>
+      <div class="fab-tools">
+        <span class="range-box">序数
+          <input type="number" id="tFrom" min="1" max="36" value="21" aria-label="起始原子序数"> 至
+          <input type="number" id="tTo" min="1" max="36" value="30" aria-label="结束原子序数">
+          <button type="button" class="btn ghost sm" id="tRangeApply">按范围选择</button>
+        </span>
+        <label class="search-box">🔍 <input type="search" id="tFabSearch" placeholder="搜符号 / 名字 / 序数" aria-label="搜索元素"></label>
+      </div>
+      <p class="fab-scope" id="tFabScope"></p>
+      <div class="fab-grid" id="tGrid" role="group" aria-label="元素符号选择"></div>
+      <div class="fab-foot">
+        <button type="button" class="btn ghost sm" data-fact="prev">‹ 上一个元素</button>
+        <span class="muted small" id="tFabInfo"></span>
+        <button type="button" class="btn ghost sm" data-fact="next">下一个元素 ›</button>
+      </div>
+    </details>
   </div>
   <button type="button" class="fab-ball" id="tFabBall" aria-label="展开悬浮选择面板" title="点我选答案类别和元素">
     <span class="fab-ball-ico">⚛</span>

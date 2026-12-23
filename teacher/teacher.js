@@ -168,7 +168,7 @@
 
   /* ---- 状态 ---- */
   var T = {
-    selected: {}, current: 26, mode: 'card', search: '', focusKey: null,
+    selected: {}, current: 26, mode: 'card', search: '', focusKey: null, queryType: 'sym', querySearch: '',
     cardShow: {}, cardKnownSel: '', cardKnownKey: null, cardRevealed: {}, cardBig: false,
     tableShow: {}, deriveStep: 0,
     quizOpts: { count: 5, known: 'random' },
@@ -180,7 +180,7 @@
     try {
       localStorage.setItem('paibu.teacher.v2', JSON.stringify({
         selected: T.selected, current: T.current, mode: T.mode,
-        cardShow: T.cardShow, tableShow: T.tableShow, focusKey: T.focusKey
+        cardShow: T.cardShow, tableShow: T.tableShow, focusKey: T.focusKey, queryType: T.queryType
       }));
     } catch (e) {}
   }
@@ -192,6 +192,7 @@
       if (+o.current >= 1 && +o.current <= 36) T.current = +o.current;
       if (o.mode && ['card', 'table', 'quiz', 'derive'].indexOf(o.mode) >= 0) T.mode = o.mode;
       if (o.focusKey && ITEMS.some(function (it) { return it.k === o.focusKey; })) T.focusKey = o.focusKey;
+      if (o.queryType && ITEMS.some(function (it) { return it.k === o.queryType; })) T.queryType = o.queryType;
       if (o.cardShow) ITEMS.forEach(function (it) { if (typeof o.cardShow[it.k] === 'boolean') T.cardShow[it.k] = o.cardShow[it.k]; });
       if (o.tableShow) ITEMS.forEach(function (it) { if (typeof o.tableShow[it.k] === 'boolean') T.tableShow[it.k] = o.tableShow[it.k]; });
     } catch (e) {}
@@ -211,52 +212,83 @@
   }
 
   /* ---- 元素选择区 ---- */
-  /* ---- 悬浮球：类别分页 + 元素符号面板 ---- */
+  /* ---- 悬浮球按类型反查：选查询类型(要问什么) -> 点该类型的值(原始问题) -> 出相关答案 ---- */
   var FAB_SHORT = { z: '原子序数', sym: '元素符号', full: '核外排布式', simp: '简化排布式', fullOrb: '核外排布图', val: '价电子排布式', valOrb: '价电子排布图', unpaired: '未成对电子数', paired: '成对电子数', shell: '结构示意图' };
-  function renderFabCats() {
-    var box = $('tFabCats');
+  function renderQueryTypes() {
+    var box = $('tFabTypes');
     if (!box) return;
-    box.innerHTML = '<button type="button" class="fab-chip' + (!T.focusKey ? ' on' : '') + '" data-fcat="">全部十项</button>' +
-      ITEMS.map(function (it) {
-        return '<button type="button" class="fab-chip' + (T.focusKey === it.k ? ' on' : '') + '" data-fcat="' + it.k + '">' + (FAB_SHORT[it.k] || it.label) + '</button>';
-      }).join('');
+    box.innerHTML = ITEMS.map(function (it) {
+      return '<button type="button" class="fab-type' + (T.queryType === it.k ? ' on' : '') + '" data-qtype="' + it.k + '">' + (FAB_SHORT[it.k] || it.label) + '</button>';
+    }).join('');
+    var lab = $('tQSecLabel');
+    if (lab) lab.textContent = '给出的已知值（' + (FAB_SHORT[T.queryType] || '') + '）— 点一个即出它的相关答案';
   }
-  function setFocus(k) {
-    T.focusKey = k || null;
-    if (T.focusKey) {
-      T.cardShow[T.focusKey] = true;
-      T.cardRevealed[T.focusKey] = true;
-      T.tableShow[T.focusKey] = true;
+  function queryGroups(k) {
+    var map = {}, order = [];
+    D.ELEMENTS.forEach(function (el) {
+      var key = normVal(el, k);
+      if (!map[key]) { map[key] = { zs: [], el: el }; order.push(key); }
+      map[key].zs.push(el.z);
+    });
+    return order.map(function (key) { return map[key]; });
+  }
+  function valueDisplay(el, k) {
+    if (k === 'z') return { html: '<b>' + el.z + '</b>', plain: String(el.z) };
+    if (k === 'sym') return { html: '<span class="qv-sym">' + el.sym + '</span> <span class="muted">' + el.name + '</span>', plain: el.sym + ' ' + el.name };
+    if (k === 'full') return { html: el.full, plain: plainDigits(el.full) };
+    if (k === 'simp') return { html: el.simplified, plain: plainDigits(el.simplified) };
+    if (k === 'fullOrb') return { html: orbText(el, 'fullOrb'), plain: orbText(el, 'fullOrb') };
+    if (k === 'val') return { html: el.valence, plain: plainDigits(el.valence) };
+    if (k === 'valOrb') return { html: orbText(el, 'valOrb'), plain: orbText(el, 'valOrb') };
+    if (k === 'unpaired') return { html: '<b>' + el.unpaired + '</b> 个', plain: el.unpaired + ' 个' };
+    if (k === 'paired') return { html: '<b>' + el.pairs + '</b> 对', plain: el.pairs + ' 对' };
+    return { html: '电子层 ' + el.shellStr, plain: '电子层 ' + el.shellStr };
+  }
+  function renderQueryValues() {
+    var box = $('tQValues');
+    if (!box) return;
+    var k = T.queryType;
+    var q = normCfg(T.querySearch || '');
+    var groups = queryGroups(k).filter(function (g) {
+      if (!q) return true;
+      return normCfg(valueDisplay(g.el, k).plain).indexOf(q) >= 0;
+    });
+    if (!groups.length) { box.innerHTML = '<span class="qv-empty">没有匹配的值，换个关键词（如 S、1s2、3d6）试试。</span>'; return; }
+    box.innerHTML = groups.map(function (g) {
+      var d = valueDisplay(g.el, k);
+      return '<button type="button" class="qv-btn" data-qk="' + k + '" data-qzs="' + g.zs.join(',') + '">' + d.html +
+        (g.zs.length > 1 ? '<span class="qv-count">×' + g.zs.length + ' 个元素</span>' : '') + '</button>';
+    }).join('');
+  }
+  function applyQueryValue(k, zs) {
+    var lab = FAB_SHORT[k] || itemByKey(k).label;
+    T.focusKey = k;
+    T.cardShow[k] = true;
+    T.tableShow[k] = true;
+    T.selected = {};
+    zs.forEach(function (z) { T.selected[z] = true; });
+    T.current = zs[0];
+    T.deriveStep = 0;
+    T.cardKnownKey = null;
+    T.cardRevealed = {};
+    T.cardRevealed[k] = true;
+    if (zs.length === 1) {
+      T.mode = 'card';
+      toast('✓ 找到 ' + byZ(zs[0]).sym + '（' + byZ(zs[0]).name + '）—— 它在综合题中的相关答案已全部列出（' + lab + '置顶）');
+    } else {
+      T.mode = 'table';
+      toast('✓ 给出的【' + lab + '】共有 ' + zs.length + ' 个元素有这个值，已列出各自的相关答案，点任意一行看单个元素');
     }
     saveT();
-    renderFabCats();
+    toggleFab(false);
+    renderTiles();
     renderOutput();
   }
   function toggleFab(open) {
     var panel = $('tFabPanel');
     if (!panel) return;
     panel.hidden = (typeof open === 'boolean') ? !open : !panel.hidden;
-    if (!panel.hidden) renderFabCats();
-  }
-  function gotoAnswers() {
-    var zs = selectedZs();
-    var focusLab = T.focusKey ? (FAB_SHORT[T.focusKey] || itemByKey(T.focusKey).label) : '全部十项';
-    if (zs.length === 1) {
-      T.current = zs[0];
-      T.mode = 'card';
-      T.deriveStep = 0;
-      toast('✓ ' + byZ(zs[0]).sym + ' 的综合答案已上卡（' + focusLab + '置顶，其余九项紧随）');
-    } else if (zs.length > 1) {
-      T.mode = 'table';
-      toast('✓ 已按【' + focusLab + '】显示范围内 ' + zs.length + ' 个元素的综合答案');
-    } else {
-      T.mode = 'card';
-      toast('✓ 先在面板里选元素再看答案，已显示当前元素 ' + byZ(T.current).sym + ' 的综合答案');
-    }
-    saveT();
-    toggleFab(false);
-    renderTiles();
-    renderOutput();
+    if (!panel.hidden) { renderQueryTypes(); renderQueryValues(); }
   }
 
   function renderTiles() {
@@ -493,7 +525,7 @@
     }).join('') + '</tr>';
     var body = zs.map(function (z) {
       var el = byZ(z);
-      return '<tr>' + items.map(function (it) {
+      return '<tr data-z="' + el.z + '" title="点开该元素答案卡">' + items.map(function (it) {
         var cls = it.k === 'sym' ? 'c-sym' : '';
         var bodyHtml = itemHTML(el, it.k, true);
         if (it.k === 'shell') cls += ' mini';
@@ -752,12 +784,33 @@
       renderOutput();
       return;
     }
-    var fabChip = closest('[data-fcat]');
-    if (fabChip) {
-      setFocus(fabChip.getAttribute('data-fcat') || null);
+    var qType = closest('[data-qtype]');
+    if (qType) {
+      T.queryType = qType.getAttribute('data-qtype');
+      saveT();
+      renderQueryTypes();
+      renderQueryValues();
       return;
     }
-    if (closest('#tFabGo')) { gotoAnswers(); return; }
+    var qVal = closest('[data-qzs]');
+    if (qVal) {
+      applyQueryValue(qVal.getAttribute('data-qk'), qVal.getAttribute('data-qzs').split(',').map(Number));
+      return;
+    }
+    var tRow = closest('#tOutput tbody tr[data-z]');
+    if (tRow) {
+      T.current = +tRow.getAttribute('data-z');
+      T.mode = 'card';
+      T.deriveStep = 0;
+      T.cardKnownKey = null;
+      T.cardRevealed = {};
+      if (T.focusKey) T.cardRevealed[T.focusKey] = true;
+      saveT();
+      renderTiles();
+      renderOutput();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
     var fabFact = closest('[data-fact]');
     if (fabFact) {
       moveCurrent(fabFact.getAttribute('data-fact') === 'next' ? 1 : -1);
@@ -839,6 +892,10 @@
     renderOutput();
     toast('已选 ' + a + '—' + b + ' 号，共 ' + (b - a + 1) + ' 个元素');
   });
+  $('tQSearch').addEventListener('input', function () {
+    T.querySearch = this.value;
+    renderQueryValues();
+  });
   $('tFabSearch').addEventListener('input', function () {
     T.search = this.value;
     renderTiles();
@@ -851,12 +908,13 @@
 
   loadT();
   renderTiles();
-  renderFabCats();
+  renderQueryTypes();
+  renderQueryValues();
   renderOutput();
   window.__teacherState = function () {
     return {
       selected: selectedZs(), current: T.current, mode: T.mode,
-      quiz: T.quiz, deriveStep: T.deriveStep, focus: T.focusKey, scopeText: (document.getElementById('tFabScope') || {}).textContent || '', T: T
+      quiz: T.quiz, deriveStep: T.deriveStep, focus: T.focusKey, queryType: T.queryType, scopeText: (document.getElementById('tFabScope') || {}).textContent || '', T: T
     };
   };
 })();

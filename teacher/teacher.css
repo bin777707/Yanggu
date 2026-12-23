@@ -202,3 +202,20 @@ table.t-table{border-collapse:collapse;width:100%;min-width:760px}
 .fab-go{width:100%;margin-top:.75rem;min-height:52px;font-size:1.02rem}
 .t-table th.focus-col{background:var(--amber);color:#3a2400}
 .t-focus-banner{border:1.5px solid rgba(251,191,36,.55);background:rgba(251,191,36,.08);border-radius:14px;padding:.7rem 1rem;color:#fde68a;margin-bottom:.9rem;font-weight:600}
+
+/* 按类型反查：类型分页签 + 值列表 */
+.fab-types{display:flex;gap:.4rem;overflow-x:auto;padding:.1rem .1rem .45rem;scrollbar-width:thin}
+.fab-type{flex:none;border:1.5px solid var(--line);background:#0a1e33;color:#c7dcee;border-radius:999px;padding:.55rem .9rem;font-size:.92rem;font-weight:800;cursor:pointer;min-height:44px;font-family:inherit}
+.fab-type:hover{border-color:var(--cyan)}
+.fab-type.on{background:var(--cyan);border-color:var(--cyan);color:#05222e}
+.qv-list{display:flex;flex-wrap:wrap;gap:.4rem;max-height:230px;overflow:auto;padding:.1rem}
+.qv-btn{border:1.5px solid var(--line);background:#0a1e33;color:var(--text);border-radius:12px;padding:.5rem .75rem;font-weight:700;cursor:pointer;font-family:inherit;min-height:42px;font-size:.98rem}
+.qv-btn:hover{border-color:var(--cyan)}
+.qv-btn .qv-sym{font-size:1.15rem;font-weight:800}
+.qv-count{color:var(--amber);font-size:.78rem;font-weight:800;margin-left:.35rem}
+.qv-empty{color:var(--muted);padding:.6rem}
+.fab-more{margin-top:.85rem;border-top:1px solid var(--line);padding-top:.6rem}
+.fab-more>summary{cursor:pointer;font-weight:800;color:var(--muted);font-size:.92rem;padding:.3rem 0}
+.fab-more>summary:hover{color:var(--cyan)}
+.t-table tbody tr[data-z]{cursor:pointer}
+.t-table tbody tr[data-z]:hover{background:rgba(56,214,245,.08)}
