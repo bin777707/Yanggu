@@ -168,7 +168,7 @@
 
   /* ---- 状态 ---- */
   var T = {
-    selected: {}, current: 26, mode: 'card', search: '',
+    selected: {}, current: 26, mode: 'card', search: '', focusKey: null,
     cardShow: {}, cardKnownSel: '', cardKnownKey: null, cardRevealed: {}, cardBig: false,
     tableShow: {}, deriveStep: 0,
     quizOpts: { count: 5, known: 'random' },
@@ -180,7 +180,7 @@
     try {
       localStorage.setItem('paibu.teacher.v2', JSON.stringify({
         selected: T.selected, current: T.current, mode: T.mode,
-        cardShow: T.cardShow, tableShow: T.tableShow
+        cardShow: T.cardShow, tableShow: T.tableShow, focusKey: T.focusKey
       }));
     } catch (e) {}
   }
@@ -191,6 +191,7 @@
       if (o.selected && typeof o.selected === 'object') T.selected = o.selected;
       if (+o.current >= 1 && +o.current <= 36) T.current = +o.current;
       if (o.mode && ['card', 'table', 'quiz', 'derive'].indexOf(o.mode) >= 0) T.mode = o.mode;
+      if (o.focusKey && ITEMS.some(function (it) { return it.k === o.focusKey; })) T.focusKey = o.focusKey;
       if (o.cardShow) ITEMS.forEach(function (it) { if (typeof o.cardShow[it.k] === 'boolean') T.cardShow[it.k] = o.cardShow[it.k]; });
       if (o.tableShow) ITEMS.forEach(function (it) { if (typeof o.tableShow[it.k] === 'boolean') T.tableShow[it.k] = o.tableShow[it.k]; });
     } catch (e) {}
@@ -210,11 +211,38 @@
   }
 
   /* ---- 元素选择区 ---- */
+  /* ---- 悬浮球：类别分页 + 元素符号面板 ---- */
+  var FAB_SHORT = { z: '原子序数', sym: '元素符号', full: '核外排布式', simp: '简化排布式', fullOrb: '核外排布图', val: '价电子排布式', valOrb: '价电子排布图', unpaired: '未成对电子数', paired: '成对电子数', shell: '结构示意图' };
+  function renderFabCats() {
+    var box = $('tFabCats');
+    if (!box) return;
+    box.innerHTML = '<button type="button" class="fab-chip' + (!T.focusKey ? ' on' : '') + '" data-fcat="">全部十项</button>' +
+      ITEMS.map(function (it) {
+        return '<button type="button" class="fab-chip' + (T.focusKey === it.k ? ' on' : '') + '" data-fcat="' + it.k + '">' + (FAB_SHORT[it.k] || it.label) + '</button>';
+      }).join('');
+  }
+  function setFocus(k) {
+    T.focusKey = k || null;
+    if (T.focusKey) {
+      T.cardShow[T.focusKey] = true;
+      T.cardRevealed[T.focusKey] = true;
+    }
+    saveT();
+    renderFabCats();
+    renderOutput();
+  }
+  function toggleFab(open) {
+    var panel = $('tFabPanel');
+    if (!panel) return;
+    panel.hidden = (typeof open === 'boolean') ? !open : !panel.hidden;
+    if (!panel.hidden) renderFabCats();
+  }
+
   function renderTiles() {
     var q = (T.search || '').trim().toLowerCase();
     $('tGrid').innerHTML = D.ELEMENTS.map(function (el) {
       var hit = !q || el.sym.toLowerCase().indexOf(q) >= 0 || el.name.indexOf(q) >= 0 || String(el.z) === q;
-      return '<button type="button" class="tile b-' + el.block + (T.selected[el.z] ? ' sel' : '') +
+      return '<button type="button" class="fab-tile b-' + el.block + (T.selected[el.z] ? ' sel' : '') +
         (el.z === T.current ? ' cur' : '') + (hit ? '' : ' hide') + '" data-z="' + el.z + '" aria-label="' + el.z + ' 号 ' + el.name + '">' +
         (el.isException ? '<span class="t-star" title="电子排布特例">★</span>' : '') +
         '<span class="t-z">' + el.z + '</span><span class="t-sym">' + el.sym + '</span><span class="t-name">' + el.name + '</span></button>';
@@ -223,6 +251,11 @@
     $('tSelInfo').textContent = zs.length
       ? '已选 ' + zs.length + ' 个：' + zs.map(function (z) { return byZ(z).sym; }).join('、') + '；当前元素 ' + byZ(T.current).sym
       : '还没选元素；当前元素 ' + byZ(T.current).sym;
+    var curEl = byZ(T.current);
+    var fi = $('tFabInfo');
+    if (fi) fi.textContent = '当前：' + curEl.sym + '（' + curEl.name + '）· 已选 ' + zs.length + ' 个';
+    var bt = $('tFabBallTxt');
+    if (bt) bt.textContent = curEl.sym;
   }
   function applyPreset(name) {
     var zs = [], el;
@@ -376,9 +409,17 @@
           '<div class="t-elmeta">第 ' + el.period + ' 周期 · 第 ' + el.group + ' 族 · ' + el.block + ' 区 · 电子层排布 ' + el.shellStr + (el.isException ? ' · ★ 排布特例' : '') + '</div>' +
         '</div>' +
       '</div>';
-    var itemsHtml = ITEMS.filter(function (it) { return T.cardShow[it.k]; }).map(function (it) {
-      var masked = maskKey && it.k !== maskKey && !T.cardRevealed[it.k];
-      return '<section class="t-item' + (T.cardBig ? ' big' : '') + (masked ? ' masked' : '') + '" data-k="' + it.k + '">' +
+    var shownItems = ITEMS.filter(function (it) { return T.cardShow[it.k]; });
+    var orderedItems = shownItems.slice();
+    if (T.focusKey && T.cardShow[T.focusKey]) {
+      orderedItems = shownItems.filter(function (it) { return it.k === T.focusKey; })
+        .concat(shownItems.filter(function (it) { return it.k !== T.focusKey; }));
+    }
+    var itemsHtml = orderedItems.map(function (it) {
+      var isFocus = it.k === T.focusKey;
+      var masked = maskKey && it.k !== maskKey && !isFocus && !T.cardRevealed[it.k];
+      return '<section class="t-item' + (T.cardBig ? ' big' : '') + (masked ? ' masked' : '') + (isFocus ? ' focus' : '') + '" data-k="' + it.k + '">' +
+        (isFocus ? '<span class="focus-tag">★ 你选的这一项</span>' : '') +
         '<div class="t-masked-tag">已遮住 · 点这里揭晓</div>' +
         '<h3>' + it.label + '</h3>' +
         '<div class="t-item-body">' + itemHTML(el, it.k, false) + '</div>' +
@@ -565,10 +606,9 @@
     if (T.mode === 'card') {
       var el = byZ(T.current);
       lines.push('【排布大师教师端 · 答案卡】' + el.z + ' 号 ' + el.sym + '（' + el.name + '）');
-      ITEMS.forEach(function (it) {
-        if (!T.cardShow[it.k]) return;
-        lines.push(it.label + '：' + itemPlain(el, it.k));
-      });
+      var cardItems = ITEMS.filter(function (it) { return T.cardShow[it.k]; });
+      if (T.focusKey) cardItems.sort(function (a, b) { return a.k === T.focusKey ? -1 : (b.k === T.focusKey ? 1 : 0); });
+      cardItems.forEach(function (it) { lines.push(it.label + '：' + itemPlain(el, it.k)); });
       lines.push('要点：' + stripTags(elNote(el)));
     } else if (T.mode === 'table') {
       var items = shownTableItems();
@@ -655,17 +695,32 @@
       }
       return null;
     }
-    var tile = closest('.tile[data-z]');
-    if (tile) {
-      var z = +tile.getAttribute('data-z');
+    if (closest('#tFabBall,#tFabClose')) { toggleFab(); return; }
+    var fabPanel = $('tFabPanel');
+    if (fabPanel && !fabPanel.hidden && !closest('#tFabWrap')) fabPanel.hidden = true;
+    var fabTile = closest('.fab-tile[data-z]');
+    if (fabTile) {
+      var z = +fabTile.getAttribute('data-z');
       if (T.selected[z]) delete T.selected[z]; else T.selected[z] = true;
       T.current = z;
       T.deriveStep = 0;
       T.cardKnownKey = null;
       T.cardRevealed = {};
+      if (T.focusKey) T.mode = 'card';
       saveT();
       renderTiles();
       renderOutput();
+      return;
+    }
+    var fabChip = closest('[data-fcat]');
+    if (fabChip) {
+      T.mode = 'card';
+      setFocus(fabChip.getAttribute('data-fcat') || null);
+      return;
+    }
+    var fabFact = closest('[data-fact]');
+    if (fabFact) {
+      moveCurrent(fabFact.getAttribute('data-fact') === 'next' ? 1 : -1);
       return;
     }
     var preset = closest('[data-preset]');
@@ -744,7 +799,7 @@
     renderOutput();
     toast('已选 ' + a + '—' + b + ' 号，共 ' + (b - a + 1) + ' 个元素');
   });
-  $('tSearch').addEventListener('input', function () {
+  $('tFabSearch').addEventListener('input', function () {
     T.search = this.value;
     renderTiles();
   });
@@ -756,11 +811,12 @@
 
   loadT();
   renderTiles();
+  renderFabCats();
   renderOutput();
   window.__teacherState = function () {
     return {
       selected: selectedZs(), current: T.current, mode: T.mode,
-      quiz: T.quiz, deriveStep: T.deriveStep, T: T
+      quiz: T.quiz, deriveStep: T.deriveStep, focus: T.focusKey, T: T
     };
   };
 })();

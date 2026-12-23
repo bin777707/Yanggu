@@ -13,7 +13,7 @@
   <div class="top-in">
     <div class="top-title">
       <h1>排布大师 · 教师端</h1>
-      <p>一键出齐综合题的全部 10 项答案：原子序数 / 元素符号 / 核外排布式 / 简化排布式 / 核外排布图 / 价电子排布式 / 价电子排布图 / 未成对电子数 / 成对电子数（对）/ 原子结构示意图</p>
+      <p>一键出齐综合题的全部 10 项答案：原子序数 / 元素符号 / 核外排布式 / 简化排布式 / 核外排布图 / 价电子排布式 / 价电子排布图 / 未成对电子数 / 成对电子数（对）/ 原子结构示意图。点右下角悬浮球：先选一项（如价电子排布式），再点元素符号，答案卡同步刷新为该元素全部十项、所选置顶高亮。</p>
     </div>
     <div class="top-actions">
       <button type="button" class="btn ghost" id="tCopyBtn">📋 复制答案文本</button>
@@ -25,26 +25,8 @@
 
 <main class="wrap">
   <section class="card t-no-print" id="selCard">
-    <h2>1 · 选择元素 <span class="muted" id="tSelInfo"></span></h2>
-    <div class="presets" id="tPresets">
-      <button type="button" class="preset" data-preset="all">全选 1—36</button>
-      <button type="button" class="preset" data-preset="r1">选 1—18 号</button>
-      <button type="button" class="preset" data-preset="r2">选 19—36 号</button>
-      <button type="button" class="preset" data-preset="s">只要 s 区</button>
-      <button type="button" class="preset" data-preset="p">只要 p 区</button>
-      <button type="button" class="preset" data-preset="d">只要 d 区</button>
-      <button type="button" class="preset" data-preset="special">只选特例 Cr·Cu</button>
-      <button type="button" class="preset" data-preset="random">随机选 5 个</button>
-      <button type="button" class="preset" data-preset="clear">清空</button>
-      <span class="range-box">
-        <input type="number" id="tFrom" min="1" max="36" value="21" aria-label="起始原子序数"> 至
-        <input type="number" id="tTo" min="1" max="36" value="30" aria-label="结束原子序数">
-        <button type="button" class="btn ghost sm" id="tRangeApply">按范围选择</button>
-      </span>
-      <label class="search-box">🔍 <input type="search" id="tSearch" placeholder="搜符号 / 名字 / 序数" aria-label="搜索元素"></label>
-    </div>
-    <div class="tile-grid" id="tGrid" role="group" aria-label="元素选择"></div>
-    <p class="muted small">点卡片切换选中（可多选，供答案表与出题用）；当前元素（描边）供答案卡与推导讲评单元素使用，点卡片即切换当前元素。带 ★ 的是 Cr、Cu 两个排布特例。</p>
+    <h2>1 · 当前状态 <span class="muted" id="tSelInfo"></span></h2>
+    <p class="muted small">选择入口在右下角悬浮球：点开后先选一项答案（元素符号、价电子排布式、结构示意图……），再点元素符号，答案卡立刻同步刷新为该元素的全部十项，所选那一项会置顶并高亮。对答案表和出题，面板里可多选元素。带 ★ 的是 Cr、Cu 两个排布特例。</p>
   </section>
 
   <section class="card t-no-print" id="modeCard">
@@ -63,6 +45,48 @@
 <footer class="foot t-no-print">
   <p>排布大师 · 教师端（独立单文件）—— 答案由本地规则实时计算（填充顺序 + 洪特规则 + Cr/Cu 特例），完整排布式按电子层由内到外书写。</p>
 </footer>
+
+<div class="fab-wrap t-no-print" id="tFabWrap">
+  <div class="fab-panel" id="tFabPanel" hidden role="dialog" aria-label="悬浮选择面板">
+    <div class="fab-head">
+      <strong>🎛 想看哪一项的答案？</strong>
+      <button type="button" class="fab-x" id="tFabClose" aria-label="关闭面板">✕</button>
+    </div>
+    <div class="fab-sec">① 先选一项（或全部十项）</div>
+    <div class="fab-chips" id="tFabCats" role="group" aria-label="答案类别"></div>
+    <div class="fab-sec">② 再点元素符号（可多选，供答案表 / 出题）</div>
+    <div class="fab-tools">
+      <label class="search-box">🔍 <input type="search" id="tFabSearch" placeholder="搜符号 / 名字 / 序数" aria-label="搜索元素"></label>
+      <span class="range-box">
+        <input type="number" id="tFrom" min="1" max="36" value="21" aria-label="起始原子序数"> 至
+        <input type="number" id="tTo" min="1" max="36" value="30" aria-label="结束原子序数">
+        <button type="button" class="btn ghost sm" id="tRangeApply">按范围选择</button>
+      </span>
+    </div>
+    <div class="presets fab-presets" id="tPresets">
+      <button type="button" class="preset" data-preset="all">全选 1—36</button>
+      <button type="button" class="preset" data-preset="r1">选 1—18 号</button>
+      <button type="button" class="preset" data-preset="r2">选 19—36 号</button>
+      <button type="button" class="preset" data-preset="s">只要 s 区</button>
+      <button type="button" class="preset" data-preset="p">只要 p 区</button>
+      <button type="button" class="preset" data-preset="d">只要 d 区</button>
+      <button type="button" class="preset" data-preset="special">只选特例 Cr·Cu</button>
+      <button type="button" class="preset" data-preset="random">随机选 5 个</button>
+      <button type="button" class="preset" data-preset="clear">清空</button>
+    </div>
+    <div class="fab-grid" id="tGrid" role="group" aria-label="元素符号选择"></div>
+    <div class="fab-foot">
+      <button type="button" class="btn ghost sm" data-fact="prev">‹ 上一个元素</button>
+      <span class="muted small" id="tFabInfo"></span>
+      <button type="button" class="btn ghost sm" data-fact="next">下一个元素 ›</button>
+    </div>
+    <p class="muted small fab-hint">描边的是当前元素（答案卡正在显示的元素）；点符号即切换并同步刷新该元素十项答案（含你选的那项置顶高亮），点一次切换已选集合。</p>
+  </div>
+  <button type="button" class="fab-ball" id="tFabBall" aria-label="展开悬浮选择面板" title="点我选答案类别和元素">
+    <span class="fab-ball-ico">⚛</span>
+    <span class="fab-ball-txt" id="tFabBallTxt">Fe</span>
+  </button>
+</div>
 <div class="t-toast" id="tToast" hidden></div>
 
 <script>

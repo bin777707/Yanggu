@@ -139,6 +139,51 @@ table.t-table{border-collapse:collapse;width:100%;min-width:760px}
   .search-box input{min-width:0;width:100%}
   input,select{font-size:16px}
 }
+
+/* 悬浮球选择面板 */
+.fab-wrap{position:fixed;right:calc(1rem + env(safe-area-inset-right));bottom:calc(1rem + env(safe-area-inset-bottom));z-index:1200;display:flex;flex-direction:column;align-items:flex-end;gap:.7rem}
+.fab-ball{width:4.4rem;height:4.4rem;border-radius:50%;border:2px solid rgba(56,214,245,.85);background:radial-gradient(circle at 35% 30%,#1d4e6b,#0a2236 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 12px 32px rgba(0,0,0,.55);font-family:inherit;padding:0}
+.fab-ball:hover{border-color:var(--cyan)}
+.fab-ball:active{transform:scale(.96)}
+.fab-ball-ico{font-size:1.55rem;line-height:1.05}
+.fab-ball-txt{font-size:.78rem;font-weight:800;color:var(--cyan);line-height:1}
+.fab-panel{width:min(440px,calc(100vw - 2rem));max-height:min(76vh,660px);overflow:auto;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:1rem;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:fabPop .18s ease-out}
+.fab-panel[hidden]{display:none}
+@keyframes fabPop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.fab-head{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.fab-x{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;border:1.5px solid var(--line);background:#0a1e33;color:var(--text);font-size:1rem;cursor:pointer;font-family:inherit}
+.fab-x:hover{border-color:var(--cyan)}
+.fab-sec{font-weight:800;color:var(--cyan);font-size:.92rem;margin:.75rem 0 .45rem}
+.fab-chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.fab-chip{border:1.5px solid var(--line);background:#0a1e33;color:#c7dcee;border-radius:999px;padding:.5rem .85rem;font-size:.9rem;font-weight:700;cursor:pointer;min-height:40px;font-family:inherit}
+.fab-chip:hover{border-color:var(--cyan)}
+.fab-chip.on{background:var(--amber);border-color:var(--amber);color:#3a2400}
+.fab-tools{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.5rem}
+.fab-tools .search-box input{min-width:10rem}
+.fab-presets{margin-bottom:.6rem}
+.fab-presets .preset{min-height:36px;padding:.35rem .7rem;font-size:.85rem}
+.fab-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem}
+.fab-tile{position:relative;border:1.5px solid var(--line);background:#0a1e33;color:var(--text);border-radius:11px;padding:.4rem .1rem .35rem;cursor:pointer;text-align:center;font-family:inherit;min-height:3.3rem}
+.fab-tile:hover{border-color:var(--cyan)}
+.fab-tile .t-z{display:block;font-size:.62rem;color:var(--faint);font-weight:800}
+.fab-tile .t-sym{display:block;font-size:1.08rem;font-weight:800;line-height:1.15}
+.fab-tile .t-name{display:block;font-size:.7rem;color:var(--muted)}
+.fab-tile .t-star{position:absolute;top:.2rem;right:.35rem;color:var(--amber);font-size:.7rem;font-weight:800}
+.fab-tile.b-s .t-sym{color:var(--teal)} .fab-tile.b-d .t-sym{color:var(--rose)} .fab-tile.b-p .t-sym{color:#c4b5fd}
+.fab-tile.sel{border-color:var(--cyan);background:rgba(56,214,245,.13);box-shadow:0 0 0 2px rgba(56,214,245,.3)}
+.fab-tile.cur{outline:2.5px solid var(--amber);outline-offset:1px}
+.fab-tile.hide{display:none}
+.fab-foot{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:.75rem}
+.fab-hint{margin:.55rem 0 0}
+/* 答案卡：悬浮球选中的那一项置顶高亮 */
+.t-item.focus{border:2px solid var(--amber);box-shadow:0 0 0 3px rgba(251,191,36,.25)}
+.focus-tag{display:inline-block;background:var(--amber);color:#3a2400;font-weight:800;font-size:.75rem;border-radius:999px;padding:.15rem .6rem;margin-bottom:.4rem}
+@media (max-width:560px){
+  .fab-grid{grid-template-columns:repeat(4,1fr)}
+  .fab-panel{width:calc(100vw - 1.2rem)}
+  .fab-wrap{right:calc(.6rem + env(safe-area-inset-right));bottom:calc(.8rem + env(safe-area-inset-bottom))}
+}
+
 @media print{
   body{background:#fff;color:#111}
   .t-no-print,.t-controls,.top,.foot{display:none!important}
