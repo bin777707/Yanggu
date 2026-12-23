@@ -124,7 +124,10 @@ class EpisodeDto(
     private val title: String,
     @SerialName("pub_time") private val pubTime: String,
     @SerialName("is_locked") private val isLocked: Boolean,
-    @SerialName("is_in_free") private val isInFree: Boolean,
+    // The site omits this field for free chapters; defaulting to false marked
+    // every such chapter paywalled and the filter then dropped most of the list.
+    @SerialName("is_in_free") private val isInFree: Boolean = true,
+    val ord: Int = 0,
 ) {
     val isPaywalled get() = isLocked && !isInFree
 

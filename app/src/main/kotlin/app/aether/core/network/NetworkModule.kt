@@ -96,6 +96,11 @@ interface NetworkModule {
 		): OkHttpClient = baseClient.newBuilder().apply {
 			addNetworkInterceptor(CacheLimitInterceptor())
 			addInterceptor(commonHeadersInterceptor)
+			// Built-in bilibili sources hand out `cpx`-encrypted images; without
+			// this every reader page would render broken fragments.
+			addInterceptor(
+				app.aether.compat.tachiyomi.builtin.BilibiliImageCrypto.imageInterceptor,
+			)
 		}.build()
 
 	}

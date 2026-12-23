@@ -59,6 +59,22 @@ checks += [
  ("keiyoushi/extensions/repo" in settings, "r28 keiyoushi kept"),
 ]
 
+# --- r29: completeness fixes ---
+src2 = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/builtin/BilibiliMangaSource.kt")
+dto2 = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/builtin/BilibiliDtos.kt")
+crypto2 = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/builtin/BilibiliCrypto.kt")
+netmod = f("app/src/main/kotlin/app/aether/core/network/NetworkModule.kt")
+checks += [
+ ("isInFree: Boolean = true" in dto2, "r29 is_in_free defaults true"),
+ ("sortedBy { it.ord }" in src2, "r29 reading order"),
+ ("getBoolean(SHOW_LOCKED_PREF, true)" in src2, "r29 show locked by default"),
+ ('IMAGE_QUALITY_DEFAULT = "@1100w.webp"' in src2, "r29 webp quality"),
+ ("BilibiliImageCrypto.imageInterceptor" in src2, "r29 source client decrypt"),
+ ("object BilibiliImageCrypto" in crypto2 and "val imageInterceptor" in crypto2, "r29 shared key pair"),
+ ("BilibiliImageCrypto.imageInterceptor" in netmod, "r29 host image client decrypt"),
+ ("override fun imageRequest" in src2, "r29 image cookie"),
+]
+
 fails = []
 for ok, label in checks:
     print(("OK  " if ok else "FAIL") + " | " + label)

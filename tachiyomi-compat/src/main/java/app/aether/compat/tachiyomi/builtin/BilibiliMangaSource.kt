@@ -51,14 +51,9 @@ open class BilibiliMangaSource(
         get() = requireNotNull(BilibiliBuiltin.appContext) { "BilibiliBuiltin.install() not called" }
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    // The reader's P-256 key; the server encrypts images for its public key (m1).
-    private val keyPair by lazy {
-        KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-    }
-
-    private val m1: String by lazy {
-        Base64.encodeToString(Ece.publicKeyToRaw(keyPair.public as ECPublicKey), Base64.NO_WRAP)
-    }
+    // One shared reader key pair: ImageToken is issued for its public key (m1)
+    // and the host-wide image client decrypts with the matching private key.
+    private val m1: String get() = BilibiliImageCrypto.m1
 
     private val m2: String get() {
         val seed = prefs.getLong(M2_SEED_PREF, 0L).takeIf { it != 0L }
@@ -74,7 +69,15 @@ open class BilibiliMangaSource(
 
     override val client: OkHttpClient by lazy {
         TachiyomiHttp.client.newBuilder()
-            .addInterceptor(ImageInterceptor(keyPair.private))
+            .addInterceptor(BilibiliImageCrypto.imageInterceptor)
+            .build()
+    }
+
+    // Image loads carry the buvid cookie too, the way the extension's client does.
+    override fun imageRequest(page: Page): Request {
+        val buvid = prefs.getString(BUVID3_PREF, null) ?: return super.imageRequest(page)
+        return super.imageRequest(page).newBuilder()
+            .header("Cookie", "buvid3=$buvid; buvid4=${prefs.getString(BUVID4_PREF, "")}")
             .build()
     }
 
@@ -119,8 +122,10 @@ open class BilibiliMangaSource(
         fetchChapters: Boolean,
     ): SMangaUpdate {
         val comic = comicDetail(manga.url.substringAfter("mc").toInt())
-        val showLocked = prefs.getBoolean(SHOW_LOCKED_PREF, false)
-        val episodes = comic.episodes.filter { showLocked || !it.isPaywalled }
+        val showLocked = prefs.getBoolean(SHOW_LOCKED_PREF, true)
+        val episodes = comic.episodes
+            .filter { showLocked || !it.isPaywalled }
+            .sortedBy { it.ord }
         return SMangaUpdate(comic.toSManga(baseUrl), episodes.map { it.toSChapter(comic.id) })
     }
 
@@ -237,7 +242,8 @@ open class BilibiliMangaSource(
         private const val BUVID4_PREF = "buvid4"
         private const val M2_SEED_PREF = "m2Seed"
         private const val SHOW_LOCKED_PREF = "showLockedChapters"
-        private const val IMAGE_QUALITY_DEFAULT = "@1100w.avif"
+        // webp: every decoder in the host reads it; avif does not guarantee that.
+        private const val IMAGE_QUALITY_DEFAULT = "@1100w.webp"
 
         // A desktop Chrome the site's client hints and fetch metadata match.
         private const val CHROME_UA =

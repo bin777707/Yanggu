@@ -18,6 +18,7 @@ import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.GeneralSecurityException
 import java.security.KeyFactory
+import java.security.KeyPairGenerator
 import java.security.PrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECFieldFp
@@ -371,6 +372,25 @@ object ImageCipher {
     private const val MARKER_COUNT = 69
     private const val SERVER_KEY_MARKER = 4
     private const val SERVER_KEY_SIZE = 65
+}
+
+/**
+ * The reader's shared P-256 key pair. ImageToken is issued for this public
+ * key (m1), so the host-wide manga image client must decrypt with the very
+ * same private key — one pair for every built-in bilibili source.
+ */
+object BilibiliImageCrypto {
+
+    val keyPair by lazy {
+        KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+    }
+
+    val m1: String by lazy {
+        Base64.encodeToString(Ece.publicKeyToRaw(keyPair.public as ECPublicKey), Base64.NO_WRAP)
+    }
+
+    /** Drop into any OkHttp client that loads manga images; no-op without `cpx`. */
+    val imageInterceptor: Interceptor by lazy { ImageInterceptor(keyPair.private) }
 }
 
 /** Decrypts the images ImageToken hands out with a `cpx` parameter. */
