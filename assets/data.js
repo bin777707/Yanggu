@@ -79,9 +79,12 @@
 
   function sup(n) { return '<sup>' + n + '</sup>'; }
 
-  /* 完整核外电子排布式（按填充顺序书写，如 1s2 2s2 2p6 ... 4s2 3d6） */
+  /* 完整核外电子排布式（按电子层 n 由低到高书写，如 1s2 2s2 2p6 3s2 3p6 3d6 4s2） */
   function fullHTML(orbs) {
-    return orbs.map(function (o) { return o.label + sup(o.e); }).join(' ');
+    var sorted = orbs.slice().sort(function (a, b) {
+      return (a.n - b.n) || (TYPE_IDX[a.type] - TYPE_IDX[b.type]);
+    });
+    return sorted.map(function (o) { return o.label + sup(o.e); }).join(' ');
   }
 
   /* 简化排布式：[Ar] 3d6 4s2 —— 内层用稀有气体符号代替，剩余部分按层数 n 由低到高书写 */
@@ -132,11 +135,25 @@
     return counts;
   }
 
+  /* 族别标注：s 区看 ns 电子数，p 区看最外层电子总数，d 区看 (n-1)d + ns 之和 */
+  function groupLabel(z, period, block, orbs) {
+    function countOf(label) {
+      for (var i = 0; i < orbs.length; i++) if (orbs[i].label === label) return orbs[i].e;
+      return 0;
+    }
+    var ns = countOf(period + 's'), np = countOf(period + 'p'), nd = countOf((period - 1) + 'd');
+    if (block === 's') return z === 2 ? '0' : (ns <= 1 ? 'ⅠA' : 'ⅡA');
+    if (block === 'p') {
+      return { 3: 'ⅢA', 4: 'ⅣA', 5: 'ⅤA', 6: 'ⅥA', 7: 'ⅦA', 8: '0' }[ns + np] || '';
+    }
+    return { 3: 'ⅢB', 4: 'ⅣB', 5: 'ⅤB', 6: 'ⅥB', 7: 'ⅦB', 8: 'Ⅷ', 9: 'Ⅷ', 10: 'Ⅷ', 11: 'ⅠB', 12: 'ⅡB' }[nd + ns] || '';
+  }
+
   function build(z, sym, name) {
     var orbs = orbitalsFor(z);
     var el = {
       z: z, sym: sym, name: name,
-      period: periodOf(z), block: blockOf(z),
+      period: periodOf(z), block: blockOf(z), group: groupLabel(z, periodOf(z), blockOf(z), orbs),
       orbitals: orbs,
       isException: (z === 24 || z === 29)
     };

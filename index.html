@@ -341,6 +341,7 @@
       <label class="search-box">🔍 <input type="search" id="atlasSearch" placeholder="搜符号 / 名字 / 序数，如 Fe、铁、26" aria-label="搜索元素"></label>
     </div>
     <p class="muted atlas-range-note" id="atlasRangeNote"></p>
+    <button type="button" class="btn btn-ghost" id="pbRefBtn">排布式速查表 · 36 种元素</button>
 
     <div class="atlas-layout">
       <div class="atlas-grid" id="atlasGrid" role="listbox" aria-label="元素列表"></div>
@@ -353,113 +354,122 @@
     <div class="section-head">
       <p class="eyebrow">PRACTICE · 闯关与挑战</p>
       <h2>练到条件反射</h2>
-      <p>「元素闯关」是原站排布大师的主玩法：按范围（可按周期）顺序出<strong>综合题</strong>——已知一个量，写出其余 9 项，带图的项判断图中排布是否正确，不限时、正计时，点结束结算；「限时挑战」是同一套综合题的倒计时版（可自定义秒数）；「选择速练」是四选一快速题型，答完都有讲解。</p>
+      <p>「元素闯关」按三步过关：认元素符号、亲手装电子、判价电子——零失误得 3 星，3 星即精通。
+      「综合挑战」从五个区间各抽 1 题共 5 题：已知一个量唯一确定元素后写出其余 9 项，45 项折算 100 分。
+      错题按「元素 + 题项」记账，攒下来去错题重练里一项一项清掉。</p>
     </div>
 
-    <div class="mode-tabs" role="tablist" aria-label="模式选择">
-      <button type="button" id="tabLevel" class="active" role="tab" aria-selected="true">🏔 元素闯关</button>
-      <button type="button" id="tabTimed" role="tab" aria-selected="false">⏱ 限时挑战</button>
-      <button type="button" id="tabComp" role="tab" aria-selected="false">⚡ 选择速练</button>
+    <div id="pbSetup">
+      <div class="card pb-settings">
+        <div class="pb-set-block">
+          <div class="pb-set-top">
+            <span class="pb-set-k">练习范围</span>
+            <span class="pb-set-val" id="pbRangeLabel">1—36 号 · 共 36 种元素</span>
+          </div>
+          <div class="pb-presets" id="pbRangePresets">
+            <button type="button" class="rp" data-a="1" data-b="36">1—36 全部</button>
+            <button type="button" class="rp" data-a="1" data-b="20">1—20</button>
+            <button type="button" class="rp" data-a="21" data-b="35">21—35</button>
+            <button type="button" class="rp" data-a="21" data-b="36">21—36</button>
+            <button type="button" class="rp" data-a="21" data-b="30">21—30</button>
+            <button type="button" class="rp" data-a="31" data-b="36">31—36</button>
+          </div>
+          <div class="pb-custom">
+            <span>自定义</span>
+            <select id="pbRangeFrom" aria-label="起始元素"></select>
+            <span>号 至</span>
+            <select id="pbRangeTo" aria-label="结束元素"></select>
+            <span>号</span>
+          </div>
+        </div>
+        <div class="pb-div"></div>
+        <div class="pb-set-block" id="pbStuBlock">
+          <div class="pb-set-top">
+            <span class="pb-set-k">挑战登记</span>
+            <span class="pb-set-val" id="pbStuWho">未填学号</span>
+          </div>
+          <div class="pb-stu-row">
+            <input id="pbStuCls" type="text" placeholder="班级（如 6 班）" maxlength="12" autocomplete="off" aria-label="班级">
+            <input id="pbStuId" type="text" inputmode="numeric" placeholder="学号后 4 位" maxlength="4" autocomplete="off" aria-label="学号后四位">
+            <input id="pbStuName" type="text" placeholder="姓名" maxlength="12" autocomplete="off" aria-label="姓名">
+            <button type="button" class="btn btn-ghost btn-sm" id="pbStuClear" hidden>换人</button>
+          </div>
+          <p class="pb-stu-tip" id="pbStuTip">综合挑战共 5 道题、满分 100 分；填好班级、学号和姓名才能开始，成绩会按人保存到本机并取最高分。</p>
+        </div>
+      </div>
+
+      <button type="button" class="pb-mode-main" id="pbGoRound">
+        <span class="pb-mode-icon" aria-hidden="true">⚛</span>
+        <span class="pb-mode-text">
+          <span class="pb-mode-title">元素闯关 <span class="pb-badge">主线</span></span>
+          <span class="pb-mode-sub">认符号 · 装电子 · 判价电子</span>
+        </span>
+        <span class="pb-mode-right"><span class="pb-mode-num" id="pbHomeMastered">0/36</span><span class="pb-mode-numlbl">精通</span></span>
+      </button>
+
+      <div class="pb-mode-row">
+        <button type="button" class="pb-mode-small" id="pbGoSprint">
+          <span class="pb-mode-icon" aria-hidden="true">⚡</span>
+          <span class="pb-mode-title">综合挑战</span>
+          <span class="pb-mode-sub" id="pbHomeBest">5 题 · 满分 100</span>
+        </button>
+        <button type="button" class="pb-mode-small" id="pbGoReview">
+          <span class="pb-mode-icon" aria-hidden="true">📖</span>
+          <span class="pb-mode-title">错题重练</span>
+          <span class="pb-mode-sub" id="pbHomeMistakes">暂无错题</span>
+        </button>
+        <a class="pb-mode-small" id="pbGoGallery" href="#atlas">
+          <span class="pb-mode-icon" aria-hidden="true">▦</span>
+          <span class="pb-mode-title">元素图鉴</span>
+          <span class="pb-mode-sub" id="pbHomeGallerySub">已通关 0/36</span>
+        </a>
+      </div>
+
+      <p class="pb-home-tip" id="pbHomeTip">小提示：Cr、Cu 的电子排布是“特例”，闯关时会遇到它们。</p>
+      <button type="button" class="pb-reset" id="pbReset">清除本机练习记录</button>
     </div>
 
-    <!-- 设置 -->
-    <div class="card game-setup" id="gameSetup">
-      <div class="setup-row">
-        <label>练习范围
-          <select id="gameRangePreset">
-            <option value="1-36a">1—36 号 · 共 36 种元素</option>
-            <option value="1-2">第一周期（1—2 号）</option>
-            <option value="3-10">第二周期（3—10 号）</option>
-            <option value="11-18">第三周期（11—18 号）</option>
-            <option value="19-36">第四周期（19—36 号）</option>
-            <option value="special">只练特例邻居（21—30 号）</option>
-            <option value="custom">自定义…</option>
-          </select>
-        </label>
-        <label class="custom-range" id="gameCustomRange" hidden>
-          <input type="number" id="gameFrom" min="1" max="36" value="19" aria-label="起始原子序数"> 至
-          <input type="number" id="gameTo" min="1" max="36" value="36" aria-label="结束原子序数">
-        </label>
-        <label id="levelCountWrap">每轮题数
-          <select id="gameCount">
-            <option value="10" selected>10 题</option>
-            <option value="20">20 题</option>
-            <option value="36">36 题（全范围测评时可选）</option>
-          </select>
-        </label>
-        <label id="timedDurationWrap" hidden>挑战时长
-          <select id="gameDuration">
-            <option value="30">30 秒</option>
-            <option value="60" selected>60 秒</option>
-            <option value="120">120 秒</option>
-            <option value="0">不限时（点「结束」结算）</option>
-          </select>
-        </label>
+    <!-- 元素闯关（三步） -->
+    <div class="card pb-play" id="roundPlay" hidden>
+      <div class="pb-play-head">
+        <button type="button" class="btn btn-ghost btn-sm" id="roundBackBtn">‹ 返回</button>
+        <span class="pb-play-title">元素闯关</span>
+        <button type="button" class="btn btn-ghost btn-sm pb-sound-btn" id="roundSoundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
       </div>
-      <p class="muted" id="modeDesc"></p>
-      <button type="button" class="btn btn-primary btn-lg" id="startBtn">开始闯关</button>
+      <div class="pb-steps" id="roundSteps"></div>
+      <div id="roundBody"></div>
     </div>
 
-    <!-- 对局 -->
-    <div class="card game-play" id="gamePlay" hidden>
-      <div class="hud">
-        <span class="hud-item">题 <strong id="hudQ">1/10</strong></span>
-        <span class="hud-item">得分 <strong id="hudScore">0</strong></span>
-        <span class="hud-item">连对 <strong id="hudStreak">0</strong> 🔥</span>
-        <span class="hud-item" id="hudTimerWrap">⏳ <strong id="hudTimer">60</strong>s</span>
-        <button type="button" class="btn btn-ghost btn-sm" id="soundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="quitBtn">结束本轮</button>
+    <!-- 综合挑战 / 错题重练：已知一量写九项 -->
+    <div class="card pb-play comp-play" id="compPlay" hidden>
+      <div class="pb-play-head">
+        <button type="button" class="btn btn-ghost btn-sm" id="compQuitBtn">‹ 退出</button>
+        <span class="pb-play-title" id="compHudTitle">综合挑战</span>
+        <span class="pb-head-right">
+          <span class="hud-item">进度 <strong id="pbHudProg">1/5</strong></span>
+          <span class="hud-item"><span id="pbHudMainLbl">已对</span> <strong id="pbHudMain">0</strong></span>
+          <span class="hud-item" id="pbHudTimeWrap">⏱ <strong id="pbHudTime">0</strong>s</span>
+          <button type="button" class="btn btn-ghost btn-sm pb-sound-btn" id="compSoundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
+        </span>
       </div>
-      <div class="timer-bar" id="timerBarWrap"><div id="timerBarFill"></div></div>
-      <div class="progress-bar"><div id="progressFill"></div></div>
-
-      <div id="questionArea" aria-live="polite">
-        <p class="q-type" id="qType"></p>
-        <div class="q-prompt" id="qPrompt"></div>
-        <div class="q-options" id="qOptions"></div>
-        <div class="q-feedback" id="qFeedback" hidden></div>
-        <button type="button" class="btn btn-primary" id="nextBtn" hidden>下一题 →</button>
-      </div>
-    </div>
-
-
-    <!-- 综合挑战：已知一量写九项（手机单列 / 电脑左已知右字段） -->
-    <div class="card game-play comp-play" id="compPlay" hidden>
-      <div class="hud comp-hud">
-        <button type="button" class="btn btn-ghost btn-sm" id="compQuitBtn">‹ 结束</button>
-        <span class="comp-hud-title" id="compHudTitle">不限时挑战</span>
-        <span class="hud-item">得分 <strong id="compScore">0</strong></span>
-        <span class="hud-item">连击 ×<strong id="compStreak">0</strong></span>
-        <span class="hud-item comp-timer-pill" id="compTimerWrap" hidden>⏳ <strong id="compTimer">0</strong>s</span>
-        <button type="button" class="btn btn-ghost btn-sm comp-sound" id="compSoundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
-      </div>
-      <div class="timer-bar" id="compTimerBarWrap" hidden><div id="compTimerBarFill"></div></div>
+      <div class="timer-bar" id="pbTimerBarWrap"><div id="pbTimerFill"></div></div>
       <p class="q-type" id="compQType"></p>
-      <p class="comp-prompt">已知一个量，请写出其余 9 项；带图的项判断图是否正确。<span class="muted">每项 10 分，全对额外 +10。排布式可直接打字（1s2、[Ar]3d6 都认），手机上也能点字段下小键快速输入。</span></p>
+      <p class="comp-prompt">已知一个量，请写出其余 9 项；带图的项判断所给图是否正确。排布式可以直接打字，也可以用每项下面的小键盘输入。</p>
       <div class="comp-layout">
         <div class="comp-known card-inset" id="compKnown"></div>
         <div class="comp-fields" id="compFields"></div>
         <div class="comp-actions">
-          <button type="button" class="btn btn-primary comp-submit" id="compActionBtn">提交本题</button>
+          <button type="button" class="btn btn-primary comp-submit" id="compActionBtn">提交答案</button>
           <p class="muted comp-tip" id="compTip" aria-live="polite"></p>
         </div>
       </div>
     </div>
 
-    <!-- 结算 -->
-    <div class="card game-result" id="gameResult" hidden>
-      <h3 id="resultTitle">本轮完成</h3>
-      <div class="result-stats" id="resultStats"></div>
-      <div id="resultReview"></div>
-      <div class="result-actions">
-        <button type="button" class="btn btn-primary" id="againBtn">再来一轮</button>
-        <button type="button" class="btn btn-ghost" id="backSetupBtn">换个范围</button>
-        <a class="btn btn-ghost" href="#atlas">去图鉴复习错题元素</a>
-      </div>
+    <div class="pb-overlay" id="pbOverlay" hidden>
+      <div class="pb-overlay-panel" id="pbOverlayPanel" role="dialog" aria-modal="true"></div>
     </div>
+    <div class="pb-toast" id="pbToast" hidden></div>
   </section>
-
-
   <!-- ===================== 教师界面 ===================== -->
   <section id="teacher" class="section">
     <div class="section-head">
