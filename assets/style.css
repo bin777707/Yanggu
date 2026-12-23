@@ -385,3 +385,165 @@ main{max-width:1160px;margin:0 auto;padding:0 1.1rem 3rem}
   .t-orb .mbox{min-width:1.3rem;height:1.3rem;font-size:.8rem}
   .t-shellsvg svg{width:80px}
 }
+
+/* ================= 综合挑战模式 ================= */
+.comp-hud{margin-bottom:.4rem}
+.comp-hud-title{font-weight:800;color:var(--amber);letter-spacing:.05em}
+.comp-prompt{color:var(--muted);margin:.3rem 0 1rem;max-width:62rem}
+.comp-layout{
+  display:grid;gap:1rem;align-items:start;
+  grid-template-columns:330px 1fr;
+  grid-template-areas:"known fields" "actions fields";
+}
+.comp-known{
+  grid-area:known;position:sticky;top:5.4rem;text-align:center;
+  border:1.5px solid rgba(56,214,245,.45);border-radius:14px;
+  background:linear-gradient(180deg,#0d2a44,#0a1e33);padding:1rem 1.1rem 1.1rem;
+}
+.comp-known-label{color:var(--faint);font-size:.82rem;letter-spacing:.35em;margin-bottom:.35rem}
+.comp-known-big{font-size:2.7rem;font-weight:800;color:var(--cyan);line-height:1.25;word-break:break-all}
+.comp-known-arr{font-size:1.3rem;font-weight:700;line-height:1.7;word-break:break-all}
+.comp-known-sub{color:var(--muted);font-size:.9rem;margin-top:.3rem}
+.comp-known-diameter{display:flex;justify-content:center}
+.comp-known-diagram{display:flex;justify-content:center}
+.comp-known-diagram svg{width:165px;height:auto}
+.comp-known .t-orb{align-items:flex-start}
+.comp-fields{grid-area:fields;display:grid;grid-template-columns:repeat(2,1fr);gap:.85rem}
+.comp-field{border:1.5px solid var(--line);border-radius:14px;background:#0a1e33;padding:.85rem .95rem;transition:border-color .2s,background .2s}
+.comp-field.correct{border-color:rgba(52,211,153,.75);background:rgba(52,211,153,.07)}
+.comp-field.wrong{border-color:rgba(251,113,133,.75);background:rgba(251,113,133,.07)}
+.comp-field.missing{border-color:var(--amber);box-shadow:0 0 0 2px rgba(251,191,36,.35)}
+.comp-field-head{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;color:var(--muted);font-size:.93rem;margin-bottom:.55rem}
+.comp-field-status{font-weight:800;font-size:1.05rem}
+.comp-field.correct .comp-field-status{color:var(--green)}
+.comp-field.wrong .comp-field-status{color:var(--red)}
+.comp-input{
+  width:100%;background:#061524;border:1.5px solid var(--line);border-radius:10px;color:var(--text);
+  padding:.65rem .8rem;font-size:1.08rem;font-family:inherit;text-align:left}
+.comp-input:focus{border-color:var(--cyan);outline:none;box-shadow:0 0 0 2px rgba(56,214,245,.25)}
+.comp-input.num{text-align:center;font-weight:700}
+.comp-input:disabled{opacity:.8}
+.comp-toolbar{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.comp-tool{
+  min-height:38px;min-width:40px;padding:.3rem .55rem;border-radius:9px;font-size:.88rem;
+  border:1px solid var(--line);background:#0d2842;color:var(--text);font-family:inherit}
+.comp-tool:hover{border-color:var(--cyan)}
+.comp-tool:active{background:rgba(56,214,245,.18)}
+.comp-diagram{display:flex;justify-content:center;padding:.35rem 0 .15rem}
+.comp-diagram svg{width:138px;height:auto}
+.comp-diagram .t-orb{align-items:flex-start}
+.comp-judge{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.55rem}
+.comp-judge-btn{
+  min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:transparent;
+  color:var(--muted);font-weight:700;font-size:1rem;font-family:inherit}
+.comp-judge-btn:hover:not(:disabled){border-color:var(--cyan);color:var(--text)}
+.comp-judge-btn.selected[data-judge="correct"]{border-color:var(--green);color:var(--green);background:rgba(52,211,153,.14)}
+.comp-judge-btn.selected[data-judge="wrong"]{border-color:var(--rose);color:#fecdd3;background:rgba(251,113,133,.13)}
+.comp-judge-btn.is-right{border-color:var(--green)!important;color:var(--green)!important;background:rgba(52,211,153,.2)!important}
+.comp-judge-btn.is-wrong{border-color:var(--red)!important;color:#fecdd3!important;background:rgba(248,113,113,.18)!important}
+.comp-feedback{margin-top:.65rem;font-size:.93rem;color:#c7dcee;border-top:1px dashed var(--line);padding-top:.6rem;line-height:1.65}
+.comp-field.correct .comp-feedback{color:#a7f3d0}
+.comp-field.wrong .comp-feedback{color:#fecaca}
+.comp-correct-diagram{margin-top:.55rem}
+.comp-correct-diagram svg{width:96px;height:auto}
+.comp-actions{grid-area:actions}
+.comp-submit{
+  width:100%;min-height:52px;font-size:1.08rem;border-radius:14px;
+  background:linear-gradient(90deg,#2563eb,#7c3aed);border:none;color:#fff;font-weight:800;
+  box-shadow:0 10px 24px rgba(59,130,246,.35)}
+.comp-submit:hover{background:linear-gradient(90deg,#3b82f6,#8b5cf6)}
+.comp-tip{font-size:.9rem;margin:.55rem 0 0;text-align:center}
+
+/* ================= 响应式优化（手机优先，电脑两列） ================= */
+html{-webkit-text-size-adjust:100%;tap-highlight-color:transparent}
+.topnav a{min-height:40px;display:inline-flex;align-items:center}
+.mode-tabs button{min-height:46px}
+.btn{min-height:42px}
+.q-opt{min-height:52px}
+.ttile{min-height:64px}
+.tile{min-height:84px}
+
+@media (max-width:900px){
+  .comp-layout{grid-template-columns:1fr;grid-template-areas:"known" "fields" "actions"}
+  .comp-known{position:static}
+  .comp-fields{grid-template-columns:1fr}
+  .comp-actions{position:sticky;bottom:.7rem;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+  .comp-submit{box-shadow:0 14px 30px rgba(0,0,0,.55)}
+}
+
+@media (max-width:640px){
+  main{padding:0 .75rem 2.6rem}
+  .section{margin-top:2.3rem}
+  .card{padding:1rem .95rem;border-radius:14px}
+  .topbar{gap:.5rem .8rem;padding:.45rem .7rem}
+  .brand{font-size:1rem}
+  .brand-badge{width:2rem;height:2rem;font-size:1.1rem}
+  .brand small{display:none}
+  .topnav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;margin-left:0;padding-bottom:.15rem;scrollbar-width:none}
+  .topnav::-webkit-scrollbar{display:none}
+  .topnav a{white-space:nowrap;padding:.35rem .75rem}
+  .top-stats{gap:.7rem;font-size:.82rem}
+  .hero{padding-top:1.3rem;gap:1.1rem}
+  .hero h1{font-size:2.5rem}
+  .hero-meta{gap:1rem}
+  .hero-meta strong{font-size:1.25rem}
+  .hero-actions .btn{flex:1 1 40%;text-align:center}
+  .lesson{padding:1rem .95rem}
+  .roadmap a{min-height:38px;display:inline-flex;align-items:center}
+  input,select{font-size:16px}
+  .hud{gap:.65rem .9rem}
+  .hud-item{font-size:.92rem}
+  .hud-item strong{font-size:1rem}
+  .mode-tabs{gap:.45rem}
+  .mode-tabs button{flex:1 1 30%;padding:.55rem .5rem;font-size:.92rem}
+  .teacher-modes button{flex-basis:44%}
+  .game-setup .setup-row{gap:.7rem}
+  .game-setup label{flex:1 1 100%}
+  .game-setup select{flex:1;min-height:44px}
+  .game-setup .btn-lg{width:100%}
+  .q-options{grid-template-columns:1fr}
+  .q-prompt{font-size:1.08rem}
+  .atlas-controls{gap:.7rem}
+  .atlas-controls label{flex:1 1 100%}
+  .atlas-controls select{flex:1;min-height:44px}
+  .search-box{margin-left:0;width:100%}
+  .search-box input{width:100%;min-height:44px}
+  .atlas-grid{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}
+  .teacher-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+  .ttile .tt-sym{font-size:1.02rem}
+  .block-filter{flex-wrap:wrap}
+  .block-filter button{min-height:40px}
+  .tpreset-btn{min-height:40px}
+  .teacher-range{margin-left:0;flex-wrap:wrap}
+  .teacher-range input{min-height:42px}
+  .teacher-actions{gap:.6rem}
+  .teacher-actions .btn{flex:1 1 45%}
+  .sim-shortcuts button{min-height:40px}
+  .sim-buttons .btn{flex:1 1 44%}
+  .obox{width:2.05rem;height:2.05rem;font-size:.95rem}
+  .orb-label{width:2.1rem}
+  .orb-count{font-size:.75rem}
+  .t-orb .mbox{min-width:1.45rem;height:1.45rem;font-size:.85rem}
+  .comp-known{padding:.85rem .8rem}
+  .comp-known-big{font-size:2.1rem}
+  .comp-known-arr{font-size:1.12rem}
+  .comp-known-diagram svg{width:140px}
+  .comp-diagram svg{width:118px}
+  .result-stats{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+  .result-actions .btn{flex:1 1 100%;text-align:center}
+}
+
+@media (max-width:380px){
+  .atlas-grid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+  .teacher-grid{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+  .hero h1{font-size:2.15rem}
+  .top-stats span:last-child{display:none}
+}
+
+@media (min-width:1100px){
+  main{max-width:1220px}
+}
+
+/* 综合题题签药丸 + 计时药丸（贴近原站截图排布） */
+#compQType{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.3rem .9rem;background:#0a1e33;margin:.2rem 0 .5rem}
+.comp-timer-pill{border:1px solid var(--line);border-radius:999px;padding:.2rem .7rem;background:#0a1e33}

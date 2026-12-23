@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>排布大师 · 1—36 号元素电子排布特训（附知识讲解）</title>
 <meta name="description" content="核外电子排布互动实验室：填充顺序动画、三大规则、元素图鉴、闯关与限时挑战，覆盖 1—36 号元素全部五种表示法。">
 <link rel="stylesheet" href="assets/style.css">
@@ -353,12 +353,13 @@
     <div class="section-head">
       <p class="eyebrow">PRACTICE · 闯关与挑战</p>
       <h2>练到条件反射</h2>
-      <p>两种模式用同一套题型：排布式、简化式、价电子、电子层排布、未成对电子数、由排布认元素。每题答完都会给讲解——答对了知道为什么对，答错了知道错在哪。</p>
+      <p>「元素闯关」是原站排布大师的主玩法：按范围（可按周期）顺序出<strong>综合题</strong>——已知一个量，写出其余 9 项，带图的项判断图中排布是否正确，不限时、正计时，点结束结算；「限时挑战」是同一套综合题的倒计时版（可自定义秒数）；「选择速练」是四选一快速题型，答完都有讲解。</p>
     </div>
 
     <div class="mode-tabs" role="tablist" aria-label="模式选择">
       <button type="button" id="tabLevel" class="active" role="tab" aria-selected="true">🏔 元素闯关</button>
       <button type="button" id="tabTimed" role="tab" aria-selected="false">⏱ 限时挑战</button>
+      <button type="button" id="tabComp" role="tab" aria-selected="false">⚡ 选择速练</button>
     </div>
 
     <!-- 设置 -->
@@ -367,8 +368,10 @@
         <label>练习范围
           <select id="gameRangePreset">
             <option value="1-36a">1—36 号 · 共 36 种元素</option>
-            <option value="1-18">1—18 号（基础）</option>
-            <option value="19-36">19—36 号（进阶）</option>
+            <option value="1-2">第一周期（1—2 号）</option>
+            <option value="3-10">第二周期（3—10 号）</option>
+            <option value="11-18">第三周期（11—18 号）</option>
+            <option value="19-36">第四周期（19—36 号）</option>
             <option value="special">只练特例邻居（21—30 号）</option>
             <option value="custom">自定义…</option>
           </select>
@@ -404,6 +407,7 @@
         <span class="hud-item">得分 <strong id="hudScore">0</strong></span>
         <span class="hud-item">连对 <strong id="hudStreak">0</strong> 🔥</span>
         <span class="hud-item" id="hudTimerWrap">⏳ <strong id="hudTimer">60</strong>s</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="soundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
         <button type="button" class="btn btn-ghost btn-sm" id="quitBtn">结束本轮</button>
       </div>
       <div class="timer-bar" id="timerBarWrap"><div id="timerBarFill"></div></div>
@@ -415,6 +419,30 @@
         <div class="q-options" id="qOptions"></div>
         <div class="q-feedback" id="qFeedback" hidden></div>
         <button type="button" class="btn btn-primary" id="nextBtn" hidden>下一题 →</button>
+      </div>
+    </div>
+
+
+    <!-- 综合挑战：已知一量写九项（手机单列 / 电脑左已知右字段） -->
+    <div class="card game-play comp-play" id="compPlay" hidden>
+      <div class="hud comp-hud">
+        <button type="button" class="btn btn-ghost btn-sm" id="compQuitBtn">‹ 结束</button>
+        <span class="comp-hud-title" id="compHudTitle">不限时挑战</span>
+        <span class="hud-item">得分 <strong id="compScore">0</strong></span>
+        <span class="hud-item">连击 ×<strong id="compStreak">0</strong></span>
+        <span class="hud-item comp-timer-pill" id="compTimerWrap" hidden>⏳ <strong id="compTimer">0</strong>s</span>
+        <button type="button" class="btn btn-ghost btn-sm comp-sound" id="compSoundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
+      </div>
+      <div class="timer-bar" id="compTimerBarWrap" hidden><div id="compTimerBarFill"></div></div>
+      <p class="q-type" id="compQType"></p>
+      <p class="comp-prompt">已知一个量，请写出其余 9 项；带图的项判断图是否正确。<span class="muted">每项 10 分，全对额外 +10。排布式可直接打字（1s2、[Ar]3d6 都认），手机上也能点字段下小键快速输入。</span></p>
+      <div class="comp-layout">
+        <div class="comp-known card-inset" id="compKnown"></div>
+        <div class="comp-fields" id="compFields"></div>
+        <div class="comp-actions">
+          <button type="button" class="btn btn-primary comp-submit" id="compActionBtn">提交本题</button>
+          <p class="muted comp-tip" id="compTip" aria-live="polite"></p>
+        </div>
       </div>
     </div>
 

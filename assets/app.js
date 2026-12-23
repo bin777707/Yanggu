@@ -391,30 +391,81 @@
   selectElement(26);
   updateHeaderStats();
 
+
+  /* ================= 答题音效（可选开关，WebAudio，无外部音频） ================= */
+  var soundOn = false;
+  try { soundOn = localStorage.getItem('paibu.sound') === '1'; } catch (e) {}
+  function refreshSoundBtns() {
+    var t = soundOn ? '🔊' : '🔇';
+    ['soundBtn', 'compSoundBtn'].forEach(function (id) { var b = $(id); if (b) b.textContent = t; });
+  }
+  function tone(freq, dur, delay, type) {
+    if (!soundOn) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!tone.ctx) tone.ctx = new AC();
+      var ctx = tone.ctx;
+      if (ctx.state === 'suspended') ctx.resume();
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      var t0 = ctx.currentTime + (delay || 0);
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  function playAnswerSound(ok) {
+    if (ok) { tone(660, 0.09, 0); tone(880, 0.13, 0.09); }
+    else tone(180, 0.2, 0, 'triangle');
+  }
+  function playAllSound() {
+    [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.13, i * 0.09); });
+  }
+  ['soundBtn', 'compSoundBtn'].forEach(function (id) {
+    var b = $(id);
+    if (b) b.addEventListener('click', function () {
+      soundOn = !soundOn;
+      try { localStorage.setItem('paibu.sound', soundOn ? '1' : '0'); } catch (e) {}
+      refreshSoundBtns();
+      if (soundOn) playAnswerSound(true);
+    });
+  });
+  refreshSoundBtns();
+
   /* ================= 游戏引擎 ================= */
-  var mode = 'level'; /* level | timed */
+  var mode = 'comp'; /* comp=元素闯关(综合不限时) | compTimed=限时挑战(综合倒计时) | choice=选择速练(四选一) */
   var game = null;
 
   function setMode(m) {
     mode = m;
-    $('tabLevel').classList.toggle('active', m === 'level');
-    $('tabTimed').classList.toggle('active', m === 'timed');
-    $('tabLevel').setAttribute('aria-selected', m === 'level');
-    $('tabTimed').setAttribute('aria-selected', m === 'timed');
-    $('levelCountWrap').hidden = m !== 'level';
-    $('timedDurationWrap').hidden = m !== 'timed';
-    $('startBtn').textContent = m === 'level' ? '开始闯关' : '开始限时挑战';
-    $('modeDesc').textContent = m === 'level'
-      ? '闯关模式：从所选范围随机抽题，一轮题数选定后答完结算。答对 +10 分，连对越多额外加分越多（最高 +10）；每题答完后都有讲解，先看懂再点下一题。'
-      : '限时挑战：时间耗尽自动结算。答对 +10 分并累计连击加分，答错连击清零、并扣 2 秒。选「不限时」可以点右上角「结束本轮」手动结算。';
-    /* 题目区域在切换模式时不保留旧对局提示 */
-    if (!game || !game.playing) { $('gamePlay').hidden = true; }
+    var tabs = { comp: $('tabLevel'), compTimed: $('tabTimed'), choice: $('tabComp') };
+    Object.keys(tabs).forEach(function (k) {
+      var on = k === m;
+      tabs[k].classList.toggle('active', on);
+      tabs[k].setAttribute('aria-selected', on);
+    });
+    $('levelCountWrap').hidden = m !== 'choice';
+    $('timedDurationWrap').hidden = m === 'comp';
+    if (m === 'choice') $('gameDuration').value = '0';
+    if (m === 'compTimed' && $('gameDuration').value === '0') $('gameDuration').value = '60';
+    $('startBtn').textContent = m === 'comp' ? '开始闯关' : (m === 'compTimed' ? '开始限时挑战' : '开始选择速练');
+    $('modeDesc').textContent = m === 'comp'
+      ? '元素闯关（原站玩法）：按所选范围顺序推进综合题——已知一个量，写出其余 9 项，带图项判断图是否正确；不限时、正计时，点「结束」结算，范围内元素全部做完自动结算。每项 10 分、整题全对额外 +10，连击按整题全对累计。'
+      : (m === 'compTimed'
+        ? '限时挑战：同一套综合题（已知一量写九项、带图判对错），但带倒计时——在上方选秒数（30/60/120 秒），时间到自动结算；也可以点「结束」提前结算。'
+        : '选择速练：四选一快速题型（排布式/简化式/价电子/电子层/未成对数/由排布认元素），按题数完成一轮；打开上方倒计时并选秒数则限时挑战（答错还会扣 2 秒）。每题答完都有讲解。');
+    /* 切换模式时收起上一模式的对局区（对局进行中标签页已禁用，不会走到这里） */
+    if ((!game || !game.playing) && (!compGame || !compGame.playing)) { $('gamePlay').hidden = true; $('compPlay').hidden = true; }
   }
-  $('tabLevel').addEventListener('click', function () { setMode('level'); });
-  $('tabTimed').addEventListener('click', function () { setMode('timed'); });
+  $('tabLevel').addEventListener('click', function () { setMode('comp'); });
+  $('tabTimed').addEventListener('click', function () { setMode('compTimed'); });
+  $('tabComp').addEventListener('click', function () { setMode('choice'); });
 
   var getGameRange = bindRange('gameRangePreset', 'gameFrom', 'gameTo', 'gameCustomRange', function () {});
-  setMode('level');
+  setMode('comp');
 
   var QTYPE_LABEL = {
     full: '核外电子排布式', simplified: '简化电子排布式', valence: '价电子排布式',
@@ -555,10 +606,10 @@
 
   function updateHUD() {
     if (!game) return;
-    $('hudQ').textContent = mode === 'level' ? (game.qIndex + '/' + game.total) : ('第 ' + game.qIndex + ' 题');
+    $('hudQ').textContent = game.qIndex + '/' + game.total;
     $('hudScore').textContent = game.score;
     $('hudStreak').textContent = game.streak;
-    if (mode === 'level') {
+    if (!(game.duration > 0)) {
       $('progressFill').style.width = (game.total ? (game.answered / game.total) * 100 : 0) + '%';
     }
   }
@@ -587,7 +638,7 @@
     game.current = q;
     game.answeredCurrent = false;
 
-    $('qType').textContent = QTYPE_LABEL[type] + (mode === 'timed' ? '' : ' · 第 ' + game.qIndex + ' / ' + game.total + ' 题');
+    $('qType').textContent = QTYPE_LABEL[type] + ' · 第 ' + game.qIndex + ' / ' + game.total + ' 题';
     $('qPrompt').innerHTML = q.prompt + (q.promptSub ? '<span class="q-sub">' + q.promptSub + '</span>' : '');
 
     var wrap = $('qOptions');
@@ -612,6 +663,7 @@
     game.answered++;
     var q = game.current;
     var correct = !!opt.correct;
+    playAnswerSound(correct);
     var gain = 0;
     if (correct) {
       gain = 10 + Math.min(game.streak, 5) * 2;
@@ -622,7 +674,7 @@
     } else {
       game.streak = 0;
       game.wrong++;
-      if (mode === 'timed' && game.duration > 0) game.timeLeft = Math.max(0, game.timeLeft - 2);
+      if (game.duration > 0) game.timeLeft = Math.max(0, game.timeLeft - 2);
     }
     /* 记录到本地进度 */
     var p = progOf(q.el.z); p.c += correct ? 1 : 0; p.w += correct ? 0 : 1; progress[q.el.z] = p; saveProgress();
@@ -641,7 +693,7 @@
       '<div>' + q.explanation + '</div>' +
       (correct ? '' : '<div style="margin-top:.4rem">正确答案：<strong>' + q.answerPlain + '</strong></div>');
     fb.hidden = false;
-    var isLast = mode === 'level' && game.answered >= game.total;
+    var isLast = game.answered >= game.total;
     $('nextBtn').textContent = isLast ? '查看本轮结算 →' : '下一题 →';
     $('nextBtn').hidden = false;
     updateHUD(); updateTimerUI();
@@ -649,18 +701,19 @@
 
   $('nextBtn').addEventListener('click', function () {
     if (!game) return;
-    if (mode === 'level' && game.answered >= game.total) { finishGame(false); return; }
-    if (mode === 'timed' && game.duration > 0 && game.timeLeft <= 0) { finishGame(true); return; }
+    if (game.answered >= game.total) { finishGame(false); return; }
+    if (game.duration > 0 && game.timeLeft <= 0) { finishGame(true); return; }
     renderQuestion();
   });
 
   function startGame() {
+    if (mode === 'comp' || mode === 'compTimed') { startCompGame(); return; }
     var range = getGameRange();
     var pool = [];
     for (var z = range[0]; z <= range[1]; z++) pool.push(z);
     if (!pool.length) pool = [26];
-    var duration = mode === 'timed' ? parseInt($('gameDuration').value, 10) : 0;
-    var total = mode === 'level' ? parseInt($('gameCount').value, 10) : Infinity;
+    var duration = parseInt($('gameDuration').value, 10) || 0;
+    var total = parseInt($('gameCount').value, 10) || 10;
     game = {
       playing: true, pool: pool, deck: shuffle(pool.slice()),
       total: total, duration: duration, timeLeft: duration,
@@ -668,16 +721,17 @@
       qIndex: 0, lastType: null, current: null, answeredCurrent: false,
       history: [], startedAt: Date.now(), timer: null
     };
-    $('hudTimerWrap').hidden = mode === 'level';
-    $('timerBarWrap').hidden = !(mode === 'timed' && duration > 0);
+    $('hudTimerWrap').hidden = duration === 0;
+    $('timerBarWrap').hidden = duration === 0;
     $('gameSetup').hidden = true;
     $('gameResult').hidden = true;
     $('gamePlay').hidden = false;
     $('tabLevel').disabled = true;
     $('tabTimed').disabled = true;
+    $('tabComp').disabled = true;
     renderQuestion();
     updateTimerUI();
-    if (mode === 'timed' && duration > 0) {
+    if (duration > 0) {
       game.timer = setInterval(function () {
         if (!game || !game.playing) return;
         game.timeLeft -= 0.2;
@@ -709,6 +763,7 @@
     $('gamePlay').hidden = true;
     $('tabLevel').disabled = false;
     $('tabTimed').disabled = false;
+    $('tabComp').disabled = false;
     $('gameResult').hidden = false;
     $('resultTitle').textContent = timeout ? '⏱ 时间到！' : (answered === 0 ? '提前结束' : '本轮完成 🎉');
     var stats = [
@@ -716,7 +771,7 @@
       [correct + ' / ' + answered, '答对 / 总题数'],
       [acc + '%', '正确率'],
       [game.bestStreak, '最高连对'],
-      [mode === 'timed' && game.duration > 0 ? game.duration + ' 秒内完成' : elapsedSec + ' 秒', mode === 'timed' && game.duration > 0 ? '挑战时长' : '用时']
+      [game.duration > 0 ? game.duration + ' 秒内完成' : elapsedSec + ' 秒', game.duration > 0 ? '挑战时长' : '用时']
     ];
     $('resultStats').innerHTML = stats.map(function (s) {
       return '<div class="rs"><strong>' + s[0] + '</strong><span>' + s[1] + '</span></div>';
@@ -738,6 +793,465 @@
     updateHeaderStats();
     scrollToEl($('gameResult'));
   }
+
+
+  /* ================= 综合挑战：已知一个量，写出其余 9 项 ================= */
+  var COMP_DEFS = [
+    { k: 'symbol', label: '元素符号', kind: 'text' },
+    { k: 'z', label: '原子序数', kind: 'num' },
+    { k: 'full', label: '原子核外电子排布式', kind: 'arr' },
+    { k: 'simplified', label: '原子核外电子简化排布式', kind: 'arr' },
+    { k: 'fullDiagram', label: '原子核外电子排布图', kind: 'diagram' },
+    { k: 'valence', label: '价电子排布式', kind: 'arr' },
+    { k: 'valenceDiagram', label: '价电子排布图', kind: 'diagram' },
+    { k: 'unpaired', label: '未成对电子数', kind: 'num' },
+    { k: 'paired', label: '成对电子数（对）', kind: 'num' },
+    { k: 'structure', label: '原子结构示意图', kind: 'diagram' }
+  ];
+  var compGame = null;
+
+  function compValenceOrbitals(el) {
+    var sel;
+    if (el.block === 'd') {
+      sel = el.orbitals.filter(function (o) {
+        return (o.n === el.period - 1 && o.type === 'd') || (o.n === el.period && o.type === 's');
+      });
+      sel.sort(function (a, b) { return a.n - b.n; });
+    } else {
+      sel = el.orbitals.filter(function (o) { return o.n === el.period; });
+      var typeOrder = { s: 0, p: 1, d: 2 };
+      sel.sort(function (a, b) { return typeOrder[a.type] - typeOrder[b.type]; });
+    }
+    return sel.length ? sel : el.orbitals.slice(-1);
+  }
+  function compOrbitalCompactHTML(orbs) {
+    return '<div class="t-orb">' + orbs.map(function (o) {
+      return '<div class="t-orb-line"><span class="mini-label">' + o.label + '</span>' +
+        boxesHTML(o, fullPlacedMap([o]), -1).replace(/class="obox"/g, 'class="mbox"') + '</div>';
+    }).join('') + '</div>';
+  }
+  function compDiagramHTML(targetEl, kind, sourceEl) {
+    if (kind === 'fullDiagram') return compOrbitalCompactHTML(sourceEl.orbitals);
+    if (kind === 'valenceDiagram') return compOrbitalCompactHTML(compValenceOrbitals(sourceEl));
+    /* structure：核上写目标元素符号（与原题一致的画法），圆圈电子数用来源元素的 */
+    return shellDiagramSVG({ sym: targetEl.sym, shells: sourceEl.shells, shellStr: sourceEl.shellStr });
+  }
+  function compMakeDiagramField(el, kind) {
+    var isCorrect = Math.random() < 0.5;
+    var source = el;
+    if (!isCorrect) {
+      var cands = [el.z + 1, el.z - 1, el.z + 2, el.z - 2].filter(function (z) { return z >= 1 && z <= 36; });
+      source = D.byZ(shuffle(cands)[0]);
+    }
+    return { source: source, isCorrect: isCorrect };
+  }
+  function compDiagramShort(kind) {
+    return kind === 'fullDiagram' ? '核外电子排布图' : (kind === 'valenceDiagram' ? '价电子排布图' : '原子结构示意图');
+  }
+  function compDiagramExplain(field, el) {
+    var src = field.source;
+    if (field.isCorrect) {
+      return '这张图确实是 ' + el.sym + ' 的' + compDiagramShort(field.kind) + '，电子数与分布都对得上。';
+    }
+    if (field.kind === 'valenceDiagram') {
+      var srcVal = compValenceOrbitals(src).reduce(function (s2, o) { return s2 + o.e; }, 0);
+      var tgtVal = compValenceOrbitals(el).reduce(function (s2, o) { return s2 + o.e; }, 0);
+      return '这张图实际对应的是 ' + src.sym + ' 的价电子排布图（价电子共 ' + srcVal + ' 个），与 ' + el.sym + ' 的价电子（' + tgtVal + ' 个）不符，所以图是错的。';
+    }
+    return '这张图实际画的是 ' + src.sym + '（' + src.z + ' 号）的' + compDiagramShort(field.kind) + '，电子总数 ' + src.z + ' 个，与 ' + el.sym + ' 的 ' + el.z + ' 个不符，所以图是错的。数一数图里的电子点/箭头就能验出来。';
+  }
+
+  /* 排布式判分：认简写（1s2）、上标（1s²）、空格与顺序；简化式必须带对稀有气体核心 */
+  var SUP_MAP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+  function compNormalizeInput(str) {
+    return String(str).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, function (ch) { return SUP_MAP[ch]; })
+      .replace(/[\s，,、;；]/g, '');
+  }
+  function compExpectedArr(el, kind) {
+    var map = {}, core = null, i, o;
+    if (kind === 'full') {
+      el.orbitals.forEach(function (x) { map[x.label] = x.e; });
+    } else if (kind === 'valence') {
+      compValenceOrbitals(el).forEach(function (x) { map[x.label] = x.e; });
+    } else { /* simplified */
+      core = coreOf(el);
+      if (!core) {
+        el.orbitals.forEach(function (x) { map[x.label] = x.e; });
+      } else {
+        var lastIdx = D.FILL_ORDER.indexOf(core.lastOrbital);
+        el.orbitals.forEach(function (x) {
+          if (D.FILL_ORDER.indexOf(x.label) > lastIdx) map[x.label] = x.e;
+        });
+      }
+    }
+    return { core: core ? core.sym : null, map: map };
+  }
+  function compParseArrangement(str) {
+    var s = compNormalizeInput(str);
+    var core = null;
+    var m = s.match(/^\[(He|Ne|Ar|Kr)\]/i);
+    if (m) {
+      core = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+      s = s.slice(m[0].length);
+    }
+    var map = {}, consumed = 0, valid = true;
+    var re = /([1-4])([spd])(1[0-9]|[0-9])/gi, tok;
+    while ((tok = re.exec(s)) !== null) {
+      var label = tok[1] + tok[2].toLowerCase();
+      var cnt = parseInt(tok[3], 10);
+      map[label] = (map[label] || 0) + cnt;
+      consumed += tok[0].length;
+    }
+    if (consumed !== s.length || !Object.keys(map).length) valid = false;
+    return { core: core, map: map, valid: valid };
+  }
+  function compMapEqual(a, b) {
+    var ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) {
+      if (a[ka[i]] !== b[ka[i]]) return false;
+    }
+    return true;
+  }
+  function compGradeField(el, field, rawValue, judgment) {
+    if (field.kind === 'diagram') return judgment === (field.isCorrect ? 'correct' : 'wrong');
+    if (field.k === 'symbol') {
+      var v = String(rawValue).replace(/\s/g, '');
+      if (!v) return false;
+      return v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() === el.sym;
+    }
+    if (field.kind === 'num') {
+      var expectedNum = field.k === 'z' ? el.z : (field.k === 'unpaired' ? el.unpaired : el.pairs);
+      var mm = String(rawValue).match(/-?\d+/);
+      return !!mm && parseInt(mm[0], 10) === expectedNum;
+    }
+    /* arr */
+    var parsed = compParseArrangement(rawValue);
+    if (!parsed.valid) return false;
+    var exp = compExpectedArr(el, field.k);
+    if (exp.core !== parsed.core) return false;
+    return compMapEqual(exp.map, parsed.map);
+  }
+  function compAnswerHTML(el, k) {
+    if (k === 'symbol') return el.sym;
+    if (k === 'z') return String(el.z);
+    if (k === 'unpaired') return el.unpaired + ' 个';
+    if (k === 'paired') return el.pairs + ' 对';
+    if (k === 'full') return el.full;
+    if (k === 'simplified') return el.simplified;
+    if (k === 'valence') return el.valence;
+    return '';
+  }
+  function compAnswerPlain(el, k) { return stripHTML(compAnswerHTML(el, k)); }
+
+  function compKnownHTML(el, knownKey) {
+    var inner;
+    if (knownKey === 'symbol') inner = '<div class="comp-known-big">' + el.sym + '</div>';
+    else if (knownKey === 'z') inner = '<div class="comp-known-big">' + el.z + '</div>';
+    else if (knownKey === 'full' || knownKey === 'simplified' || knownKey === 'valence') inner = '<div class="comp-known-arr">' + compAnswerHTML(el, knownKey) + '</div>';
+    else if (knownKey === 'unpaired') inner = '<div class="comp-known-big">' + el.unpaired + '</div><div class="comp-known-sub">个未成对电子</div>';
+    else if (knownKey === 'paired') inner = '<div class="comp-known-big">' + el.pairs + '</div><div class="comp-known-sub">对成对电子</div>';
+    else inner = '<div class="comp-known-diameter"><div class="comp-known-diagram">' + compDiagramHTML(el, knownKey, el) + '</div></div>';
+    var label = COMP_DEFS.filter(function (d) { return d.k === knownKey; })[0].label;
+    return '<div class="comp-known-label">已知 · ' + label + '</div>' + inner;
+  }
+
+  var COMP_TOOLBAR = ['1s','2s','2p','3s','3p','4s','3d','4p','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹','⁰','[He]','[Ne]','[Ar]'];
+  function compFieldCardHTML(field) {
+    var head = '<div class="comp-field-head"><span>' + field.label + '</span><span class="comp-field-status"></span></div>';
+    var body = '';
+    if (field.kind === 'diagram') {
+      body = '<div class="comp-diagram">' + compDiagramHTML(field.el, field.k, field.source) + '</div>' +
+        '<div class="comp-judge">' +
+        '<button type="button" class="comp-judge-btn" data-judge="correct">✓ 图正确</button>' +
+        '<button type="button" class="comp-judge-btn" data-judge="wrong">✗ 图错误</button></div>';
+    } else {
+      var isNum = field.kind === 'num';
+      var ph = field.k === 'symbol' ? '如 Fe（注意大小写：首字母大写）'
+        : (isNum ? '填数字' : '如 1s2 2s2 … 或 [Ar]3d6 4s2');
+      body = '<input class="comp-input' + (isNum ? ' num' : '') + '" data-comp-input="' + field.k + '" type="text" ' +
+        'inputmode="' + (isNum ? 'numeric' : 'text') + '" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="' + ph + '">';
+      if (field.kind === 'arr') {
+        body += '<div class="comp-toolbar">' + COMP_TOOLBAR.map(function (t) {
+          return '<button type="button" class="comp-tool" data-insert="' + t + '">' + t + '</button>';
+        }).join('') +
+        '<button type="button" class="comp-tool" data-insert="__BACK__" aria-label="退格">⌫</button>' +
+        '<button type="button" class="comp-tool" data-insert="__CLEAR__">清空</button></div>';
+      }
+    }
+    return '<div class="comp-field" data-field="' + field.k + '">' + head + body +
+      '<div class="comp-feedback" hidden></div></div>';
+  }
+
+  function compUpdateHUD() {
+    if (!compGame) return;
+    $('compScore').textContent = compGame.score;
+    $('compStreak').textContent = compGame.streak;
+    if (compGame.duration > 0) {
+      $('compTimer').textContent = Math.max(0, Math.ceil(compGame.timeLeft));
+      $('compTimerBarFill').style.width = Math.max(0, (compGame.timeLeft / compGame.duration) * 100) + '%';
+    } else {
+      /* 不限时：正计时（与原站截图一致，显示已用秒数） */
+      $('compTimer').textContent = Math.floor((Date.now() - compGame.startedAt) / 1000);
+    }
+  }
+
+  function renderCompQuestion() {
+    if (!compGame) return;
+    if (compGame.deck.length === 0) {
+      if (compGame.ordered) { finishCompGame(false); return; }
+      compGame.deck = shuffle(compGame.pool.slice());
+    }
+    var el = D.byZ(compGame.deck.pop());
+    var knownKey, tries = 0;
+    do {
+      knownKey = COMP_DEFS[Math.floor(Math.random() * COMP_DEFS.length)].k;
+      tries++;
+    } while (knownKey === compGame.lastKnown && tries < 8);
+    compGame.lastKnown = knownKey;
+    compGame.qIndex++;
+    var fields = COMP_DEFS.filter(function (d) { return d.k !== knownKey; }).map(function (d) {
+      var f = { k: d.k, label: d.label, kind: d.kind, el: el, judgment: null };
+      if (d.kind === 'diagram') {
+        var made = compMakeDiagramField(el, d.k);
+        f.source = made.source;
+        f.isCorrect = made.isCorrect;
+      }
+      return f;
+    });
+    compGame.current = { el: el, knownKey: knownKey, fields: fields, graded: false };
+    $('compQType').textContent = '综合题 · 第' + ['一','二','三','四'][el.period - 1] + '周期 · 第 ' + compGame.qIndex + ' 题';
+    $('compKnown').innerHTML = compKnownHTML(el, knownKey);
+    $('compFields').innerHTML = fields.map(compFieldCardHTML).join('');
+    $('compActionBtn').textContent = '提交本题';
+    $('compTip').textContent = '';
+    compUpdateHUD();
+  }
+
+  function compFieldEl(k) {
+    return document.querySelector('.comp-field[data-field="' + k + '"]');
+  }
+  function compSubmit() {
+    if (!compGame || !compGame.current || compGame.current.graded) return;
+    var cur = compGame.current, el = cur.el;
+    var missing = [];
+    cur.fields.forEach(function (f) {
+      var card = compFieldEl(f.k);
+      card.classList.remove('missing');
+      if (f.kind === 'diagram') {
+        if (!f.judgment) missing.push({ f: f, card: card });
+      } else {
+        var input = card.querySelector('[data-comp-input]');
+        if (!input.value.trim()) missing.push({ f: f, card: card });
+      }
+    });
+    if (missing.length) {
+      missing.forEach(function (m) { m.card.classList.add('missing'); });
+      $('compTip').textContent = '还有 ' + missing.length + ' 项没有完成（已标出），补上后再提交。';
+      try { missing[0].card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      return;
+    }
+    var correctCount = 0, results = [];
+    cur.fields.forEach(function (f) {
+      var card = compFieldEl(f.k);
+      var raw = '', ok = false;
+      if (f.kind === 'diagram') ok = compGradeField(el, f, null, f.judgment);
+      else {
+        var input = card.querySelector('[data-comp-input]');
+        raw = input.value;
+        ok = compGradeField(el, f, raw, null);
+        input.disabled = true;
+      }
+      if (f.kind === 'diagram') {
+        card.querySelectorAll('.comp-judge-btn').forEach(function (b) {
+          b.disabled = true;
+          var isSel = b.getAttribute('data-judge') === f.judgment;
+          if (isSel) b.classList.add(ok ? 'is-right' : 'is-wrong');
+        });
+      }
+      if (ok) correctCount++;
+      card.classList.add(ok ? 'correct' : 'wrong');
+      card.querySelector('.comp-field-status').textContent = ok ? '✓' : '✗';
+      var fb = card.querySelector('.comp-feedback');
+      fb.hidden = false;
+      if (f.kind === 'diagram') {
+        fb.innerHTML = (ok ? '<strong>✓ 判断正确。</strong>' : '<strong>✗ 判断错误。</strong>') + compDiagramExplain(f, el) +
+          (!ok ? '<div class="comp-correct-diagram"><span class="muted">正确的图应为：</span>' + compDiagramHTML(el, f.k, el) + '</div>' : '');
+      } else if (ok) {
+        fb.innerHTML = '<strong>✓ 回答正确。</strong>';
+      } else {
+        fb.innerHTML = '<strong>✗ 不对。</strong>你填的：「' + stripHTML(raw) + '」<br>正确答案：<strong>' + compAnswerHTML(el, f.k) + '</strong>';
+      }
+      results.push({ field: f, ok: ok, raw: raw });
+    });
+    if (correctCount === cur.fields.length) {
+      compGame.streak++;
+      compGame.bestStreak = Math.max(compGame.bestStreak, compGame.streak);
+    } else {
+      compGame.streak = 0;
+    }
+    var bonus = correctCount === cur.fields.length ? 10 : 0;
+    var points = correctCount * 10 + bonus;
+    compGame.score += points;
+    compGame.fieldsCorrect += correctCount;
+    compGame.fieldsTotal += cur.fields.length;
+    compGame.questionsDone++;
+    cur.graded = true;
+    cur.results = results;
+    /* 按整题表现记入图鉴掌握度：一题里对 ≥7 项记一次答对，否则记一次答错 */
+    var p = progOf(el.z);
+    if (correctCount >= 7) p.c++; else p.w++;
+    progress[el.z] = p; saveProgress();
+    updateHeaderStats();
+    compGame.history.push({ el: el, knownKey: cur.knownKey, results: results, correctCount: correctCount });
+    $('compActionBtn').textContent = '下一题 →';
+    $('compTip').textContent = '本题答对 ' + correctCount + ' / ' + cur.fields.length + ' 项，+' + points + ' 分' + (bonus ? '（全对奖励 +10）' : '') + '。看完每项的反馈再点下一题。';
+    if (correctCount === cur.fields.length) playAllSound();
+    else playAnswerSound(correctCount > 0);
+    compUpdateHUD();
+    try { $('compActionBtn').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+  }
+
+  function startCompGame() {
+    var range = getGameRange();
+    var pool = [];
+    for (var z = range[0]; z <= range[1]; z++) pool.push(z);
+    if (!pool.length) pool = [26];
+    var isTimed = (mode === 'compTimed');
+    var duration = isTimed ? (parseInt($('gameDuration').value, 10) || 0) : 0;
+    if (duration < 0) duration = 0;
+    compGame = {
+      playing: true, pool: pool, deck: isTimed ? shuffle(pool.slice()) : pool.slice(),
+      ordered: !isTimed,
+      rangeText: range[0] + '—' + range[1] + ' 号',
+      duration: duration, timeLeft: duration,
+      score: 0, streak: 0, bestStreak: 0,
+      fieldsCorrect: 0, fieldsTotal: 0, questionsDone: 0,
+      qIndex: 0, lastKnown: null, current: null,
+      history: [], startedAt: Date.now(), timer: null
+    };
+    $('gameSetup').hidden = true;
+    $('gameResult').hidden = true;
+    $('gamePlay').hidden = true;
+    $('compPlay').hidden = false;
+    $('tabLevel').disabled = true;
+    $('tabTimed').disabled = true;
+    $('tabComp').disabled = true;
+    $('compHudTitle').textContent = isTimed ? '限时挑战' : '不限时挑战';
+    $('compTimerWrap').hidden = false;
+    $('compTimerBarWrap').hidden = duration === 0;
+    renderCompQuestion();
+    compUpdateHUD();
+    compGame.timer = setInterval(function () {
+      if (!compGame || !compGame.playing) return;
+      if (compGame.duration > 0) {
+        compGame.timeLeft -= 0.2;
+        if (compGame.timeLeft <= 0) { compGame.timeLeft = 0; compUpdateHUD(); finishCompGame(true); return; }
+      }
+      compUpdateHUD();
+    }, 200);
+    scrollToEl($('compPlay'));
+  }
+
+  function finishCompGame(timeout) {
+    if (!compGame) return;
+    compGame.playing = false;
+    if (compGame.timer) { clearInterval(compGame.timer); compGame.timer = null; }
+    var acc = compGame.fieldsTotal ? Math.round(compGame.fieldsCorrect / compGame.fieldsTotal * 100) : 0;
+    var elapsedSec = Math.round((Date.now() - compGame.startedAt) / 1000);
+    var isNewBest = false;
+    if (compGame.score > (best.comp || 0) && compGame.questionsDone > 0) { best.comp = compGame.score; saveBest(); isNewBest = true; }
+    $('compPlay').hidden = true;
+    $('tabLevel').disabled = false;
+    $('tabTimed').disabled = false;
+    $('tabComp').disabled = false;
+    $('gameResult').hidden = false;
+    $('resultTitle').textContent = timeout ? '⏱ 时间到！' : (compGame.questionsDone === 0 ? '提前结束' : '综合挑战完成 🎉');
+    var stats = [
+      [compGame.score, '得分' + (isNewBest ? '（新纪录!）' : '')],
+      [compGame.fieldsCorrect + ' / ' + compGame.fieldsTotal, '答对项 / 总项数'],
+      [acc + '%', '字段正确率'],
+      [compGame.questionsDone, '完成综合题数'],
+      [compGame.bestStreak, '最高连击（全对题数）'],
+      [compGame.duration > 0 ? compGame.duration + ' 秒内完成' : elapsedSec + ' 秒', compGame.duration > 0 ? '挑战时长' : '用时']
+    ];
+    $('resultStats').innerHTML = stats.map(function (s) {
+      return '<div class="rs"><strong>' + s[0] + '</strong><span>' + s[1] + '</span></div>';
+    }).join('');
+    var badQs = compGame.history.filter(function (h) { return h.results.some(function (r) { return !r.ok; }); });
+    if (compGame.questionsDone === 0) {
+      $('resultReview').innerHTML = '<p class="muted">还没提交过任何一题。点「再来一轮」开始综合挑战。</p>';
+    } else if (!badQs.length) {
+      $('resultReview').innerHTML = '<p style="color:var(--green);font-weight:700">每道综合题都全对！已知一量、九项全通，这就是满分手感。去扩到 19—36 号试试。</p>';
+    } else {
+      var items = [];
+      badQs.forEach(function (h) {
+        var knownLabel = COMP_DEFS.filter(function (d) { return d.k === h.knownKey; })[0].label;
+        h.results.filter(function (r) { return !r.ok; }).forEach(function (r) {
+          var f = r.field;
+          if (f.kind === 'diagram') {
+            items.push('<li><strong>' + h.el.sym + '（' + h.el.name + '）</strong>（已知：' + knownLabel + '）· ' + f.label +
+              '：你判断「图' + (f.judgment === 'correct' ? '正确' : '错误') + '」，实际图中' + (f.isCorrect ? '正确' : '错误') + '。' + stripHTML(compDiagramExplain(f, h.el)) + '</li>');
+          } else {
+            items.push('<li><strong>' + h.el.sym + '（' + h.el.name + '）</strong>（已知：' + knownLabel + '）· ' + f.label +
+              '：你填「<span style="color:var(--red)">' + stripHTML(r.raw) + '</span>」，正确「<span style="color:var(--green)">' + compAnswerPlain(h.el, f.k) + '</span>」</li>');
+          }
+        });
+      });
+      $('resultReview').innerHTML = '<h4>错项复盘（去图鉴里找到这些元素，把五种写法看一遍）</h4><ul class="review-list">' + items.join('') + '</ul>';
+    }
+    renderAtlasGrid();
+    updateHeaderStats();
+    scrollToEl($('gameResult'));
+  }
+
+  $('compFields').addEventListener('click', function (e) {
+    if (!compGame || !compGame.current || compGame.current.graded) return;
+    var toolBtn = e.target.closest ? e.target.closest('[data-insert]') : null;
+    if (toolBtn) {
+      var card = toolBtn.closest('.comp-field');
+      var input = card ? card.querySelector('[data-comp-input]') : null;
+      if (!input) return;
+      var t = toolBtn.getAttribute('data-insert');
+      var start = (typeof input.selectionStart === 'number') ? input.selectionStart : input.value.length;
+      var end = (typeof input.selectionEnd === 'number') ? input.selectionEnd : input.value.length;
+      if (t === '__BACK__') {
+        var delFrom = Math.max(0, start - 1);
+        input.value = input.value.slice(0, delFrom) + input.value.slice(end);
+        input.setSelectionRange(delFrom, delFrom);
+      } else if (t === '__CLEAR__') {
+        input.value = '';
+      } else {
+        input.value = input.value.slice(0, start) + t + input.value.slice(end);
+        var pos = start + t.length;
+        try { input.setSelectionRange(pos, pos); } catch (err) {}
+      }
+      input.focus();
+      return;
+    }
+    var judgeBtn = e.target.closest ? e.target.closest('[data-judge]') : null;
+    if (judgeBtn) {
+      var jcard = judgeBtn.closest('.comp-field');
+      var key = jcard.getAttribute('data-field');
+      compGame.current.fields.forEach(function (f) { if (f.k === key) f.judgment = judgeBtn.getAttribute('data-judge'); });
+      jcard.querySelectorAll('.comp-judge-btn').forEach(function (b) {
+        b.classList.toggle('selected', b.getAttribute('data-judge') === judgeBtn.getAttribute('data-judge'));
+      });
+      jcard.classList.remove('missing');
+    }
+  });
+  $('compFields').addEventListener('input', function (e) {
+    var card = e.target.closest ? e.target.closest('.comp-field') : null;
+    if (card) card.classList.remove('missing');
+  });
+  $('compActionBtn').addEventListener('click', function () {
+    if (!compGame || !compGame.playing) return;
+    if (!compGame.current.graded) { compSubmit(); return; }
+    if (compGame.duration > 0 && compGame.timeLeft <= 0) { finishCompGame(true); return; }
+    renderCompQuestion();
+    scrollToEl($('compPlay'));
+  });
+  $('compQuitBtn').addEventListener('click', function () { finishCompGame(false); });
 
   /* ================= 教师界面：选元素出答案（四种模式） ================= */
   var TEACHER_FIELDS = [
