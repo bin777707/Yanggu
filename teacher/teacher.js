@@ -237,9 +237,9 @@
     if (k === 'sym') return { html: '<span class="qv-sym">' + el.sym + '</span> <span class="muted">' + el.name + '</span>', plain: el.sym + ' ' + el.name };
     if (k === 'full') return { html: el.full, plain: plainDigits(el.full) };
     if (k === 'simp') return { html: el.simplified, plain: plainDigits(el.simplified) };
-    if (k === 'fullOrb') return { html: orbText(el, 'fullOrb'), plain: orbText(el, 'fullOrb') };
+    if (k === 'fullOrb') return { html: orbRowsHTML(el.orbitals, true), plain: orbText(el, 'fullOrb') };
     if (k === 'val') return { html: el.valence, plain: plainDigits(el.valence) };
-    if (k === 'valOrb') return { html: orbText(el, 'valOrb'), plain: orbText(el, 'valOrb') };
+    if (k === 'valOrb') return { html: orbRowsHTML(valenceOrbitals(el), true), plain: orbText(el, 'valOrb') };
     if (k === 'unpaired') return { html: '<b>' + el.unpaired + '</b> 个', plain: el.unpaired + ' 个' };
     if (k === 'paired') return { html: '<b>' + el.pairs + '</b> 对', plain: el.pairs + ' 对' };
     return { html: '电子层 ' + el.shellStr, plain: '电子层 ' + el.shellStr };
@@ -248,6 +248,7 @@
     var box = $('tQValues');
     if (!box) return;
     var k = T.queryType;
+    box.classList.toggle('qv-list-diagram', k === 'fullOrb' || k === 'valOrb');
     var q = normCfg(T.querySearch || '');
     var groups = queryGroups(k).filter(function (g) {
       if (!q) return true;
@@ -787,6 +788,9 @@
     var qType = closest('[data-qtype]');
     if (qType) {
       T.queryType = qType.getAttribute('data-qtype');
+      T.querySearch = '';
+      var qsInput = $('tQSearch');
+      if (qsInput) qsInput.value = '';
       saveT();
       renderQueryTypes();
       renderQueryValues();

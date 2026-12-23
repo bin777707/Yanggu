@@ -219,3 +219,9 @@ table.t-table{border-collapse:collapse;width:100%;min-width:760px}
 .fab-more>summary:hover{color:var(--cyan)}
 .t-table tbody tr[data-z]{cursor:pointer}
 .t-table tbody tr[data-z]:hover{background:rgba(56,214,245,.08)}
+
+.qv-list.qv-list-diagram{flex-direction:column;flex-wrap:nowrap;max-height:48vh}
+.qv-list-diagram .qv-btn{width:100%;text-align:left}
+.qv-list-diagram .orb-rows{gap:.18rem}
+.qv-list-diagram .orb-lab{font-size:.85rem;min-width:2rem}
+.qv-list-diagram .qv-count{display:inline-block;margin-top:.25rem}
