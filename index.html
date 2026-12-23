@@ -19,6 +19,7 @@
     <a href="#simulator">互动演示</a>
     <a href="#atlas">元素图鉴</a>
     <a href="#practice">闯关挑战</a>
+    <a href="#teacher">教师界面</a>
   </nav>
   <div class="top-stats" title="本地进度保存在这台设备的浏览器里">
     <span>精通 <strong id="statMastered">0</strong>/36</span>
@@ -428,6 +429,131 @@
         <a class="btn btn-ghost" href="#atlas">去图鉴复习错题元素</a>
       </div>
     </div>
+  </section>
+
+
+  <!-- ===================== 教师界面 ===================== -->
+  <section id="teacher" class="section">
+    <div class="section-head">
+      <p class="eyebrow">TEACHER · 教师界面</p>
+      <h2>选元素，一键出答案</h2>
+      <p>备课、投屏、打印讲义、出卷测验都从这里走：先选元素，再选模式，答案即刻生成。
+      答案卡适合课堂投屏逐个讲，答案表适合整页打印，<strong>出题模式</strong>可按所选元素和题型批量生成题目（答案可单独显示/隐藏），
+      <strong>推导讲评</strong>则一步步带着学生把排布式推出来。</p>
+    </div>
+
+    <div class="card teacher-controls">
+      <div class="teacher-block">
+        <h3>1 · 选择元素 <span class="muted" id="teacherSelectHint" style="font-size:.9rem;font-weight:500"></span></h3>
+        <div class="teacher-presets" id="teacherPresets">
+          <button type="button" class="tpreset-btn" data-tpreset="all">全选 1—36</button>
+          <button type="button" class="tpreset-btn" data-tpreset="r1">选 1—18 号</button>
+          <button type="button" class="tpreset-btn" data-tpreset="r2">选 19—36 号</button>
+          <button type="button" class="tpreset-btn" data-tpreset="s">只要 s 区</button>
+          <button type="button" class="tpreset-btn" data-tpreset="p">只要 p 区</button>
+          <button type="button" class="tpreset-btn" data-tpreset="d">只要 d 区</button>
+          <button type="button" class="tpreset-btn" data-tpreset="special">只选特例 Cr·Cu</button>
+          <button type="button" class="tpreset-btn" data-tpreset="random">随机选 5 个</button>
+          <button type="button" class="tpreset-btn" data-tpreset="clear">清空</button>
+          <span class="teacher-range">
+            <input type="number" id="teacherFrom" min="1" max="36" value="11" aria-label="起始原子序数"> 至
+            <input type="number" id="teacherTo" min="1" max="36" value="18" aria-label="结束原子序数">
+            <button type="button" class="btn btn-ghost btn-sm" id="teacherRangeApply">按范围选择</button>
+          </span>
+        </div>
+        <div class="teacher-grid" id="teacherGrid" role="group" aria-label="元素选择"></div>
+        <p class="muted" id="teacherSelectedInfo" aria-live="polite"></p>
+      </div>
+
+      <div class="teacher-block">
+        <h3>2 · 选择模式</h3>
+        <div class="mode-tabs teacher-modes" id="teacherModes" role="tablist" aria-label="教师输出模式">
+          <button type="button" data-tmode="card" class="active" role="tab" aria-selected="true">🂡 答案卡（单元素）</button>
+          <button type="button" data-tmode="table" role="tab" aria-selected="false">▦ 答案表（批量打印）</button>
+          <button type="button" data-tmode="quiz" role="tab" aria-selected="false">✎ 出题模式（题目+答案）</button>
+          <button type="button" data-tmode="derive" role="tab" aria-selected="false">➜ 推导讲评（逐步）</button>
+        </div>
+
+        <div id="tPanelCard" class="teacher-mode-panel">
+          <label>当前元素
+            <select id="teacherCardSelect" aria-label="答案卡元素"></select>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherPrev">← 上一个</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherNext">下一个 →</button>
+          <span class="muted">也可以直接点上方元素网格切换。</span>
+        </div>
+
+        <div id="tPanelTable" class="teacher-mode-panel" hidden>
+          <p class="muted" style="margin:0">答案表按原子序数排序输出所选元素。下方的「显示内容」勾选决定表格列；可以整表打印（建议横向），也可以把复制的文本粘贴进 Excel / Word。</p>
+        </div>
+
+        <div id="tPanelQuiz" class="teacher-mode-panel" hidden>
+          <div class="teacher-fieldrow" id="teacherQuizTypes">
+            <label><input type="checkbox" value="full" checked> 核外排布式</label>
+            <label><input type="checkbox" value="simplified" checked> 简化排布式</label>
+            <label><input type="checkbox" value="valence" checked> 价电子排布式</label>
+            <label><input type="checkbox" value="shells" checked> 电子层排布</label>
+            <label><input type="checkbox" value="unpaired" checked> 未成对电子数</label>
+            <label><input type="checkbox" value="identify" checked> 由排布认元素</label>
+          </div>
+          <div class="teacher-quizrow">
+            <label>总题数
+              <select id="teacherQuizCount">
+                <option value="5">5 题</option>
+                <option value="10" selected>10 题</option>
+                <option value="15">15 题</option>
+                <option value="20">20 题</option>
+                <option value="30">30 题</option>
+                <option value="36">36 题</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="teacherQuizOptions" checked> 带 ABCD 选项</label>
+            <label><input type="checkbox" id="teacherQuizShuffle" checked> 打乱元素顺序</label>
+            <button type="button" class="btn btn-primary btn-sm" id="teacherGenQuiz">生成题目（含答案）</button>
+          </div>
+          <p class="muted" style="margin:.4rem 0 0">题目用上方选中的元素出（可多选），取消勾选「带 ABCD 选项」则变成填空题；生成后可用输出区顶部的按钮显示/隐藏参考答案。</p>
+        </div>
+
+        <div id="tPanelDerive" class="teacher-mode-panel" hidden>
+          <label>推导元素
+            <select id="teacherDeriveSelect" aria-label="推导讲评元素"></select>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherDerivePrevEl">← 上一个</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherDeriveNextEl">下一个 →</button>
+          <span style="display:inline-flex;gap:.4rem;flex-wrap:wrap;margin-left:.6rem">
+            <button type="button" class="btn btn-ghost btn-sm" id="teacherDeriveRestart">↺ 从头讲</button>
+            <button type="button" class="btn btn-primary btn-sm" id="teacherDeriveNextStep">显示下一步 →</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="teacherDeriveShowAll">显示全部</button>
+          </span>
+        </div>
+      </div>
+
+      <div class="teacher-block" id="tFieldsPanel">
+        <h3>3 · 显示内容 <span class="muted" style="font-size:.9rem;font-weight:500">（答案卡 / 答案表）</span></h3>
+        <div class="teacher-fieldrow" id="teacherFields">
+          <label><input type="checkbox" data-tfield="full" checked> 核外电子排布式</label>
+          <label><input type="checkbox" data-tfield="simplified" checked> 简化电子排布式</label>
+          <label><input type="checkbox" data-tfield="valence" checked> 价电子排布式</label>
+          <label><input type="checkbox" data-tfield="shells" checked> 电子层排布</label>
+          <label><input type="checkbox" data-tfield="unpaired" checked> 未成对 / 成对电子数</label>
+          <label><input type="checkbox" data-tfield="orbitals" checked> 轨道表示式（盒子）</label>
+          <label><input type="checkbox" data-tfield="structure" checked> 结构示意图</label>
+        </div>
+      </div>
+
+      <div class="teacher-actions">
+        <label><input type="checkbox" id="teacherLarge"> 投屏大字模式</label>
+        <label id="teacherExplainWrap"><input type="checkbox" id="teacherShowExplain" checked> 答案卡附讲解文字</label>
+        <span style="flex:1"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="teacherCopy">📋 复制答案文本</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="teacherDownload">⬇ 下载答案 .txt</button>
+        <button type="button" class="btn btn-primary btn-sm" id="teacherPrint">🖨 打印输出</button>
+        <span class="muted" id="teacherMsg" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="teacherOutput" class="teacher-output" aria-live="polite"></div>
+    <p class="muted" style="margin-top:.6rem">小贴士：打印时只会输出上面的「输出结果」区域，控制按钮不会被打印出来。</p>
   </section>
 
   <section class="section">

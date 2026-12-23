@@ -738,4 +738,463 @@
     updateHeaderStats();
     scrollToEl($('gameResult'));
   }
+
+  /* ================= 教师界面：选元素出答案（四种模式） ================= */
+  var TEACHER_FIELDS = [
+    { k: 'full', label: '核外电子排布式' },
+    { k: 'simplified', label: '简化电子排布式' },
+    { k: 'valence', label: '价电子排布式' },
+    { k: 'shells', label: '电子层排布' },
+    { k: 'unpaired', label: '未成对 / 成对电子数' },
+    { k: 'orbitals', label: '轨道表示式' },
+    { k: 'structure', label: '结构示意图' }
+  ];
+  var teacherMode = 'card';
+  var teacherCurrentZ = 26;
+  var teacherSelected = {};
+  teacherSelected[26] = true;
+  var teacherQuiz = null;
+  var teacherQuizStale = false;
+  var teacherDeriveShown = 1;
+
+  function teacherList() {
+    return Object.keys(teacherSelected).map(function (k) { return Number(k); }).sort(function (a, b) { return a - b; });
+  }
+  function teacherSetSelected(list) {
+    teacherSelected = {};
+    list.forEach(function (z) { teacherSelected[clampZ(z)] = true; });
+    if (teacherMode === 'quiz') teacherQuizStale = true;
+  }
+  function teacherCheckedFields() {
+    var set = {};
+    document.querySelectorAll('[data-tfield]').forEach(function (c) { if (c.checked) set[c.getAttribute('data-tfield')] = true; });
+    return set;
+  }
+  function teacherFieldDefs() {
+    var set = teacherCheckedFields();
+    return TEACHER_FIELDS.filter(function (f) { return set[f.k]; });
+  }
+  function teacherOrbitalCompactHTML(el) {
+    return '<div class="t-orb">' + el.orbitals.map(function (o) {
+      return '<div class="t-orb-line"><span class="mini-label">' + o.label + '</span>' +
+        boxesHTML(o, fullPlacedMap([o]), -1).replace(/class="obox"/g, 'class="mbox"') + '</div>';
+    }).join('') + '</div>';
+  }
+  function teacherOrbitalPlain(el) {
+    var map = fullPlacedMap(el.orbitals);
+    return el.orbitals.map(function (o) {
+      var boxes = D.BOXES[o.type], parts = [], i;
+      for (i = 0; i < boxes; i++) {
+        var cell = (map[o.label] && map[o.label][i]) || {};
+        var t = (cell.up ? '↑' : '') + (cell.down ? '↓' : '');
+        parts.push(t || '·');
+      }
+      return o.label + ': ' + parts.join(' ');
+    }).join('；');
+  }
+  function teacherFieldHTML(el, k) {
+    if (k === 'full') return el.full;
+    if (k === 'simplified') return el.simplified;
+    if (k === 'valence') return el.valence;
+    if (k === 'shells') return el.shellStr;
+    if (k === 'unpaired') return el.unpaired + ' 个未成对 · ' + el.pairs + ' 对成对';
+    if (k === 'orbitals') return teacherOrbitalCompactHTML(el);
+    if (k === 'structure') return '<span class="t-shellsvg">' + shellDiagramSVG(el) + '</span>';
+    return '';
+  }
+  function teacherFieldPlain(el, k) {
+    if (k === 'unpaired') return el.unpaired + ' 个未成对，' + el.pairs + ' 对成对';
+    if (k === 'orbitals') return teacherOrbitalPlain(el);
+    if (k === 'structure') return '电子层排布 ' + el.shellStr;
+    return stripHTML(el[k]);
+  }
+  function teacherShellListHTML(el) {
+    return el.shells.map(function (c, i) {
+      return '<div><b>' + SHELL_LETTERS[i] + ' 层（n=' + (i + 1) + '）</b>：' + c + ' 个电子</div>';
+    }).join('');
+  }
+  function teacherHeadPills(el) {
+    return '<span class="pill">第 ' + el.z + ' 号</span><span class="pill">第 ' + el.period + ' 周期</span>' +
+      '<span class="pill">' + el.block + ' 区</span>' + (el.isException ? '<span class="pill" style="color:var(--amber);border-color:var(--amber)">★ 特例</span>' : '');
+  }
+  function teacherTip(msg) {
+    var el = $('teacherMsg');
+    el.textContent = msg;
+    setTimeout(function () { if (el.textContent === msg) el.textContent = ''; }, 4000);
+  }
+
+  function renderTeacherGrid() {
+    var grid = $('teacherGrid');
+    grid.innerHTML = D.ELEMENTS.map(function (el) {
+      var sel = !!teacherSelected[el.z];
+      var cur = el.z === teacherCurrentZ && (teacherMode === 'card' || teacherMode === 'derive');
+      return '<button type="button" class="ttile b-' + el.block + (sel ? ' selected' : '') + (cur ? ' current' : '') + '" data-z="' + el.z + '">' +
+        '<span class="tt-z">' + el.z + '</span>' + (el.isException ? '<span class="tt-star">★</span>' : '') +
+        '<span class="tt-sym">' + el.sym + '</span><span class="tt-name">' + el.name + '</span></button>';
+    }).join('');
+    var list = teacherList();
+    var info;
+    if (teacherMode === 'card' || teacherMode === 'derive') {
+      var cur = D.byZ(teacherCurrentZ);
+      info = '当前元素：' + cur.z + ' 号 ' + cur.sym + '（' + cur.name + '）' + (cur.isException ? ' ★特例' : '');
+    } else if (!list.length) {
+      info = '还没选元素——点上方格子多选，或用快捷按钮批量选。';
+    } else {
+      var syms = list.map(function (z) { return D.byZ(z).sym; });
+      info = '已选 ' + list.length + ' 个：' + (syms.length > 14 ? syms.slice(0, 14).join('、') + ' 等' : syms.join('、'));
+    }
+    $('teacherSelectedInfo').textContent = info;
+    $('teacherSelectHint').textContent = (teacherMode === 'card' || teacherMode === 'derive')
+      ? '(单选：点任意元素切换当前元素)' : '(多选：答案表/出题按所选多个元素生成)';
+    $('teacherCardSelect').value = String(teacherCurrentZ);
+    $('teacherDeriveSelect').value = String(teacherCurrentZ);
+  }
+
+  function renderTeacherPanels() {
+    $('tPanelCard').hidden = teacherMode !== 'card';
+    $('tPanelTable').hidden = teacherMode !== 'table';
+    $('tPanelQuiz').hidden = teacherMode !== 'quiz';
+    $('tPanelDerive').hidden = teacherMode !== 'derive';
+    $('tFieldsPanel').hidden = !(teacherMode === 'card' || teacherMode === 'table');
+    $('teacherExplainWrap').hidden = teacherMode !== 'card';
+    document.querySelectorAll('#teacherModes [data-tmode]').forEach(function (b) {
+      var on = b.getAttribute('data-tmode') === teacherMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on);
+    });
+  }
+
+  /* --- 模式一：答案卡 --- */
+  function renderTeacherCard(out) {
+    var el = D.byZ(teacherCurrentZ);
+    var set = teacherCheckedFields();
+    var rows = '';
+    function kv(label, html) { return '<div class="kv"><dt>' + label + '</dt><dd>' + html + '</dd></div>'; }
+    if (set.full) rows += kv('核外电子排布式', el.full);
+    if (set.simplified) rows += kv('简化电子排布式', el.simplified);
+    if (set.valence) rows += kv('价电子排布式', el.valence);
+    if (set.shells) rows += kv('电子层排布', el.shellStr);
+    if (set.unpaired) rows += kv('未成对 / 成对电子数', el.unpaired + ' 个未成对 · ' + el.pairs + ' 对成对');
+    out.innerHTML = '<div class="card">' +
+      '<div class="t-card-head"><span class="big-sym">' + el.sym + '</span><span style="font-size:1.3rem;font-weight:700">' + el.name + '</span>' + teacherHeadPills(el) + '</div>' +
+      ($('teacherShowExplain').checked ? '<p style="color:#c7dcee;margin:.4rem 0 .8rem">' + explainElement(el) + '</p>' : '') +
+      (rows ? '<dl style="margin:0">' + rows + '</dl>' : '<p class="t-empty">至少勾选一项「显示内容」才能出答案。</p>') +
+      (set.orbitals ? '<h4>轨道表示式（洪特规则：先单占，后配对）</h4><div class="detail-boxes">' + orbitalRowsHTML(el.orbitals, fullPlacedMap(el.orbitals), null, null) + '</div>' : '') +
+      (set.structure ? '<div class="detail-shell"><div class="t-shellsvg">' + shellDiagramSVG(el) + '</div><div><div class="shell-list"><b>结构示意图（电子层排布）</b>' + teacherShellListHTML(el) + '</div></div></div>' : '') +
+      (el.isException ? '<div class="exception-flag">★ 特例提醒：若按填充顺序老实填，' + el.sym + ' 会是 ' + D.fullHTML(el.naiveOrbitals) + '；实际排布把一个 4s 电子搬进 3d。板书时建议把这一步单独圈出来。</div>' : '') +
+      '</div>';
+  }
+
+  /* --- 模式二：答案表 --- */
+  function renderTeacherTable(out) {
+    var list = teacherList();
+    var defs = teacherFieldDefs();
+    if (!list.length) { out.innerHTML = '<div class="card t-empty">还没选元素。请点上方元素网格多选，或用快捷按钮（如「选 19—36 号」）批量选择。</div>'; return; }
+    if (!defs.length) { out.innerHTML = '<div class="card t-empty">至少勾选一项「显示内容」，表格才会包含对应列。</div>'; return; }
+    var head = '<tr><th>序数</th><th>符号</th><th>名称</th>' + defs.map(function (f) { return '<th>' + f.label + '</th>'; }).join('') + '</tr>';
+    var body = list.map(function (z) {
+      var el = D.byZ(z);
+      return '<tr><td>' + el.z + '</td><td><strong>' + el.sym + '</strong>' + (el.isException ? ' ★' : '') + '</td><td>' + el.name + '</td>' +
+        defs.map(function (f) { return '<td>' + teacherFieldHTML(el, f.k) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    out.innerHTML = '<div class="t-headrow"><h3>答案表 · 共 ' + list.length + ' 个元素</h3><span class="muted">' +
+      defs.map(function (f) { return f.label; }).join('、') + '</span></div>' +
+      '<div class="card" style="padding:.6rem"><div class="table-wrap"><table class="data-table t-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>';
+  }
+
+  /* --- 模式三：出题模式 --- */
+  function generateTeacherQuiz() {
+    var types = [];
+    document.querySelectorAll('#teacherQuizTypes input:checked').forEach(function (c) { types.push(c.value); });
+    var pool = teacherList();
+    if (!pool.length) { teacherTip('先选至少一个元素（在上方元素网格点选，或用快捷按钮）。'); return; }
+    if (!types.length) { teacherTip('请至少勾选一种题型。'); return; }
+    var count = parseInt($('teacherQuizCount').value, 10) || 10;
+    var doShuffle = $('teacherQuizShuffle').checked;
+    var order = [];
+    while (order.length < count) {
+      order = order.concat(doShuffle ? shuffle(pool) : pool.slice());
+    }
+    order = order.slice(0, count);
+    var items = [], lastType = null, i;
+    for (i = 0; i < order.length; i++) {
+      var t, tries = 0;
+      do { t = types[Math.floor(Math.random() * types.length)]; tries++; } while (t === lastType && types.length > 1 && tries < 8);
+      lastType = t;
+      items.push(makeQuestion(D.byZ(order[i]), t));
+    }
+    teacherQuiz = { items: items, showAnswers: false, withOptions: $('teacherQuizOptions').checked };
+    teacherQuizStale = false;
+    renderTeacher();
+    teacherTip('已生成 ' + items.length + ' 道题，答案在输出区按需显示。');
+  }
+  function renderTeacherQuiz(out) {
+    if (!teacherQuiz) {
+      var n = teacherList().length;
+      out.innerHTML = '<div class="card t-empty">已选 ' + n + ' 个元素。点上方「生成题目（含答案）」，题目会按所选元素与题型生成，参考答案可单独显示/隐藏，适合课堂提问与课后小测。</div>';
+      return;
+    }
+    var qz = teacherQuiz;
+    var html = '<div class="t-headrow"><h3>测验卷 · 共 ' + qz.items.length + ' 题' + (qz.withOptions ? '（选择题）' : '（填空题）') + '</h3>' +
+      '<button type="button" class="btn btn-ghost btn-sm" id="tToggleAnswers">' + (qz.showAnswers ? '隐藏参考答案' : '显示参考答案') + '</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" id="tRegenQuiz">换一组题目</button>' +
+      (teacherQuizStale ? '<span style="color:var(--amber)">⚠ 元素选择已变化，点「换一组题目」按新选择重新生成</span>' : '') + '</div>';
+    qz.items.forEach(function (q, i) {
+      html += '<div class="card t-qitem"><p class="q-type">第 ' + (i + 1) + ' 题 · ' + QTYPE_LABEL[q.type] + '</p>' +
+        '<div class="q-prompt">' + q.prompt + (q.promptSub ? '<span class="q-sub">' + q.promptSub + '</span>' : '') + '</div>';
+      if (qz.withOptions) {
+        html += '<div class="t-qopts">' + q.options.map(function (opt, oi) {
+          return '<div class="t-qopt' + (qz.showAnswers && opt.correct ? ' correct' : '') + '">' + 'ABCD'[oi] + '. ' + opt.html + '</div>';
+        }).join('') + '</div>';
+      } else {
+        html += '<div class="t-blank">答：＿＿＿＿＿＿＿＿＿＿' + (qz.showAnswers ? '　<span style="color:var(--green);font-weight:700">' + q.answerPlain + '</span>' : '') + '</div>';
+      }
+      html += '</div>';
+    });
+    if (qz.showAnswers && qz.withOptions) {
+      html += '<div class="t-answers"><h4 style="margin-top:0;color:var(--green)">参考答案</h4><ol>' +
+        qz.items.map(function (q, i) {
+          return '<li>第 ' + (i + 1) + ' 题（' + QTYPE_LABEL[q.type] + '）' + q.el.sym + '：<strong>' + q.answerPlain + '</strong></li>';
+        }).join('') + '</ol></div>';
+    }
+    out.innerHTML = html;
+  }
+
+  /* --- 模式四：推导讲评 --- */
+  function buildTeacherDeriveSteps(el) {
+    var steps = [];
+    steps.push({ title: '数清电子', html: el.z + ' 号 ' + el.sym + '（' + el.name + '），中性原子的电子数 = 质子数 = <strong>' + el.z + ' 个</strong>，接下来要把这 ' + el.z + ' 个电子安排进轨道。' });
+    var cum = 0;
+    var segs = el.orbitals.map(function (o) { cum += o.e; return o.label + '<sup>' + o.e + '</sup>（累计 ' + cum + '）'; });
+    steps.push({ title: '按填充顺序逐项填', html: segs.join(' → ') + '。<br>顺序口诀：1s → 2s → 2p → 3s → 3p → 4s → 3d → 4p。每个能级组里，电子先单占空盒子、最后才配对（洪特规则）。' });
+    if (el.isException) {
+      steps.push({ title: '★ 特例这一步别漏', html: (el.z === 24
+        ? '按顺序填到 3d 时会出现 4s<sup>2</sup> 3d<sup>4</sup>，但铬把 1 个 4s 电子搬进 3d，凑成<strong>半满的 3d<sup>5</sup></strong>（5 个盒子各占 1 个、全部平行），更稳定，所以实际排布是 4s<sup>1</sup> 3d<sup>5</sup>。'
+        : '按顺序填到 3d 时会出现 4s<sup>2</sup> 3d<sup>9</sup>，但铜把 1 个 4s 电子搬进 3d，凑成<strong>全满的 3d<sup>10</sup></strong>（10 个电子两两配对），更稳定，所以实际排布是 4s<sup>1</sup> 3d<sup>10</sup>。') });
+    }
+    steps.push({ title: '写出核外电子排布式', html: '<strong>' + el.full + '</strong><br>验算：把上标全部加起来 = ' + el.z + '，必须与原子序数相等。' });
+    var core = coreOf(el);
+    steps.push({ title: '改写简化排布式', html: core
+      ? '[' + core.sym + '] 这一段代表与 ' + core.sym + ' 相同的 ' + core.z + ' 个内层电子；剩下的 ' + (el.z - core.z) + ' 个按层数由低到高书写（3d 写在 4s 前）：<strong>' + el.simplified + '</strong>。'
+      : '氦的排布没有内层可以省略，它自已就是完整式：<strong>' + el.simplified + '</strong>。' });
+    steps.push({ title: '只留价电子', html: (el.block === 'd'
+      ? el.sym + ' 属于 d 区，价层是 (n−1)d 与 ns：<strong>' + el.valence + '</strong>。'
+      : el.sym + ' 在第 ' + el.period + ' 周期，价电子只看该层 ns、np：<strong>' + el.valence + '</strong>。') + (EXTRA_NOTES[el.sym] || '') });
+    var byShell = {};
+    el.orbitals.forEach(function (o) { (byShell[o.n] = byShell[o.n] || []).push(o.label + '<sup>' + o.e + '</sup>'); });
+    steps.push({ title: '换算电子层排布', html: el.shells.map(function (c, i) {
+      return SHELL_LETTERS[i] + ' 层：' + (byShell[i + 1] || []).join(' + ') + ' = ' + c;
+    }).join('；') + '。结构示意图是在每个电子层圆圈上放相应数目的电子点（见下一步的轨道盒只是换了一种画法）。' });
+    steps.push({ title: '画轨道盒，数未成对电子', html: unpairedBreakdown(el.orbitals) + '，合计 <strong>' + el.unpaired + ' 个未成对电子 · ' + el.pairs + ' 对成对电子</strong>。<div class="step-boxes detail-boxes">' + orbitalRowsHTML(el.orbitals, fullPlacedMap(el.orbitals), null, null) + '</div>' });
+    steps.push({ title: '最后画结构示意图', html: '<span class="t-shellsvg">' + shellDiagramSVG(el) + '</span><div class="shell-list">' + teacherShellListHTML(el) + '</div>' });
+    return steps;
+  }
+  function renderTeacherDerive(out) {
+    var el = D.byZ(teacherCurrentZ);
+    var steps = buildTeacherDeriveSteps(el);
+    if (teacherDeriveShown > steps.length) teacherDeriveShown = steps.length;
+    if (teacherDeriveShown < 1) teacherDeriveShown = 1;
+    var html = '<div class="card"><div class="t-card-head"><span class="big-sym">' + el.sym + '</span><span style="font-size:1.3rem;font-weight:700">' + el.name + '</span>' + teacherHeadPills(el) + '</div>' +
+      '<p class="muted">（板书推导）已显示 ' + teacherDeriveShown + ' / ' + steps.length + ' 步，点上方「显示下一步」逐步展开。</p><ol class="t-derive-steps">';
+    steps.slice(0, teacherDeriveShown).forEach(function (st, i) {
+      html += '<li><strong>第 ' + (i + 1) + ' 步 · ' + st.title + '</strong><div>' + st.html + '</div></li>';
+    });
+    html += '</ol>' + (teacherDeriveShown < steps.length
+      ? '<p class="muted">还有 ' + (steps.length - teacherDeriveShown) + ' 步没显示。</p>'
+      : '<p style="color:var(--green);font-weight:700">推导完毕：五种表示法至此齐了（排布式、简化式、价电子、轨道盒、电子层）。</p>') + '</div>';
+    out.innerHTML = html;
+  }
+
+  function renderTeacher() {
+    renderTeacherPanels();
+    renderTeacherGrid();
+    var out = $('teacherOutput');
+    out.classList.toggle('large', $('teacherLarge').checked);
+    if (teacherMode === 'card') renderTeacherCard(out);
+    else if (teacherMode === 'table') renderTeacherTable(out);
+    else if (teacherMode === 'quiz') renderTeacherQuiz(out);
+    else renderTeacherDerive(out);
+  }
+  function teacherSetCurrent(z) {
+    teacherCurrentZ = clampZ(z);
+    teacherSelected = {};
+    teacherSelected[teacherCurrentZ] = true;
+    teacherDeriveShown = 1;
+    renderTeacher();
+  }
+  function teacherCycle(dir) {
+    teacherSetCurrent(((teacherCurrentZ - 1 + dir + 36) % 36) + 1);
+  }
+
+  /* 教师界面事件绑定 */
+  (function initTeacherSelects() {
+    var opts = D.ELEMENTS.map(function (el) {
+      return '<option value="' + el.z + '">' + el.z + ' ' + el.sym + '（' + el.name + '）' + (el.isException ? ' ★' : '') + '</option>';
+    }).join('');
+    $('teacherCardSelect').innerHTML = opts;
+    $('teacherDeriveSelect').innerHTML = opts;
+  })();
+  $('teacherGrid').addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('.ttile') : null;
+    if (!t) return;
+    var z = parseInt(t.getAttribute('data-z'), 10);
+    if (teacherMode === 'card' || teacherMode === 'derive') {
+      teacherSetCurrent(z);
+    } else {
+      if (teacherSelected[z]) delete teacherSelected[z]; else teacherSelected[z] = true;
+      if (teacherMode === 'quiz') teacherQuizStale = true;
+      renderTeacher();
+    }
+  });
+  $('teacherPresets').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-tpreset]') : null;
+    if (!b) return;
+    var mode = b.getAttribute('data-tpreset');
+    var list = [];
+    var i;
+    if (mode === 'all') { for (i = 1; i <= 36; i++) list.push(i); }
+    else if (mode === 'r1') { for (i = 1; i <= 18; i++) list.push(i); }
+    else if (mode === 'r2') { for (i = 19; i <= 36; i++) list.push(i); }
+    else if (mode === 's' || mode === 'p' || mode === 'd') {
+      D.ELEMENTS.forEach(function (el) { if (el.block === mode) list.push(el.z); });
+    }
+    else if (mode === 'special') list = [24, 29];
+    else if (mode === 'random') list = shuffle([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36]).slice(0, 5);
+    else if (mode === 'clear') list = (teacherMode === 'card' || teacherMode === 'derive') ? [teacherCurrentZ] : [];
+    teacherSetSelected(list);
+    if ((teacherMode === 'card' || teacherMode === 'derive') && list.length) teacherCurrentZ = list[0];
+    teacherDeriveShown = 1;
+    renderTeacher();
+  });
+  $('teacherRangeApply').addEventListener('click', function () {
+    var a = clampZ($('teacherFrom').value), b = clampZ($('teacherTo').value);
+    if (a > b) { var t = a; a = b; b = t; }
+    var list = [];
+    for (var i = a; i <= b; i++) list.push(i);
+    teacherSetSelected(list);
+    if ((teacherMode === 'card' || teacherMode === 'derive') && list.length) teacherCurrentZ = list[0];
+    teacherDeriveShown = 1;
+    renderTeacher();
+  });
+  document.querySelectorAll('#teacherModes [data-tmode]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      teacherMode = b.getAttribute('data-tmode');
+      if (teacherMode === 'derive') teacherDeriveShown = 1;
+      renderTeacher();
+    });
+  });
+  $('teacherCardSelect').addEventListener('change', function () { teacherSetCurrent(this.value); });
+  $('teacherDeriveSelect').addEventListener('change', function () { teacherSetCurrent(this.value); });
+  $('teacherPrev').addEventListener('click', function () { teacherCycle(-1); });
+  $('teacherNext').addEventListener('click', function () { teacherCycle(1); });
+  $('teacherDerivePrevEl').addEventListener('click', function () { teacherCycle(-1); });
+  $('teacherDeriveNextEl').addEventListener('click', function () { teacherCycle(1); });
+  $('teacherDeriveRestart').addEventListener('click', function () { teacherDeriveShown = 1; renderTeacher(); });
+  $('teacherDeriveNextStep').addEventListener('click', function () {
+    teacherDeriveShown = Math.min(teacherDeriveShown + 1, buildTeacherDeriveSteps(D.byZ(teacherCurrentZ)).length);
+    renderTeacher();
+  });
+  $('teacherDeriveShowAll').addEventListener('click', function () {
+    teacherDeriveShown = buildTeacherDeriveSteps(D.byZ(teacherCurrentZ)).length;
+    renderTeacher();
+  });
+  document.querySelectorAll('[data-tfield]').forEach(function (c) {
+    c.addEventListener('change', function () { if (teacherMode === 'card' || teacherMode === 'table') renderTeacher(); });
+  });
+  $('teacherShowExplain').addEventListener('change', function () { if (teacherMode === 'card') renderTeacher(); });
+  $('teacherLarge').addEventListener('change', function () { renderTeacher(); });
+  $('teacherGenQuiz').addEventListener('click', generateTeacherQuiz);
+  $('teacherOutput').addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('#tToggleAnswers,#tRegenQuiz') : null;
+    if (!t) return;
+    if (t.id === 'tToggleAnswers' && teacherQuiz) { teacherQuiz.showAnswers = !teacherQuiz.showAnswers; renderTeacher(); }
+    if (t.id === 'tRegenQuiz') generateTeacherQuiz();
+  });
+
+  /* 复制 / 下载教师答案文本 */
+  function teacherPlainText() {
+    var i, el;
+    if (teacherMode === 'card') {
+      el = D.byZ(teacherCurrentZ);
+      var lines = [el.z + '号 ' + el.sym + '（' + el.name + '） 第' + el.period + '周期 ' + el.block + '区' + (el.isException ? ' ★特例元素' : '')];
+      teacherFieldDefs().forEach(function (f) { lines.push(f.label + '：' + stripHTML(teacherFieldPlain(el, f.k))); });
+      if ($('teacherShowExplain').checked) lines.push('讲解：' + stripHTML(explainElement(el)));
+      return lines.join('\n');
+    }
+    if (teacherMode === 'table') {
+      var defs = teacherFieldDefs();
+      var rows = [['原子序数', '符号', '名称'].concat(defs.map(function (f) { return f.label; })).join('\t')];
+      teacherList().forEach(function (z) {
+        el = D.byZ(z);
+        rows.push([String(el.z), el.sym, el.name].concat(defs.map(function (f) { return stripHTML(teacherFieldPlain(el, f.k)); })).join('\t'));
+      });
+      return rows.join('\n');
+    }
+    if (teacherMode === 'quiz') {
+      if (!teacherQuiz) return '（还没有生成题目，请先点「生成题目（含答案）」）';
+      var lines2 = ['排布大师 · 小测（共 ' + teacherQuiz.items.length + ' 题）'];
+      teacherQuiz.items.forEach(function (q, qi) {
+        lines2.push('');
+        lines2.push((qi + 1) + '. [' + QTYPE_LABEL[q.type] + '] ' + stripHTML(q.prompt) + (q.promptSub ? '（' + stripHTML(q.promptSub) + '）' : ''));
+        if (teacherQuiz.withOptions) {
+          q.options.forEach(function (opt, oi) { lines2.push('   ' + 'ABCD'[oi] + '. ' + stripHTML(opt.html)); });
+        }
+      });
+      lines2.push('', '—— 参考答案 ——');
+      teacherQuiz.items.forEach(function (q, qi) {
+        lines2.push((qi + 1) + '. [' + QTYPE_LABEL[q.type] + '] ' + q.el.sym + '：' + q.answerPlain);
+      });
+      return lines2.join('\n');
+    }
+    el = D.byZ(teacherCurrentZ);
+    var dl = [el.z + '号 ' + el.sym + '（' + el.name + '）板书推导：'];
+    buildTeacherDeriveSteps(el).forEach(function (st, si) {
+      dl.push((si + 1) + '. ' + st.title + '：' + stripHTML(st.html));
+    });
+    return dl.join('\n');
+  }
+  function teacherCopyFallback(txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    teacherTip(ok ? '✓ 答案文本已复制，可粘贴到 Word / Excel / 微信。' : '复制失败：请长按或点开输出区手动选中文字复制。');
+  }
+  $('teacherCopy').addEventListener('click', function () {
+    var txt = teacherPlainText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        teacherTip('✓ 答案文本已复制，可粘贴到 Word / Excel / 微信。');
+      }, function () { teacherCopyFallback(txt); });
+    } else {
+      teacherCopyFallback(txt);
+    }
+  });
+  $('teacherDownload').addEventListener('click', function () {
+    try {
+      var txt = teacherPlainText();
+      var blob = new Blob(['﻿' + txt], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '排布大师-教师答案.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 600);
+      teacherTip('✓ 已开始下载答案文本（.txt，含参考答案）。');
+    } catch (e) {
+      teacherTip('下载失败：请改用「复制答案文本」。');
+    }
+  });
+  $('teacherPrint').addEventListener('click', function () {
+    teacherTip('正在调起打印（只打印下方「输出结果」区域）…');
+    setTimeout(function () { try { window.print(); } catch (e) {} }, 60);
+  });
+  renderTeacher();
+
 })();
