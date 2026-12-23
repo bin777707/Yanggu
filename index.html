@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School 知识库 · 信息技术 / 通用技术 / 音乐学考</title>
+<meta name="description" content="整理自 Google Drive School 文件夹的高中信息技术、通用技术、音乐学业水平考试复习知识库，含例题讲解与配图，可按类别快速筛选。">
+<style>
+:root{
+  --it:#2563eb; --it-bg:#eff6ff;
+  --gt:#d97706; --gt-bg:#fffbeb;
+  --mu:#9333ea; --mu-bg:#faf5ff;
+  --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --card:#fff;
+  --radius:16px; --shadow:0 4px 24px rgba(15,23,42,.07);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--ink);background:#f8fafc;line-height:1.65}
+a{color:#2563eb}
+header.hero{background:linear-gradient(135deg,#1e3a8a,#2563eb 45%,#9333ea);color:#fff;padding:44px 20px 34px}
+.wrap{max-width:1180px;margin:0 auto}
+.hero h1{margin:0 0 8px;font-size:clamp(26px,4vw,40px);letter-spacing:.5px}
+.hero p{margin:6px 0;opacity:.92;max-width:820px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px}
+.toolbar{position:sticky;top:0;z-index:50;background:rgba(248,250,252,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 20px}
+.toolbar-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.search{flex:1 1 260px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+.search input{border:none;outline:none;flex:1;font-size:15px;background:transparent}
+.chiprow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;font-size:14px;color:var(--ink)}
+.chip:hover{border-color:#94a3b8}
+.chip.active{background:#1e293b;color:#fff;border-color:#1e293b}
+.chip.active[data-subject="it"]{background:var(--it);border-color:var(--it)}
+.chip.active[data-subject="gt"]{background:var(--gt);border-color:var(--gt)}
+.chip.active[data-subject="mu"]{background:var(--mu);border-color:var(--mu)}
+select,.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#f1f5f9}
+.count{font-size:14px;color:var(--muted)}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;text-align:center;box-shadow:var(--shadow)}
+.stat b{font-size:26px;display:block}
+.stat span{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.card[hidden]{display:none}
+.card-head{padding:16px 18px 0}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.badge{font-size:12px;border-radius:999px;padding:2px 10px;font-weight:600}
+.badge.subject-it{background:var(--it-bg);color:var(--it)}
+.badge.subject-gt{background:var(--gt-bg);color:var(--gt)}
+.badge.subject-mu{background:var(--mu-bg);color:var(--mu)}
+.badge.topic{background:#f1f5f9;color:#475569}
+.badge.important{background:#fee2e2;color:#b91c1c}
+.badge.star{background:#fef9c3;color:#854d0e}
+.card h3{margin:0 40px 4px 0;font-size:19px;line-height:1.35}
+.card-tools{float:right;display:flex;gap:6px}
+.iconbtn{border:1px solid var(--line);background:#fff;width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:16px;line-height:1}
+.iconbtn.faved{background:#fef9c3}
+.card-body{padding:6px 18px 16px;flex:1}
+.card-body ul{margin:8px 0;padding-left:20px}
+.card-body li{margin:4px 0}
+.formula{background:#f8fafc;border:1px dashed #94a3b8;border-radius:10px;padding:10px 12px;margin:10px 0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px;overflow-x:auto;white-space:nowrap}
+figure{margin:12px 0}
+figure img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#fff}
+figcaption{font-size:12px;color:var(--muted);margin-top:6px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#f8fafc}
+.example{border-top:1px solid var(--line);padding:12px 18px 16px;background:#fffbeb}
+.example h4{margin:0 0 8px;font-size:15px;color:#92400e}
+.example details{margin:8px 0;background:#fff;border:1px solid #fde68a;border-radius:10px;padding:10px 12px}
+.example summary{cursor:pointer;font-weight:600;color:#b45309}
+.example pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.5}
+.example code{font-family:ui-monospace,Consolas,monospace}
+.answer{color:#15803d;font-weight:700}
+.warn{background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+.tip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+.reviewed{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-top:4px}
+.section{margin-top:36px}
+.section>h2{font-size:22px;border-left:5px solid #2563eb;padding-left:10px}
+.src-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.src{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.src b{display:block;margin-bottom:4px}
+.src small{color:var(--muted)}
+footer{border-top:1px solid var(--line);background:#fff;padding:26px 20px;color:var(--muted);font-size:13px}
+.empty{display:none;text-align:center;padding:50px 20px;color:var(--muted)}
+.empty.show{display:block}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+@media print{
+  .toolbar,.card-tools,header.hero .meta,select,.btn{display:none!important}
+  body{background:#fff} .card{box-shadow:none;break-inside:avoid}
+  .example details{border-color:#999}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>📚 School 知识库</h1>
+    <p>整理自 Google Drive「School」文件夹的 9 份复习资料：<strong>信息技术 · 通用技术 · 音乐</strong>学业水平考试。按科目 / 主题快速筛选，点开每张卡片下方的「例题讲解」看答案与思路，配图为网上搜集的教学示意图。</p>
+    <div class="meta">
+      <span class="pill">💻 信息技术：数据与计算 · 算法与 Python · 信息系统 · 安全</span>
+      <span class="pill">🔧 通用技术：技术与设计 1 / 2</span>
+      <span class="pill">🎵 音乐：民歌 · 民间器乐 · 京剧 · 乐理视唱</span>
+      <span class="pill">来源：Drive / School（2025 年 12 月复习资料）</span>
+    </div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="wrap">
+    <div class="toolbar-row">
+      <label class="search">🔍 <input id="q" type="search" placeholder="搜索知识点、例题、关键词，如：进制、range、信天游、三视图…"></label>
+      <select id="typeFilter" aria-label="筛选类型">
+        <option value="">全部类型</option>
+        <option value="important">⭐ 必背重点</option>
+        <option value="calc">🧮 计算公式题</option>
+        <option value="example">✏️ 含例题讲解</option>
+        <option value="image">🖼️ 含配图</option>
+      </select>
+      <select id="favFilter" aria-label="收藏筛选">
+        <option value="">全部卡片</option>
+        <option value="fav">★ 只看收藏</option>
+        <option value="done">✓ 只看已复习</option>
+      </select>
+      <button class="btn" id="resetBtn" type="button">重置筛选</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="chiprow" id="subjectChips" role="tablist" aria-label="按科目筛选">
+      <button class="chip active" data-subject="" type="button">全部科目</button>
+      <button class="chip" data-subject="it" type="button">💻 信息技术</button>
+      <button class="chip" data-subject="gt" type="button">🔧 通用技术</button>
+      <button class="chip" data-subject="mu" type="button">🎵 音乐学考</button>
+    </div>
+    <div class="chiprow" id="topicChips" aria-label="按主题筛选">
+      <button class="chip active" data-topic="" type="button">全部主题</button>
+      <button class="chip" data-topic="data" type="button">数据与计算</button>
+      <button class="chip" data-topic="code" type="button">算法与编程</button>
+      <button class="chip" data-topic="system" type="button">信息系统</button>
+      <button class="chip" data-topic="safety" type="button">安全与责任</button>
+      <button class="chip" data-topic="design" type="button">技术与设计·工艺</button>
+      <button class="chip" data-topic="structure" type="button">结构·流程·控制</button>
+      <button class="chip" data-topic="folk" type="button">民歌与器乐</button>
+      <button class="chip" data-topic="opera" type="button">京剧与乐理</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="stats">
+    <div class="stat"><b>9</b><span>Drive 源文件</span></div>
+    <div class="stat"><b>3</b><span>科目</span></div>
+    <div class="stat"><b id="statCards">–</b><span>知识卡片</span></div>
+    <div class="stat"><b id="statDone">0</b><span>已复习（本机保存）</span></div>
+  </div>
+
+  <p class="tip">📌 <strong>怎么用：</strong>先点上方科目，再点主题缩小范围；搜索框可搜题干关键词（如「甲骨文」「阶梯电价」）。每张卡片右上角 ☆ 为收藏，底部勾选「已复习」会保存在本机浏览器。例题默认折叠，先自己想，再展开看答案。</p>
+
+  <div class="grid" id="grid">
+
+  <!-- ================= 信息技术 ================= -->
+  <article class="card" data-subject="it" data-topic="data" data-tags="important example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">数据与计算</span><span class="badge important">必背</span></div>
+      <h3>数据、信息与知识 · 信息的七大特征</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>数据</strong>是信息的载体；<strong>信息</strong>是数据所表示的意义；<strong>知识</strong>是实践中经验与认识的总和。</li>
+        <li><strong>信息、物质、能量</strong>构成世界三要素。关系：数据处理 → 可能转化为信息；信息提炼归纳 → 内化为知识。</li>
+        <li><strong>七特征：</strong>①依附性（须附载体，如「有图有真相」）②价值性 ③时效性（天气预报）④共享性（多平台播放）⑤真伪性（空城计）⑥可处理性 / 可增值性（玉不琢不成器）⑦传递性（一传十、十传百）。</li>
+      </ul>
+      <div class="warn">⚠️ 易错：「价值相对性」指信息价值因人而异；「可处理性」指可加工、修改、增值。题干出现「多家平台播放」→ 共享性；出现「图片为载体」→ 依附性。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：「有图有真相」说明信息具有（ ）</summary>
+        <p>答案：<span class="answer">C 依附性</span>。“图”是载体，信息须依附载体才能存在。时效性看时间价值，可处理性看可加工，价值相对性看因人而异。</p></details>
+      <details><summary>例2：电影在多家数字媒体平台播放，说明信息具有（ ）</summary>
+        <p>答案：<span class="answer">D 共享性</span>。同一信息可由多人共享利用。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="data" data-tags="calc example image">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">数据与计算</span><span class="badge important">重点公式</span></div>
+      <h3>数字化与进制转换</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li>数字信号：自变量、因变量都离散，如数字体温计；模拟信号：连续变化，如声音、图形。</li>
+        <li>数字化：把事物属性转为计算机可处理对象，便于存储、处理、传输，如电子书。</li>
+        <li><strong>位权规则：</strong>十进制位权是 10 的幂，二进制位权是 2 的幂（128,64,32,16,8,4,2,1）。</li>
+      </ul>
+      <div class="formula">二进制转十进制：例 10110₂ = 1×2⁴+0×2³+1×2²+1×2¹+0×2⁰ = 22₁₀</div>
+      <div class="formula">十进制转二进制：53₁₀ = 32+16+4+1 → 110101₂（按位权拆分，缺位补 0）</div>
+      <figure><img src="assets/binary-conversion.png" alt="二进制按权值展开转十进制的示意图：10010110₂ = 150₁₀"><figcaption>▲ 二进制→十进制：每位乘以对应 2 的幂再求和。图片来源：网络教学图（class.cqljxdfz.com），例 10010110₂=150₁₀ 仅作方法示意。</figcaption></figure>
+      <div class="warn">🚨 <strong>原题纠错（重要）：</strong>甲骨文约 4300 个，用二进制编码至少需几位？2¹²=4096 &lt; 4300，2¹³=8192 ≥ 4300，故<strong>至少 13 位</strong>。某模拟卷解析误写「12 位」，《信息学考》纠错版已订正——考试选 <strong>13 位</strong>。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：3 个实心方框和 2 个空心方框排成二进制数（实=1、空=0 或反之），转十进制是？</summary>
+        <p>答案：<span class="answer">5 或 26</span>。实=1、空=0 → 11010₂=16+8+0+2+0=26；反之 00101₂=4+1=5。两种定义都要考虑！</p></details>
+      <details><summary>试一试：1001₂ 的十进制值？49₁₀ 的二进制？</summary>
+        <p>1001₂=8+1=<span class="answer">9</span>；49=32+16+1 → <span class="answer">110001₂</span>。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="data" data-tags="calc example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">数据与计算</span></div>
+      <h3>数据编码：存储单位 · ASCII · 汉字点阵</h3>
+    </div>
+    <div class="card-body">
+      <div class="formula">1B = 8b（位）　1KB=1024B=2¹⁰B　1MB=2²⁰B　1GB=2³⁰B　1TB=2⁴⁰B</div>
+      <ul>
+        <li>1 个西文字符占 <strong>1 字节</strong>，1 个汉字占 <strong>2 字节</strong>。</li>
+        <li><strong>ASCII 码</strong>（单字节，8 位）：'0'~'9' 为 48~57，'A'~'Z' 为 65~90，'a'~'z' 为 97~122，空格 32。大小关系：<code>0~9 &lt; A~Z &lt; a~z</code>。</li>
+        <li><strong>点阵字形容量</strong> = 行 × 列 × 个数 ÷ 8（字节）。例：16×16 点阵一个汉字 = 32 B；48×48 点阵三个汉字 = 864 B。</li>
+        <li>表示 N 种状态需 n 位：<strong>2ⁿ ≥ N</strong>，n 取最小满足的整数。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：某文本只有 100 个汉字（每字 16 位编码），文件字节数？</summary>
+        <p>答案：<span class="answer">200 B</span>。16 位 = 2 字节，100×2=200。</p></details>
+      <details><summary>例：甲骨文约 4300 个，二进制编码至少几位？（信息：2¹⁰=1024）</summary>
+        <p>答案：<span class="answer">13 位</span>。2¹²=4096 不够，2¹³=8192 才够。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="data" data-tags="calc example image important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">数据与计算</span><span class="badge important">必考公式</span></div>
+      <h3>音频与图片的存储容量计算</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>采样</strong>：等时间间隔测声音模拟信号并离散化；采样频率单位 Hz（每秒次数）。量化位数越多，精度越高、越接近原声。</li>
+      </ul>
+      <div class="formula">音频容量 = 采样频率 × 量化位数 × 声道数 × 时长 ÷ 8</div>
+      <div class="formula">图片容量 = 水平像素 × 垂直像素 × 颜色深度 ÷ 8</div>
+      <ul>
+        <li>颜色深度为 n 时可表示 2ⁿ 种颜色：1 位=黑白（2 色），8 位=256 色，24 位≈1677 万色。</li>
+        <li>视频画面由按固定速度播放的一组静态图（帧）组成。</li>
+      </ul>
+      <figure><img src="assets/audio-sampling.png" alt="声音采样与量化示意图，比较不同采样率和量化深度下波形的还原"><figcaption>▲ 采样 + 量化把连续波形变成离散码值；采样率/位深越高，还原越细。图片来源：Digital Sound and Music（digitalsoundandmusic.com）。</figcaption></figure>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：100 秒双声道音乐，44.1kHz，16 位，求容量</summary>
+        <p>44100×16×2×100÷8 = 17,640,000 B ≈ <span class="answer">17 MB（约 17.6 MB）</span>。</p></details>
+      <details><summary>例2：10 分钟、48kHz、16 位、立体声（2 声道）</summary>
+        <p>10×60×48000×16×2÷8 字节。记住先把分钟换成秒、kHz 换成 Hz，别漏除以 8（bit→Byte）。</p></details>
+      <details><summary>例3：1920×960 像素、量化位数 24，文件大小表达式？</summary>
+        <p>答案：<span class="answer">1920×960×24÷8</span>（字节）。每像素 24 位 = 3 字节。</p></details>
+      <details><summary>例4：90×72 像素、颜色深度 24 位</summary>
+        <p>90×72×24÷8 = 19,440 B ≈ <span class="answer">19 KB</span>。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="data" data-tags="example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">数据与计算</span></div>
+      <h3>数据压缩与大数据</h3>
+    </div>
+    <div class="card-body">
+      <table><tr><th>类型</th><th>还原后</th><th>例子</th></tr>
+      <tr><td><strong>无损压缩</strong></td><td>与原数据完全相同</td><td>ZIP、7z</td></tr>
+      <tr><td><strong>有损压缩</strong></td><td>丢失部分信息，不能完全还原</td><td>JPG、MP3、MP4（网络音视频）</td></tr></table>
+      <ul>
+        <li><strong>大数据四特征：</strong>巨量性、多样性、价值性、迅速性（速变性）。</li>
+        <li><strong>大数据技术：</strong>采集、预处理、存储与管理、分析与挖掘、可视化与应用。</li>
+      </ul>
+      <div class="tip">💡 判断口诀：可逆、无失真 → 无损；图/音/视频为省空间可容忍失真 → 有损。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：在线文档协同完成调研报告，体现数字化学习什么特点？</summary>
+        <p>答案：<span class="answer">合作性</span>。多人在线协同即合作性；自主探究为个性化，任务驱动为问题化。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="code" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">算法与编程</span><span class="badge important">必背</span></div>
+      <h3>算法基础：用程序解决问题的过程</h3>
+    </div>
+    <div class="card-body">
+      <div class="formula">分析问题 → 设计算法 → 编写程序 → 调试运行 → 检测结果</div>
+      <ul>
+        <li><strong>算法</strong>是解决问题的方法和步骤，是编程的基础与核心。</li>
+        <li>算法描述方法：自然语言（分步写「第1步…第2步…」）、伪代码、流程图、计算机语言。</li>
+        <li>顺序 / 选择 / 循环是三种基本结构；流程图里<strong>菱形框 = 判断条件</strong>。</li>
+        <li>存储器：<strong>RAM 易失</strong>（关机丢失），ROM、硬盘、U 盘非易失。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：算法步骤用文字描述（输入 n；s=0；i=1…），采用哪种方法？</summary>
+        <p>答案：<span class="answer">自然语言</span>。不是代码、不是流程图、不是伪代码（伪代码是类语言的简写）。</p></details>
+      <details><summary>例2：关机后数据会丢失的存储介质是？</summary>
+        <p>答案：<span class="answer">RAM（随机存储器）</span>。</p></details>
+      <details><summary>例3：阶梯水费（5 吨及以内 3.5 元/吨），流程图菱形框应填？</summary>
+        <p>答案：<span class="answer">x ≤ 5</span>。为「是」则执行 y=3.5x。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="code" data-tags="calc example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">算法与编程</span></div>
+      <h3>Python 基础：类型、表达式与字符处理</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li>Python 变量<strong>动态类型</strong>：类型随赋值改变。a=10.0（浮点）时 a+a = <code>20.0</code> 不是 20。</li>
+        <li>幂运算用 <code>**</code>：<code>2**3 = 8</code>；比较 + 逻辑：<code>and</code> 两边都真才为真。</li>
+        <li><code>int(x)</code> 取整：int(5.2)=5；<code>int(a)/b</code> 中 <code>/</code> 得浮点。</li>
+        <li><code>ord(字符)</code> 取 ASCII 码，<code>chr(整数)</code> 取字符。小写转大写：<code>chr(ord(ch)-ord('a')+ord('A'))</code>，如 's'→'S'；数字字符反转：<code>str(9-int(ch))</code>（'0'↔'9'）。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：表达式 (8-2&gt;5 and 2**3&gt;12) 的结果？</summary>
+        <p>8-2=6&gt;5 为 True；2**3=8&gt;12 为 False；True and False = <span class="answer">False</span>。</p></details>
+      <details><summary>例2：a=5.2；b=2；a=int(a)/b；print(a)</summary>
+        <p><span class="answer">2.5</span>。int(5.2)=5，5/2=2.5。</p></details>
+      <details><summary>例3：a=5；a=10.0；a=a+a；输出？</summary>
+        <p><span class="answer">20.0</span>。后赋值为浮点数，结果保持浮点形式。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="code" data-tags="calc example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">算法与编程</span><span class="badge important">高频</span></div>
+      <h3>Python 控制结构：range、选择与闰年</h3>
+    </div>
+    <div class="card-body">
+      <div class="formula">range(起始, 终止, 步长)　—— 含起始，不含终止</div>
+      <ul>
+        <li>健身每 10 秒报时、坚持 60 秒：<code>range(0,60,10)</code> → 0,10,20,30,40,50 共 6 次。</li>
+        <li>等差求和：和 = (首项+末项)×项数÷2。</li>
+        <li><strong>闰年规则：</strong>能被 4 整除且不能被 100 整除，或能被 400 整除。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：s=0；for i in range(1,20,3): s+=i；输出？（原题步长 2 得 100）</summary>
+        <p>数列 1,4,7,10,13,16,19 共 7 项，和=(1+19)×7÷2=<span class="answer">70</span>。</p></details>
+      <details><summary>例2：以下年份哪项程序输出「闰年」？A 2200　B 2002　C 2048　D 1986</summary>
+        <p><span class="answer">C 2048</span>。2048%4=0 且非整百年；2200 为整百年且不能被 400 整除，不是闰年。</p></details>
+      <details><summary>例3：每动作 60 秒、每 10 秒报时，下划线填 range 的哪种写法？</summary>
+        <p><span class="answer">range(0,60,10)</span>。终止值不参与输出，正好 6 次。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="code" data-tags="calc example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">算法与编程</span></div>
+      <h3>Python 算法应用：阶梯电价 · 复利增长 · 字符变换</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>复利模型</strong>：P = P₀×(1+r)&lt;sup&gt;t&lt;/sup&gt;，Python 写 <code>P0*(1+r)**t</code>（注意 <code>**</code>，不是 ×t 或 %t）。</li>
+        <li><strong>阶梯收费</strong>：分档累加，超出部分用更高单价，低档部分仍按低价。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1（阶梯电价）：0–100 度 0.5 元，101–300 度 0.7 元，301–600 度 1.0 元，600 度以上 1.2 元。用电 610 度应缴？</summary>
+        <p>100×0.5 + 200×0.7 + 300×1.0 + 10×1.2 = 50+140+300+12 = <span class="answer">492.0 元</span>。</p>
+        <pre><code>D = 610.0
+if D &lt;= 100: fee = D*0.5
+elif D &lt;= 300: fee = 100*0.5 + (D-100)*0.7
+elif D &lt;= 600: fee = 50+140+(D-300)*1.0
+else: fee = 50+140+300+(D-600)*1.2
+print(fee)   # 492.0</code></pre></details>
+      <details><summary>例2（人口增长）：初始 P0，年增长率 r，t 年后人口的 Python 表达式？</summary>
+        <p><span class="answer">P0*(1+r)**t</span>。乘法用 × 是假象，指数必须 **。</p></details>
+      <details><summary>例3（字符）：ch='s'，把小写变大写；数字字符 '5' 反转</summary>
+        <p><code>chr(ord(ch)-ord('a')+ord('A'))</code> → <span class="answer">'S'</span>；<code>str(9-int('5'))</code> → <span class="answer">'4'</span>。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="system" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">信息系统</span><span class="badge important">必背顺序</span></div>
+      <h3>信息系统开发周期（SDLC）· C/S 与 B/S</h3>
+    </div>
+    <div class="card-body">
+      <table><tr><th>阶段</th><th>做什么</th><th>产出</th></tr>
+      <tr><td>1 系统规划</td><td>定目标、可行性分析、总体蓝图</td><td>可行性研究报告</td></tr>
+      <tr><td>2 系统分析</td><td>明确业务需求（“做什么”）</td><td>需求规格说明书</td></tr>
+      <tr><td>3 系统设计</td><td>架构与数据库设计（“怎么做”）</td><td>系统设计说明书</td></tr>
+      <tr><td>4 系统实施</td><td><strong>编程、测试</strong>、部署、数据迁移</td><td>可运行系统</td></tr>
+      <tr><td>5 运行与维护</td><td>上线后管理、升级、修 Bug</td><td>维护日志</td></tr></table>
+      <table><tr><th>架构</th><th>全称</th><th>升级维护</th></tr>
+      <tr><td><strong>C/S</strong></td><td>Client/Server 客户端/服务器</td><td>客户端与服务器端都要升级，成本高；性能/安全要求高时用</td></tr>
+      <tr><td><strong>B/S</strong></td><td>Browser/Server 浏览器/服务器</td><td>只升级服务器端，浏览器访问，近零维护；Web 系统常用</td></tr></table>
+      <div class="warn">⚠️ 顺序不可颠倒：<strong>规划→分析→设计→实施→维护</strong>（分析在设计之前）。个别模拟卷把“分析/设计”写反并标错答案，以本表与《信息学考》纠错版为准。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：社团完成候鸟跟踪系统的编程与测试，属于开发哪个阶段？</summary>
+        <p>答案：<span class="answer">系统实施</span>。编程测试是实施；规划定目标，分析明需求，设计定方案。</p></details>
+      <details><summary>例2：海洋环境监测系统正确的开发过程？</summary>
+        <p><span class="answer">规划 → 分析 → 设计 → 实施 → 运行与维护</span>。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="system" data-tags="example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">信息系统</span></div>
+      <h3>系统五大功能 · 物联网传感器 · AI 应用</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>五功能：</strong>输入（接收外部数据）→ 采集（自动获取环境/业务数据）→ 处理（加工计算判断）→ 存储（持久保存）→ 输出（呈现结果）。</li>
+        <li><strong>CPU：</strong>控制器是指挥中心（取指令、译码、协调）；运算器做算术与逻辑运算；存储器存程序数据。</li>
+        <li><strong>传感器：</strong>检测物理世界并转为电信号，是物联网基石。距离传感器测靠近（免接触雾化机）；环境传感器测温湿度、光照、土壤 pH（智慧农场采集）。</li>
+        <li><strong>AI：</strong>图像识别（指纹锁、人脸门禁）、3D 建模（“辛追夫人”3D 数字人）、自然语言处理+机器学习（智能答疑）、大语言模型依赖海量文本数据训练。</li>
+        <li><strong>北斗 BDS：</strong>核心是卫星测距定位；农业精准播种灌溉、军事导航、电子地图路径规划；需身份认证，并非绝对安全。</li>
+        <li>软件：应用软件须在操作系统支持下运行（如图像处理软件）；数据库系统属系统软件；Android 为操作系统。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：门禁刷脸后发出「请进」提示音，体现哪种功能？</summary>
+        <p>答案：<span class="answer">D 输出功能</span>。发声音是输出；采集人脸是采集，保存信息是存储。</p></details>
+      <details><summary>例2：电子地图结合北斗定位与路况规划最优路线，体现？</summary>
+        <p>答案：<span class="answer">处理功能</span>（对数据加工得出路线）。</p></details>
+      <details><summary>例3：免接触雾化清洁机器人（手伸入即喷雾）用哪种传感器？</summary>
+        <p><span class="answer">距离传感器</span>。湿度/烟雾/声敏分别测湿度、烟雾浓度、声音，不匹配。</p></details>
+      <details><summary>例4：指纹锁主要用到哪种 AI 技术？</summary>
+        <p><span class="answer">图像识别</span>。提取指纹图像特征确认身份；语音识别针对声音，VR/AR 侧重沉浸体验。</p></details>
+      <details><summary>例5：CPU 中负责取指令、译码、协调各部件的是？</summary>
+        <p><span class="answer">控制器</span>（如龙芯 3A6000）。运算器负责计算，输入设备负责外部输入。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="it" data-topic="safety" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-it">💻 信息技术</span><span class="badge topic">安全与责任</span></div>
+      <h3>信息安全 · 数字生活 · 数据可视化选图</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>威胁：</strong>自然灾害、意外事故、硬件故障、软件漏洞、操作失误、病毒入侵、黑客攻击、泄密等。</li>
+        <li><strong>计算机病毒：</strong>能自我复制、破坏功能/数据的一组指令或代码。特点：非授权可执行性、隐蔽性、传染性、潜伏性、破坏性、表现性、可触发性。杀毒：金山毒霸、360、电脑管家。</li>
+        <li><strong>维护安全的措施：</strong>保障系统安全、预防病毒、预防犯罪。物理安全（防盗防火防静电防雷防电磁泄漏）；逻辑安全（身份识别认证、访问权限、数据加密与数字签名）。安全产品：杀毒软件、防火墙、加密产品。</li>
+        <li><strong>域代码：</strong>com 商业、edu 教育、gov 政府、net 网络、org 非营利；国别 cn 中国、de 德国、au 澳大利亚、us 美国、uk 英国。</li>
+      </ul>
+      <table><tr><th>图表</th><th>最适合</th></tr>
+      <tr><td>饼图</td><td><strong>占比分布</strong>（同意/反对/弃权）</td></tr>
+      <tr><td>词云</td><td>文本词频（字体越大频率越高）</td></tr>
+      <tr><td>雷达图</td><td>多维度综合对比/能力评估</td></tr>
+      <tr><td>热力图</td><td>颜色深浅表示数据密度</td></tr>
+      <tr><td>散点图</td><td>两变量相关性</td></tr>
+      <tr><td>折线图</td><td>随时间变化趋势</td></tr></table>
+      <ul>
+        <li>信息经济特点：人力资源知识化、获取信息成本降低、创新核心技术应用、第三产业比重上升。</li>
+        <li>智能答疑系统：主要用自然语言处理与机器学习；正逐步渗透各领域，未来支持语音/图像/手势；<em>不会</em>必然导致过度依赖（那是错误说法）。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：保障用户数据安全最有效的措施？</summary>
+        <p>答案：<span class="answer">D 定期更新密码 + 启用双重认证</span>。纯数字密码易破、多网站同密码扩大风险、社交分享隐私是危险行为。</p></details>
+      <details><summary>例2：「光盘行动」投票统计同意/不同意/弃权占比，最合适图表？</summary>
+        <p><span class="answer">饼图</span>，最适合展示占比分布。</p></details>
+      <details><summary>例3：AI 时代网络安全（如数据泄露、模型偏见）合规行为？</summary>
+        <p>选“定期更新软件与系统、强密码+双重认证”一类；“为防病毒故意不更新系统”是错误项。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <!-- ================= 通用技术 ================= -->
+  <article class="card" data-subject="gt" data-topic="design" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-gt">🔧 通用技术</span><span class="badge topic">技术与设计 1</span><span class="badge important">必背</span></div>
+      <h3>技术是什么：性质 · 价值 · 科学与设计的区别</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>技术含义：</strong>人类从需求出发，运用物质手段、装具、工艺方法、知识技能与经验，创造具有使用价值成果的实践活动；既包括产品，也包括工艺、方法、系统。</li>
+        <li><strong>常见性质：</strong>目的性、实践性、创新性、综合性、两面性、专利性/知识产权属性。不同教材名称略有差异，以本校教材表述为准。</li>
+      </ul>
+      <table><tr><th>比较</th><th>科学</th><th>技术</th><th>设计</th></tr>
+      <tr><td>核心任务</td><td>认识现象、发现规律</td><td>利用知识解决实际问题</td><td>把需求转为可实现方案</td></tr>
+      <tr><td>典型成果</td><td>理论、原理、规律</td><td>产品、工艺、方法、系统</td><td>草图、方案、模型、原型</td></tr></table>
+      <ul>
+        <li><strong>两面性答题句式：</strong>某技术具有两面性：一方面……（结合材料说价值）；另一方面……（指出潜在风险）；因此应通过规范设计、合理使用和制度管理发挥积极作用、降低负面影响。</li>
+        <li>对人（保护/健康安全风险）、社会（就业结构、数字鸿沟）、自然（能耗、污染、生态破坏）三维度分析价值与责任。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例（情景题思路）：用「两面性」句式回答技术利弊题，步骤？</summary>
+        <p>1) 先点明性质；2) 结合材料举积极作用；3) 再举风险（人/社会/自然任一）；4) 落到规范设计与管理。只背定义不结合材料会丢分。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="gt" data-topic="design" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-gt">🔧 通用技术</span><span class="badge topic">技术与设计 1</span></div>
+      <h3>设计过程：五阶段与「人—物—环」分析</h3>
+    </div>
+    <div class="card-body">
+      <div class="formula">发现并明确问题 → 制订设计方案 → 制作模型或原型 → 优化设计方案 → 编写技术作品说明书</div>
+      <table><tr><th>阶段</th><th>核心任务</th></tr>
+      <tr><td>发现并明确问题</td><td>观察、访谈、问卷、查资料；讲清“为谁设计、解决什么、条件、达标标准”，别把办法当问题</td></tr>
+      <tr><td>制订设计方案</td><td>收集信息、设计分析、构思草图、比较权衡（受时间/成本/材料/技术/法规等限制）</td></tr>
+      <tr><td>制作模型或原型</td><td>选材、加工、连接、装配，做出可观察可测试的实体</td></tr>
+      <tr><td>优化设计方案</td><td>测试性能/安全/成本/易用性，修改结构或工艺</td></tr>
+      <tr><td>编写说明书</td><td>用途、特点、结构、材料、使用维护方法与注意事项</td></tr></table>
+      <ul>
+        <li><strong>设计分析三问：</strong>人（谁用、生理与心理需求）、物（功能、结构、材料）、环（使用环境、条件变化）。例：设计可调课桌先分析使用者的身高与坐姿（人）、桌面高度可调范围（物）、教室空间与光线（环）。</li>
+        <li>实际设计可反复测试修改，不必只按单向直线推进。设计要求尽量<strong>可观察、可测量、可验证</strong>（承重、尺寸、续航、成本上限）。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：为小学生设计可调课桌，请按「明确问题」先写清哪四件事？</summary>
+        <p>为谁（小学生）、解决什么（坐姿不适配/疲劳）、在什么条件下用（教室、身高范围）、达到什么标准（高度可调范围、承重、安全无尖角）。先明确问题，再谈方案。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="gt" data-topic="design" data-tags="example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-gt">🔧 通用技术</span><span class="badge topic">技术与设计 1</span></div>
+      <h3>工艺、材料与工具：把方案做出来</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>核心素养「物化能力」：</strong>选择材料工具、安排工艺、制成模型或产品，并测试验证。</li>
+        <li><strong>木材加工一般流程：</strong>划线 → 锯切（下料）→ 刨削 → 凿孔/钻孔 → 连接 → 表面处理。以教材为准核对工具名称。</li>
+        <li><strong>金属加工一般流程：</strong>划线 → 锯割 → 锉削 → 钻孔 → 连接（焊接、铆接等）→ 表面处理。</li>
+        <li>选材料看性能：强度、硬度、韧性、可加工性、成本与来源；选工具看精度与安全操作规范。</li>
+        <li>连接方式要区分：可拆连接（如螺栓）与不可拆连接（如焊接、胶接）的适用场合不同。</li>
+      </ul>
+      <div class="tip">💡 通用技术题常把多个考点放进同一生活情境：答题时按「概念是什么 → 依据是什么 → 生活里怎么判断 → 设计时怎么应用」四步拆解，不要只背定义。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例（判断）：金属板要开圆孔，先钻孔后划线是否合理？</summary>
+        <p>不合理。应先<strong>划线定位再钻孔</strong>，否则孔位偏离、孔口毛刺难修正。工艺顺序体现“先定位、后加工、再修整”。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="gt" data-topic="design" data-tags="example image important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-gt">🔧 通用技术</span><span class="badge topic">图样表达</span><span class="badge important">必背口诀</span></div>
+      <h3>技术图样与三视图</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li>图样表达素养：用图形、符号、技术语言交流——识读/绘制草图、三视图、流程图、控制框图。</li>
+        <li><strong>三视图：</strong>主视图（前）、俯视图（上往下）、左视图（左往右）。</li>
+      </ul>
+      <div class="formula">长对正 · 高平齐 · 宽相等</div>
+      <figure><img src="assets/three-views.png" alt="立体物及其主、俯、左三视图的投影位置示意"><figcaption>▲ 左：带缺口的立体物在 V/W/H 面中的位置；右：对应三视图。读图先找“长对正、高平齐、宽相等”。图片来源：网络教学图（CSDN），仅作方法示意。</figcaption></figure>
+      <ul><li>看图方法：主视图定长与高，俯视图定长与宽，左视图定宽与高；缺口、台阶在三视图中对应线条位置要一一对应。</li></ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：已知主视图是带凹槽的矩形，俯视图应表现出凹槽的什么？</summary>
+        <p>俯视图中凹槽的底面与侧壁会形成相应分界线，且位置须满足“长对正、宽相等”。先在主视图定高与长，再到俯视图对宽。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="gt" data-topic="structure" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-gt">🔧 通用技术</span><span class="badge topic">技术与设计 2</span></div>
+      <h3>结构与受力：强度 · 稳定性 · 五种基本受力</h3>
+    </div>
+    <div class="card-body">
+      <table><tr><th>受力</th><th>效果</th><th>生活例子</th></tr>
+      <tr><td>拉</td><td>伸长</td><td>绳子吊重、缆车钢索</td></tr>
+      <tr><td>压</td><td>缩短</td><td>桥墩承压、千斤顶</td></tr>
+      <tr><td>弯</td><td>弯曲变形</td><td>桥面中部、横梁</td></tr>
+      <tr><td>剪</td><td>相对错动</td><td>剪刀刃口、连接件受剪</td></tr>
+      <tr><td>扭</td><td>扭转变形</td><td>螺丝刀拧螺丝、麻花钻</td></tr></table>
+      <ul>
+        <li><strong>结构强度：</strong>抵抗破坏的能力；<strong>稳定性：</strong>保持原有平衡状态的能力。重心越低、支撑面越大越稳定。</li>
+        <li><strong>框架结构：</strong>梁和柱刚性连接成框架承重，自重较轻、空间灵活，常见于多层建筑与家具。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：人站在跳板边缘，跳板主要承受哪种力？</summary>
+        <p><span class="answer">弯曲（及剪切）</span>。跳板中部弯曲最明显，根部剪力与弯矩大——选材要兼顾强度与韧性。</p></details>
+      <details><summary>例：为什么台灯底座做宽做重？</summary>
+        <p>为降低重心、增大支撑面，提高<strong>稳定性</strong>，不易倾倒。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="gt" data-topic="structure" data-tags="example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-gt">🔧 通用技术</span><span class="badge topic">技术与设计 2</span></div>
+      <h3>流程与系统：环节 · 时序 · 整体与优化</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>流程：</strong>为完成某任务所经历的一系列环节与步骤。环节有时序：顺序不可乱的叫<strong>时序</strong>。</li>
+        <li><strong>串行：</strong>一步接一步，总时长 = 各环节之和；<strong>并行：</strong>多环节同时进行，总时长≈最长环节，效率高但需协调。</li>
+        <li><strong>流程图：</strong>用图形与文字直观表示环节、步骤与流向，用于分析和优化流程。</li>
+        <li><strong>系统四特性：</strong>整体性（1+1&gt;2）、相关性、动态性、目标性。分析系统要从整体、要素、关系、目标与约束入手。</li>
+        <li>手机、自动门等都是系统：输入→处理→输出，任一要素变化会影响整体。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：食堂打饭窗口由串行改为多窗口并行，主要优化了什么？</summary>
+        <p>缩短等待时间——把串行改为并行，体现<strong>流程优化</strong>；没有改变“打饭”本身的环节内容。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="gt" data-topic="structure" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-gt">🔧 通用技术</span><span class="badge topic">技术与设计 2</span></div>
+      <h3>控制：开环与闭环 · 反馈与干扰</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>控制量</strong>是控制的对象/手段，<strong>被控量</strong>是控制要达到的目标量（如水温、门开合、车速）。</li>
+        <li><strong>手动控制：</strong>人直接操作；<strong>自动控制：</strong>装置按设定自动调节；智能控制可适应变化并优化。</li>
+        <li><strong>开环控制：</strong>无反馈，输出不影响输入，如声控灯亮时长固定。</li>
+        <li><strong>闭环控制：</strong>有反馈，检测被控量并与设定比较，偏差大时自动修正，如恒温水箱、电饭煲保温、自动门感应。</li>
+        <li><strong>干扰：</strong>影响被控量的外部因素（如水温受室温、开盖影响）；反馈能抑制干扰但有滞后。</li>
+      </ul>
+      <div class="formula">闭环：设定 → 控制 → 执行 → 被控对象 →（检测）反馈 → 比较修正</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：智能恒温水箱水凉了会自动加热，这是什么控制？</summary>
+        <p><span class="answer">闭环（自动）控制</span>。水温传感器把被控量反馈回来，与设定值比较后调节加热——关键词是“检测到偏差又自动修正”。</p></details>
+      <details><summary>例：只按预设时间开 10 分钟的喷灌属于？</summary>
+        <p><span class="answer">开环控制</span>。不检测土壤湿度，输出不回馈。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <!-- ================= 音乐 ================= -->
+  <article class="card" data-subject="mu" data-topic="folk" data-tags="example important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-mu">🎵 音乐学考</span><span class="badge topic">民歌</span><span class="badge important">第一部分</span></div>
+      <h3>中国民歌：劳动号子 · 山歌 · 小调</h3>
+    </div>
+    <div class="card-body">
+      <table><tr><th>体裁</th><th>场合与功能</th><th>特征</th><th>听辨提示</th></tr>
+      <tr><td>劳动号子</td><td>集体劳动，统一动作、协调节奏</td><td>节奏鲜明；领唱与齐唱呼应强</td><td>听“领—合”呼应、整齐有力的节奏</td></tr>
+      <tr><td>山歌</td><td>山野田间开阔环境，抒发情感</td><td>音域较宽；旋律高亢悠长；节奏较自由</td><td>听开阔、嘹亮、拖腔较长的旋律</td></tr>
+      <tr><td>小调</td><td>日常生活、休闲及民俗活动</td><td>结构规整；节拍稳定；旋律细腻流畅</td><td>听乐句匀称、旋律易记</td></tr></table>
+      <div class="tip">🧭 复习主线：把「民族—地区—作品—风格」连起来记，听辨题就是这条链的逆向推理。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例（听辨思路）：节奏整齐、领唱齐唱呼应强烈，应判为什么体裁？</summary>
+        <p><span class="answer">劳动号子</span>。山歌自由高亢、小调规整细腻，都没有“统一劳动动作”的功能指向。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="mu" data-topic="folk" data-tags="example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-mu">🎵 音乐学考</span><span class="badge topic">陕北民歌</span></div>
+      <h3>信天游与《脚夫调》</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li>《脚夫调》属<strong>陕北民歌 · 信天游</strong>；信天游是陕北最具代表性的民歌体裁。</li>
+        <li>结构：典型信天游由<strong>上下两个乐句</strong>构成——上句开阔、音区较高，下句收拢、旋律回落。</li>
+        <li>表现：山歌型信天游高亢开阔、节奏自由舒展；歌词即兴、语调质朴、情感真挚。</li>
+      </ul>
+      <div class="warn">⚠️ 易错：<strong>信天游是体裁</strong>（不是某一首歌名）；<strong>《脚夫调》是具体曲目</strong>。不要把两者颠倒。快速联想：陕北/黄土高原 → 信天游 → 《脚夫调》《兰花花》→ 高亢、开阔、自由节奏。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：《脚夫调》属于哪类民歌体裁？</summary>
+        <p><span class="answer">信天游（陕北山歌型）</span>。听辨抓高亢自由、上下句呼应。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="mu" data-topic="folk" data-tags="example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-mu">🎵 音乐学考</span><span class="badge topic">维吾尔民歌</span></div>
+      <h3>《一杯美酒》与麦西热甫</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li>《一杯美酒》归属<strong>维吾尔族民歌</strong>，普通高中《音乐鉴赏》列为维吾尔族民歌，译配者艾克拜尔·吾拉木。</li>
+        <li>特点：节奏鲜明、旋律优美、情意奔放、感情浓烈，典型维吾尔风格；听辨注意舞蹈性节奏与旋律装饰、调式色彩；伴奏若出现手鼓，注意它对节奏的推动。</li>
+      </ul>
+      <div class="warn">⚠️ 概念别记错：<strong>麦西热甫</strong>是维吾尔族传统文化活动 / 民间聚会形式（含音乐、舞蹈、戏剧、游戏、口头文学），<strong>不是</strong>某一个固定节奏型，更不要硬背“唯一标准麦西热甫节奏”。答题抓住：歌舞文化的热烈氛围与鲜明节奏感。</div>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例：节奏鲜明、旋律优美奔放的《一杯美酒》属于哪个民族民歌？</summary>
+        <p><span class="answer">维吾尔族</span>。看到达卜手鼓、舞蹈性节奏也往维吾尔歌舞方向联想。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="mu" data-topic="folk" data-tags="example image important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-mu">🎵 音乐学考</span><span class="badge topic">民间器乐</span><span class="badge important">看图必考</span></div>
+      <h3>民间乐器识别：古琴 · 马头琴 · 扎木聂 · 弹布尔 · 达卜</h3>
+    </div>
+    <div class="card-body">
+      <figure><img src="assets/morinhuur.jpg" alt="马头琴正面与背面：琴杆顶端为马头雕刻，琴箱呈梯形"><figcaption>▲ 马头琴：蒙古族拉弦乐器，琴杆上端饰马头、琴箱常呈梯形、传统两根弦，弓擦弦发声。图片来源：网络乐器图（cpon.cn）。</figcaption></figure>
+      <table><tr><th>乐器</th><th>民族/地区</th><th>系别与演奏</th><th>图像线索</th></tr>
+      <tr><td>古琴</td><td>汉族传统</td><td>弹拨；平放琴案、指拨弦</td><td>琴身狭长扁平，传统七弦，无古筝式琴码排</td></tr>
+      <tr><td>马头琴</td><td>蒙古族</td><td>拉弦；弓擦琴弦</td><td>马头雕饰、梯形琴箱、常两弦</td></tr>
+      <tr><td>扎木聂</td><td>藏族</td><td>弹拨；左按右拨</td><td>藏族长颈弹拨；不同弦数都有，六弦较常见（不止六弦）</td></tr>
+      <tr><td>弹布尔/弹拨尔</td><td>维吾尔族等新疆民族</td><td>弹拨；长琴颈、有品位</td><td>琴体细长、琴颈较长带品位；勿与都塔尔混淆</td></tr>
+      <tr><td>达卜</td><td>维吾尔族常用</td><td>打击；双手拍鼓面/鼓边</td><td>扁圆形框、单面蒙皮，部分有金属响片</td></tr></table>
+      <ul>
+        <li><strong>土家打溜子：</strong>土家族民间打击乐合奏，国家级非遗；湘西常见头钹、二钹、大锣、马锣等，节奏变化丰富；代表曲目《八哥洗澡》《锦鸡出山》。</li>
+        <li><strong>按发声归类：</strong>弹拨（手指/拨片拨弦：古琴、扎木聂、弹布尔）、拉弦（弓擦：马头琴）、打击（敲击：达卜、打溜子中的锣钹鼓）。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：看到图片——琴杆顶端有马头雕刻，这是什么乐器？</summary>
+        <p><span class="answer">马头琴（蒙古族，拉弦）</span>。先判发声（拉弦），再认民族特征（马头）。</p></details>
+      <details><summary>例2：土家族 + 湘西 + 锣钹合奏 + 节奏变化，关键词指向？</summary>
+        <p><span class="answer">打溜子</span>。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="mu" data-topic="opera" data-tags="example image important">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-mu">🎵 音乐学考</span><span class="badge topic">京剧</span></div>
+      <h3>京剧行当：生 · 旦 · 净 · 丑</h3>
+    </div>
+    <div class="card-body">
+      <figure><img src="assets/opera-face.jpg" alt="京剧脸谱与生旦净丑角色示意海报"><figcaption>▲ 京剧脸谱色彩与角色示意（海报式整理图，人物为卡通化示意）：红忠勇、黑刚正、由此类推，答题仍以教材《音乐鉴赏》表述为准。图片来源：网络图片（ztupic.com）。</figcaption></figure>
+      <table><tr><th>行当</th><th>含义</th><th>细分/要点</th></tr>
+      <tr><td>生</td><td>男性角色</td><td>老生、小生、武生等；老生多表现中老年男性</td></tr>
+      <tr><td>旦</td><td>女性角色</td><td>正旦（青衣）、花旦、老旦、刀马旦、花衫等</td></tr>
+      <tr><td>净</td><td>俗称花脸</td><td>以脸谱、唱念和身段突出性格：铜锤花脸、架子花脸、武净</td></tr>
+      <tr><td>丑</td><td>常带诙谐机敏或特殊性格</td><td>文丑、武丑；鼻梁常画白色小块，但不只承担搞笑</td></tr></table>
+      <ul>
+        <li>《霸王别姬》：京剧经典，项羽、虞姬；梅兰芳演出著名。虞姬属旦行，梅派虞姬形象常归<strong>花衫</strong>（融合青衣、花旦、刀马旦等特点）。</li>
+        <li>《空城计》：传统京剧，诸葛亮通常由<strong>老生</strong>扮演。</li>
+        <li>《高山流水》：中国传统古琴曲，与俞伯牙、钟子期“知音”典故相关，<strong>不是京剧剧目</strong>。</li>
+      </ul>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例1：《霸王别姬》的虞姬属于哪个行当（细分类常归哪类）？</summary>
+        <p><span class="answer">旦行（梅派常归花衫）</span>。</p></details>
+      <details><summary>例2：《空城计》中诸葛亮通常由哪一行当扮演？《高山流水》是京剧吗？</summary>
+        <p>诸葛亮：<span class="answer">老生</span>；《高山流水》：<span class="answer">古琴曲，不是京剧</span>。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  <article class="card" data-subject="mu" data-topic="opera" data-tags="example">
+    <div class="card-head">
+      <div class="card-tools"><button class="iconbtn favbtn" type="button" title="收藏">☆</button></div>
+      <div class="badges"><span class="badge subject-mu">🎵 音乐学考</span><span class="badge topic">乐理视唱</span></div>
+      <h3>乐理视唱与听辨四步法</h3>
+    </div>
+    <div class="card-body">
+      <ul>
+        <li><strong>视唱顺序：</strong>①看清拍号与每小节时值总和 ②标画强弱位置（强拍/弱拍）③匀速轻打拍或默数：先保节奏连贯再顾音高，休止符也持续数拍，延音线不重新发声、圆滑线保持连贯。</li>
+        <li><strong>临场检查：</strong>每小节时值对不对？强弱位合理吗？休止符漏数了吗？同音延音有没有重复发声？</li>
+      </ul>
+      <table><tr><th>步骤</th><th>听什么</th><th>例子</th></tr>
+      <tr><td>1 听音色</td><td>人声、民族乐器、管弦、打击乐</td><td>达卜手鼓、古琴、铜管组</td></tr>
+      <tr><td>2 听节奏</td><td>规整或自由、强弱规律、有无舞动性</td><td>信天游较自由；进行曲节奏鲜明</td></tr>
+      <tr><td>3 听情感</td><td>热烈、抒情、庄严、戏剧性、幽默</td><td>《一杯美酒》奔放；《我爱你，中国》抒情激昂</td></tr>
+      <tr><td>4 对照背景</td><td>民族 / 地区 / 时代 / 作品来源</td><td>陕北风信天游；维吾尔歌舞；苏联战争歌曲</td></tr></table>
+    </div>
+    <div class="example"><h4>✏️ 例题讲解</h4>
+      <details><summary>例（视唱避坑）：唱到延音线和休止符该做什么？</summary>
+        <p>延音线连接两个同音高音符，<span class="answer">不重新发声</span>、时值相加；休止符处<strong>心里持续打拍数拍</strong>但不发声。两者都不能停拍。</p></details>
+    </div>
+    <div class="card-body"><label class="reviewed"><input type="checkbox" class="donebox"> 已复习</label></div>
+  </article>
+
+  </div>
+  <div class="empty" id="empty">没有符合条件的卡片，换个关键词或重置筛选试试。</div>
+
+  <section class="section" id="sources">
+    <h2>📁 源文件索引（Google Drive / School，共 9 个）</h2>
+    <p>本页内容由此整理：同名 DOCX 与 PDF 为同一讲义的两个版本，已合并去重；模拟题解析另行举例入卡。点文件名可在网盘打开原文件。</p>
+    <div class="src-grid">
+      <div class="src"><b>💻 信息技术</b><small>复习知识点 + 模拟题</small>
+        <ul>
+          <li><a href="https://drive.google.com/file/d/11zSt93G8zvj150RTtQ0pSENaI0CoMcrp/view" target="_blank" rel="noopener">高中信息技术复习知识点 20251215-2年1.pdf</a></li>
+          <li><a href="https://docs.google.com/document/d/1B-9aDBmrQn3-FsUp6b9HAwScX0DWODpp/edit" target="_blank" rel="noopener">高中信息技术复习知识点 20251215-5.docx</a></li>
+          <li><a href="https://docs.google.com/document/d/1HWYaq-v_G1D0xp8UKqfkSi9Wyh9WlTMJ/edit" target="_blank" rel="noopener">信息学考.docx（纠错扩编版）</a></li>
+          <li><a href="https://docs.google.com/document/d/1QyZ2A6Ap_HU3Oc2okdEVi9l6mc2dO-HS/edit" target="_blank" rel="noopener">20251215-2 信息模拟题和解析.docx</a></li>
+          <li><a href="https://docs.google.com/document/d/1JDrNvrXUQJIqs-W0VG4zk12e8ztj3COJ/edit" target="_blank" rel="noopener">2024年第3套题含解析 202512.docx</a></li>
+        </ul></div>
+      <div class="src"><b>🔧 通用技术</b><small>必修知识点精编（8 页）</small>
+        <ul>
+          <li><a href="https://docs.google.com/document/d/1CbbyfoN9_U1OaBnnMStAKubvf5hgv5r9/edit" target="_blank" rel="noopener">高中通用技术学考知识点精编_8页.docx</a></li>
+          <li><a href="https://drive.google.com/file/d/1okC3XelRPxq2hsnR9iOYK9qg6n3haGYB/view" target="_blank" rel="noopener">高中通用技术学考知识点精编_8页-2年1.pdf</a></li>
+        </ul>
+        <small>注：原讲义依据教育部《普通高中通用技术课程标准（2017 年版 2020 年修订）》技术与设计 1、2，合格性考试以学业质量要求 2 级水平为依据；各省细则可能不同。</small></div>
+      <div class="src"><b>🎵 音乐学考</b><small>8 页复习讲义</small>
+        <ul>
+          <li><a href="https://docs.google.com/document/d/1DGBbP2HrG8IGao0N-da2j-KuRwMuCVhA/edit" target="_blank" rel="noopener">高中音乐学业水平考试_8页复习讲义.docx</a></li>
+          <li><a href="https://drive.google.com/file/d/12BJsgpT45oPlPAYwQBsRwA-bQf6dWHdj/view" target="_blank" rel="noopener">高中音乐学业水平考试_8页复习讲义（2年1）.pdf</a></li>
+        </ul>
+        <small>注：主要核对来源为人民音乐出版社《普通高中教科书·音乐鉴赏》（2019）等教材与非遗公开资料；听辨题以本校教材音频和试卷指定版本为准。</small></div>
+    </div>
+    <p style="margin-top:14px"><a href="https://drive.google.com/drive/folders/1wvmr1toUdf5SDlla8TV66cpzsIwZIFJD" target="_blank" rel="noopener">打开网盘 School 文件夹 ↗</a> · 配图为网上搜集的教学示意图，版权归原作者，仅供学习示意；图注已标来源页。个别模拟卷解析有误处已在卡片中标注订正（如甲骨文编码 13 位、SDLC 顺序），请以教材与纠错版为准。</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">School 知识库 · 信息技术 / 通用技术 / 音乐学业水平考试复习整理 · 内容来源：Google Drive「School」文件夹（文件名见上方索引）· 收藏与已复习状态保存在本机浏览器（localStorage），清除浏览器数据会重置。</div>
+</footer>
+
+<script>
+(function(){
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
+  var subject = '', topic = '';
+  var qEl = document.getElementById('q');
+  var typeEl = document.getElementById('typeFilter');
+  var favEl = document.getElementById('favFilter');
+  var countEl = document.getElementById('count');
+  var emptyEl = document.getElementById('empty');
+
+  var store = {};
+  try { store = JSON.parse(localStorage.getItem('school-kb-v1') || '{}'); } catch(e){ store = {}; }
+  function save(){ try{ localStorage.setItem('school-kb-v1', JSON.stringify(store)); }catch(e){} }
+  function cardId(c){ var h=c.querySelector('h3'); return h ? h.textContent.trim() : ''; }
+
+  function refreshMeta(){
+    var done = 0;
+    cards.forEach(function(c){
+      var id = cardId(c), st = store[id] || {};
+      var fav = c.querySelector('.favbtn'), box = c.querySelector('.donebox');
+      if(fav){ fav.textContent = st.fav ? '★' : '☆'; fav.classList.toggle('faved', !!st.fav); }
+      if(box){ box.checked = !!st.done; }
+      if(st.done) done++;
+    });
+    document.getElementById('statDone').textContent = done;
+  }
+  document.getElementById('statCards').textContent = cards.length;
+
+  cards.forEach(function(c){
+    var id = cardId(c);
+    var fav = c.querySelector('.favbtn');
+    if(fav) fav.addEventListener('click', function(){
+      store[id] = store[id] || {}; store[id].fav = !store[id].fav; save(); refreshMeta(); applyFilters();
+    });
+    var box = c.querySelector('.donebox');
+    if(box) box.addEventListener('change', function(){
+      store[id] = store[id] || {}; store[id].done = box.checked; save(); refreshMeta(); applyFilters();
+    });
+  });
+
+  function setActive(rowSel, btn){
+    document.querySelectorAll(rowSel + ' .chip').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+  }
+  document.querySelectorAll('#subjectChips .chip').forEach(function(btn){
+    btn.addEventListener('click', function(){ subject = btn.dataset.subject || ''; setActive('#subjectChips', btn); applyFilters(); });
+  });
+  document.querySelectorAll('#topicChips .chip').forEach(function(btn){
+    btn.addEventListener('click', function(){ topic = btn.dataset.topic || ''; setActive('#topicChips', btn); applyFilters(); });
+  });
+
+  function applyFilters(){
+    var q = (qEl.value || '').trim().toLowerCase();
+    var type = typeEl.value, favF = favEl.value;
+    var shown = 0;
+    cards.forEach(function(c){
+      var st = store[cardId(c)] || {};
+      var ok = true;
+      if(subject && c.dataset.subject !== subject) ok = false;
+      if(topic && c.dataset.topic !== topic) ok = false;
+      if(ok && type){
+        var tags = (c.dataset.tags || '').split(/\s+/);
+        if(type === 'important' && tags.indexOf('important') < 0) ok = false;
+        if(type === 'calc' && tags.indexOf('calc') < 0) ok = false;
+        if(type === 'example' && tags.indexOf('example') < 0) ok = false;
+        if(type === 'image' && tags.indexOf('image') < 0) ok = false;
+      }
+      if(ok && favF === 'fav' && !st.fav) ok = false;
+      if(ok && favF === 'done' && !st.done) ok = false;
+      if(ok && q && c.textContent.toLowerCase().indexOf(q) < 0) ok = false;
+      c.hidden = !ok;
+      if(ok) shown++;
+    });
+    countEl.textContent = '显示 ' + shown + ' / ' + cards.length + ' 张卡片';
+    emptyEl.classList.toggle('show', shown === 0);
+  }
+
+  qEl.addEventListener('input', applyFilters);
+  typeEl.addEventListener('change', applyFilters);
+  favEl.addEventListener('change', applyFilters);
+
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    subject = ''; topic = ''; qEl.value = ''; typeEl.value = ''; favEl.value = '';
+    document.querySelectorAll('#subjectChips .chip, #topicChips .chip').forEach(function(b, i){
+      var row = b.parentNode.id;
+      b.classList.toggle('active', indexOfFirst(b));
+      function indexOfFirst(x){ return Array.prototype.indexOf.call(x.parentNode.children, x) === 0; }
+    });
+    applyFilters();
+  });
+
+  refreshMeta();
+  applyFilters();
+})();
+</script>
+</body>
+</html>
