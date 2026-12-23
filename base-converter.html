@@ -8,6 +8,7 @@
 <style>
 :root{--blue:#2563eb;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc;--radius:16px}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
 header{background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#0ea5e9);color:#fff;padding:36px 20px 28px}
 .wrap{max-width:1060px;margin:0 auto}
@@ -18,28 +19,30 @@ main{max-width:1060px;margin:0 auto;padding:22px 18px 56px}
 .card h2{margin:0 0 6px;font-size:20px}
 .card .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-label.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
-input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:#fff;color:var(--ink)}
+label.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600;min-width:0}
+input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px;width:100%;background:#fff;color:var(--ink)}
 input[type=text],input[type=number]{min-width:0}
 input.big{font-size:20px;font-family:ui-monospace,Consolas,monospace;flex:1 1 280px}
-button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;font-size:15px;cursor:pointer;color:var(--ink)}
+button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;min-height:44px;font-size:15px;cursor:pointer;color:var(--ink)}
 button:hover{background:#f1f5f9}
 button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
 button.primary:hover{background:#1d4ed8}
-button.small{padding:5px 10px;font-size:13px;border-radius:999px}
+button.small{padding:9px 14px;min-height:40px;font-size:13px;border-radius:999px}
 .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.outputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:16px}
-.out{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#f8fafc}
-.out .lab{font-size:13px;color:var(--muted);font-weight:700}
+.outputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin-top:16px}
+.out{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#f8fafc;position:relative;min-width:0}
+.out .lab{font-size:13px;color:var(--muted);font-weight:700;padding-right:72px}
 .out .val{font-family:ui-monospace,Consolas,monospace;font-size:20px;word-break:break-all;margin:4px 0}
 .out .suffix{color:var(--muted);font-size:13px}
-.copy{float:right}
-.steps{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px;margin-top:16px;font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:6px 12px}
+.steps{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px;margin-top:16px;font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-width:100%}
 .steps:empty{display:none}
 .steps .hl{color:#fbbf24}
 table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:7px 9px;text-align:left}
 th{background:#f8fafc}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0;max-width:100%}
+.table-wrap table{margin:0}
 .error{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}
 .error.show{display:block}
 .tip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
@@ -48,11 +51,31 @@ th{background:#f8fafc}
 .bits .one{color:#2563eb;font-weight:800}.bits .zero{color:#94a3b8}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:760px){.grid2{grid-template-columns:1fr}}
-.mini{border:1px solid var(--line);border-radius:12px;padding:14px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
 .mini h3{margin:0 0 8px;font-size:16px}
-.mini .res{font-family:ui-monospace,Consolas,monospace;background:#f8fafc;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:15px;word-break:break-all}
+.mini .res{font-family:ui-monospace,Consolas,monospace;background:#f8fafc;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:15px;word-break:break-all;overflow-wrap:anywhere}
 footer{border-top:1px solid var(--line);background:#fff;padding:22px 20px;color:var(--muted);font-size:13px}
 a{color:#2563eb}
+@media(max-width:640px){
+  header{padding:28px 16px 22px}
+  main{padding:16px 12px 44px}
+  .card{padding:16px 14px;margin-bottom:16px;border-radius:14px}
+  .card h2{font-size:19px}
+  .row{gap:8px}
+  label.field{flex:1 1 140px!important;min-width:0}
+  label.field input,label.field select{width:100%;min-width:0;font-size:16px}
+  input.big{font-size:18px}
+  .row>button{flex:1 1 100%;min-height:48px}
+  .btnrow button{min-height:44px}
+  .outputs{grid-template-columns:minmax(0,1fr);gap:10px}
+  .out{padding:12px}
+  .out .val{font-size:18px;overflow-wrap:anywhere}
+  .steps{font-size:12.5px;line-height:1.55;padding:12px}
+  .bits{font-size:16px;letter-spacing:1px}
+  .table-wrap table{min-width:560px;font-size:13px}
+  .mini .res{font-size:14px}
+  footer{padding:20px 16px}
+}
 </style>
 </head>
 <body>
@@ -200,19 +223,19 @@ a{color:#2563eb}
 
   <section class="card" style="margin-top:20px">
     <h2>速查表</h2>
-    <table>
+    <div class="table-wrap"><table>
       <tr><th>进制</th><th>基数</th><th>数字符号</th><th>后缀写法</th><th>换算窍门</th></tr>
       <tr><td>二进制</td><td>2</td><td>0、1</td><td>(10110)₂</td><td>按权展开：1×2⁴+0×2³+1×2²+1×2¹+0×2⁰</td></tr>
       <tr><td>八进制</td><td>8</td><td>0–7</td><td>(26)₈</td><td>二进制从右每 3 位一组</td></tr>
       <tr><td>十进制</td><td>10</td><td>0–9</td><td>(22)₁₀</td><td>转二进制：除 2 取余、逆序</td></tr>
       <tr><td>十六进制</td><td>16</td><td>0–9、A–F（10–15）</td><td>(FF)₁₆</td><td>二进制从右每 4 位一组</td></tr>
-    </table>
-    <table>
+    </table></div>
+    <div class="table-wrap"><table>
       <tr><th>存储单位</th><th>换算</th><th>速记</th></tr>
       <tr><td>1B（字节）</td><td>= 8b（位）</td><td>bit 是最小单位，byte 是基本单位</td></tr>
       <tr><td>1KB</td><td>= 1024B = 2¹⁰B</td><td>容量题最后 /8 是把 bit 换成 B</td></tr>
       <tr><td>1MB / 1GB / 1TB</td><td>= 2²⁰B / 2³⁰B / 2⁴⁰B</td><td>每级 ×1024</td></tr>
-    </table>
+    </table></div>
   </section>
 </main>
 
@@ -447,7 +470,7 @@ function doEnc(){
   var why = n===0n ? '因为只有 1 种状态，2^0 = 1 刚好够用，不需要任何二进制位。'
     : '因为 2^'+(n-1n).toString()+' = '+fmtInt(prev)+' &lt; '+fmtInt(String(N))+' ≤ 2^'+n.toString()+' = '+fmtInt(p.toString())+'。';
   $('encResult').innerHTML='<div class="tip">需要 <strong>'+fmtInt(String(N))+'</strong> 种编码 → 最少 <strong>'+n.toString()+' 位</strong>。'+why+'</div>'
-    +'<table><tr><th>幂</th><th>可表示状态数</th><th></th><th>说明</th></tr>'+rows+'</table>';
+    +'<div class="table-wrap"><table><tr><th>幂</th><th>可表示状态数</th><th></th><th>说明</th></tr>'+rows+'</table></div>';
 }
 $('encGo').addEventListener('click', doEnc);
 document.querySelectorAll('.encPreset').forEach(function(b){ b.addEventListener('click', function(){ $('encN').value=b.getAttribute('data-n'); doEnc(); }); });
