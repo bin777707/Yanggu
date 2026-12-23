@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>排布大师 · 教师端（综合题十项全覆盖）</title>
+<style>
+/*__TEACHER_CSS__*/
+</style>
+</head>
+<body>
+<header class="top t-no-print">
+  <div class="top-in">
+    <div class="top-title">
+      <h1>排布大师 · 教师端</h1>
+      <p>一键出齐综合题的全部 10 项答案：原子序数 / 元素符号 / 核外排布式 / 简化排布式 / 核外排布图 / 价电子排布式 / 价电子排布图 / 未成对电子数 / 成对电子数（对）/ 原子结构示意图</p>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="btn ghost" id="tCopyBtn">📋 复制答案文本</button>
+      <button type="button" class="btn ghost" id="tDlBtn">⬇ 下载 .txt</button>
+      <button type="button" class="btn primary" id="tPrintBtn">🖨 打印输出区</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card t-no-print" id="selCard">
+    <h2>1 · 选择元素 <span class="muted" id="tSelInfo"></span></h2>
+    <div class="presets" id="tPresets">
+      <button type="button" class="preset" data-preset="all">全选 1—36</button>
+      <button type="button" class="preset" data-preset="r1">选 1—18 号</button>
+      <button type="button" class="preset" data-preset="r2">选 19—36 号</button>
+      <button type="button" class="preset" data-preset="s">只要 s 区</button>
+      <button type="button" class="preset" data-preset="p">只要 p 区</button>
+      <button type="button" class="preset" data-preset="d">只要 d 区</button>
+      <button type="button" class="preset" data-preset="special">只选特例 Cr·Cu</button>
+      <button type="button" class="preset" data-preset="random">随机选 5 个</button>
+      <button type="button" class="preset" data-preset="clear">清空</button>
+      <span class="range-box">
+        <input type="number" id="tFrom" min="1" max="36" value="21" aria-label="起始原子序数"> 至
+        <input type="number" id="tTo" min="1" max="36" value="30" aria-label="结束原子序数">
+        <button type="button" class="btn ghost sm" id="tRangeApply">按范围选择</button>
+      </span>
+      <label class="search-box">🔍 <input type="search" id="tSearch" placeholder="搜符号 / 名字 / 序数" aria-label="搜索元素"></label>
+    </div>
+    <div class="tile-grid" id="tGrid" role="group" aria-label="元素选择"></div>
+    <p class="muted small">点卡片切换选中（可多选，供答案表与出题用）；当前元素（描边）供答案卡与推导讲评单元素使用，点卡片即切换当前元素。带 ★ 的是 Cr、Cu 两个排布特例。</p>
+  </section>
+
+  <section class="card t-no-print" id="modeCard">
+    <h2>2 · 选择模式</h2>
+    <div class="mode-tabs" id="tModeTabs" role="tablist" aria-label="教师输出模式">
+      <button type="button" data-tmode="card" class="active" role="tab">🂡 答案卡（单元素全覆盖）</button>
+      <button type="button" data-tmode="table" role="tab">▦ 答案表（批量打印）</button>
+      <button type="button" data-tmode="quiz" role="tab">✎ 综合出题（投影/打印）</button>
+      <button type="button" data-tmode="derive" role="tab">🪜 推导讲评（逐步板书）</button>
+    </div>
+  </section>
+
+  <section id="tOutput" aria-live="polite"></section>
+</main>
+
+<footer class="foot t-no-print">
+  <p>排布大师 · 教师端（独立单文件）—— 答案由本地规则实时计算（填充顺序 + 洪特规则 + Cr/Cu 特例），完整排布式按电子层由内到外书写。</p>
+</footer>
+<div class="t-toast" id="tToast" hidden></div>
+
+<script>
+/*__DATA_JS__*/
+</script>
+<script>
+/*__TEACHER_JS__*/
+</script>
+</body>
+</html>
