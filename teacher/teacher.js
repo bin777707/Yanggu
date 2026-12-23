@@ -226,6 +226,7 @@
     if (T.focusKey) {
       T.cardShow[T.focusKey] = true;
       T.cardRevealed[T.focusKey] = true;
+      T.tableShow[T.focusKey] = true;
     }
     saveT();
     renderFabCats();
@@ -236,6 +237,26 @@
     if (!panel) return;
     panel.hidden = (typeof open === 'boolean') ? !open : !panel.hidden;
     if (!panel.hidden) renderFabCats();
+  }
+  function gotoAnswers() {
+    var zs = selectedZs();
+    var focusLab = T.focusKey ? (FAB_SHORT[T.focusKey] || itemByKey(T.focusKey).label) : '全部十项';
+    if (zs.length === 1) {
+      T.current = zs[0];
+      T.mode = 'card';
+      T.deriveStep = 0;
+      toast('✓ ' + byZ(zs[0]).sym + ' 的综合答案已上卡（' + focusLab + '置顶，其余九项紧随）');
+    } else if (zs.length > 1) {
+      T.mode = 'table';
+      toast('✓ 已按【' + focusLab + '】显示范围内 ' + zs.length + ' 个元素的综合答案');
+    } else {
+      T.mode = 'card';
+      toast('✓ 先在面板里选元素再看答案，已显示当前元素 ' + byZ(T.current).sym + ' 的综合答案');
+    }
+    saveT();
+    toggleFab(false);
+    renderTiles();
+    renderOutput();
   }
 
   function renderTiles() {
@@ -256,6 +277,17 @@
     if (fi) fi.textContent = '当前：' + curEl.sym + '（' + curEl.name + '）· 已选 ' + zs.length + ' 个';
     var bt = $('tFabBallTxt');
     if (bt) bt.textContent = curEl.sym;
+    var sc = $('tFabScope');
+    if (sc) {
+      if (!zs.length) {
+        sc.textContent = '搜索范围未确认：点上方范围快捷按钮，或在下方点元素符号。';
+      } else {
+        var contiguous = zs.every(function (z2, i2) { return i2 === 0 || z2 === zs[i2 - 1] + 1; });
+        sc.textContent = contiguous
+          ? '✓ 搜索范围已确认：' + zs[0] + '—' + zs[zs.length - 1] + ' 号 · 共 ' + zs.length + ' 个元素'
+          : '✓ 搜索范围已确认：自选 ' + zs.length + ' 个元素（' + zs.slice(0, 8).map(function (z2) { return byZ(z2).sym; }).join('、') + (zs.length > 8 ? '…' : '') + '）';
+      }
+    }
   }
   function applyPreset(name) {
     var zs = [], el;
@@ -433,7 +465,12 @@
 
   /* ---- 模式二：答案表 ---- */
   function shownTableItems() {
-    return ITEMS.filter(function (it) { return T.tableShow[it.k]; });
+    var items = ITEMS.filter(function (it) { return T.tableShow[it.k]; });
+    if (T.focusKey && T.tableShow[T.focusKey]) {
+      items = items.filter(function (it) { return it.k === T.focusKey; })
+        .concat(items.filter(function (it) { return it.k !== T.focusKey; }));
+    }
+    return items;
   }
   function renderTable(out) {
     var zs = selectedZs();
@@ -452,7 +489,7 @@
     }
     var head = '<tr>' + items.map(function (it, idx) {
       var lab = it.k === 'z' ? '原子序数' : it.label;
-      return '<th>' + lab + '</th>';
+      return '<th' + (it.k === T.focusKey ? ' class="focus-col"' : '') + '>' + lab + '</th>';
     }).join('') + '</tr>';
     var body = zs.map(function (z) {
       var el = byZ(z);
@@ -463,7 +500,10 @@
         return '<td class="' + cls + '">' + bodyHtml + '</td>';
       }).join('') + '</tr>';
     }).join('');
-    out.innerHTML = controls +
+    var focusBanner = T.focusKey
+      ? '<div class="t-focus-banner">按【' + (FAB_SHORT[T.focusKey] || itemByKey(T.focusKey).label) + '】查到的综合答案：范围已确认，共 ' + zs.length + ' 个元素。首列金色是你选的项，其余各列是每个元素在综合题中的其他数据。</div>'
+      : '';
+    out.innerHTML = controls + focusBanner +
       '<div class="t-table-wrap"><table class="t-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
       '<p class="muted small">共 ' + zs.length + ' 个元素。提示：打印建议横向、A3 或小字号；图形列可取消勾选只打文字。</p>';
   }
@@ -614,6 +654,7 @@
       var items = shownTableItems();
       var zs = selectedZs();
       lines.push('【排布大师教师端 · 答案表】');
+      if (T.focusKey) lines.push('查询项：' + itemByKey(T.focusKey).label + '（首列）；其余列为综合答案数据。');
       lines.push(items.map(function (it) { return it.label; }).join('\t'));
       zs.forEach(function (z) {
         var el = byZ(z);
@@ -706,7 +747,6 @@
       T.deriveStep = 0;
       T.cardKnownKey = null;
       T.cardRevealed = {};
-      if (T.focusKey) T.mode = 'card';
       saveT();
       renderTiles();
       renderOutput();
@@ -714,10 +754,10 @@
     }
     var fabChip = closest('[data-fcat]');
     if (fabChip) {
-      T.mode = 'card';
       setFocus(fabChip.getAttribute('data-fcat') || null);
       return;
     }
+    if (closest('#tFabGo')) { gotoAnswers(); return; }
     var fabFact = closest('[data-fact]');
     if (fabFact) {
       moveCurrent(fabFact.getAttribute('data-fact') === 'next' ? 1 : -1);
@@ -816,7 +856,7 @@
   window.__teacherState = function () {
     return {
       selected: selectedZs(), current: T.current, mode: T.mode,
-      quiz: T.quiz, deriveStep: T.deriveStep, focus: T.focusKey, T: T
+      quiz: T.quiz, deriveStep: T.deriveStep, focus: T.focusKey, scopeText: (document.getElementById('tFabScope') || {}).textContent || '', T: T
     };
   };
 })();

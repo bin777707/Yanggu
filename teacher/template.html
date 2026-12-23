@@ -13,7 +13,7 @@
   <div class="top-in">
     <div class="top-title">
       <h1>排布大师 · 教师端</h1>
-      <p>一键出齐综合题的全部 10 项答案：原子序数 / 元素符号 / 核外排布式 / 简化排布式 / 核外排布图 / 价电子排布式 / 价电子排布图 / 未成对电子数 / 成对电子数（对）/ 原子结构示意图。点右下角悬浮球：先选一项（如价电子排布式），再点元素符号，答案卡同步刷新为该元素全部十项、所选置顶高亮。</p>
+      <p>一键出齐综合题的全部 10 项答案：原子序数 / 元素符号 / 核外排布式 / 简化排布式 / 核外排布图 / 价电子排布式 / 价电子排布图 / 未成对电子数 / 成对电子数（对）/ 原子结构示意图。点右下角悬浮球三步查答案：①在列表里任选一项要问的（价电子排布式、元素序数、元素符号……）②确认搜索范围（序数范围或具体元素）③点「看综合答案」得到该项及其余九项的综合数据（单元素→答案卡置顶高亮；多元素→答案表，所选列在首列金色显示）。</p>
     </div>
     <div class="top-actions">
       <button type="button" class="btn ghost" id="tCopyBtn">📋 复制答案文本</button>
@@ -49,24 +49,16 @@
 <div class="fab-wrap t-no-print" id="tFabWrap">
   <div class="fab-panel" id="tFabPanel" hidden role="dialog" aria-label="悬浮选择面板">
     <div class="fab-head">
-      <strong>🎛 想看哪一项的答案？</strong>
+      <strong>🎛 按项查综合答案</strong>
       <button type="button" class="fab-x" id="tFabClose" aria-label="关闭面板">✕</button>
     </div>
-    <div class="fab-sec">① 先选一项（或全部十项）</div>
+    <div class="fab-sec">① 在列表里任选一项要问的</div>
     <div class="fab-chips" id="tFabCats" role="group" aria-label="答案类别"></div>
-    <div class="fab-sec">② 再点元素符号（可多选，供答案表 / 出题）</div>
-    <div class="fab-tools">
-      <label class="search-box">🔍 <input type="search" id="tFabSearch" placeholder="搜符号 / 名字 / 序数" aria-label="搜索元素"></label>
-      <span class="range-box">
-        <input type="number" id="tFrom" min="1" max="36" value="21" aria-label="起始原子序数"> 至
-        <input type="number" id="tTo" min="1" max="36" value="30" aria-label="结束原子序数">
-        <button type="button" class="btn ghost sm" id="tRangeApply">按范围选择</button>
-      </span>
-    </div>
+    <div class="fab-sec">② 确认搜索范围（元素序数范围 / 区域 / 具体元素）</div>
     <div class="presets fab-presets" id="tPresets">
-      <button type="button" class="preset" data-preset="all">全选 1—36</button>
-      <button type="button" class="preset" data-preset="r1">选 1—18 号</button>
-      <button type="button" class="preset" data-preset="r2">选 19—36 号</button>
+      <button type="button" class="preset" data-preset="all">全部 1—36 号</button>
+      <button type="button" class="preset" data-preset="r1">1—18 号</button>
+      <button type="button" class="preset" data-preset="r2">19—36 号</button>
       <button type="button" class="preset" data-preset="s">只要 s 区</button>
       <button type="button" class="preset" data-preset="p">只要 p 区</button>
       <button type="button" class="preset" data-preset="d">只要 d 区</button>
@@ -74,13 +66,26 @@
       <button type="button" class="preset" data-preset="random">随机选 5 个</button>
       <button type="button" class="preset" data-preset="clear">清空</button>
     </div>
+    <div class="fab-tools">
+      <span class="range-box">序数
+        <input type="number" id="tFrom" min="1" max="36" value="21" aria-label="起始原子序数"> 至
+        <input type="number" id="tTo" min="1" max="36" value="30" aria-label="结束原子序数">
+        <button type="button" class="btn ghost sm" id="tRangeApply">按范围选择</button>
+      </span>
+    </div>
+    <p class="fab-scope" id="tFabScope"></p>
+    <div class="fab-sec">③ 点元素符号精确定位（可多选，当前元素描边）</div>
+    <div class="fab-tools">
+      <label class="search-box">🔍 <input type="search" id="tFabSearch" placeholder="搜符号 / 名字 / 序数" aria-label="搜索元素"></label>
+    </div>
     <div class="fab-grid" id="tGrid" role="group" aria-label="元素符号选择"></div>
     <div class="fab-foot">
       <button type="button" class="btn ghost sm" data-fact="prev">‹ 上一个元素</button>
       <span class="muted small" id="tFabInfo"></span>
       <button type="button" class="btn ghost sm" data-fact="next">下一个元素 ›</button>
     </div>
-    <p class="muted small fab-hint">描边的是当前元素（答案卡正在显示的元素）；点符号即切换并同步刷新该元素十项答案（含你选的那项置顶高亮），点一次切换已选集合。</p>
+    <button type="button" class="btn primary fab-go" id="tFabGo">✓ 确认范围 · 看综合答案（所选项 ＋ 其余九项）</button>
+    <p class="muted small fab-hint">单元素范围→答案卡（所选项置顶高亮，其余九项紧随）；多元素范围→答案表（所选列居首金色，其余列为每个元素的综合数据）。面板开着时改选会实时同步刷新下方卡片。</p>
   </div>
   <button type="button" class="fab-ball" id="tFabBall" aria-label="展开悬浮选择面板" title="点我选答案类别和元素">
     <span class="fab-ball-ico">⚛</span>

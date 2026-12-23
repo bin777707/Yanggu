@@ -197,3 +197,8 @@ table.t-table{border-collapse:collapse;width:100%;min-width:760px}
   .obox{border-color:#888;background:#fff}
   .t-ans{border-color:#888;background:#fff}
 }
+
+.fab-scope{background:rgba(56,214,245,.08);border:1px solid var(--line);border-radius:12px;padding:.55rem .8rem;margin:.2rem 0 .4rem;color:#c7dcee;font-weight:700;font-size:.92rem}
+.fab-go{width:100%;margin-top:.75rem;min-height:52px;font-size:1.02rem}
+.t-table th.focus-col{background:var(--amber);color:#3a2400}
+.t-focus-banner{border:1.5px solid rgba(251,191,36,.55);background:rgba(251,191,36,.08);border-radius:14px;padding:.7rem 1rem;color:#fde68a;margin-bottom:.9rem;font-weight:600}
