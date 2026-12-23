@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>排布大师 · 1—36 号元素电子排布特训（附知识讲解）</title>
+<meta name="description" content="核外电子排布互动实验室：填充顺序动画、三大规则、元素图鉴、闯关与限时挑战，覆盖 1—36 号元素全部五种表示法。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#top">
+    <span class="brand-badge" aria-hidden="true">⚛</span>
+    <span>排布大师<small>电子排布实验室</small></span>
+  </a>
+  <nav class="topnav" aria-label="主导航">
+    <a href="#knowledge">知识讲解</a>
+    <a href="#simulator">互动演示</a>
+    <a href="#atlas">元素图鉴</a>
+    <a href="#practice">闯关挑战</a>
+    <a href="#teacher">教师界面</a>
+  </nav>
+  <div class="top-stats" title="本地进度保存在这台设备的浏览器里">
+    <span>精通 <strong id="statMastered">0</strong>/36</span>
+    <span>已练 <strong id="statSeen">0</strong></span>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ===================== 首屏 ===================== -->
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">高中化学 · 物质结构与性质</p>
+      <h1>排布大师</h1>
+      <p class="hero-sub">1—36 号元素 · 电子排布特训</p>
+      <p class="hero-desc">
+        看懂电子住在哪里，比背下排布式重要得多。这一页先把规则讲透——
+        能量最低、泡利不相容、洪特规则；再用动画把 26 个电子一个一个放进铁原子；
+        最后通过图鉴、闯关和限时挑战，把<strong>核外排布式、简化排布式、价电子排布式、
+        轨道表示式、电子层排布</strong>五种写法练到条件反射。
+      </p>
+      <p class="hero-tip">⚠ 小提示：<strong>Cr（24）</strong> 和 <strong>Cu（29）</strong> 的排布是“特例”——闯关时会遇到它们，讲解区里有专门一节说清原因。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#knowledge">先学知识 ↓</a>
+        <a class="btn btn-ghost" href="#practice">直接开练 →</a>
+      </div>
+      <ul class="hero-meta">
+        <li><strong>36</strong><span>种元素</span></li>
+        <li><strong>5</strong><span>种表示法</span></li>
+        <li><strong>3</strong><span>大填充规则</span></li>
+        <li><strong>2</strong><span>个特殊元素</span></li>
+      </ul>
+    </div>
+    <div class="hero-atom card">
+      <div class="hero-atom-head">
+        <span class="pill pill-d">d 区示例</span>
+        <strong>铁 · Fe（26）</strong>
+        <span class="muted">结构示意图</span>
+      </div>
+      <div id="heroAtomSvg"></div>
+      <p class="hero-atom-note">K 层 2 · L 层 8 · M 层 14 · N 层 2 —— M 层装下 3d 的 6 个电子，所以能装到 18 个；这正是“层层填满再进下一层”不成立的原因，往下看。</p>
+    </div>
+  </section>
+
+  <!-- ===================== 知识讲解 ===================== -->
+  <section id="knowledge" class="section">
+    <div class="section-head">
+      <p class="eyebrow">KNOWLEDGE · 知识讲解</p>
+      <h2>先看懂规则，再动手排布</h2>
+      <p>电子排布题的全部难点其实只有三个问题：<strong>电子有几个？住在哪些轨道？按什么顺序住进去？</strong>下面九节把这三个问题一次讲清，建议顺序读完，再去用动画验证一遍。</p>
+    </div>
+
+    <div class="roadmap" aria-label="讲解路线">
+      <a href="#k1"><span>01</span>电子有几个</a>
+      <a href="#k2"><span>02</span>电子层 KLMN</a>
+      <a href="#simulator"><span>03</span>轨道与填充顺序</a>
+      <a href="#k5"><span>04</span>三大规则</a>
+      <a href="#k7"><span>05</span>Cr · Cu 特例</a>
+      <a href="#k8"><span>06</span>五种写法互译</a>
+      <a href="#k9"><span>07</span>离子拓展</a>
+      <a href="#k10"><span>08</span>易错清单</a>
+    </div>
+
+    <!-- 01 -->
+    <article class="lesson card" id="k1">
+      <div class="lesson-no">01</div>
+      <div class="lesson-body">
+        <h3>原子序数 = 质子数 = 电子数（中性原子）</h3>
+        <p>原子序数就是质子数。中性原子的质子与电子数量相等，所以<strong>看到几号元素，就知道有几个电子要安排</strong>：铁是 26 号，就有 26 个电子；氯是 17 号，就有 17 个。</p>
+        <div class="example-box">
+          <p><strong>例子：</strong>Zn（30 号）有 30 个电子，中学阶段排布题都是先问“这 30 个电子怎么放”，放好之后再换各种写法。</p>
+          <p class="note">带电离子电子数会变：阳离子失去电子（质子数 &gt; 电子数），阴离子得到电子。→ 第 09 节专门讲。</p>
+        </div>
+      </div>
+    </article>
+
+    <!-- 02 -->
+    <article class="lesson card" id="k2">
+      <div class="lesson-no">02</div>
+      <div class="lesson-body">
+        <h3>电子层：K、L、M、N……以及“2n²”</h3>
+        <p>电子按能量分层住下，离核最近的一层叫 <strong>K 层（n=1）</strong>，往外依次是 L（n=2）、M（n=3）、N（n=4）。每层最多容纳的电子数是 <strong>2n²</strong>：</p>
+        <div class="chip-row">
+          <span class="chip">K（n=1）最多 <strong>2</strong></span>
+          <span class="chip">L（n=2）最多 <strong>8</strong></span>
+          <span class="chip">M（n=3）最多 <strong>18</strong></span>
+          <span class="chip">N（n=4）最多 <strong>32</strong>（本范围用不到）</span>
+        </div>
+        <p><strong>关键纠偏：</strong>“装满一层再进下一层”是错的。能量交错会导致某个外层轨道先被填上——比如钾（19 号）的第 19 个电子住进了 N 层的 4s，而不是把 M 层补满。所以铁的结构示意图是 <strong>2 · 8 · 14 · 2</strong>，M 层有 14 个电子。</p>
+        <p class="note">结构示意图只看“每个主壳层有几个电子”，不区分 s/p/d；排布式则看具体轨道。同一原子，两种数法都要会。</p>
+      </div>
+    </article>
+
+    <!-- 03 -->
+    <article class="lesson card" id="k3">
+      <div class="lesson-no">03</div>
+      <div class="lesson-body">
+        <h3>轨道（能级）：s、p、d、f 与它们的小盒子</h3>
+        <p>每一层里还有分工更细的“房间”，叫轨道（能级），按角量子数记作 <strong>s、p、d、f</strong>。每个轨道包含若干个能量相同的小格子，称为轨道盒（原子轨道）：</p>
+        <div class="orb-table">
+          <div><strong>s 轨道</strong><span>1 个盒子</span><span>最多 2 个电子</span></div>
+          <div><strong>p 轨道</strong><span>3 个盒子（p<sub>x</sub>、p<sub>y</sub>、p<sub>z</sub>）</span><span>最多 6 个电子</span></div>
+          <div><strong>d 轨道</strong><span>5 个盒子</span><span>最多 10 个电子</span></div>
+          <div><strong>f 轨道</strong><span>7 个盒子</span><span>最多 14 个电子（36 号以后才出现）</span></div>
+        </div>
+        <p>轨道表示式就是把盒子画出来、把电子用 ↑、↓ 填进去。所以每个能级组最多电子数 = 盒子数 × 2，这就是 s 写 <sup>2</sup>、p 写 <sup>6</sup>、d 写 <sup>10</sup> 的来历——<strong>上标数字不是背出来的，是数盒子数出来的</strong>。</p>
+        <div class="example-box">
+          <p><strong>读法：</strong>“2p<sup>4</sup>”读作“第二电子层有一个 p 能级，里面住 4 个电子”。2 是层数 n，p 是轨道类型，上标 4 是电子数。</p>
+        </div>
+      </div>
+    </article>
+
+    <!-- 04 -->
+    <article class="lesson card" id="k4">
+      <div class="lesson-no">04</div>
+      <div class="lesson-body">
+        <h3>填充顺序：电子为什么先填 4s 再填 3d？</h3>
+        <p>电子总是先填能量低的轨道。能量的大致规律是 <strong>n + l 越小越低</strong>（l 对 s/p/d/f 分别取 0/1/2/3）：4s 的 n+l = 4+0 = 4，比 3d 的 3+2 = 5 低，所以 4s 先填满，3d 随后。按这个规律把轨道排队，直到 4p，正好覆盖 1—36 号元素：</p>
+        <div class="fill-chain" aria-label="填充顺序">
+          <span>1s</span><i>→</i><span>2s</span><i>→</i><span>2p</span><i>→</i><span>3s</span><i>→</i><span>3p</span><i>→</i><span>4s</span><i>→</i><span class="hot">3d</span><i>→</i><span>4p</span>
+        </div>
+        <p>念成口诀帮助记忆：<strong>“一二二，三三四，三四”</strong>，或者直接跟着下面的动画，按元素序数一个一个数着填——数着填是最不容易错的方法。</p>
+        <p class="note">分区（s 区 / p 区 / d 区）就是按“最后一个在填的轨道类型”分的：钾、钙在填 4s，属于 s 区；铁前后在填 3d，属于 d 区；氯在填 3p，属于 p 区。图鉴里可以用颜色筛这三个区。</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===================== 互动演示 ===================== -->
+  <section id="simulator" class="section">
+    <div class="section-head">
+      <p class="eyebrow">INTERACTIVE · 互动演示</p>
+      <h2>一个电子一个电子地填</h2>
+      <p>把任意元素的电子按填充顺序逐个放进轨道盒。注意看：进入 p / d 能级组时，电子会<strong>先一个一个单占空盒子（↑ ↑ ↑），轮完一圈才开始配对（↓）</strong>——这就是洪特规则的样子。</p>
+    </div>
+
+    <div class="card sim-card">
+      <div class="sim-controls">
+        <label class="sim-pick">
+          <span>选择元素（原子序数）</span>
+          <strong><span id="simSym">Fe</span> · <span id="simName">铁</span> · <span id="simZ">26</span> 号</strong>
+          <input type="range" id="simRange" min="1" max="36" value="26" step="1" aria-label="选择原子序数">
+        </label>
+        <div class="sim-shortcuts" role="group" aria-label="快捷元素">
+          <button type="button" data-sim-z="6">C 碳</button>
+          <button type="button" data-sim-z="7">N 氮</button>
+          <button type="button" data-sim-z="17">Cl 氯</button>
+          <button type="button" data-sim-z="24">Cr 铬★</button>
+          <button type="button" data-sim-z="26" class="active">Fe 铁</button>
+          <button type="button" data-sim-z="29">Cu 铜★</button>
+        </div>
+        <div class="sim-buttons">
+          <button type="button" id="simReset" class="btn btn-ghost btn-sm">↺ 重置</button>
+          <button type="button" id="simPrev" class="btn btn-ghost btn-sm">← 上一步</button>
+          <button type="button" id="simPlay" class="btn btn-primary btn-sm">▶ 自动播放</button>
+          <button type="button" id="simNext" class="btn btn-ghost btn-sm">下一步 →</button>
+        </div>
+      </div>
+
+      <div class="sim-progress">
+        <div class="sim-progress-bar"><div id="simProgressFill"></div></div>
+        <span id="simStepLabel">已放 0 / 26 个电子</span>
+      </div>
+
+      <div class="sim-main">
+        <div class="sim-boxes" id="simBoxes"></div>
+        <div class="sim-side">
+          <div class="sim-arr">
+            <span class="sim-arr-label">目前的排布（已填部分）</span>
+            <strong id="simArrText">—</strong>
+          </div>
+          <p class="sim-note" id="simNote" aria-live="polite">点「下一步」或「自动播放」，看电子怎样被逐个放进轨道盒。</p>
+          <div class="sim-extra" id="simExtra"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 05 三大规则 -->
+    <article class="lesson card" id="k5">
+      <div class="lesson-no">05</div>
+      <div class="lesson-body">
+        <h3>三大规则：决定电子怎么住的全部规矩</h3>
+        <div class="rule-grid">
+          <div class="rule-card">
+            <h4>① 能量最低原理</h4>
+            <p>电子先填能量最低的轨道，填满了再向上。这就是第 04 节填充顺序的由来，俗称<strong>构造原理</strong>。</p>
+            <p class="note">例外只有 Cr、Cu（→ 第 07 节）。</p>
+          </div>
+          <div class="rule-card">
+            <h4>② 泡利不相容原理</h4>
+            <p>同一个轨道盒里最多住 <strong>2 个电子</strong>，且自旋必须相反：只能是 ↑↓。</p>
+            <div class="mini-boxes"><span class="mini-label">2p</span><span class="mbox">↑↓</span><span class="mbox">↑↓</span><span class="mbox">↑</span><span class="mbox-cap">p 盒 ×3，上限 6</span></div>
+          </div>
+          <div class="rule-card">
+            <h4>③ 洪特规则</h4>
+            <p>能量相同的轨道（比如 2p 的 3 个盒子）要<strong>先每个盒子单占一个、自旋平行</strong>，谁也不许先配对。</p>
+            <div class="mini-boxes"><span class="mini-label">2p²</span><span class="mbox ok">↑</span><span class="mbox ok">↑</span><span class="mbox">　</span><span class="mbox-cap">碳的正确填法</span></div>
+            <div class="mini-boxes wrong"><span class="mini-label">2p²</span><span class="mbox bad">↑↓</span><span class="mbox">　</span><span class="mbox">　</span><span class="mbox-cap">✗ 违反洪特规则</span></div>
+          </div>
+        </div>
+        <p>推论：<strong>未成对电子数</strong>就按洪特规则数——p 能级组有 4 个电子时，必然是 ↑↓ ↑ ↑，未成对 = 2；d 能级组有 6 个时是 ↑↓ ↑ ↑ ↑ ↑，未成对 = 4。游戏里“未成对电子数”类题目，要先老老实实画盒子再数。</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===================== 特例与互译 ===================== -->
+  <section class="section">
+    <article class="lesson card" id="k7">
+      <div class="lesson-no">06</div>
+      <div class="lesson-body">
+        <h3>两个“不听话”的元素：Cr（24）与 Cu（29）</h3>
+        <p>按填充顺序老老实实填，铬和铜会得到下面“预期”那一行；但它们实际把一个 4s 电子“搬”去了 3d，凑成<strong>半满（3d<sup>5</sup>）或全满（3d<sup>10</sup>）</strong>的稳定构型：</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>元素</th><th>按顺序填的预期</th><th>实际排布</th><th>为什么</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Cr 铬（24）</strong></td>
+                <td>[Ar] 4s<sup>2</sup> 3d<sup>4</sup></td>
+                <td><strong>[Ar] 3d<sup>5</sup> 4s<sup>1</sup></strong></td>
+                <td>3d 恰好半满：5 个盒子各占 1 个电子，自旋全平行，交换能最大、分布最对称。</td>
+              </tr>
+              <tr>
+                <td><strong>Cu 铜（29）</strong></td>
+                <td>[Ar] 4s<sup>2</sup> 3d<sup>9</sup></td>
+                <td><strong>[Ar] 3d<sup>10</sup> 4s<sup>1</sup></strong></td>
+                <td>3d 恰好全满：10 个电子两两配对，体系额外稳定。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">在 1—36 号范围内，特例只有这两个，考试常考。记忆法：<strong>“24 铬 5 个单，就是半满的它；29 铜满 10 个，1 个 4s 尾巴拖。”</strong>顺带一提，Fe<sup>3+</sup> 的 3d<sup>5</sup> 也是半满构型，这也是它格外稳定的原因（→ 第 09 节）。</p>
+      </div>
+    </article>
+
+    <article class="lesson card" id="k8">
+      <div class="lesson-no">07</div>
+      <div class="lesson-body">
+        <h3>五种写法互译：以铁（26）为例走一遍</h3>
+        <ol class="steps">
+          <li><strong>数电子：</strong>26 号 → 26 个电子。</li>
+          <li><strong>按填充顺序填：</strong>1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>6</sup> 3s<sup>2</sup> 3p<sup>6</sup> 4s<sup>2</sup> 3d<sup>6</sup>（2+2+6+2+6+2+6 = 26 ✓）。</li>
+          <li><strong>套五种写法：</strong></li>
+        </ol>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>写法</th><th>铁的例子</th><th>怎么得到</th></tr></thead>
+            <tbody>
+              <tr><td><strong>核外电子排布式</strong></td><td>1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>6</sup> 3s<sup>2</sup> 3p<sup>6</sup> 4s<sup>2</sup> 3d<sup>6</sup></td><td>按填充顺序逐项写满，上标是电子数。</td></tr>
+              <tr><td><strong>简化排布式</strong></td><td>[Ar] 3d<sup>6</sup> 4s<sup>2</sup></td><td>前面与氩（18 号）相同的内层用 [Ar] 代替；剩余按层数由低到高写，所以 3d 在 4s 前。</td></tr>
+              <tr><td><strong>价电子排布式</strong></td><td>3d<sup>6</sup> 4s<sup>2</sup></td><td>只留最外层参与成键的电子：过渡金属是 (n−1)d + ns；主族元素是 ns + np（只看最高层）。</td></tr>
+              <tr><td><strong>轨道表示式</strong></td><td>（见图鉴详情，用盒子画）</td><td>按洪特规则先单占后配对画盒子。</td></tr>
+              <tr><td><strong>电子层排布</strong></td><td>2 · 8 · 14 · 2</td><td>把同一 n 的电子数加总：K=2，L=2+6=8，M=2+6+6=14，N=2。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>再练两个对照：<strong>氯（17）</strong>：[Ne] 3s<sup>2</sup> 3p<sup>5</sup>，价电子 3s<sup>2</sup> 3p<sup>5</sup>，电子层 2·8·7，未成对 1 个；
+        <strong>锌（30）</strong>：[Ar] 3d<sup>10</sup> 4s<sup>2</sup>，价电子 3d<sup>10</sup> 4s<sup>2</sup>，电子层 2·8·18·2，未成对 0 个——注意锌虽在第四周期，但它在填 3d，所以属于 d 区。</p>
+        <div class="example-box">
+          <p><strong>检验好习惯：</strong>任何写法先把上标加起来核对总数；简化式要想清“[Ar] 前面藏了 18 个电子”。写错一位，加总立刻露馅。</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="lesson card" id="k9">
+      <div class="lesson-no">08</div>
+      <div class="lesson-body">
+        <h3>拓展：离子的电子排布</h3>
+        <p>离子只是电子增减，排布规则不变。记住两条：<strong>阳离子先失去最外层电子</strong>（过渡金属先失 ns，再失 (n−1)d）；<strong>阴离子按填充顺序把电子补进空位</strong>。点一点下面的离子，直接看结果：</p>
+        <div class="chip-row" id="ionChips" role="group" aria-label="选择离子"></div>
+        <div class="ion-result" id="ionResult"></div>
+      </div>
+    </article>
+
+    <article class="lesson card" id="k10">
+      <div class="lesson-no">09</div>
+      <div class="lesson-body">
+        <h3>易错清单（考前扫一遍）</h3>
+        <ul class="mistakes">
+          <li><strong>把结构示意图填成“层层装满”：</strong>Fe 写成 2·8·8·8 是错的。一看 4s/3d 交错，M 层可以超过 8，最多 18。</li>
+          <li><strong>简化式顺序写反：</strong>本页统一写 [Ar] 3d<sup>6</sup> 4s<sup>2</sup>（按层数 n 由低到高）。有些教材写 [Ar] 4s<sup>2</sup> 3d<sup>6</sup>，阅卷以题目所在教材的约定为准，不要在没把握时混写。</li>
+          <li><strong>价电子把内层全满的 3d<sup>10</sup> 漏掉或误加主族：</strong>Ga（31）的价电子是 4s<sup>2</sup> 4p<sup>1</sup>，3d<sup>10</sup> 是“已填满的内层”，不算主族价电子；但 Zn（30）身处 d 区，3d<sup>10</sup> 4s<sup>2</sup> 整体就是它的价层。</li>
+          <li><strong>未成对电子凭感觉数：</strong>一定要先画轨道盒（洪特规则单占），再数落单的 ↑。O（2p<sup>4</sup>）未成对 2 个，Mn（3d<sup>5</sup> 4s<sup>2</sup>）未成对 5 个，Cr 是 6 个（3d<sup>5</sup> 的 5 个加上 4s<sup>1</sup> 的 1 个），常被漏掉 4s 那一个。</li>
+          <li><strong>离子去电子去错层：</strong>Fe<sup>2+</sup>、Fe<sup>3+</sup> 先失 4s 而不是 3d；主族阳离子先失最外层 s/p。Na<sup>+</sup> 与 Ne 的电子数相同（10），但一个是钠离子、一个是氖原子，别混。</li>
+          <li><strong>上标加总不核对：</strong>写完排布式花 3 秒加一遍总数，等于免费送一分。</li>
+        </ul>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===================== 元素图鉴 ===================== -->
+  <section id="atlas" class="section">
+    <div class="section-head">
+      <p class="eyebrow">ATLAS · 元素图鉴</p>
+      <h2>36 种元素，一卡看全五种写法</h2>
+      <p>点任意元素卡，右侧面板给出它的核外排布式、简化排布式、价电子排布式、轨道盒、电子层排布和未成对电子数。带 ★ 的是两个特例元素。</p>
+    </div>
+
+    <div class="card atlas-controls">
+      <label>练习范围
+        <select id="atlasRangePreset">
+          <option value="1-36a">1—36 号 · 共 36 种</option>
+          <option value="1-10">1—10 号（周期 1—2）</option>
+          <option value="11-18">11—18 号（第三周期）</option>
+          <option value="19-36">19—36 号（第四周期）</option>
+          <option value="custom">自定义…</option>
+        </select>
+      </label>
+      <label class="custom-range" id="atlasCustomRange" hidden>
+        <input type="number" id="atlasFrom" min="1" max="36" value="1" aria-label="起始原子序数">
+        至
+        <input type="number" id="atlasTo" min="1" max="36" value="36" aria-label="结束原子序数">
+      </label>
+      <div class="block-filter" role="group" aria-label="按区筛选">
+        <button type="button" data-block="all" class="active">全部</button>
+        <button type="button" data-block="s">s 区</button>
+        <button type="button" data-block="d">d 区</button>
+        <button type="button" data-block="p">p 区</button>
+      </div>
+      <label class="search-box">🔍 <input type="search" id="atlasSearch" placeholder="搜符号 / 名字 / 序数，如 Fe、铁、26" aria-label="搜索元素"></label>
+    </div>
+    <p class="muted atlas-range-note" id="atlasRangeNote"></p>
+
+    <div class="atlas-layout">
+      <div class="atlas-grid" id="atlasGrid" role="listbox" aria-label="元素列表"></div>
+      <aside class="card atlas-detail" id="atlasDetail" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <!-- ===================== 练习游戏 ===================== -->
+  <section id="practice" class="section">
+    <div class="section-head">
+      <p class="eyebrow">PRACTICE · 闯关与挑战</p>
+      <h2>练到条件反射</h2>
+      <p>「元素闯关」是原站排布大师的主玩法：按范围（可按周期）顺序出<strong>综合题</strong>——已知一个量，写出其余 9 项，带图的项判断图中排布是否正确，不限时、正计时，点结束结算；「限时挑战」是同一套综合题的倒计时版（可自定义秒数）；「选择速练」是四选一快速题型，答完都有讲解。</p>
+    </div>
+
+    <div class="mode-tabs" role="tablist" aria-label="模式选择">
+      <button type="button" id="tabLevel" class="active" role="tab" aria-selected="true">🏔 元素闯关</button>
+      <button type="button" id="tabTimed" role="tab" aria-selected="false">⏱ 限时挑战</button>
+      <button type="button" id="tabComp" role="tab" aria-selected="false">⚡ 选择速练</button>
+    </div>
+
+    <!-- 设置 -->
+    <div class="card game-setup" id="gameSetup">
+      <div class="setup-row">
+        <label>练习范围
+          <select id="gameRangePreset">
+            <option value="1-36a">1—36 号 · 共 36 种元素</option>
+            <option value="1-2">第一周期（1—2 号）</option>
+            <option value="3-10">第二周期（3—10 号）</option>
+            <option value="11-18">第三周期（11—18 号）</option>
+            <option value="19-36">第四周期（19—36 号）</option>
+            <option value="special">只练特例邻居（21—30 号）</option>
+            <option value="custom">自定义…</option>
+          </select>
+        </label>
+        <label class="custom-range" id="gameCustomRange" hidden>
+          <input type="number" id="gameFrom" min="1" max="36" value="19" aria-label="起始原子序数"> 至
+          <input type="number" id="gameTo" min="1" max="36" value="36" aria-label="结束原子序数">
+        </label>
+        <label id="levelCountWrap">每轮题数
+          <select id="gameCount">
+            <option value="10" selected>10 题</option>
+            <option value="20">20 题</option>
+            <option value="36">36 题（全范围测评时可选）</option>
+          </select>
+        </label>
+        <label id="timedDurationWrap" hidden>挑战时长
+          <select id="gameDuration">
+            <option value="30">30 秒</option>
+            <option value="60" selected>60 秒</option>
+            <option value="120">120 秒</option>
+            <option value="0">不限时（点「结束」结算）</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted" id="modeDesc"></p>
+      <button type="button" class="btn btn-primary btn-lg" id="startBtn">开始闯关</button>
+    </div>
+
+    <!-- 对局 -->
+    <div class="card game-play" id="gamePlay" hidden>
+      <div class="hud">
+        <span class="hud-item">题 <strong id="hudQ">1/10</strong></span>
+        <span class="hud-item">得分 <strong id="hudScore">0</strong></span>
+        <span class="hud-item">连对 <strong id="hudStreak">0</strong> 🔥</span>
+        <span class="hud-item" id="hudTimerWrap">⏳ <strong id="hudTimer">60</strong>s</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="soundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="quitBtn">结束本轮</button>
+      </div>
+      <div class="timer-bar" id="timerBarWrap"><div id="timerBarFill"></div></div>
+      <div class="progress-bar"><div id="progressFill"></div></div>
+
+      <div id="questionArea" aria-live="polite">
+        <p class="q-type" id="qType"></p>
+        <div class="q-prompt" id="qPrompt"></div>
+        <div class="q-options" id="qOptions"></div>
+        <div class="q-feedback" id="qFeedback" hidden></div>
+        <button type="button" class="btn btn-primary" id="nextBtn" hidden>下一题 →</button>
+      </div>
+    </div>
+
+
+    <!-- 综合挑战：已知一量写九项（手机单列 / 电脑左已知右字段） -->
+    <div class="card game-play comp-play" id="compPlay" hidden>
+      <div class="hud comp-hud">
+        <button type="button" class="btn btn-ghost btn-sm" id="compQuitBtn">‹ 结束</button>
+        <span class="comp-hud-title" id="compHudTitle">不限时挑战</span>
+        <span class="hud-item">得分 <strong id="compScore">0</strong></span>
+        <span class="hud-item">连击 ×<strong id="compStreak">0</strong></span>
+        <span class="hud-item comp-timer-pill" id="compTimerWrap" hidden>⏳ <strong id="compTimer">0</strong>s</span>
+        <button type="button" class="btn btn-ghost btn-sm comp-sound" id="compSoundBtn" aria-label="声音开关" title="答题音效开/关">🔇</button>
+      </div>
+      <div class="timer-bar" id="compTimerBarWrap" hidden><div id="compTimerBarFill"></div></div>
+      <p class="q-type" id="compQType"></p>
+      <p class="comp-prompt">已知一个量，请写出其余 9 项；带图的项判断图是否正确。<span class="muted">每项 10 分，全对额外 +10。排布式可直接打字（1s2、[Ar]3d6 都认），手机上也能点字段下小键快速输入。</span></p>
+      <div class="comp-layout">
+        <div class="comp-known card-inset" id="compKnown"></div>
+        <div class="comp-fields" id="compFields"></div>
+        <div class="comp-actions">
+          <button type="button" class="btn btn-primary comp-submit" id="compActionBtn">提交本题</button>
+          <p class="muted comp-tip" id="compTip" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 结算 -->
+    <div class="card game-result" id="gameResult" hidden>
+      <h3 id="resultTitle">本轮完成</h3>
+      <div class="result-stats" id="resultStats"></div>
+      <div id="resultReview"></div>
+      <div class="result-actions">
+        <button type="button" class="btn btn-primary" id="againBtn">再来一轮</button>
+        <button type="button" class="btn btn-ghost" id="backSetupBtn">换个范围</button>
+        <a class="btn btn-ghost" href="#atlas">去图鉴复习错题元素</a>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ===================== 教师界面 ===================== -->
+  <section id="teacher" class="section">
+    <div class="section-head">
+      <p class="eyebrow">TEACHER · 教师界面</p>
+      <h2>选元素，一键出答案</h2>
+      <p>备课、投屏、打印讲义、出卷测验都从这里走：先选元素，再选模式，答案即刻生成。
+      答案卡适合课堂投屏逐个讲，答案表适合整页打印，<strong>出题模式</strong>可按所选元素和题型批量生成题目（答案可单独显示/隐藏），
+      <strong>推导讲评</strong>则一步步带着学生把排布式推出来。</p>
+    </div>
+
+    <div class="card teacher-controls">
+      <div class="teacher-block">
+        <h3>1 · 选择元素 <span class="muted" id="teacherSelectHint" style="font-size:.9rem;font-weight:500"></span></h3>
+        <div class="teacher-presets" id="teacherPresets">
+          <button type="button" class="tpreset-btn" data-tpreset="all">全选 1—36</button>
+          <button type="button" class="tpreset-btn" data-tpreset="r1">选 1—18 号</button>
+          <button type="button" class="tpreset-btn" data-tpreset="r2">选 19—36 号</button>
+          <button type="button" class="tpreset-btn" data-tpreset="s">只要 s 区</button>
+          <button type="button" class="tpreset-btn" data-tpreset="p">只要 p 区</button>
+          <button type="button" class="tpreset-btn" data-tpreset="d">只要 d 区</button>
+          <button type="button" class="tpreset-btn" data-tpreset="special">只选特例 Cr·Cu</button>
+          <button type="button" class="tpreset-btn" data-tpreset="random">随机选 5 个</button>
+          <button type="button" class="tpreset-btn" data-tpreset="clear">清空</button>
+          <span class="teacher-range">
+            <input type="number" id="teacherFrom" min="1" max="36" value="11" aria-label="起始原子序数"> 至
+            <input type="number" id="teacherTo" min="1" max="36" value="18" aria-label="结束原子序数">
+            <button type="button" class="btn btn-ghost btn-sm" id="teacherRangeApply">按范围选择</button>
+          </span>
+        </div>
+        <div class="teacher-grid" id="teacherGrid" role="group" aria-label="元素选择"></div>
+        <p class="muted" id="teacherSelectedInfo" aria-live="polite"></p>
+      </div>
+
+      <div class="teacher-block">
+        <h3>2 · 选择模式</h3>
+        <div class="mode-tabs teacher-modes" id="teacherModes" role="tablist" aria-label="教师输出模式">
+          <button type="button" data-tmode="card" class="active" role="tab" aria-selected="true">🂡 答案卡（单元素）</button>
+          <button type="button" data-tmode="table" role="tab" aria-selected="false">▦ 答案表（批量打印）</button>
+          <button type="button" data-tmode="quiz" role="tab" aria-selected="false">✎ 出题模式（题目+答案）</button>
+          <button type="button" data-tmode="derive" role="tab" aria-selected="false">➜ 推导讲评（逐步）</button>
+        </div>
+
+        <div id="tPanelCard" class="teacher-mode-panel">
+          <label>当前元素
+            <select id="teacherCardSelect" aria-label="答案卡元素"></select>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherPrev">← 上一个</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherNext">下一个 →</button>
+          <span class="muted">也可以直接点上方元素网格切换。</span>
+        </div>
+
+        <div id="tPanelTable" class="teacher-mode-panel" hidden>
+          <p class="muted" style="margin:0">答案表按原子序数排序输出所选元素。下方的「显示内容」勾选决定表格列；可以整表打印（建议横向），也可以把复制的文本粘贴进 Excel / Word。</p>
+        </div>
+
+        <div id="tPanelQuiz" class="teacher-mode-panel" hidden>
+          <div class="teacher-fieldrow" id="teacherQuizTypes">
+            <label><input type="checkbox" value="full" checked> 核外排布式</label>
+            <label><input type="checkbox" value="simplified" checked> 简化排布式</label>
+            <label><input type="checkbox" value="valence" checked> 价电子排布式</label>
+            <label><input type="checkbox" value="shells" checked> 电子层排布</label>
+            <label><input type="checkbox" value="unpaired" checked> 未成对电子数</label>
+            <label><input type="checkbox" value="identify" checked> 由排布认元素</label>
+          </div>
+          <div class="teacher-quizrow">
+            <label>总题数
+              <select id="teacherQuizCount">
+                <option value="5">5 题</option>
+                <option value="10" selected>10 题</option>
+                <option value="15">15 题</option>
+                <option value="20">20 题</option>
+                <option value="30">30 题</option>
+                <option value="36">36 题</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="teacherQuizOptions" checked> 带 ABCD 选项</label>
+            <label><input type="checkbox" id="teacherQuizShuffle" checked> 打乱元素顺序</label>
+            <button type="button" class="btn btn-primary btn-sm" id="teacherGenQuiz">生成题目（含答案）</button>
+          </div>
+          <p class="muted" style="margin:.4rem 0 0">题目用上方选中的元素出（可多选），取消勾选「带 ABCD 选项」则变成填空题；生成后可用输出区顶部的按钮显示/隐藏参考答案。</p>
+        </div>
+
+        <div id="tPanelDerive" class="teacher-mode-panel" hidden>
+          <label>推导元素
+            <select id="teacherDeriveSelect" aria-label="推导讲评元素"></select>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherDerivePrevEl">← 上一个</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacherDeriveNextEl">下一个 →</button>
+          <span style="display:inline-flex;gap:.4rem;flex-wrap:wrap;margin-left:.6rem">
+            <button type="button" class="btn btn-ghost btn-sm" id="teacherDeriveRestart">↺ 从头讲</button>
+            <button type="button" class="btn btn-primary btn-sm" id="teacherDeriveNextStep">显示下一步 →</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="teacherDeriveShowAll">显示全部</button>
+          </span>
+        </div>
+      </div>
+
+      <div class="teacher-block" id="tFieldsPanel">
+        <h3>3 · 显示内容 <span class="muted" style="font-size:.9rem;font-weight:500">（答案卡 / 答案表）</span></h3>
+        <div class="teacher-fieldrow" id="teacherFields">
+          <label><input type="checkbox" data-tfield="full" checked> 核外电子排布式</label>
+          <label><input type="checkbox" data-tfield="simplified" checked> 简化电子排布式</label>
+          <label><input type="checkbox" data-tfield="valence" checked> 价电子排布式</label>
+          <label><input type="checkbox" data-tfield="shells" checked> 电子层排布</label>
+          <label><input type="checkbox" data-tfield="unpaired" checked> 未成对 / 成对电子数</label>
+          <label><input type="checkbox" data-tfield="orbitals" checked> 轨道表示式（盒子）</label>
+          <label><input type="checkbox" data-tfield="structure" checked> 结构示意图</label>
+        </div>
+      </div>
+
+      <div class="teacher-actions">
+        <label><input type="checkbox" id="teacherLarge"> 投屏大字模式</label>
+        <label id="teacherExplainWrap"><input type="checkbox" id="teacherShowExplain" checked> 答案卡附讲解文字</label>
+        <span style="flex:1"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="teacherCopy">📋 复制答案文本</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="teacherDownload">⬇ 下载答案 .txt</button>
+        <button type="button" class="btn btn-primary btn-sm" id="teacherPrint">🖨 打印输出</button>
+        <span class="muted" id="teacherMsg" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="teacherOutput" class="teacher-output" aria-live="polite"></div>
+    <p class="muted" style="margin-top:.6rem">小贴士：打印时只会输出上面的「输出结果」区域，控制按钮不会被打印出来。</p>
+  </section>
+
+  <section class="section">
+    <div class="card coda">
+      <h3>收尾口诀</h3>
+      <p class="chant">序数定电子，顺序记心间：<strong>一二二、三三四、三四</strong>；<br>
+      先单占、后配对，洪特不偷懒；<br>
+      二十四铬、二十九铜，特例要记牢；<br>
+      写完加总数，五种写法全对齐。</p>
+      <p class="muted">练完本页的图鉴与闯关后，建议回到课本完成一道完整的“由原子序数写出五种表示法”的大题，考试就是这么考的。</p>
+      <a class="btn btn-primary" href="#practice">再刷一轮 →</a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>排布大师 · 电子排布实验室 —— 为学习核外电子排布而作的互动练习页（1—36 号元素）。</p>
+  <p class="muted">排布数据由本地规则实时计算（填充顺序 + 洪特规则 + Cr/Cu 特例），进度保存在浏览器本地 localStorage，不联网上传。</p>
+</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
