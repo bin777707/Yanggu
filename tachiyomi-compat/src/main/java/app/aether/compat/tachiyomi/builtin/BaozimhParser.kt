@@ -39,6 +39,11 @@ internal object BaozimhParser {
     )
     private val SPAN_TEXT = Pattern.compile("""<span[^>]*>([^<]{1,80})</span>""")
     private val IMG_TAG = Pattern.compile("""<img\b[^>]*>""", Pattern.CASE_INSENSITIVE)
+    private val IMG_OR_AMP = Pattern.compile("""<(?:img|amp-img)\b[^>]*>""", Pattern.CASE_INSENSITIVE)
+    private val PLACEHOLDER_MARKERS = listOf(
+        "default_cover", "apple-icon", "/logo", "social_home", "/pwa-",
+        "loading", "placeholder", "blank.gif", "transparent.gif", "spacer",
+    )
     private val DIGITS = Pattern.compile("""(\d+(?:\.\d+)?)""")
     private val CHINESE_CHAPTER = Pattern.compile("""第([零〇一二三四五六七八九十百两兩]{1,6})[话話]""")
     private val CHINESE_CHAPTER_RE = Regex("""第([零〇一二三四五六七八九十百两兩]{1,6})[话話]""")
@@ -67,8 +72,13 @@ internal object BaozimhParser {
     }
 
     fun parseChapters(html: String): List<SChapter> {
-        val legacy = parseLegacyChapters(html)
-        return legacy.ifEmpty { parseAnchorChapters(html) }
+        // Pages can carry BOTH forms (inline JS calls for older sections,
+        // anchor links for newer ones); taking only the first non-empty set
+        // dropped the other half. Merge by url, ascending.
+        val merged = LinkedHashMap<String, SChapter>()
+        for (chapter in parseLegacyChapters(html)) merged[chapter.url] = chapter
+        for (chapter in parseAnchorChapters(html)) merged.putIfAbsent(chapter.url, chapter)
+        return merged.values.sortedWith(compareBy({ it.chapter_number }, { it.url }))
     }
 
     fun parseMangaList(html: String): List<SManga> {
@@ -96,19 +106,16 @@ internal object BaozimhParser {
 
     fun parsePages(html: String): List<Pair<String, String>> {
         val pages = mutableListOf<Pair<String, String>>()
-        val images = IMG_TAG.matcher(html)
+        val seen = LinkedHashSet<String>()
+        // Chapter bodies may use <img> or <amp-img>; scan both in document
+        // order and drop duplicates (recommendation widgets repeat urls).
+        val images = IMG_OR_AMP.matcher(html)
         while (images.find()) {
             val tag = images.group()
             var url = unescape(attr(tag, "data-src"))
             if (url.isEmpty()) url = unescape(attr(tag, "src"))
-            if (!isPageImage(tag, url)) continue
+            if (!isPageImage(tag, url) || !seen.add(url)) continue
             pages.add(url to url)
-        }
-        if (pages.isNotEmpty()) return pages
-        val media = MEDIA.matcher(html)
-        while (media.find()) {
-            val url = unescape(media.group(1))
-            if (isPageImage(media.group(), url)) pages.add(url to url)
         }
         return pages
     }
@@ -373,13 +380,15 @@ internal object BaozimhParser {
     }
 
     private fun isPageImage(tag: String, url: String): Boolean {
-        if (url.isEmpty() || "default_cover" in url || "apple-icon" in url) return false
+        if (url.isEmpty()) return false
         val lower = url.lowercase(Locale.US)
-        return if ("comic-contain__item" in tag) {
-            lower.startsWith("http")
-        } else {
-            "/scomic/" in lower || "bzcdn" in lower || "baozicdn" in lower
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) return false
+        // Never treat chrome/placeholder art as a page.
+        for (bad in PLACEHOLDER_MARKERS) {
+            if (bad in lower) return false
         }
+        return "comic-contain__item" in tag ||
+            "/scomic/" in lower || "bzcdn" in lower || "baozicdn" in lower
     }
 
     const val BASE_URL = "https://appcn.baozimh.com/baozimhapp"
