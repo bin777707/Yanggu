@@ -165,8 +165,8 @@ internal object BaozimhParser {
         ordered.sortWith(compareBy({ it.section }, { it.chapter }))
         numberLegacyChapters(ordered)
         ordered.sortWith(
-            compareByDescending<ChapterRef> { it.number }
-                .thenByDescending { it.section }
+            compareBy<ChapterRef> { it.number }
+                .thenBy { it.section }
                 .thenBy { it.chapter },
         )
         return toChapters(ordered, slotInUrl = false)
@@ -210,7 +210,7 @@ internal object BaozimhParser {
             chapters[key] = ref
         }
         val ordered = chapters.values.toMutableList()
-        ordered.sortWith(compareByDescending<ChapterRef> { it.section }.thenByDescending { it.chapter })
+        ordered.sortWith(compareBy<ChapterRef> { it.section }.thenBy { it.chapter })
         return toChapters(ordered, slotInUrl = true)
     }
 
@@ -223,7 +223,7 @@ internal object BaozimhParser {
             }
         }.toMutableList()
         if (slotInUrl) {
-            result.sortWith(compareByDescending { it.chapter_number })
+            result.sortWith(compareBy { it.chapter_number })
         }
         return result
     }

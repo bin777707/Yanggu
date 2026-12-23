@@ -83,6 +83,7 @@ checks += [
  ("object BaozimhBuiltin" in baoz and "BaozimhBuiltin.createExtension" in registry, "r30 baozimh registered"),
  ("baozimh_android/1.0.31" in baoz, "r30 site app UA"),
  ("object BaozimhParser" in baozp and "parsePages" in baozp and "parseChapters" in baozp, "r30 html parser"),
+ ("compareByDescending" not in baozp, "r31 baozimh chapters stored ascending"),
 ]
 
 fails = []
