@@ -295,7 +295,7 @@ internal object BaozimhParser {
     }
 
     private fun normalizeChapterLabel(text: String?): String {
-        if (text.isNullOrEmpty() || DIGITS.matcher(text).find()) return text
+        if (text.isNullOrEmpty() || DIGITS.matcher(text).find()) return text.orEmpty()
         return CHINESE_CHAPTER_RE.replace(text) { m ->
             "第${chineseToNumber(m.groupValues[1])}话"
         }
