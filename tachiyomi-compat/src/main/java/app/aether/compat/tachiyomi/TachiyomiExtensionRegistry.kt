@@ -10,6 +10,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import app.aether.compat.tachiyomi.builtin.BaozimhBuiltin
 import app.aether.compat.tachiyomi.builtin.BilibiliBuiltin
 import app.aether.compat.tachiyomi.model.LoadedExtension
 import app.aether.compat.tachiyomi.model.TachiyomiExtension
@@ -82,6 +83,7 @@ object TachiyomiExtensionRegistry {
             this.appContext = appContext
             fillAppInfo(appContext)
             BilibiliBuiltin.install(appContext)
+            BaozimhBuiltin.install(appContext)
             registerDi(appContext)
             reload(appContext)
         }
@@ -96,8 +98,9 @@ object TachiyomiExtensionRegistry {
                         trustAllSignatures || signatures.any { it in trustedSignatures }
                     },
                 )
-                // Host-shipped sources that need no APK (bilibili manga, …).
+                // Host-shipped sources that need no APK (bilibili manga, baozimh, …).
                 BilibiliBuiltin.createExtension()?.let { add(it) }
+                BaozimhBuiltin.createExtension()?.let { add(it) }
             }
             extensionList = loaded
             val map = LinkedHashMap<String, Pair<TachiyomiMangaSource, eu.kanade.tachiyomi.source.Source>>()

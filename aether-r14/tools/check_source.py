@@ -75,6 +75,16 @@ checks += [
  ("override fun imageRequest" in src2, "r29 image cookie"),
 ]
 
+# --- r30: built-in baozimh source ---
+baoz = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/builtin/BaozimhSource.kt")
+baozp = f("tachiyomi-compat/src/main/java/app/aether/compat/tachiyomi/builtin/BaozimhParser.kt")
+checks += [
+ ("class BaozimhSource" in baoz and "SOURCE_ID = 8960219712623152374L" in baoz, "r30 baozimh source + id"),
+ ("object BaozimhBuiltin" in baoz and "BaozimhBuiltin.createExtension" in registry, "r30 baozimh registered"),
+ ("baozimh_android/1.0.31" in baoz, "r30 site app UA"),
+ ("object BaozimhParser" in baozp and "parsePages" in baozp and "parseChapters" in baozp, "r30 html parser"),
+]
+
 fails = []
 for ok, label in checks:
     print(("OK  " if ok else "FAIL") + " | " + label)
