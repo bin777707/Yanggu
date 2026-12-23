@@ -1,0 +1,12 @@
+{
+  "name": "banxia-diary-open",
+  "version": "1.0.0",
+  "private": true,
+  "description": "半夏日记 · 治愈私密日记本开源复刻（纯静态 PWA，零运行时依赖）",
+  "scripts": {
+    "serve": "python3 -m http.server 8000 --directory src --bind 0.0.0.0",
+    "build": "python3 tools/build.py",
+    "check": "node --check src/js/app.js"
+  },
+  "license": "MIT"
+}

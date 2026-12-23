@@ -1,0 +1,14 @@
+{
+  "name": "半夏日记 · 开源复刻版",
+  "short_name": "半夏日记",
+  "description": "治愈私密日记本，记录日常心情、生活碎片。离线优先，数据属于你自己。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF9F5",
+  "theme_color": "#FAF9F5",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "assets/app-icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
