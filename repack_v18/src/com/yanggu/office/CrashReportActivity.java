@@ -132,7 +132,12 @@ public class CrashReportActivity extends Activity {
     }
 
     private void refresh() {
-        currentReport = CrashLogger.readFullReport(this);
+        String passed = getIntent().getStringExtra("report_text");
+        if (passed != null && !passed.isEmpty()) {
+            currentReport = passed;
+        } else {
+            currentReport = CrashLogger.readFullReport(this);
+        }
         reportView.setText(currentReport);
     }
 

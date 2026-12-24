@@ -273,6 +273,7 @@ def patch_android_manifest_axml(
     name_idx = str_map["name"]
     label_idx = str_map["label"]
     exported_idx = str_map["exported"]
+    process_idx = str_map["process"]
     theme_idx = str_map["theme"]
     config_idx = str_map["configChanges"]
     auth_idx = str_map["authorities"]
@@ -339,7 +340,14 @@ def patch_android_manifest_axml(
         if len(app_node.attrs) < before:
             stats["shared_user_removed"] = True
 
-    # Update app label -> "Office", usesCleartextTraffic -> false, icon -> approved PNG slot
+    # Update app label -> "Office", usesCleartextTraffic -> false, name -> SafeApplication
+    app_name_attr = _find_attr(app_node, strings, "name")
+    sa_i = intern("com.yanggu.office.SafeApplication")
+    if app_name_attr is not None:
+        app_name_attr[2], app_name_attr[3], app_name_attr[4] = sa_i, TYPE_STRING, sa_i
+    else:
+        app_node.attrs.append([android_ns_idx, name_idx, sa_i, TYPE_STRING, sa_i])
+
     lbl_attr = _find_attr(app_node, strings, "label")
     li = intern(app_label_override)
     if lbl_attr is not None:
@@ -399,7 +407,7 @@ def patch_android_manifest_axml(
     ]))
     app_node.children.append(crash_provider)
 
-    # 4. Inject CrashReportActivity (built-in diagnostic & one-tap copy log viewer)
+    # 4. Inject CrashReportActivity in isolated :crash process (100% crash-proof log viewer!)
     # 0x01030129 = @android:style/Theme.DeviceDefault.NoActionBar
     THEME_NO_ACTION_BAR = 0x01030129
     # orientation|screenSize|keyboardHidden|uiMode = 0x0080 | 0x0400 | 0x0020 | 0x0200 = 0x06A0
@@ -408,6 +416,7 @@ def patch_android_manifest_axml(
         make_str_attr(name_idx, "com.yanggu.office.CrashReportActivity"),
         make_str_attr(label_idx, "崩溃检查与诊断日志"),
         make_bool_attr(exported_idx, True),
+        make_str_attr(process_idx, ":crash"),
         make_ref_attr(theme_idx, THEME_NO_ACTION_BAR),
         make_int_attr(config_idx, CONFIG_CHANGES, TYPE_INT_HEX),
     ]))

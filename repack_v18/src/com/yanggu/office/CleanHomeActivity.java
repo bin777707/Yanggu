@@ -118,6 +118,8 @@ public class CleanHomeActivity extends Activity {
         if (CrashLogger.hasPendingCrash(this)) {
             Intent report = new Intent(this, CrashReportActivity.class);
             report.putExtra("auto_crash", true);
+            String full = CrashLogger.readFullReport(this);
+            report.putExtra("report_text", full.length() > 60000 ? full.substring(0, 60000) : full);
             startActivity(report);
         }
     }
@@ -199,7 +201,10 @@ public class CleanHomeActivity extends Activity {
         appBar.addView(makeBarAction("日志", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(CleanHomeActivity.this, CrashReportActivity.class));
+                Intent report = new Intent(CleanHomeActivity.this, CrashReportActivity.class);
+                String full = CrashLogger.readFullReport(CleanHomeActivity.this);
+                report.putExtra("report_text", full.length() > 60000 ? full.substring(0, 60000) : full);
+                startActivity(report);
             }
         }));
         appBar.addView(makeBarAction("导入", new View.OnClickListener() {

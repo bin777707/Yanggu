@@ -66,13 +66,13 @@ STRIP_PERMISSIONS = {
 AD_COMPONENT_KEYWORDS = (
     "facebook", "applovin", "bytedance", "pangle", "unity3d", "mopub",
     "ironsource", "vungle", "admob", "gms.ads", "firebase", "crashlytics",
-    "billing", "adjust", "appsflyer", "ad_services", "adservices",
+    "billing", "com.adjust.", "appsflyer", "ad_services", "adservices",
     "measurement", "analytics", "push", "fcm", "messaging", "mipush",
     "huawei", "oppo", "vivo", "meizu", "getui", "umeng", "sensorsdata",
     "bugly", "apminsight", "omid", "mbridge", "mintegral", "chartboost",
     "inmobi", "liftoff", "fyber", "tapjoy", "criteo", "pubmatic",
     "verizon", "yahoo", "smaato", "bidmachine", "yandex", "mobilefuse",
-    "amazon.device.ads", "zeus.gmc", "ttsdk", "bykv",
+    "amazon.device.ads", "zeus.gmc", "ttsdk", "bykv", "miglobaladsdk",
 )
 
 DROP_ENTRY_PREFIXES = (
@@ -306,6 +306,16 @@ def find_sdk_tool(name: str) -> Path:
 def find_android_jar() -> Path:
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
     if sdk:
+        for pref in ("android-35", "android-34"):
+            p = Path(sdk) / "platforms" / pref / "android.jar"
+            if p.exists():
+                return p
+        jars = sorted(
+            (p for p in Path(sdk).glob("platforms/android-*/android.jar") if "beta" not in p.parent.name.lower()),
+            reverse=True,
+        )
+        if jars:
+            return jars[0]
         jars = sorted(Path(sdk).glob("platforms/android-*/android.jar"), reverse=True)
         if jars:
             return jars[0]

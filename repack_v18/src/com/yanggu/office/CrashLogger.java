@@ -36,6 +36,10 @@ public final class CrashLogger {
     private CrashLogger() {}
 
     public static synchronized void install(Context context) {
+        install(context, true);
+    }
+
+    public static synchronized void install(Context context, final boolean autoLaunchCrashUi) {
         if (context == null) return;
         appCtx = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         if (installed) return;
@@ -46,7 +50,20 @@ public final class CrashLogger {
             @Override
             public void uncaughtException(Thread thread, Throwable throwable) {
                 try {
-                    recordCrash("UNCAUGHT[" + (thread != null ? thread.getName() : "?") + "]", throwable);
+                    String where = "UNCAUGHT[" + (thread != null ? thread.getName() : "?") + "]";
+                    recordCrash(where, throwable);
+                    if (autoLaunchCrashUi && appCtx != null) {
+                        String report = readFullReport(appCtx);
+                        android.content.Intent i = new android.content.Intent(appCtx, CrashReportActivity.class);
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                                | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                        i.putExtra("auto_crash", true);
+                        i.putExtra("report_text", report.length() > 60000 ? report.substring(0, 60000) : report);
+                        appCtx.startActivity(i);
+                        android.os.Process.killProcess(android.os.Process.myPid());
+                        System.exit(10);
+                        return;
+                    }
                 } catch (Throwable ignored) {
                 }
                 if (previous != null) {
@@ -57,7 +74,7 @@ public final class CrashLogger {
                 }
             }
         });
-        checkpoint("CrashLogger.installed (earliest startup hook)");
+        checkpoint("CrashLogger.installed (autoLaunch=" + autoLaunchCrashUi + ")");
     }
 
     public static void checkpoint(String stage) {

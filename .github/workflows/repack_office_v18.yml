@@ -109,7 +109,9 @@ jobs:
 
       - name: Verify Route B Java sources compile cleanly
         run: |
-          ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -r | head -n 1)
+          ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-34/android.jar "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | head -n 1)
+          echo "Using ANDROID_JAR=$ANDROID_JAR"
+          javap -constants -cp "$ANDROID_JAR" 'android.R$style' | grep -E 'Theme_DeviceDefault_NoActionBar|Theme_NoTitleBar'
           mkdir -p /tmp/yanggu_javac_check
           javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
 
