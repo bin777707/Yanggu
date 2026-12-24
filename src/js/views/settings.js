@@ -84,6 +84,18 @@
       <div class="list-row clickable" data-act="import"><span class="row-title">📥 导入备份</span><span class="row-val">${BX.icon('next', '')}</span></div>
     </div>`;
 
+    const bk = BX.store.backupInfo();
+    html += `<div class="card">
+      <div style="font-weight:600;font-size:16px;margin-bottom:6px">💾 备份与恢复</div>
+      <div class="list-row">
+        <span class="row-title">自动本地备份</span>
+        <button class="switch ${s.autoBackup !== false ? 'on' : ''}" data-act="autoBackup" aria-label="自动备份"></button>
+      </div>
+      <div class="text-xs muted">${bk ? `上次备份：${esc(bk.backupAt.replace('T', ' ').slice(0, 16))} · ${bk.count} 篇` : '尚未创建本地备份'}</div>
+      <div class="list-row clickable" data-act="backup" style="margin-top:6px"><span class="row-title">立即创建备份</span><span class="row-val">${BX.icon('download')}</span></div>
+      <div class="list-row clickable" data-act="restore"><span class="row-title">从本地备份恢复</span><span class="row-val">${BX.icon('upload')}</span></div>
+    </div>`;
+
     html += `<div class="card">
       <div style="font-weight:600;font-size:16px;margin-bottom:6px">云端账户（可选）</div>
       <div class="list-row">
@@ -98,7 +110,7 @@
       <div style="font-weight:600;font-size:16px;margin-bottom:6px">关于半夏日记</div>
       <div class="list-row clickable" data-act="agreement"><span class="row-title">《用户协议》</span><span class="row-val">${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="privacy"><span class="row-title">《隐私政策》</span><span class="row-val">${BX.icon('next', '')}</span></div>
-      <div class="list-row clickable" data-act="about"><span class="row-title">关于开源版</span><span class="row-val">v1.0.0 ${BX.icon('next', '')}</span></div>
+      <div class="list-row clickable" data-act="about"><span class="row-title">关于开源版</span><span class="row-val">v1.0.1 ${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="checkUpdate"><span class="row-title">检查更新</span><span class="row-val">已是最新版本 ${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="reset" style="color:var(--danger)"><span class="row-title">恢复示例数据</span><span class="row-val">${BX.icon('next', '')}</span></div>
     </div>`;
@@ -179,6 +191,7 @@
     BX.overlay(`
       <h3>导出日记</h3>
       <p style="text-align:center;font-size:12.5px">日期、图片、正文、标签、品牌\n所有数据可离线保存，随时找回</p>
+      <div class="list-row clickable" data-exp="backup"><span class="row-title">💾 创建本地备份</span><span class="row-val">${BX.icon('download')}</span></div>
       <div class="list-row clickable" data-exp="txt"><span class="row-title">📄 导出 TXT 文本</span><span class="row-val">${BX.icon('download')}</span></div>
       <div class="list-row clickable" data-exp="json"><span class="row-title">🗂 完整备份 JSON</span><span class="row-val">${BX.icon('download')}</span></div>
       <div class="list-row clickable" data-exp="print"><span class="row-title">🖨 打印 / 保存 PDF</span><span class="row-val">${BX.icon('download')}</span></div>
@@ -187,7 +200,8 @@
       if (!k) return;
       BX.closeOverlay();
       const day = BX.util.nowKey();
-      if (k === 'txt') { BX.downloadFile(`半夏日记-${day}.txt`, BX.store.exportTXT()); BX.toast('TXT 已导出'); }
+      if (k === 'backup') { BX.toast(BX.store.backup() ? '备份已完成 💾' : '备份失败：存储空间不足'); BX.app.render(); }
+      else if (k === 'txt') { BX.downloadFile(`半夏日记-${day}.txt`, BX.store.exportTXT()); BX.toast('TXT 已导出'); }
       else if (k === 'json') { BX.downloadFile(`半夏日记-备份-${day}.json`, BX.store.exportJSON(), 'application/json'); BX.toast('完整备份已导出'); }
       else if (k === 'print') {
         const w = window.open('', '_blank');
@@ -200,6 +214,33 @@
     });
   }
   BX.views.settings.exportSheet = exportSheet;
+
+  function backupSheet() {
+    const bk = BX.store.backupInfo();
+    BX.overlay(`
+      <h3>💾 备份与恢复</h3>
+      <p style="text-align:center;font-size:12.5px">${bk ? `上次备份：${esc(bk.backupAt.replace('T', ' ').slice(0, 16))} · 共 ${bk.count} 篇日记` : '还没有本地备份，点击下方按钮立即创建'}\n自动备份会随日记修改静默更新，数据仅保存在本机。</p>
+      <div class="list-row clickable" data-b="now"><span class="row-title">💾 立即创建本地备份</span><span class="row-val">${BX.icon('download')}</span></div>
+      <div class="list-row clickable" data-b="restore"><span class="row-title">♻ 从本地备份恢复</span><span class="row-val">${BX.icon('upload')}</span></div>
+      <div class="list-row clickable" data-b="file"><span class="row-title">📤 导出备份文件 JSON</span><span class="row-val">${BX.icon('download')}</span></div>
+      <div class="list-row clickable" data-b="import"><span class="row-title">📥 导入备份文件</span><span class="row-val">${BX.icon('upload')}</span></div>
+    `).addEventListener('click', e => {
+      const k = e.target.closest('[data-b]')?.dataset.b;
+      if (!k) return;
+      BX.closeOverlay();
+      if (k === 'now') { BX.toast(BX.store.backup() ? '备份已完成 💾' : '备份失败：存储空间不足'); BX.app.render(); }
+      else if (k === 'restore') {
+        BX.confirm('从备份恢复', '将用最近一次本地备份覆盖当前数据，确定恢复吗？', () => {
+          try { const n = BX.store.restoreBackup(); BX.toast(`已恢复 ${n} 篇日记 ♻`); BX.app.render(); }
+          catch (err) { BX.toast('没有可用备份'); }
+        }, { okText: '恢复' });
+      } else if (k === 'file') {
+        BX.downloadFile(`半夏日记-备份-${BX.util.nowKey()}.json`, BX.store.exportJSON(), 'application/json');
+        BX.toast('备份文件已导出');
+      } else if (k === 'import') onAction('import');
+    });
+  }
+  BX.views.settings.backupSheet = backupSheet;
 
   function lockSheet() {
     const s = BX.store.settings();
@@ -224,8 +265,8 @@
     const map = {
       agreement: ['《用户协议》', '欢迎使用半夏日记开源复刻版。\n\n1. 本软件为社区独立复刻实现，所有日记数据默认存储在您的设备本地。\n2. 您对自己的日记内容负全部责任，请妥善备份。\n3. 开源软件按「现状」提供，不附带任何明示或暗示担保。\n4. 如选择连接云端账户，请自行了解对应服务条款。'],
       privacy: ['《隐私政策》', '我们重视你的私密时光。\n\n1. 日记数据默认仅保存在浏览器/设备本地存储，不上传任何服务器。\n2. 图片在你选择后于本地压缩，不会离开设备。\n3. 「AI 润色」默认在本地执行，不发送正文到网络。\n4. 云端同步为可选功能，仅在主动开启后才会联网。\n5. 你可以随时导出全部数据或清空本地存储。'],
-      about: ['关于开源版', '🌿 半夏日记 · 提笔留念\n\n本版本为干净重写的开源复刻，参考公开界面视觉与功能结构独立实现，不含原应用任何专有代码或二进制。\n\n包含：时光足迹、日记卡片、日历、情绪温度计、时光胶囊、心愿清单、树洞小屋、分享卡片、主题字体、应用锁、本地备份。\n\n愿每个人都能轻松、免费地记录生活。'],
-      beta: ['🌱 半夏日记', '🌸 提笔时光，温存常在\n\n开源免费复刻版 v1.0.0\n\n一切数据，皆属于你。']
+      about: ['关于开源版', '🌿 半夏日记 · 提笔留念\n\n本版本为干净重写的开源复刻，参考公开界面视觉与功能结构独立实现，不含原应用任何专有代码或二进制。\n\n愿每个人都能轻松、免费地记录生活。'],
+      beta: ['🌱 半夏日记', '🌸 提笔时光，温存常在\n\n开源免费复刻版 v1.0.1\n\n一切数据，皆属于你。']
     };
     const [title, body] = map[kind] || map.about;
     BX.overlay(`<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="dialog-actions"><button class="btn" data-a="ok">我知道了</button></div>`, { center: true })
@@ -278,6 +319,14 @@
     else if (act === 'delCat') BX.confirm('删除分类', '确定要删除分类「' + (BX.store.allCategories().find(c => c.id === el.dataset.id)?.name || '') + '」吗？', () => { BX.store.removeCategory(el.dataset.id); BX.app.render(); }, { danger: true, okText: '删除' });
     else if (act === 'lock') lockSheet();
     else if (act === 'export') exportSheet();
+    else if (act === 'backup') backupSheet();
+    else if (act === 'autoBackup') { BX.store.updateSettings({ autoBackup: BX.store.settings().autoBackup === false }); BX.toast('自动备份已' + (BX.store.settings().autoBackup ? '开启' : '关闭')); BX.app.render(); }
+    else if (act === 'restore') {
+      BX.confirm('从备份恢复', '将用最近一次本地备份覆盖当前数据，确定恢复吗？', () => {
+        try { const n = BX.store.restoreBackup(); BX.toast(`已恢复 ${n} 篇日记 ♻`); BX.app.render(); }
+        catch (err) { BX.toast('没有可用备份'); }
+      }, { okText: '恢复' });
+    }
     else if (act === 'import') {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
       inp.onchange = () => {

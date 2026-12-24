@@ -202,7 +202,7 @@
       categories: CATEGORIES.map(c => ({ ...c })),
       settings: {
         theme: 'banxia', font: 'banxia', fontSize: 1, customColors: { bg: '#FAF9F5', primary: '#7A9A71', ink: '#2B3A29' },
-        appLockPin: '', autoSync: false, apiBase: API_BASE, lastSync: '', onboarded: false, cardMode: 'timeline'
+        appLockPin: '', autoBackup: true, autoSync: false, apiBase: API_BASE, lastSync: '', onboarded: false, cardMode: 'timeline'
       }
     };
   }

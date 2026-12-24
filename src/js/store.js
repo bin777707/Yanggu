@@ -3,9 +3,11 @@
   'use strict';
   const BX = global.BX || (global.BX = {});
   const KEY = 'banxia_diary_open_v1';
+  const BACKUP_KEY = 'banxia_diary_backup_v1';
   const { uid, toDateKey, shiftDays, countChars, moodById, nowKey } = BX.util;
 
   let state = null;
+  let lastAutoBackup = 0;
   const listeners = [];
 
   function load() {
@@ -27,9 +29,46 @@
     return state;
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { BX.toast && BX.toast('本地存储空间不足，请压缩图片或导出备份'); }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      autoBackup();
+    } catch (e) { BX.toast && BX.toast('本地存储空间不足，请压缩图片或导出备份'); }
   }
+  function snapshot() {
+    return JSON.parse(JSON.stringify({
+      diaries: state.diaries, capsules: state.capsules, wishes: state.wishes,
+      leaves: state.leaves, categories: state.categories, settings: state.settings,
+      backupAt: new Date().toISOString()
+    }));
+  }
+  function writeBackup() {
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify(snapshot())); return true; }
+    catch (e) { return false; }
+  }
+  function backup() { load(); return writeBackup(); }
+  function autoBackup() {
+    if (state && state.settings && state.settings.autoBackup === false) return;
+    const now = Date.now();
+    if (now - lastAutoBackup < 45000) return;
+    if (writeBackup()) lastAutoBackup = now;
+  }
+  function backupInfo() {
+    try {
+      const b = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null');
+      return b ? { backupAt: b.backupAt, count: (b.diaries || []).length } : null;
+    } catch (e) { return null; }
+  }
+  function restoreBackup() {
+    const b = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null');
+    if (!b || !Array.isArray(b.diaries)) throw new Error('没有可用备份');
+    ['diaries', 'capsules', 'wishes', 'leaves', 'categories'].forEach(k => {
+      if (Array.isArray(b[k])) state[k] = b[k];
+    });
+    if (b.settings) state.settings = Object.assign(BX.buildSeed().settings, b.settings);
+    save(); emit();
+    return b.diaries.length;
+  }
+  function clearBackup() { try { localStorage.removeItem(BACKUP_KEY); } catch (e) {} }
   function emit() { listeners.forEach(fn => { try { fn(state); } catch (e) { console.error(e); } }); }
   function subscribe(fn) { listeners.push(fn); return () => listeners.splice(listeners.indexOf(fn), 1); }
   function get() { return load(); }
@@ -222,7 +261,8 @@
   function resetDemo() { state = BX.buildSeed(); save(); emit(); }
 
   BX.store = {
-    get, save, subscribe, allDiaries, getDiary, saveDiary, deleteDiary, queryDiaries,
+    get, save, subscribe, backup, autoBackup, backupInfo, restoreBackup, clearBackup,
+    allDiaries, getDiary, saveDiary, deleteDiary, queryDiaries,
     allCapsules, capsuleStatus, saveCapsule, deleteCapsule,
     allWishes, saveWish, deleteWish, wishStats,
     allLeaves, saveLeaf, respondLeaf, deleteLeaf,
