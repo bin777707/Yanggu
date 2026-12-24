@@ -379,7 +379,7 @@ class Store {
     if (rs is Map) {
       final s = data.settings;
       s.theme = '${rs['theme'] ?? s.theme}';
-      s.font = '${rs['font'] ?? s.font}';
+      s.font = normalizeFontId('${rs['font'] ?? s.font}');
       s.lastCategory = '${rs['lastCategory'] ?? s.lastCategory}';
       // 字体文件不跨设备，保留本机已导入的字体
       // 字体文件不跨设备：本机没有的导入字体回退到默认

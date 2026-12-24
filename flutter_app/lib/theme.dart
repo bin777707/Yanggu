@@ -102,15 +102,16 @@ const List<List<String>> fontOptions = [
   ['song', '宋体', '端庄清雅，书卷气息'],
   ['hand', '行楷手写', '温柔手写，提笔留念'],
   ['cute', '可爱圆体', '圆润可爱，活泼手账'],
-  ['yuan', '清新圆体', '轻盈清雅，信纸风格'],
   ['grass', '草书', '挥洒写意，随性记录'],
 ];
+
+/// 已移除的字体别名：清新圆体与可爱圆体为同一字体文件，旧设置统一映射到可爱圆体
+String normalizeFontId(String id) => id == 'yuan' ? 'cute' : id;
 
 const Map<String, String> builtInFamilies = {
   'song': 'ZCOOLXiaoWei',
   'hand': 'MaShanZheng',
   'cute': 'ZCOOLKuaiLe',
-  'yuan': 'ZCOOLKuaiLe',
   'grass': 'LongCang',
 };
 

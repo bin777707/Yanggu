@@ -441,7 +441,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [const Emo('herb', size: 22), const SizedBox(width: 8), ScriptText('书忆', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink))]),
+                      Row(children: [const AppMark(size: 24), const SizedBox(width: 8), ScriptText('书忆', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink))]),
                       const SizedBox(height: 4),
                       ScriptText('提笔留念', style: TextStyle(fontSize: 14, color: pal.muted)),
                       const SizedBox(height: 14),

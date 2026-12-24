@@ -185,7 +185,7 @@ class Settings {
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
-  String font; // system / song / hand / cute / yuan / grass / custom:<编号>（中文）
+  String font; // system / song / hand / cute / grass / custom:<编号>（中文）
   String latinFont; // 英文字母字体，空表示跟随中文
   String digitFont; // 数字字体，空表示跟随英文
   String webdavUrl;
@@ -216,7 +216,7 @@ class Settings {
 
   factory Settings.fromJson(Map<String, dynamic> j) {
     final fonts = ((j['fonts'] ?? []) as List).map((e) => FontEntry.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-    var font = '${j['font'] ?? 'system'}';
+    var font = normalizeFontId('${j['font'] ?? 'system'}');
     // 旧版只支持一个自定义字体，迁移为字体列表中的一项
     final legacyPath = '${j['customFontPath'] ?? ''}';
     if (legacyPath.isNotEmpty && fonts.isEmpty) {
@@ -226,8 +226,8 @@ class Settings {
     return Settings(
       theme: '${j['theme'] ?? 'shuyi'}',
       font: font,
-      latinFont: '${j['latinFont'] ?? ''}',
-      digitFont: '${j['digitFont'] ?? ''}',
+      latinFont: normalizeFontId('${j['latinFont'] ?? ''}'),
+      digitFont: normalizeFontId('${j['digitFont'] ?? ''}'),
       webdavUrl: '${j['webdavUrl'] ?? ''}',
       webdavUser: '${j['webdavUser'] ?? ''}',
       webdavPass: '${j['webdavPass'] ?? ''}',

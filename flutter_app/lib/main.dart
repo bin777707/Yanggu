@@ -135,11 +135,15 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
           ],
         ),
       ),
-      bottomNavigationBar: BottomBar(
-        tab: tab,
-        onTab: (i) => setState(() => tab = i),
-        // 注意：这里的回调拿到的是 BottomBar 子树内的 context（位于 Navigator 之下）
-        onWrite: (ctx) => openEditor(ctx, store, changed),
+      // 底栏放在系统手势区之上，避免从屏幕底部上滑时与系统手势冲突
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: BottomBar(
+          tab: tab,
+          onTab: (i) => setState(() => tab = i),
+          // 注意：这里的回调拿到的是 BottomBar 子树内的 context（位于 Navigator 之下）
+          onWrite: (ctx) => openEditor(ctx, store, changed),
+        ),
       ),
     );
   }

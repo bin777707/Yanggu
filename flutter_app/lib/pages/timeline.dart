@@ -18,6 +18,7 @@ class TimelinePage extends StatefulWidget {
 
 class _TimelinePageState extends State<TimelinePage> {
   int mode = 0; // 0 时光足迹（时间线）  1 日记卡片（两列）
+  int _dir = 1; // 翻页方向，与日历一致
   String? moodFilter;
 
   List<Diary> _sorted() {
@@ -135,10 +136,14 @@ class _TimelinePageState extends State<TimelinePage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               children: [
                 const SizedBox(height: 4),
-                segmented(const ['时光足迹', '日记卡片'], mode, (i) => setState(() => mode = i)),
+                segmented(const ['时光足迹', '日记卡片'], mode, (i) => setState(() {
+                      _dir = i >= mode ? 1 : -1;
+                      mode = i;
+                    })),
                 const SizedBox(height: 14),
-                fadeSwitcher(
+                slideSwitcher(
                   key: '$mode-${moodFilter ?? ''}-${list.length}',
+                  dir: _dir,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: _content(list),

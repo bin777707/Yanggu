@@ -81,6 +81,33 @@ Route<T> slideRoute<T>(Widget page) {
   );
 }
 
+/// 方向感知的翻页切换（与日历翻月一致）：dir 为 1 时新内容从右侧进入，-1 时从左侧进入；高度平滑过渡
+Widget slideSwitcher({required Object key, required int dir, required Widget child}) {
+  return AnimatedSize(
+    duration: kMid,
+    curve: Curves.easeOutCubic,
+    alignment: Alignment.topCenter,
+    child: AnimatedSwitcher(
+      duration: kMid,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (c, a) {
+        final incoming = c.key == ValueKey(key);
+        final from = (incoming ? dir : -dir) * 0.14;
+        return FadeTransition(
+          opacity: a,
+          child: SlideTransition(position: Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).animate(a), child: c),
+        );
+      },
+      child: KeyedSubtree(key: ValueKey(key), child: child),
+    ),
+  );
+}
+
 /// 视图切换（时光足迹 / 日记卡片）：只做淡入淡出，高度平滑过渡，避免内容横向或纵向跳动
 Widget fadeSwitcher({required Object key, required Widget child}) {
   return AnimatedSize(
@@ -321,7 +348,7 @@ Widget topBar({required String title, bool brand = false, bool back = false, Voi
             tapArea(child: Icon(Icons.arrow_back_rounded, size: 24, color: pal.ink), onTap: onBack ?? () {})
           else
             const SizedBox(width: 8),
-          if (brand) const Emo('herb', size: 22),
+          if (brand) const AppMark(size: 26),
           if (brand) const SizedBox(width: 8),
           Expanded(
             child: ScriptText(
@@ -464,4 +491,62 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
   );
   // 不手动 dispose：对话框退场动画期间输入框仍可能引用控制器
   return ok == true ? c1.text : null;
+}
+
+/// 软件标记：与当前桌面图标同款的新芽，颜色随主题强调色变化
+class AppMark extends StatelessWidget {
+  const AppMark({super.key, this.size = 24});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _SproutPainter(pal.primary, pal.soft)),
+    );
+  }
+}
+
+class _SproutPainter extends CustomPainter {
+  _SproutPainter(this.color, this.bg);
+
+  final Color color;
+  final Color bg;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24);
+    // 圆角底（与图标一致的浅色底）
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 24, 24), const Radius.circular(7)), Paint()..color = bg);
+    // 新芽：居中缩小到约 78%
+    canvas.translate(12, 12);
+    canvas.scale(0.78);
+    canvas.translate(-12, -12);
+    final fill = Paint()..color = color..style = PaintingStyle.fill;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawLine(const Offset(12, 21), const Offset(12, 13), stroke);
+    canvas.drawLine(const Offset(8, 21), const Offset(16, 21), stroke);
+    final left = Path()
+      ..moveTo(12, 13)
+      ..cubicTo(12, 8.5, 8.5, 5, 4, 5)
+      ..cubicTo(4, 9.5, 7.5, 13, 12, 13)
+      ..close();
+    final right = Path()
+      ..moveTo(12, 13)
+      ..cubicTo(12, 9, 15, 6, 20, 6)
+      ..cubicTo(20, 10, 17, 13, 12, 13)
+      ..close();
+    canvas.drawPath(left, fill);
+    canvas.drawPath(right, fill);
+  }
+
+  @override
+  bool shouldRepaint(_SproutPainter old) => old.color != color || old.bg != bg;
 }
