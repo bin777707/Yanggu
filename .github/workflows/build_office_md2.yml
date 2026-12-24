@@ -130,3 +130,16 @@ jobs:
             dist/*-source.zip
             dist/SHA256SUMS.txt
           retention-days: 30
+
+      - name: Upload APK & Source directly to Google Drive (Office/产物)
+        env:
+          GDRIVE_FOLDER_ID: ${{ vars.GDRIVE_FOLDER_ID || '1f6YnLHPYkWo1AceHM1C6eccqP4a7f8lg' }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "${GDRIVE_SERVICE_ACCOUNT_JSON}" ]; then
+            python3 -m pip install --quiet google-auth requests
+          fi
+          python3 scripts/upload_to_gdrive.py dist/*.apk dist/*-source.zip dist/SHA256SUMS.txt
