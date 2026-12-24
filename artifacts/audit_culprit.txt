@@ -1,0 +1,151 @@
+=== 1. ALL <application> attrs in ORIG ===
+  theme (t=1) = 0x7f140253
+  label (t=1) = 0x7f132cca
+  icon (t=1) = 0x7f0823ba
+  name (t=3) = cn.wps.moffice.base.KApplication
+  sharedUserId (t=3) = cn.wps.moffice.share
+  allowBackup (t=18) = 0x0
+  largeHeap (t=18) = 0xffffffff
+  supportsRtl (t=18) = 0xffffffff
+  usesCleartextTraffic (t=18) = 0xffffffff
+  resizeableActivity (t=18) = 0xffffffff
+  networkSecurityConfig (t=1) = 0x7f16000f
+  maxAspectRatio (t=4) = 1077097267
+  appComponentFactory (t=3) = cn.wps.moffice.cls.factory.WPSCoreComponentFactory
+  requestLegacyExternalStorage (t=18) = 0xffffffff
+  allowCrossUidActivitySwitchFromBelow (t=18) = 0x0
+
+=== 2. REMOVED PERMISSIONS ===
+  - com.google.android.gms.permission.AD_ID
+  - com.android.vending.BILLING
+  - android.permission.INTERNET
+  - android.permission.ACCESS_WIFI_STATE
+  - android.permission.CHANGE_WIFI_STATE
+  - android.permission.CHANGE_NETWORK_STATE
+  - android.permission.ACCESS_NETWORK_STATE
+  - android.permission.SYSTEM_ALERT_WINDOW
+  - android.permission.NFC
+  - com.google.android.c2dm.permission.RECEIVE
+  - com.google.android.providers.gsf.permission.READ_GSERVICES
+  - com.google.android.providers.gsf.permission.WRITE_GSERVICES
+  - android.permission.GET_ACCOUNTS
+  - android.permission.POST_NOTIFICATIONS
+  - com.applovin.array.apphub.permission.BIND_APPHUB_SERVICE
+  - android.permission.ACCESS_ADSERVICES_AD_ID
+  - android.permission.ACCESS_ADSERVICES_ATTRIBUTION
+  - android.permission.ACCESS_ADSERVICES_TOPICS
+  - com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE
+  - miui.permission.ACCESS_MILINK_CAST
+  - miui.permission.ACCESS_CAST_PROVIDER
+  - com.miui.systemAdSolution.LOCAL_AD_PROVIDER
+  - com.miui.systemAdSolution.adSwitch.PROVIDER
+
+=== 3. REMOVED COMPONENTS (check if ANY WPS core component got hit!) ===
+Total removed: 103
+
+--- WPS/KINGSOFT components removed (24) ---
+  [receiver] cn.wps.moffice.main.gcm.FirebaseMessageReceiver  (matched 'firebase', initOrder=None)
+  [activity] cn.wps.moffice.main.local.home.phone.header.router.excessive.PushAppUpgradeActivity  (matched 'push', initOrder=None)
+  [service] cn.wps.moffice.fcm.FcmRemoteWorkerService  (matched 'fcm', initOrder=None)
+  [activity] cn.wps.widget.newdocument.NewDocumengtTransitActivity  (matched 'umeng', initOrder=None)
+  [activity] cn.wps.moffice.main.push.explore.FillSignWebViewActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.explore.PushTipsWebActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.explore.PushTipsPortraitWebActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.share.SharePushTipsWebActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.explore.PushTipsWebActivity02  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.explore.IdPhotoWebActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.read.PushReadWebActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.splash.backkeysplash.BackKeyPhoneSplashActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.common.PopUpTranslucentAciivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.common.interstitial.MoPubNativeInterstitialAdsActivity  (matched 'mopub', initOrder=None)
+  [activity] cn.wps.moffice.common.MoPubBrowserShell  (matched 'mopub', initOrder=None)
+  [activity] cn.wps.moffice.main.push.service.JumpSDKActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.util.PushPenetrateMsgRouterActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.community.push.CommunityPushActivity  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.push.explore.H5PayWebViewActivity  (matched 'push', initOrder=None)
+  [service] cn.wps.moffice.common.comptexit.view.controller.BackLocalUploadServices  (matched 'adservices', initOrder=None)
+  [receiver] cn.wps.moffice.tencent.push.MyTencentPushReceiver  (matched 'push', initOrder=None)
+  [activity] cn.wps.moffice.main.cloud.roaming.login.authpc.AuthorPcPushLoginActivity  (matched 'push', initOrder=None)
+  [service] cn.wps.moffice.kfs.mfs.core.gcmpush.MfsService0  (matched 'push', initOrder=None)
+  [service] cn.wps.moffice.kfs.mfs.core.pushservice.MfsService0  (matched 'push', initOrder=None)
+
+--- Non-WPS providers removed ---
+  [provider] com.google.firebase.provider.FirebaseInitProvider  (matched 'firebase', initOrder=100)
+  [provider] com.facebook.ads.AudienceNetworkContentProvider  (matched 'facebook', initOrder=None)
+  [provider] com.applovin.sdk.AppLovinInitProvider  (matched 'applovin', initOrder=101)
+  [provider] com.google.android.gms.ads.MobileAdsInitProvider  (matched 'gms.ads', initOrder=100)
+  [provider] com.ironsource.lifecycle.IronsourceLifecycleProvider  (matched 'ironsource', initOrder=None)
+  [provider] com.xiaomi.miglobaladsdk.SdkInitProvider  (matched 'miglobaladsdk', initOrder=None)
+
+=== 4. ALL DEX-DROPPED / ASSET-DROPPED ENTRIES ===
+Non-lib/non-META-INF dropped: 97 (9.01 MB)
+   3211.1 KB  assets/audience_network.dex
+   1586.7 KB  assets/help/normal/en-US/guide.pdf
+   1141.9 KB  assets/chatpdf/assets/@kso-intl/chatpdf-Cj61k17K.js
+    634.5 KB  assets/normalTranslate/dist.zip
+    523.1 KB  assets/streamingTranslation/assets/index-CNiP70EO.js
+    322.6 KB  assets/h5-plugins/docer.zip
+    185.8 KB  assets/chatpdf/assets/index-BFG4htYG.js
+     93.1 KB  assets/help/normal/en-US/ThExcel.xlsx
+     88.4 KB  assets/help/normal/en-US/JPExcel.xlsx
+     82.0 KB  assets/streamingTranslation/assets/index-BxOJhxCT.css
+     80.3 KB  assets/AiToolsWebview/assets/index-DzuXD_jC.js
+     54.4 KB  assets/chatpdf/assets/vue-D0vFKcJz.js
+     46.4 KB  assets/premium_center/normal_user.json
+     40.8 KB  assets/template/th-TH/ppt/blank.pptx
+     33.1 KB  assets/chatpdf/assets/index-DiNYuZul.css
+     31.5 KB  assets/template/iw/ppt/blank.pptx
+     31.4 KB  assets/template/ar/ppt/blank.pptx
+     30.1 KB  assets/user_pop_banner.json
+     30.1 KB  assets/help/normal/en-US/Sudoku.xlsx
+     29.9 KB  assets/chatpdf/assets/container-bg-dark-WcQdmfJo.png
+     29.4 KB  assets/chatpdf/assets/container-bg-CmjKc_jV.png
+     29.1 KB  assets/template/ru-RU/ppt/blank.pptx
+     29.1 KB  assets/template/ja-JP/ppt/blank.pptx
+     26.8 KB  assets/premium_center/premium_user.json
+     25.5 KB  assets/template/th-TH/xls/blank.xls
+     22.5 KB  assets/template/th-TH/word/blank.doc
+     17.0 KB  assets/template/ja-JP/xls/blank.xlsx
+     16.6 KB  assets/chatpdf/favicon.ico
+     16.3 KB  assets/template/th-TH/ppt/defaultSlideLayouts.zip
+     16.0 KB  assets/template/th-TH/xls/blank.xlsx
+     15.3 KB  assets/template/iw/xls/blank.xlsx
+     15.0 KB  assets/template/ar/xls/blank.xlsx
+     14.7 KB  assets/template/ru-RU/xls/blank.xlsx
+     14.5 KB  assets/template/ar/word/blank.doc
+     14.5 KB  assets/template/iw/word/blank.doc
+     14.5 KB  assets/template/ja-JP/word/blank.doc
+     14.5 KB  assets/template/ru-RU/word/blank.doc
+     13.5 KB  assets/template/ja-JP/ppt/defaultSlideLayouts.zip
+     13.3 KB  assets/template/iw/ppt/defaultSlideLayouts.zip
+     13.2 KB  assets/template/th-TH/word/blank.docx
+     13.2 KB  assets/template/ru-RU/ppt/defaultSlideLayouts.zip
+     12.6 KB  assets/template/ja-JP/word/blank.docx
+     12.4 KB  assets/template/ar/word/blank.docx
+     12.4 KB  assets/template/iw/word/blank.docx
+     12.4 KB  assets/template/ru-RU/word/blank.docx
+     12.3 KB  assets/template/ar/ppt/defaultSlideLayouts.zip
+     11.0 KB  assets/template/ar/xls/blank.xls
+     11.0 KB  assets/template/ja-JP/xls/blank.xls
+     10.5 KB  assets/template/iw/xls/blank.xls
+     10.5 KB  assets/template/ru-RU/xls/blank.xls
+      5.7 KB  assets/AiToolsWebview/assets/index-BcmJ01tL.css
+      2.9 KB  client_analytics.proto
+      2.4 KB  assets/streamingTranslation/favicon.svg
+      1.7 KB  assets/template/iw/ppt/noteMasters.zip
+      1.6 KB  assets/template/ja-JP/ppt/noteMasters.zip
+      1.6 KB  assets/template/ru-RU/ppt/theme-note.zip
+      1.6 KB  assets/template/iw/ppt/theme-note.zip
+      1.6 KB  assets/template/ja-JP/ppt/theme-note.zip
+      1.6 KB  assets/template/th-TH/ppt/theme-note.zip
+      1.6 KB  assets/template/ru-RU/ppt/noteMasters.zip
+
+=== 5. Check KApplication / KSupportApplication / PreProcessActivity / OfficeApp ===
+[classes.dex] Lcn/wpsx/support/KSupportApplication; extends Landroid/app/Application; | methods=['D:<init>', 'V:attachBaseContext', 'V:b', 'V:onConfigurationChanged', 'V:onCreate', 'V:onLowMemory', 'V:onTerminate', 'V:onTrimMemory']
+[classes11.dex] Lcn/wps/moffice/main/PreProcessActivity; extends Lcn/wps/moffice/common/beans/OnResultActivity; | methods=['D:<clinit>', 'D:<init>', 'D:B5', 'D:C4', 'D:C5', 'D:D4', 'D:D5', 'D:E4', 'D:E5', 'D:F4', 'D:F5', 'D:G4', 'D:G5', 'D:H4', 'D:I4', 'D:I5', 'D:J4', 'D:J5', 'D:K4', 'D:K5', 'D:L4', 'D:L5', 'D:M4', 'D:M5', 'D:N4']
+[classes9.dex] Lcn/wps/moffice/base/KApplication; extends Lcn/wpsx/support/KSupportApplication; | methods=['D:<init>', 'D:c', 'D:d', 'D:e', 'V:a', 'V:attachBaseContext', 'V:b', 'V:startActivity', 'V:startActivity']
+
+=== 6. Check if KSupportApplication references OfficeApp / Firebase / etc ===
+  classes.dex: mentions 'onBaseContextAttached'
+  classes9.dex: mentions 'cn.wps.moffice.OfficeApp'
+  classes9.dex: mentions 'onBaseContextAttached'
