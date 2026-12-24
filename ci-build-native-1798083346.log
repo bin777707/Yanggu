@@ -1,9 +1,0 @@
-[1/6] Java 编译完成 11 文件
-[2/6] DEX 生成完成
-[3/6] 资源与清单链接完成
-[5/6] 对齐与 v1/v2 签名校验通过
-[6/6] APK: /home/runner/work/Yanggu/Yanggu/dist/书忆-原生版-v3.0.3.apk 12576486 bytes
-   package: name='app.shuyi.journal' versionCode='33' versionName='3.0.3' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
-   sdkVersion:'26'
-   targetSdkVersion:'34'
-源码包: /home/runner/work/Yanggu/Yanggu/dist/书忆-原生源码-v3.0.3.zip 12533236 bytes
