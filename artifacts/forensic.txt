@@ -1,0 +1,332 @@
+=== 1. zipalign -c -v 4 check (resources.arsc + manifest) ===
+zipalign rc=0
+  76462972 AndroidManifest.xml (OK - compressed)
+  99441156 resources.arsc (OK)
+  109614257 classes17.dex (OK - compressed)
+  Verification successful
+
+=== 2. aapt2 dump resources (SLIM APK full validation!) ===
+aapt2 dump resources rc=0, stdout_bytes=8733961, stderr_bytes=0
+
+=== 3. aapt2 dump xmltree AndroidManifest.xml (ORIG vs SLIM <application> + launchers) ===
+--- ORIG (rc=0) ---
+      E: application (line=371)
+  [line 265]             A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f14025c
+              A: http://schemas.android.com/apk/res/android:icon(0x01010002)=@0x7f082388
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.documentmanager.PreStartActivity" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice.prestar" (Raw: "cn.wps.moffice.prestar")
+              A: http://schemas.android.com/apk/res/android:excludeFromRecents(0x01010017)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x00000db0
+              A: http://schemas.android.com/apk/res/android:hardwareAccelerated(0x010102d3)=true
+                E: intent-filter (line=497)
+                    E: action (line=498)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
+                    E: category (line=500)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.category.LAUNCHER" (Raw: "android.intent.category.LAUNCHER")
+                E: intent-filter (line=522)
+                    E: action (line=523)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.VIEW" (Raw: "android.intent.action.VIEW")
+  [line 324]             A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f130cba
+              A: http://schemas.android.com/apk/res/android:icon(0x01010002)=@0x7f0813ba
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.oversea_scanner_launcher" (Raw: "cn.wps.oversea_scanner_launcher")
+              A: http://schemas.android.com/apk/res/android:enabled(0x0101000e)=false
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.lancher" (Raw: "cn.wps.moffice_eng.lancher")
+              A: http://schemas.android.com/apk/res/android:targetActivity(0x01010202)="cn.wps.moffice.documentmanager.PreStartActivity" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity")
+              A: http://schemas.android.com/apk/res/android:autoRemoveFromRecents(0x01010447)=true
+                E: intent-filter (line=576)
+                    E: action (line=577)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
+                    E: category (line=579)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.category.LAUNCHER" (Raw: "android.intent.category.LAUNCHER")
+            E: activity (line=583)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401db
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.writer2c.table.fillform.UserTableActivity" (Raw: "cn.wps.moffice.writer2c.table.fillform.UserTableActivity")
+  [line 328]             A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.lancher" (Raw: "cn.wps.moffice_eng.lancher")
+              A: http://schemas.android.com/apk/res/android:targetActivity(0x01010202)="cn.wps.moffice.documentmanager.PreStartActivity" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity")
+              A: http://schemas.android.com/apk/res/android:autoRemoveFromRecents(0x01010447)=true
+                E: intent-filter (line=576)
+                    E: action (line=577)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
+                    E: category (line=579)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.category.LAUNCHER" (Raw: "android.intent.category.LAUNCHER")
+            E: activity (line=583)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401db
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.writer2c.table.fillform.UserTableActivity" (Raw: "cn.wps.moffice.writer2c.table.fillform.UserTableActivity")
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x40000df0
+            E: activity (line=588)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401db
+  [line 1153]           E: activity (line=1456)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.scan.ui.PicConvertPreStartActivity" (Raw: "cn.wps.moffice.main.scan.ui.PicConvertPreStartActivity")
+              A: http://schemas.android.com/apk/res/android:process(0x01010011)=":scan" (Raw: ":scan")
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=false
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: activity (line=1462)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.scan.ui.ScanOpenFileActivity" (Raw: "cn.wps.moffice.main.scan.ui.ScanOpenFileActivity")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: uses-library (line=1468)
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="org.apache.http.legacy" (Raw: "org.apache.http.legacy")
+              A: http://schemas.android.com/apk/res/android:required(0x0101028e)=false
+            E: activity (line=1472)
+  [line 3448]           E: activity (line=4045)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f14025b
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.documentmanager.PreStartActivity2" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity2")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.prestar2" (Raw: "cn.wps.moffice_eng.prestar2")
+              A: http://schemas.android.com/apk/res/android:excludeFromRecents(0x01010017)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x00000db0
+              A: http://schemas.android.com/apk/res/android:hardwareAccelerated(0x010102d3)=true
+                E: intent-filter (line=4053)
+                    E: action (line=4054)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.VIEW" (Raw: "android.intent.action.VIEW")
+                    E: action (line=4055)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.EDIT" (Raw: "android.intent.action.EDIT")
+                    E: category (line=4063)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.category.DEFAULT" (Raw: "android.intent.category.DEFAULT")
+                    E: category (line=4064)
+  [line 5487]           E: activity (line=6834)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.fileconvert.view.ConvertPreStartActivity" (Raw: "cn.wps.moffice.main.fileconvert.view.ConvertPreStartActivity")
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.lancher" (Raw: "cn.wps.moffice_eng.lancher")
+              A: http://schemas.android.com/apk/res/android:launchMode(0x0101001d)=2
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: activity (line=6840)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.cad.CadPreStartHostActivity" (Raw: "cn.wps.moffice.main.cad.CadPreStartHostActivity")
+              A: http://schemas.android.com/apk/res/android:process(0x01010011)=":cad" (Raw: ":cad")
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.cad" (Raw: "cn.wps.moffice_eng.cad")
+              A: http://schemas.android.com/apk/res/android:launchMode(0x0101001d)=2
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: activity (line=6847)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401de
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.imageeditor.ImageEditorPreStartHostActivity" (Raw: "cn.wps.moffice.imageeditor.ImageEditorPreStartHostActivity")
+--- SLIM (rc=0) ---
+      E: application (line=371)
+  [line 218]             A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f14025c
+              A: http://schemas.android.com/apk/res/android:icon(0x01010002)=@0x7f082388
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.documentmanager.PreStartActivity" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice.prestar" (Raw: "cn.wps.moffice.prestar")
+              A: http://schemas.android.com/apk/res/android:excludeFromRecents(0x01010017)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x00000db0
+              A: http://schemas.android.com/apk/res/android:hardwareAccelerated(0x010102d3)=true
+                E: intent-filter (line=497)
+                    E: action (line=498)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
+                    E: category (line=500)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.category.LAUNCHER" (Raw: "android.intent.category.LAUNCHER")
+                E: intent-filter (line=522)
+                    E: action (line=523)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.VIEW" (Raw: "android.intent.action.VIEW")
+  [line 277]             A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f130cba
+              A: http://schemas.android.com/apk/res/android:icon(0x01010002)=@0x7f0813ba
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.oversea_scanner_launcher" (Raw: "cn.wps.oversea_scanner_launcher")
+              A: http://schemas.android.com/apk/res/android:enabled(0x0101000e)=false
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.lancher" (Raw: "cn.wps.moffice_eng.lancher")
+              A: http://schemas.android.com/apk/res/android:targetActivity(0x01010202)="cn.wps.moffice.documentmanager.PreStartActivity" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity")
+              A: http://schemas.android.com/apk/res/android:autoRemoveFromRecents(0x01010447)=true
+            E: activity (line=583)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401db
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.writer2c.table.fillform.UserTableActivity" (Raw: "cn.wps.moffice.writer2c.table.fillform.UserTableActivity")
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x40000df0
+            E: activity (line=588)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401db
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.writer2c.table.fillform.TableInfoActivity" (Raw: "cn.wps.moffice.writer2c.table.fillform.TableInfoActivity")
+  [line 281]             A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.lancher" (Raw: "cn.wps.moffice_eng.lancher")
+              A: http://schemas.android.com/apk/res/android:targetActivity(0x01010202)="cn.wps.moffice.documentmanager.PreStartActivity" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity")
+              A: http://schemas.android.com/apk/res/android:autoRemoveFromRecents(0x01010447)=true
+            E: activity (line=583)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401db
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.writer2c.table.fillform.UserTableActivity" (Raw: "cn.wps.moffice.writer2c.table.fillform.UserTableActivity")
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x40000df0
+            E: activity (line=588)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401db
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.writer2c.table.fillform.TableInfoActivity" (Raw: "cn.wps.moffice.writer2c.table.fillform.TableInfoActivity")
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x40000df0
+              A: http://schemas.android.com/apk/res/android:windowSoftInputMode(0x0101022b)=0x00000012
+            E: activity (line=594)
+  [line 1081]           E: activity (line=1456)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.scan.ui.PicConvertPreStartActivity" (Raw: "cn.wps.moffice.main.scan.ui.PicConvertPreStartActivity")
+              A: http://schemas.android.com/apk/res/android:process(0x01010011)=":scan" (Raw: ":scan")
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=false
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: activity (line=1462)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.scan.ui.ScanOpenFileActivity" (Raw: "cn.wps.moffice.main.scan.ui.ScanOpenFileActivity")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+              A: http://schemas.android.com/apk/res/android:multiprocess(0x01010013)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: uses-library (line=1468)
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="org.apache.http.legacy" (Raw: "org.apache.http.legacy")
+              A: http://schemas.android.com/apk/res/android:required(0x0101028e)=false
+            E: activity (line=1472)
+  [line 3290]           E: activity (line=4045)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f14025b
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.documentmanager.PreStartActivity2" (Raw: "cn.wps.moffice.documentmanager.PreStartActivity2")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.prestar2" (Raw: "cn.wps.moffice_eng.prestar2")
+              A: http://schemas.android.com/apk/res/android:excludeFromRecents(0x01010017)=true
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x00000db0
+              A: http://schemas.android.com/apk/res/android:hardwareAccelerated(0x010102d3)=true
+                E: intent-filter (line=4053)
+                    E: action (line=4054)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.VIEW" (Raw: "android.intent.action.VIEW")
+                    E: action (line=4055)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.EDIT" (Raw: "android.intent.action.EDIT")
+                    E: category (line=4063)
+                      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.category.DEFAULT" (Raw: "android.intent.category.DEFAULT")
+                    E: category (line=4064)
+  [line 5228]           E: activity (line=6834)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.fileconvert.view.ConvertPreStartActivity" (Raw: "cn.wps.moffice.main.fileconvert.view.ConvertPreStartActivity")
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.lancher" (Raw: "cn.wps.moffice_eng.lancher")
+              A: http://schemas.android.com/apk/res/android:launchMode(0x0101001d)=2
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: activity (line=6840)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401e1
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.main.cad.CadPreStartHostActivity" (Raw: "cn.wps.moffice.main.cad.CadPreStartHostActivity")
+              A: http://schemas.android.com/apk/res/android:process(0x01010011)=":cad" (Raw: ":cad")
+              A: http://schemas.android.com/apk/res/android:taskAffinity(0x01010012)="cn.wps.moffice_eng.cad" (Raw: "cn.wps.moffice_eng.cad")
+              A: http://schemas.android.com/apk/res/android:launchMode(0x0101001d)=2
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+            E: activity (line=6847)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f1401de
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="cn.wps.moffice.imageeditor.ImageEditorPreStartHostActivity" (Raw: "cn.wps.moffice.imageeditor.ImageEditorPreStartHostActivity")
+  [line 9366]             A: http://schemas.android.com/apk/res/android:stateNotNeeded(0x01010016)=true
+            E: provider (line=1)
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.yanggu.office.CrashInitProvider" (Raw: "com.yanggu.office.CrashInitProvider")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+              A: http://schemas.android.com/apk/res/android:authorities(0x01010018)="cn.wps.moffice_eng.yanggu.crashinit" (Raw: "cn.wps.moffice_eng.yanggu.crashinit")
+              A: http://schemas.android.com/apk/res/android:initOrder(0x0101001a)=999999
+            E: activity (line=1)
+              A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x01030129
+              A: http://schemas.android.com/apk/res/android:label(0x01010001)="崩溃检查与诊断日志" (Raw: "崩溃检查与诊断日志")
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.yanggu.office.CrashReportActivity" (Raw: "com.yanggu.office.CrashReportActivity")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:process(0x01010011)=":crash" (Raw: ":crash")
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+  [line 9373]             A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x01030129
+              A: http://schemas.android.com/apk/res/android:label(0x01010001)="崩溃检查与诊断日志" (Raw: "崩溃检查与诊断日志")
+              A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.yanggu.office.CrashReportActivity" (Raw: "com.yanggu.office.CrashReportActivity")
+              A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              A: http://schemas.android.com/apk/res/android:process(0x01010011)=":crash" (Raw: ":crash")
+              A: http://schemas.android.com/apk/res/android:configChanges(0x0101001f)=0x000006a0
+
+=== 4. DEX check: KApplication vs OfficeApp vs PreStartActivity ===
+[classes10.dex]
+  CLASS Lcn/wps/moffice/documentmanager/PreStartActivity; (access=0x1) extends Lcn/wps/moffice/main/PreProcessActivity;
+    direct: <init> (acc=0x10001, proto=6084)
+    virt  : H5 (acc=0x1, proto=13917)
+    virt  : r5 (acc=0x1, proto=3905)
+    virt  : setTheme (acc=0x1, proto=6122)
+    virt  : w5 (acc=0x1, proto=13986)
+[classes10.dex]
+  CLASS Lcn/wps/moffice/documentmanager/PreStartActivity2; (access=0x1) extends Lcn/wps/moffice/main/PreProcessActivity;
+    direct: <init> (acc=0x10001, proto=6084)
+    virt  : H5 (acc=0x1, proto=13917)
+    virt  : W5 (acc=0x1, proto=6084)
+    virt  : onCreate (acc=0x1, proto=7719)
+    virt  : r5 (acc=0x1, proto=3905)
+    virt  : y5 (acc=0x1, proto=13917)
+[classes9.dex]
+  CLASS Lcn/wps/moffice/base/KApplication; (access=0x1) extends Lcn/wpsx/support/KSupportApplication;
+    direct: <init> (acc=0x10001, proto=6888)
+    direct: c (acc=0x1009, proto=10557)
+    direct: d (acc=0x9, proto=7607)
+    direct: e (acc=0x1009, proto=10557)
+    virt  : a (acc=0x1, proto=1142)
+    virt  : attachBaseContext (acc=0x1, proto=7607)
+    virt  : b (acc=0x1, proto=5581)
+    virt  : startActivity (acc=0x1, proto=7785)
+    virt  : startActivity (acc=0x1, proto=7789)
+[classes9.dex]
+  CLASS Lcn/wps/moffice/OfficeApp; (access=0x1) extends Lq33;
+    direct: <init> (acc=0x10001, proto=7579)
+    direct: <init> (acc=0x10001, proto=7580)
+    direct: a (acc=0x1009, proto=13229)
+    direct: b (acc=0x1009, proto=13853)
+    direct: c (acc=0x1009, proto=8664)
+    direct: clearHistory (acc=0x2, proto=6888)
+    direct: d (acc=0x1049, proto=1962)
+    direct: e (acc=0x1049, proto=8665)
+    direct: enableKtrace (acc=0x2, proto=6888)
+    direct: fixTimeoutException (acc=0x2, proto=6888)
+    direct: fixWebViewFileLock (acc=0x2, proto=7682)
+    direct: fixWebViewFileLockImpl (acc=0x2, proto=7708)
+    direct: getFileIdFromMofficeProvider (acc=0x9, proto=3533)
+    direct: getInstance (acc=0x9, proto=1626)
+    direct: getInstance (acc=0x20009, proto=1627)
+    direct: initForMiuiWidgetProcess (acc=0x2, proto=6888)
+    direct: initForWpsDriverServiceProcess (acc=0x2, proto=6888)
+    direct: initGlobal (acc=0x2, proto=6888)
+    direct: initVersionInfo (acc=0x2, proto=6888)
+    direct: initYunKit (acc=0x2, proto=6888)
+    direct: initialize (acc=0x2, proto=6888)
+    direct: installKfs (acc=0x2, proto=6888)
+    direct: isOpenAttachment (acc=0x9, proto=13088)
+    direct: isSDCardMounted (acc=0x9, proto=12991)
+    direct: lambda$installKfs$0 (acc=0x100a, proto=13853)
+    direct: lambda$onCreate$1 (acc=0x1002, proto=6888)
+    direct: lambda$onCreate$2 (acc=0x1002, proto=12991)
+    direct: registerExtraDeviceReceiver (acc=0x2, proto=6888)
+    direct: registerQingServiceLifeCycleObserver (acc=0x2, proto=6888)
+    direct: removeOpenAttachment (acc=0x9, proto=7495)
+    direct: setOpenAttachment (acc=0xa, proto=7569)
+    direct: startScreenShotTracker (acc=0x2, proto=6888)
+    direct: unregisterExtraDeviceReceiver (acc=0x2, proto=6888)
+    virt  : canPostLive (acc=0x1, proto=12991)
+    virt  : clearAll (acc=0x1, proto=6888)
+    virt  : clearAllWatermarkCache (acc=0x1, proto=6888)
+    virt  : compatBuilder (acc=0x1, proto=718)
+    virt  : createOfficeAppSdkInit (acc=0x1, proto=1628)
+    virt  : enablePlugin (acc=0x1, proto=12991)
+    virt  : getAndroidID (acc=0x1, proto=3533)
+    virt  : getApplication (acc=0x1, proto=704)
+    virt  : getAttachDataManager (acc=0x1, proto=5686)
+    virt  : getBaseTinkerId (acc=0x1, proto=3533)
+    virt  : getChannelFromPackage (acc=0x1, proto=3533)
+
+=== 5. Check ORIG AndroidManifest res_ids sorting & SLIM res_ids sorting ===
+  ORIG: str_cnt=1779, res_ids_len=68, sorted=True
+  SLIM: str_cnt=1786, res_ids_len=69, sorted=True
+
+=== 6. Check EXTRA_DROP_PREFIXES references in DEX & dropped files list ===
+  EXTRA_DROP count=41, sample=['assets/h5-plugins/docer.zip', 'assets/template/ar/ppt/blank.pptx', 'assets/template/ar/ppt/defaultSlideLayouts.zip', 'assets/template/ar/ppt/noteMasters.zip', 'assets/template/ar/ppt/theme-note.zip', 'assets/template/ar/word/blank.doc', 'assets/template/ar/word/blank.docx', 'assets/template/ar/xls/blank.xls', 'assets/template/ar/xls/blank.xlsx', 'assets/template/iw/ppt/blank.pptx', 'assets/template/iw/ppt/defaultSlideLayouts.zip', 'assets/template/iw/ppt/noteMasters.zip', 'assets/template/iw/ppt/theme-note.zip', 'assets/template/iw/word/blank.doc', 'assets/template/iw/word/blank.docx', 'assets/template/iw/xls/blank.xls', 'assets/template/iw/xls/blank.xlsx', 'assets/template/ja-JP/ppt/blank.pptx', 'assets/template/ja-JP/ppt/defaultSlideLayouts.zip', 'assets/template/ja-JP/ppt/noteMasters.zip', 'assets/template/ja-JP/ppt/theme-note.zip', 'assets/template/ja-JP/word/blank.doc', 'assets/template/ja-JP/word/blank.docx', 'assets/template/ja-JP/xls/blank.xls', 'assets/template/ja-JP/xls/blank.xlsx']
+  DEX mentions 'lottie/': 49
+  DEX mentions 'h5-plugins/': 0
+  DEX mentions 'entryurl/': 5
+  DEX mentions 'jssdk.zip': 1
+  DEX mentions 'tt_mime_type.pro': 1
+  DEX mentions 'user_pop_banner.json': 1
+  DEX mentions 'audience_network.dex': 3
+  DEX mentions 'premium_center': 45
+  DEX mentions 'AiToolsWebview': 0
+  DEX mentions 'chatpdf': 4
+  DEX mentions 'normalTranslate': 1
+
+=== 7. Check res/kNa.xml & launcher icon in SLIM APK ===
+res/kNa.xml rc=0:
+N: android=http://schemas.android.com/apk/res/android (line=2)
+  E: adaptive-icon (line=2)
+      E: background (line=3)
+        A: http://schemas.android.com/apk/res/android:drawable(0x01010199)=@0x7f081031
+      E: foreground (line=4)
+        A: http://schemas.android.com/apk/res/android:drawable(0x01010199)=@0x7f081032
+
+
+=== 8. Check resources.arsc header & string-pool flags (ORIG vs SLIM) ===
+  ORIG: compress_type=0, arsc_len=48638704, hdr_ts=48638704, pool_sz=21407032, sc=378063, stc=394, flags=0x100, ss=1513856, sts=21395464
+  SLIM: compress_type=0, arsc_len=9981076, hdr_ts=9981076, pool_sz=1753448, sc=53939, stc=394, flags=0x100, ss=217360, sts=1741880
