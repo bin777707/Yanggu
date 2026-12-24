@@ -342,7 +342,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         style: TextStyle(fontSize: 13, color: pal.ink, height: 1.6),
                       ),
                       const SizedBox(height: 8),
-                      Text('版本 3.1.0 · 表情图标为 Microsoft Fluent Emoji（MIT）', style: TextStyle(fontSize: 12, color: pal.muted)),
+                      Text('版本 3.1.1 · 表情图标为 Microsoft Fluent Emoji（MIT）', style: TextStyle(fontSize: 12, color: pal.muted)),
                     ],
                   ),
                 ),

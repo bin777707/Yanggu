@@ -121,7 +121,7 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="书忆"/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           flutter analyze --no-fatal-infos || true
-          flutter build apk --release --build-name=3.1.0 --build-number=35
+          flutter build apk --release --build-name=3.1.1 --build-number=36
       - name: 临时寄存 Flutter 构建日志到当前分支（失败排查用）
         if: failure()
         env:
@@ -144,9 +144,9 @@ jobs:
           "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
           "$BT/apksigner" sign --ks tools/shuyi-release.jks --ks-key-alias shuyi \
             --ks-pass pass:shuyi2026 --key-pass pass:shuyi2026 \
-            --out "shuyi-flutter-v3.1.0.apk" build/aligned.apk
-          "$BT/apksigner" verify --print-certs "shuyi-flutter-v3.1.0.apk" | tee cert.txt
-          ls -la "shuyi-flutter-v3.1.0.apk"
+            --out "shuyi-flutter-v3.1.1.apk" build/aligned.apk
+          "$BT/apksigner" verify --print-certs "shuyi-flutter-v3.1.1.apk" | tee cert.txt
+          ls -la "shuyi-flutter-v3.1.1.apk"
       - name: 将 Flutter 签名 APK 临时寄存到当前分支（便于同步到 Drive）
         if: success() && github.event_name == 'workflow_dispatch'
         env:
@@ -157,7 +157,7 @@ jobs:
           git fetch origin "$GITHUB_REF_NAME"
           git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
           mkdir -p artifacts
-          cp shuyi-flutter-v3.1.0.apk artifacts/ || true
+          cp shuyi-flutter-v3.1.1.apk artifacts/ || true
           cp cert.txt artifacts/flutter-cert.txt || true
           git add -f artifacts/
           git commit -m "chore: 临时寄存 Flutter 签名 APK" || true
@@ -167,6 +167,6 @@ jobs:
         with:
           name: shuyi-flutter-apk
           path: |
-            shuyi-flutter-v3.1.0.apk
+            shuyi-flutter-v3.1.1.apk
             flutter_build.log
           if-no-files-found: warn

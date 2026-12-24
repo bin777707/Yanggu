@@ -195,7 +195,7 @@ class AppData {
   Map<String, dynamic> toJson() => {
         'app': '书忆',
         'schema': 2,
-        'version': '3.1.0',
+        'version': '3.1.1',
         'exportedAt': DateTime.now().millisecondsSinceEpoch,
         'diaries': diaries.map((e) => e.toJson()).toList(),
         'capsules': capsules.map((e) => e.toJson()).toList(),
