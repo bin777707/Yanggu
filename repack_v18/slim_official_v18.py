@@ -151,6 +151,10 @@ def _encode_pool_raw_items(raw_strings: list[bytes], raw_styles: list[bytes], is
     for item in raw_styles:
         st_offs.append(len(st_blob))
         st_blob += item
+    if st_offs:
+        # Android ResStringPool::setTo() requires two ResStringPool_span::END
+        # sentinels (0xFFFFFFFF, 0xFFFFFFFF) at the end of the style pool data.
+        st_blob += struct.pack("<II", 0xFFFFFFFF, 0xFFFFFFFF)
     st_blob_p = _pad4(bytes(st_blob))
 
     hsz = 28

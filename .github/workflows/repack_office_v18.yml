@@ -83,10 +83,11 @@ jobs:
             --deflate-so \
             --strip-locales 2>&1 | tee /tmp/repack_build.log
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -r | head -n 1)
-          echo "=== aapt2 dump badging (check zero missing res + official launcher + arm64) ===" | tee -a /tmp/repack_build.log
-          "$AAPT2" dump badging "$OUT_APK" 2>&1 > /tmp/badging_full.txt || true
+          echo "=== aapt2 dump badging ===" | tee -a /tmp/repack_build.log
+          "$AAPT2" dump badging "$OUT_APK" > /tmp/badging_full.txt 2>&1 || echo "aapt2 exit=$?" | tee -a /tmp/repack_build.log
+          head -n 40 /tmp/badging_full.txt | tee -a /tmp/repack_build.log
           echo "missing-resource warnings: $(grep -c 'no such path exists' /tmp/badging_full.txt || true)" | tee -a /tmp/repack_build.log
-          grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:|native-code:|uses-permission:)' /tmp/badging_full.txt | tee -a /tmp/repack_build.log
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:|native-code:|uses-permission:)' /tmp/badging_full.txt | tee -a /tmp/repack_build.log || true
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
 
       - name: Stage build log on failure
