@@ -116,6 +116,7 @@ jobs:
           flutter create --org app.shuyi --project-name journal --platforms android build/flutter_proj
           cp -r flutter_app/lib flutter_app/assets flutter_app/pubspec.yaml build/flutter_proj/
           cp -r flutter_app/launcher/mipmap-* build/flutter_proj/android/app/src/main/res/
+          rm -rf build/flutter_proj/test
           cd build/flutter_proj
           sed -i 's/android:label="[^"]*"/android:label="书忆"/' android/app/src/main/AndroidManifest.xml
           flutter pub get

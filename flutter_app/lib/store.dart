@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
+import 'theme.dart';
 
 /// 本地存储：全部数据为应用私有目录中的一个 JSON 文件，不上传任何账户或统计。
 class Store {
