@@ -140,7 +140,7 @@ jobs:
           git commit -m "ci: capture Route B failure log [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
 
-      - name: Stage signed Pure-Offline APK in artifacts/ (split <= 40 MB per part)
+      - name: Stage build metadata in artifacts/ (APK published on GitHub Release)
         if: success()
         run: |
           rm -rf artifacts
@@ -148,20 +148,30 @@ jobs:
           APK="dist/Office-Pure-Offline-v18.25.2-arm64.apk"
           SIZE=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
-          split -b 40M -d -a 2 "$APK" "artifacts/Office-Pure-Offline-v18.25.2-arm64.apk.part."
-          echo "name=Office-Pure-Offline-v18.25.2-arm64.apk" > artifacts/PARTS_INFO.txt
-          echo "size=$SIZE" >> artifacts/PARTS_INFO.txt
-          echo "sha256=$SHA" >> artifacts/PARTS_INFO.txt
-          echo "run_id=${{ github.run_id }}" >> artifacts/PARTS_INFO.txt
-          echo "commit=${{ github.sha }}" >> artifacts/PARTS_INFO.txt
+          echo "name=Office-Pure-Offline-v18.25.2-arm64.apk" > artifacts/BUILD_INFO.txt
+          echo "size=$SIZE" >> artifacts/BUILD_INFO.txt
+          echo "sha256=$SHA" >> artifacts/BUILD_INFO.txt
+          echo "run_id=${{ github.run_id }}" >> artifacts/BUILD_INFO.txt
+          echo "commit=${{ github.sha }}" >> artifacts/BUILD_INFO.txt
+          echo "release_url=https://github.com/${{ github.repository }}/releases/download/route-b-v18.25.2-arm64/Office-Pure-Offline-v18.25.2-arm64.apk" >> artifacts/BUILD_INFO.txt
           cp dist/SHA256SUMS.txt artifacts/SHA256SUMS.txt
           cp /tmp/repack_build.log artifacts/repack_report.txt
-          ls -lh artifacts/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/
-          git commit -m "ci: stage Pure-Offline v18.25.2 APK parts (${{ github.sha }}) [skip ci]"
+          git commit -m "ci: record Pure-Offline v18.25.2 Release metadata (${{ github.sha }}) [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
+
+      - name: Upload single APK to GitHub Release (1-click direct phone download)
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="route-b-v18.25.2-arm64"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "${{ github.ref_name }}" --title "Office 纯净离线独立版 v18.25.2 (Route B · arm64-v8a)" --notes "100% 独立单 APK（无需安装官方 WPS/Office）。"
+          fi
+          gh release upload "$TAG" dist/Office-Pure-Offline-v18.25.2-arm64.apk dist/SHA256SUMS.txt --clobber
 
       - name: Upload Pure-Offline APK artifact
         if: success()
