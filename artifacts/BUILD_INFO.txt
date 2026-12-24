@@ -1,6 +1,0 @@
-name=Office-Lite-Official-v18.25.2-arm64.apk
-size=111707242
-sha256=957355354d0d10fc542ceaad19c08968bb06e210777ee9d47bc7bcdf6bf959fa
-run_id=51538598785
-commit=ff0a421ab8bfeba80280500708fcd3d3f7cba11e
-release_url=https://github.com/bin777707/Yanggu/releases/download/lite-official-v18.25.2-arm64/Office-Lite-Official-v18.25.2-arm64.apk
