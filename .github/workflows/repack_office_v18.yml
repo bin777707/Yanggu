@@ -62,10 +62,9 @@ jobs:
           apktool --version
 
       - name: Fetch pre-slimmed base APK from Git blob manifest
-        if: inputs.manifest_blob_sha != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MANIFEST_SHA: ${{ inputs.manifest_blob_sha }}
+          MANIFEST_SHA: ${{ inputs.manifest_blob_sha || '27a24fe1e8b75ed12e45d7a58276990bb5d57814' }}
           REPO: ${{ github.repository }}
         run: |
           python3 - << 'PYEOF'
