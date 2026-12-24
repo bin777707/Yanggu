@@ -1,0 +1,132 @@
+1/6 Using pre-merged slim base APK: inputs/merged_base_slim.apk (174,117,232 B)
+2/5 Patching binary AndroidManifest.xml losslessly (keeps resources.arsc + all 16 DEX + all 23 arm64 .so untouched)...
+3/5 Compiling CleanHomeActivity + CrashLogger + CrashInitProvider + CrashReportActivity -> classes17.dex...
++ javac -encoding UTF-8 --release 8 -cp /usr/local/lib/android/sdk/platforms/android-35/android.jar -d /tmp/yanggu_repack_rhpfc76e/dex_out/classes repack_v18/src/com/yanggu/office/CleanHomeActivity.java repack_v18/src/com/yanggu/office/CrashInitProvider.java repack_v18/src/com/yanggu/office/CrashLogger.java repack_v18/src/com/yanggu/office/CrashReportActivity.java repack_v18/src/com/yanggu/office/SafeApplication.java
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
++ /usr/local/lib/android/sdk/build-tools/37.0.0/d8 --min-api 23 --output /tmp/yanggu_repack_rhpfc76e/dex_out /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$1.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$10.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$11.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$12.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$13.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$2.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$3.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$4.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$5.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$6.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$7.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$8.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$9.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashInitProvider.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashLogger$1.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashLogger.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashReportActivity$1.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashReportActivity$2.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashReportActivity$3.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashReportActivity$4.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashReportActivity$5.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashReportActivity.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/SafeApplication$SafeLifecycleCallback.class /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/SafeApplication.class
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$10.class:
+Type `android.view.View$OnLongClickListener` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CleanHomeActivity$10`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$13.class:
+Type `java.util.Comparator` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CleanHomeActivity$13`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$4.class:
+Type `android.text.TextWatcher` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CleanHomeActivity$4`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity.class:
+Type `android.app.Activity` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CleanHomeActivity`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashInitProvider.class:
+Type `android.content.ContentProvider` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CrashInitProvider`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CrashLogger$1.class:
+Type `java.lang.Thread$UncaughtExceptionHandler` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CrashLogger$1`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/SafeApplication$SafeLifecycleCallback.class:
+Type `android.app.Application$ActivityLifecycleCallbacks` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.SafeApplication$SafeLifecycleCallback`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/SafeApplication.class:
+Type `android.app.Application` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.SafeApplication`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$12.class:
+Type `android.content.DialogInterface$OnClickListener` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CleanHomeActivity$12`
+Warning in /tmp/yanggu_repack_rhpfc76e/dex_out/classes/com/yanggu/office/CleanHomeActivity$11.class:
+Type `android.view.View$OnClickListener` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CleanHomeActivity$11`
+4/5 Reassembling single pure-offline APK (injecting classes17.dex + #E95144 folded-paper W icons)...
+    Manifest patched: perms_removed=23, components_removed=103, launchers_moved=2, shared_user_removed=True
+    resources.arsc: disabled anydpi-v26 adaptive icon wrapper (flipped=1, size unchanged=True)
+    Swapped 6/6 launcher icon PNGs with approved #E95144 folded-paper W
+5/5 Aligning & signing final single offline APK...
++ /usr/local/lib/android/sdk/build-tools/37.0.0/zipalign -f -p 4 /tmp/yanggu_repack_rhpfc76e/with_dex.apk /tmp/yanggu_repack_rhpfc76e/aligned.apk
++ keytool -genkeypair -v -keystore /tmp/yanggu_repack_rhpfc76e/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname CN=YangguOffice,O=Offline,C=CN
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 10,000 days
+	for: CN=YangguOffice, O=Offline, C=CN
+[Storing /tmp/yanggu_repack_rhpfc76e/debug.keystore]
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner sign --ks /tmp/yanggu_repack_rhpfc76e/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --out dist/Office-Pure-Offline-v18.25.2-arm64.apk /tmp/yanggu_repack_rhpfc76e/aligned.apk
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner verify --verbose dist/Office-Pure-Offline-v18.25.2-arm64.apk
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+
+SUCCESS: dist/Office-Pure-Offline-v18.25.2-arm64.apk (175923408 B / 175.92 MB)
+SHA-256: 75f6a3bb8f7b2711e0b666d3863db2780f6b708863280e4506c75db4b1181c05
+=== aapt2 dump badging ===
+warn: resource cn.wps.moffice_eng:anim/abc_slide_in_top for config '' is a file reference to 'res/rzr.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/ad_loading_appear for config '' is a file reference to 'res/Uqu.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/animation_left_enter for config '' is a file reference to 'res/PDh.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/btn_checkbox_to_unchecked_box_inner_merged_animation for config '' is a file reference to 'res/KeO.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/btn_checkbox_to_unchecked_check_path_merged_animation for config '' is a file reference to 'res/kjL.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/docer_search_flipper_out for config '' is a file reference to 'res/m8k.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/home_top_right_scale_hide_anim for config '' is a file reference to 'res/rup.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/phone_top_push_in for config '' is a file reference to 'res/xbS.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/popwindow_dismiss_to_top for config '' is a file reference to 'res/frr.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/ppt_note_overshoot_interp for config '' is a file reference to 'res/wbR.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/shrink_from_bottom for config '' is a file reference to 'res/mNw.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:anim/tt_text_animation_y_in for config '' is a file reference to 'res/yHd.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:animator/m3_card_elevated_state_list_anim for config '' is a file reference to 'res/nlp.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/$applovin_ic_unmute_to_mute__1 for config '' is a file reference to 'res/cVg.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/$avd_hide_password__1 for config '' is a file reference to 'res/eKr.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/$m3_avd_hide_password__0 for config '' is a file reference to 'res/gGk.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/$m3_avd_hide_password__2 for config '' is a file reference to 'res/vHh.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/$mtrl_checkbox_button_unchecked_checked__2 for config '' is a file reference to 'res/nmx.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/abc_btn_check_material_anim for config '' is a file reference to 'res/oPD.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/abc_edit_text_material for config '' is a file reference to 'res/GKt.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/abc_ic_menu_cut_mtrl_alpha for config '' is a file reference to 'res/GDx.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/abc_ratingbar_indicator_material for config '' is a file reference to 'res/aWQ.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/abc_seekbar_track_material for config '' is a file reference to 'res/bLh.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/abc_vector_test for config '' is a file reference to 'res/hqB.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ad_close_dialog_bg_top for config '' is a file reference to 'res/xpK.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ad_jumper_gp_loading_progress for config '' is a file reference to 'res/cml.png' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/admob_close_button_black_circle_white_cross for config '' is a file reference to 'res/jmP.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_apply_action_popup_bg for config '' is a file reference to 'res/tKB.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_doc_scan_card_dialog_bg for config '' is a file reference to 'res/0hu.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_new_scan_auto_detect for config '' is a file reference to 'res/0ta.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_pub_nav_back_right_white for config '' is a file reference to 'res/aOS.png' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_blue_circle_white_stroke for config '' is a file reference to 'res/jA4.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_button_blue_radius_8_bg for config '' is a file reference to 'res/vXW.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_card_bg for config '' is a file reference to 'res/TzP.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_focusbar_progress for config '' is a file reference to 'res/hMX.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_fragment_image_manager_btn_bg for config '' is a file reference to 'res/fs8.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_fragment_image_manager_btn_layout_bg for config '' is a file reference to 'res/enS.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_free_limit_bg for config '' is a file reference to 'res/t5x.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_home_tab_tools_selector for config '' is a file reference to 'res/err.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_icon_ocr_enter for config '' is a file reference to 'res/-zH.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_phone_public_list_selector for config '' is a file reference to 'res/Tun.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_popmenu_rounded_bg for config '' is a file reference to 'res/t9_.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_pub_camera_wide_selected for config '' is a file reference to 'res/sMK.png' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_public_first_start_webview_back_selector for config '' is a file reference to 'res/vHd.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_public_round_rect_blue_bg_no_stroke for config '' is a file reference to 'res/uYM.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_public_round_rect_gray_bg_60 for config '' is a file reference to 'res/qwL.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_shape_thumb_border_1px_grey for config '' is a file reference to 'res/Jqw.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_splicing_page_bg for config '' is a file reference to 'res/Ygg.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_splicing_type_option_mask for config '' is a file reference to 'res/ww5.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_translate_compare_bg for config '' is a file reference to 'res/p1Z.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_vas_gradient_indictor_bar for config '' is a file reference to 'res/pjs.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_vas_library_item_thumb_bg for config '' is a file reference to 'res/Gff.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_scan_vas_snap_pad_landscape_background for config '' is a file reference to 'res/o-f.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_title_bank_card for config '' is a file reference to 'res/cU_.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_title_driver_license for config '' is a file reference to 'res/Scs.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/adv_title_id_card for config '' is a file reference to 'res/-je.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_bubble_send_btn_v2 for config '' is a file reference to 'res/dug.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_edit_small_bg for config '' is a file reference to 'res/gXg.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_float_bg_shape for config '' is a file reference to 'res/tR6.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_process_title_12dp_bg for config '' is a file reference to 'res/raa.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_spell_check_upgrade_dialog_bg for config '' is a file reference to 'res/Zc9.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_trial_btn_16 for config '' is a file reference to 'res/yk6.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_trial_ok_bt for config '' is a file reference to 'res/uZK.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/ai_write_item_text_drawable for config '' is a file reference to 'res/aAF.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/applovin_consent_flow_gdpr_positive_button_background for config '' is a file reference to 'res/nKT.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/applovin_creative_debugger_report_ad_rounded_button for config '' is a file reference to 'res/Dmt.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/audiocomment_iat_lodding for config '' is a file reference to 'res/ijc.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/background_button_confirm_language_selector for config '' is a file reference to 'res/eIx.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/background_button_snap for config '' is a file reference to 'res/Si3.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_docinfo_drive_history_version for config '' is a file reference to 'res/dh8.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_item_oppo_card for config '' is a file reference to 'res/vZ6.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_payment_page_edu_dialog for config '' is a file reference to 'res/hrY.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_premium_renew_notify_button_a for config '' is a file reference to 'res/yW1.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_premium_renew_notify_dialog for config '' is a file reference to 'res/B6a.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_preview_setting_finish_button for config '' is a file reference to 'res/xIQ.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_rectangle_search_tag for config '' is a file reference to 'res/cWW.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_save_third_doc_dialog for config '' is a file reference to 'res/yBr.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_snack_bar_action_night for config '' is a file reference to 'res/fhq.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_snack_bar_night for config '' is a file reference to 'res/V4h.xml' but no such path exists.
+warn: resource cn.wps.moffice_eng:drawable/bg_text_line for config '' is a file reference to 'res/6w0.xml' but no such path exists.
