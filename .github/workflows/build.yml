@@ -53,10 +53,24 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
       - name: 构建原生 APK（javac + d8 + aapt2 + apksigner，无 WebView）
         run: |
+          set -o pipefail
           python3 tools/build_native.py 2>&1 | tee build_native.log
           ls -la dist/
+      - name: 临时寄存 CI 构建日志（失败排查用）
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$GITHUB_REF_NAME"
+          git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
+          cp build_native.log "ci-build-native-$(date +%s).log"
+          git add -f ci-build-native-*.log
+          git commit -m "chore: 临时寄存 CI 构建日志" || true
+          git push origin "HEAD:$GITHUB_REF_NAME"
       - name: 将 CI 构建 APK 与日志临时寄存到当前分支（便于同步到 Drive）
-        if: github.event_name == 'workflow_dispatch'
+        if: success() && github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
