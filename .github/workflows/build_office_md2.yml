@@ -135,7 +135,11 @@ jobs:
         continue-on-error: true
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          AJAR=$(ls -1 "$SDK"/platforms/android-*/android.jar | sort -V | tail -n 1)
+          AJAR=$(find "$SDK/platforms" -name android.jar 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$AJAR" ]; then
+            echo "::error title=android.jar missing::Checked SDK=$SDK"
+            exit 1
+          fi
           echo "Using android.jar: $AJAR"
           mkdir -p /tmp/repack_cls
           javac -encoding UTF-8 --release 8 -cp "$AJAR" -d /tmp/repack_cls repack_v18/src/com/yanggu/office/*.java 2>&1 | tee /tmp/javac.log || {
@@ -148,15 +152,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$GITHUB_REF_NAME"
-          git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
-          rm -rf artifacts && mkdir -p artifacts
-          cp dist/*.apk dist/SHA256SUMS.txt artifacts/
-          git add -f artifacts/
-          git commit -m "chore: 临时寄存 CI 构建 APK 以便同步至 Drive [skip ci]" || true
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          set -o pipefail
+          {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            rm -rf artifacts && mkdir -p artifacts
+            cp dist/*.apk dist/SHA256SUMS.txt artifacts/
+            git add -f artifacts/
+            git commit -m "chore: 临时寄存 CI 构建 APK 以便同步至 Drive [skip ci]"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          } 2>&1 | tee /tmp/stage.log || {
+            echo "::error title=stage apk failed::$(tail -n 30 /tmp/stage.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
 
       - name: Upload APK & Source directly to Google Drive (Office/产物)
         env:
