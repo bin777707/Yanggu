@@ -1,6 +1,14 @@
 name: Repack Pure-Offline Single APK (Route B - WPS v18.25.2)
 
 on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+    paths:
+      - "repack_v18/repack_offline_v18.py"
+      - "repack_v18/src/**"
+      - ".github/workflows/repack_office_v18.yml"
   workflow_dispatch:
     inputs:
       manifest_blob_sha:
