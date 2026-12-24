@@ -1,0 +1,65 @@
+=== <manifest> attrs ===
+  versionCode = 1568
+  versionName = 18.25.2
+  compileSdkVersion = 35
+  compileSdkVersionCodename = 15
+  package = cn.wps.moffice_eng
+  platformBuildVersionCode = 35
+  platformBuildVersionName = 15
+=== <application> attrs ===
+  theme = 0x7f140253
+  label = 0x7f132cca
+  icon = 0x7f0823ba
+  name = cn.wps.moffice.base.KApplication
+  sharedUserId = cn.wps.moffice.share
+  allowBackup = 0x0
+  largeHeap = 0xffffffff
+  supportsRtl = 0xffffffff
+  usesCleartextTraffic = 0xffffffff
+  resizeableActivity = 0xffffffff
+  networkSecurityConfig = 0x7f16000f
+  maxAspectRatio = 1077097267
+  appComponentFactory = cn.wps.moffice.cls.factory.WPSCoreComponentFactory
+  requestLegacyExternalStorage = 0xffffffff
+  allowCrossUidActivitySwitchFromBelow = 0x0
+=== ORIG .so compress_types: {8: 46} ===
+=== ORIG resources.arsc compress_type=0 ===
+=== ORIG META-INF (120): ['META-INF/com/android/build/gradle/app-metadata.properties', 'META-INF/androidx.activity_activity-compose.version', 'META-INF/androidx.activity_activity-ktx.version', 'META-INF/androidx.activity_activity.version', 'META-INF/androidx.annotation_annotation-experimental.version', 'META-INF/androidx.appcompat_appcompat-resources.version', 'META-INF/androidx.appcompat_appcompat.version', 'META-INF/androidx.arch.core_core-runtime.version', 'META-INF/androidx.asynclayoutinflater_asynclayoutinflater.version', 'META-INF/androidx.autofill_autofill.version', 'META-INF/androidx.browser_browser.version', 'META-INF/androidx.camera_camera-camera2.version', 'META-INF/androidx.camera_camera-core.version', 'META-INF/androidx.camera_camera-extensions.version', 'META-INF/androidx.camera_camera-lifecycle.version', 'META-INF/androidx.camera_camera-view.version', 'META-INF/androidx.cardview_cardview.version', 'META-INF/androidx.compose.animation_animation-core.version', 'META-INF/androidx.compose.animation_animation.version', 'META-INF/androidx.compose.foundation_foundation-layout.version'] ===
+=== Signature/Anti-tamper keyword scan ===
+  classes.dex: getPackageInfo:1
+  classes10.dex: getPackageInfo:1
+  classes11.dex: getPackageInfo:1
+  classes12.dex: getPackageInfo:1
+  classes13.dex: getPackageInfo:1
+  classes14.dex: getPackageInfo:1
+  classes15.dex: getPackageInfo:1
+  classes16.dex: getPackageInfo:1
+  classes2.dex: getPackageInfo:1
+  classes3.dex: checkSign:1, getPackageInfo:1
+  classes4.dex: getPackageInfo:1
+  classes5.dex: getPackageInfo:3
+  classes6.dex: getPackageInfo:1
+  classes7.dex: getPackageInfo:1
+  classes8.dex: SignatureCheck:2, getPackageInfo:2
+  classes9.dex: WPSCoreComponentFactory:2, verifySign:1, getPackageInfo:1, signingInfo:1
+  lib/arm64-v8a/libcp-lib.so: sha256:10
+  lib/arm64-v8a/libdoc_encrypt.so: sha256:10, libdoc_encrypt:1
+  lib/arm64-v8a/libkwopdf.so: signatures:1, frida:4, xposed:4, tamper:5, libkwopdf:1
+  lib/arm64-v8a/libopencv_world.so: signatures:3
++ keytool -genkeypair -keystore /tmp/yanggu_cd_279y67bm/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname CN=YangguOffice,O=Offline,C=CN
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 10,000 days
+	for: CN=YangguOffice, O=Offline, C=CN
++ /usr/local/lib/android/sdk/build-tools/37.0.0/zipalign -f -p 4 /tmp/yanggu_cd_279y67bm/c_unsigned.apk /tmp/yanggu_cd_279y67bm/c_aligned.apk
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner sign --ks /tmp/yanggu_cd_279y67bm/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --out dist/Office-TestC-PureReSignOnly.apk /tmp/yanggu_cd_279y67bm/c_aligned.apk
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner verify dist/Office-TestC-PureReSignOnly.apk
+BUILT C: {'name': 'Office-TestC-PureReSignOnly.apk', 'size': 171421086, 'sha256': '55873de04e58b41a840effe89ebfe411e7b590caa5f14a63958a3c31cdd1da4d'}
++ /usr/local/lib/android/sdk/build-tools/37.0.0/zipalign -f -p 4 /tmp/yanggu_cd_279y67bm/d_unsigned.apk /tmp/yanggu_cd_279y67bm/d_aligned.apk
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner sign --ks /tmp/yanggu_cd_279y67bm/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --out dist/Office-TestD-NoExtractLibs.apk /tmp/yanggu_cd_279y67bm/d_aligned.apk
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner verify dist/Office-TestD-NoExtractLibs.apk
+BUILT D: {'name': 'Office-TestD-NoExtractLibs.apk', 'size': 142313024, 'sha256': '9d701a5340946ed4bde5e50bc36e3d1a68c5c3d15a23da0f2db0957bb0ffc5bc', 'manifest': {'perms_removed': 9, 'shared_user_removed': True}, 'arsc': {'orig_bytes': 48638704, 'new_bytes': 9981112, 'dropped_chunks': 248, 'kept_chunks': 133, 'orig_strings': 378063, 'new_strings': 53941, 'icon_flipped': 0}}
+=== CHECK dist/Office-TestC-PureReSignOnly.apk ===
+zipalign OK
+aapt2 dump resources OK (stderr=0)
+=== CHECK dist/Office-TestD-NoExtractLibs.apk ===
+zipalign OK
+aapt2 dump resources OK (stderr=0)
