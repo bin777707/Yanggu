@@ -64,7 +64,7 @@ final Map<String, Palette> palettes = {
 /// 当前配色（切换主题后由应用根组件刷新）
 Palette pal = palShuyi;
 
-/// 字体：系统默认 / 宋体 / 行楷 / 可爱圆体 / 清新圆体 / 草书（均为内置 OFL 字体）
+/// 内置字体：id、名称、说明。自定义字体由设定页导入，id 为 custom。
 const List<List<String>> fontOptions = [
   ['system', '系统默认', '清晰易读，适合长文'],
   ['song', '宋体', '端庄清雅，书卷气息'],
@@ -74,10 +74,16 @@ const List<List<String>> fontOptions = [
   ['grass', '草书', '挥洒写意，随性记录'],
 ];
 
+/// 当前正文字体族（null 表示系统默认）
 String? fontFamily;
 
-void applyFont(String id) {
-  final families = <String, String>{
+/// 切换字体。custom 时使用导入字体注册的族名。
+void applyFont(String id, {String? customFamily}) {
+  if (id == 'custom') {
+    fontFamily = customFamily;
+    return;
+  }
+  const families = <String, String>{
     'song': 'ZCOOLXiaoWei',
     'hand': 'MaShanZheng',
     'cute': 'ZCOOLKuaiLe',
@@ -87,38 +93,39 @@ void applyFont(String id) {
   fontFamily = families[id];
 }
 
+/// 心情：icon 为 assets/emoji 下的 Fluent Emoji（flat）文件名
 class MoodInfo {
-  const MoodInfo(this.id, this.label, this.emoji, this.color, this.tip);
+  const MoodInfo(this.id, this.label, this.icon, this.color, this.tip);
   final String id;
   final String label;
-  final String emoji;
+  final String icon;
   final Color color;
   final String tip;
 }
 
 const List<MoodInfo> moods = [
-  MoodInfo('ecstasy', '狂喜', '🤩', Color(0xFFF1A80B), '这个月你能量满满！记得分享快乐给身边的人 ✨'),
-  MoodInfo('happy', '开心', '😊', Color(0xFF4CB050), '这个月心情不错，保持这份好心情继续前行 ☀️'),
-  MoodInfo('calm', '平静', '😌', Color(0xFF2196F3), '这个月内心平静安详，享受这份宁静时光 🌿'),
-  MoodInfo('gloomy', '阴郁', '😞', Color(0xFF9C28B1), '这个月有些小情绪，不妨出去走走散散心 🌥️'),
-  MoodInfo('sad', '难过', '😢', Color(0xFFE91E63), '这个月辛苦了，给自己一个温暖的拥抱 🌧️'),
+  MoodInfo('ecstasy', '狂喜', 'star-struck', Color(0xFFF1A80B), '这个月你能量满满！记得分享快乐给身边的人'),
+  MoodInfo('happy', '开心', 'smiling-face-with-smiling-eyes', Color(0xFF4CB050), '这个月心情不错，保持这份好心情继续前行'),
+  MoodInfo('calm', '平静', 'relieved-face', Color(0xFF2196F3), '这个月内心平静安详，享受这份宁静时光'),
+  MoodInfo('gloomy', '阴郁', 'disappointed-face', Color(0xFF9C28B1), '这个月有些小情绪，不妨出去走走散散心'),
+  MoodInfo('sad', '难过', 'crying-face', Color(0xFFE91E63), '这个月辛苦了，给自己一个温暖的拥抱'),
 ];
 
 MoodInfo moodOf(String id) => moods.firstWhere((m) => m.id == id, orElse: () => moods[1]);
 
 class WeatherInfo {
-  const WeatherInfo(this.id, this.label, this.emoji);
+  const WeatherInfo(this.id, this.label, this.icon);
   final String id;
   final String label;
-  final String emoji;
+  final String icon;
 }
 
 const List<WeatherInfo> weathers = [
-  WeatherInfo('sunny', '晴天', '☀️'),
-  WeatherInfo('cloudy', '阴天', '☁️'),
-  WeatherInfo('rainy', '雨天', '🌧️'),
-  WeatherInfo('snowy', '雪天', '❄️'),
-  WeatherInfo('windy', '有风', '🍃'),
+  WeatherInfo('sunny', '晴天', 'sun'),
+  WeatherInfo('cloudy', '阴天', 'cloud'),
+  WeatherInfo('rainy', '雨天', 'cloud-with-rain'),
+  WeatherInfo('snowy', '雪天', 'snowflake'),
+  WeatherInfo('windy', '有风', 'leaf-fluttering-in-wind'),
 ];
 
 WeatherInfo weatherOf(String id) => weathers.firstWhere((w) => w.id == id, orElse: () => weathers[0]);

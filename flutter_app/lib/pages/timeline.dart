@@ -44,8 +44,7 @@ class _TimelinePageState extends State<TimelinePage> {
               Text('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
               const SizedBox(height: 12),
               for (final p in palettes.values)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                PressScale(
                   onTap: () {
                     widget.store.data.settings.theme = p.id;
                     Navigator.pop(ctx);
@@ -72,36 +71,30 @@ class _TimelinePageState extends State<TimelinePage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final list = _sorted();
-    final children = <Widget>[
-      const SizedBox(height: 4),
-      segmented(const ['时光足迹', '日记卡片'], mode, (i) => setState(() => mode = i)),
-      const SizedBox(height: 14),
-    ];
+  List<Widget> _content(List<Diary> list) {
+    final out = <Widget>[];
     if (moodFilter != null) {
       final m = moodOf(moodFilter!);
-      children.add(Row(
+      out.add(Row(
         children: [
-          GestureDetector(
+          PressScale(
             onTap: () => setState(() => moodFilter = null),
-            child: softPill('${m.emoji} ${m.label}  ×', bg: m.color.withOpacity(0.15), fg: m.color, size: 12.5),
+            child: softPill('${m.label}  ×', bg: m.color.withOpacity(0.15), fg: m.color, size: 12.5),
           ),
         ],
       ));
-      children.add(const SizedBox(height: 12));
+      out.add(const SizedBox(height: 12));
     }
     if (list.isEmpty) {
-      children.add(emptyState('🌱', '还没有日记', '写下第一篇，慢慢收藏生活里的小温柔', action: '开始记录', onAction: () => openEditor(context, widget.store, widget.changed)));
+      out.add(emptyState('seedling', '还没有日记', '写下第一篇，慢慢收藏生活里的小温柔', action: '开始记录', onAction: () => openEditor(context, widget.store, widget.changed)));
     } else if (mode == 0) {
       final groups = <String, List<Diary>>{};
       for (final d in list) {
         groups.putIfAbsent(d.date, () => []).add(d);
       }
       for (final e in groups.entries) {
-        children.add(_timelineGroup(e.key, e.value));
-        children.add(const SizedBox(height: 14));
+        out.add(_timelineGroup(e.key, e.value));
+        out.add(const SizedBox(height: 14));
       }
     } else {
       final left = <Widget>[];
@@ -110,7 +103,7 @@ class _TimelinePageState extends State<TimelinePage> {
         (i.isEven ? left : right).add(_cardTile(list[i]));
         (i.isEven ? left : right).add(const SizedBox(height: 12));
       }
-      children.add(Row(
+      out.add(Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: Column(children: left)),
@@ -119,7 +112,12 @@ class _TimelinePageState extends State<TimelinePage> {
         ],
       ));
     }
+    return out;
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final list = _sorted();
     return Container(
       color: pal.bg,
       child: Column(
@@ -128,14 +126,25 @@ class _TimelinePageState extends State<TimelinePage> {
             title: '书忆',
             brand: true,
             actions: [
-              iconTap(Icons.search, () => Navigator.push(context, MaterialPageRoute(builder: (_) => SearchPage(store: widget.store, changed: widget.changed)))),
+              iconTap(Icons.search, () => Navigator.push(context, slideRoute(SearchPage(store: widget.store, changed: widget.changed)))),
               iconTap(Icons.palette_outlined, _palette),
             ],
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-              children: children,
+              children: [
+                const SizedBox(height: 4),
+                segmented(const ['时光足迹', '日记卡片'], mode, (i) => setState(() => mode = i)),
+                const SizedBox(height: 14),
+                fadeSlideSwitcher(
+                  key: '$mode-${moodFilter ?? ''}-${list.length}',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _content(list),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

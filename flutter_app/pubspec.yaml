@@ -12,6 +12,8 @@ dependencies:
   path_provider: ^2.1.4
   image_picker: ^1.1.2
   http: ^1.2.2
+  flutter_svg: ^2.0.10+1
+  file_picker: ^8.1.6
 
 dev_dependencies:
   flutter_lints: ^4.0.0
@@ -22,6 +24,7 @@ flutter:
     - assets/demo/demo-drink.jpg
     - assets/demo/demo-rain.jpg
     - assets/demo/demo-sunset.jpg
+    - assets/emoji/
   fonts:
     - family: ZCOOLXiaoWei
       fonts:

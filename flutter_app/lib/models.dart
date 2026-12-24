@@ -128,13 +128,26 @@ class Leaf {
 }
 
 class Settings {
-  Settings({this.theme = 'shuyi', this.font = 'system', this.webdavUrl = '', this.webdavUser = '', this.webdavPass = '', this.lastCategory = '日常'});
+  Settings({
+    this.theme = 'shuyi',
+    this.font = 'system',
+    this.webdavUrl = '',
+    this.webdavUser = '',
+    this.webdavPass = '',
+    this.lastCategory = '日常',
+    this.customFontPath = '',
+    this.customFontFamily,
+    this.customFontLabel = '',
+  });
   String theme;
-  String font;
+  String font; // system/song/hand/cute/yuan/grass/custom
   String webdavUrl;
   String webdavUser;
   String webdavPass;
   String lastCategory;
+  String customFontPath; // 应用私有目录中的字体文件
+  String? customFontFamily; // 注册用的族名
+  String customFontLabel; // 显示名（原文件名）
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -143,6 +156,9 @@ class Settings {
         'webdavUser': webdavUser,
         'webdavPass': webdavPass,
         'lastCategory': lastCategory,
+        'customFontPath': customFontPath,
+        'customFontFamily': customFontFamily,
+        'customFontLabel': customFontLabel,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -152,6 +168,9 @@ class Settings {
         webdavUser: '${j['webdavUser'] ?? ''}',
         webdavPass: '${j['webdavPass'] ?? ''}',
         lastCategory: '${j['lastCategory'] ?? '日常'}',
+        customFontPath: '${j['customFontPath'] ?? ''}',
+        customFontFamily: j['customFontFamily'] as String?,
+        customFontLabel: '${j['customFontLabel'] ?? ''}',
       );
 }
 
@@ -175,6 +194,7 @@ class AppData {
 
   Map<String, dynamic> toJson() => {
         'app': '书忆',
+        'schema': 2,
         'version': '3.1.0',
         'exportedAt': DateTime.now().millisecondsSinceEpoch,
         'diaries': diaries.map((e) => e.toJson()).toList(),

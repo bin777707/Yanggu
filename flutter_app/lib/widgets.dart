@@ -1,12 +1,101 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'theme.dart';
 
-/// 统一卡片：白色圆角 20、柔和投影、内边距 14
+const Duration kFast = Duration(milliseconds: 180);
+const Duration kMid = Duration(milliseconds: 280);
+
+/// Fluent Emoji（Microsoft，flat 风格）矢量图标，文件位于 assets/emoji
+class Emo extends StatelessWidget {
+  const Emo(this.name, {super.key, this.size = 18});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SvgPicture.asset('assets/emoji/$name.svg', width: size, height: size);
+  }
+}
+
+/// 按压时轻微缩放，松手触发 onTap（统一的可点击反馈）
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, required this.child, this.onTap, this.scale = 0.96});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final double scale;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tappable = widget.onTap != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: tappable ? (_) => setState(() => _down = true) : null,
+      onTapUp: tappable
+          ? (_) {
+              setState(() => _down = false);
+              widget.onTap!();
+            }
+          : null,
+      onTapCancel: tappable ? () => setState(() => _down = false) : null,
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// 页面转场：淡入 + 从右侧轻微滑入
+Route<T> slideRoute<T>(Widget page) {
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 320),
+    reverseTransitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (_, __, ___) => page,
+    transitionsBuilder: (_, animation, __, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// 列表内容切换：淡入并轻微上移
+Widget fadeSlideSwitcher({required Widget child, required Object key}) {
+  return AnimatedSwitcher(
+    duration: kMid,
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    transitionBuilder: (c, a) => FadeTransition(
+      opacity: a,
+      child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, 0.02), end: Offset.zero).animate(a), child: c),
+    ),
+    child: KeyedSubtree(key: ValueKey(key), child: child),
+  );
+}
+
+/// 统一卡片：白色圆角 20、柔和投影、内边距 14，点按时轻微缩放
 Widget cardBox({required Widget child, EdgeInsets padding = const EdgeInsets.all(14), VoidCallback? onTap, Color? color}) {
-  final box = Container(
+  final box = AnimatedContainer(
+    duration: kFast,
     padding: padding,
     decoration: BoxDecoration(
       color: color ?? pal.card,
@@ -16,14 +105,14 @@ Widget cardBox({required Widget child, EdgeInsets padding = const EdgeInsets.all
     child: child,
   );
   if (onTap == null) return box;
-  return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: box);
+  return PressScale(onTap: onTap, scale: 0.985, child: box);
 }
 
 /// 44dp 最小点击热区
 Widget tapArea({required Widget child, required VoidCallback onTap, double size = 44}) {
-  return GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  return PressScale(
     onTap: onTap,
+    scale: 0.88,
     child: SizedBox(width: size, height: size, child: Center(child: child)),
   );
 }
@@ -32,25 +121,33 @@ Widget iconTap(IconData icon, VoidCallback onTap, {Color? color, double size = 2
   return tapArea(child: Icon(icon, size: size, color: color ?? pal.ink), onTap: onTap);
 }
 
-/// 心情：彩色圆形表情徽标
+/// 心情：彩色圆形底 + Fluent 表情
 Widget moodBadge(String id) {
   final m = moodOf(id);
-  return Container(
+  return AnimatedContainer(
+    duration: kMid,
     width: 34,
     height: 34,
     alignment: Alignment.center,
-    decoration: BoxDecoration(color: Color.lerp(m.color, Colors.white, 0.86), shape: BoxShape.circle),
-    child: Text(m.emoji, style: const TextStyle(fontSize: 17)),
+    decoration: BoxDecoration(color: Color.lerp(m.color, Colors.white, 0.84), shape: BoxShape.circle),
+    child: Emo(m.icon, size: 22),
   );
 }
 
-/// 天气：圆角方形文字标签（与心情圆形徽标区分）
+/// 天气：Fluent 图标 + 文字标签
 Widget weatherTag(String id) {
   final w = weatherOf(id);
   return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    padding: const EdgeInsets.fromLTRB(6, 3, 9, 3),
     decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(8)),
-    child: Text('${w.emoji} ${w.label}', style: TextStyle(fontSize: 11.5, color: pal.dark ? pal.ink : const Color(0xFF5F6B61))),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Emo(w.icon, size: 14),
+        const SizedBox(width: 4),
+        Text(w.label, style: TextStyle(fontSize: 11.5, color: pal.dark ? pal.ink : const Color(0xFF5F6B61))),
+      ],
+    ),
   );
 }
 
@@ -81,48 +178,68 @@ class Preview extends StatelessWidget {
   }
 }
 
-/// 分段切换（时光足迹 / 日记卡片）
+/// 分段切换（时光足迹 / 日记卡片）：白色滑块在选项间平滑移动
 Widget segmented(List<String> labels, int index, ValueChanged<int> onChanged) {
+  final n = labels.length;
   return Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(16)),
-    child: Row(
-      children: [
-        for (var i = 0; i < labels.length; i++)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(i),
-              child: Container(
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i == index ? pal.card : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: i == index ? const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))] : null,
-                ),
-                child: Text(
-                  labels[i],
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: i == index ? FontWeight.w700 : FontWeight.w400,
-                    color: i == index ? pal.deep : Color.lerp(pal.ink, Colors.white, 0.35),
+    child: SizedBox(
+      height: 38,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: kMid,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(n == 1 ? 0.0 : -1.0 + 2.0 * index / (n - 1), 0.0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / n,
+                heightFactor: 1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: pal.card,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
                   ),
                 ),
               ),
             ),
           ),
-      ],
+          Row(
+            children: [
+              for (var i = 0; i < n; i++)
+                Expanded(
+                  child: PressScale(
+                    onTap: () => onChanged(i),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: kFast,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: i == index ? FontWeight.w700 : FontWeight.w400,
+                          color: i == index ? pal.deep : Color.lerp(pal.ink, Colors.white, 0.35),
+                        ),
+                        child: Text(labels[i]),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }
 
-/// 选项按钮（心情、天气、分类）
-Widget choiceChip(String label, bool active, VoidCallback onTap) {
-  return GestureDetector(
-    behavior: HitTestBehavior.opaque,
+/// 选项按钮（心情、天气、分类、字体）
+Widget choiceChip(String label, bool active, VoidCallback onTap, {String? icon, IconData? iconData}) {
+  return PressScale(
     onTap: onTap,
-    child: Container(
+    child: AnimatedContainer(
+      duration: kFast,
+      curve: Curves.easeOut,
       height: 40,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -131,11 +248,20 @@ Widget choiceChip(String label, bool active, VoidCallback onTap) {
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: active ? pal.primary : const Color(0xFFE2E7E2), width: 1.4),
       ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 13, fontWeight: active ? FontWeight.w700 : FontWeight.w400, color: active ? pal.deep : pal.ink),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Emo(icon, size: 16), const SizedBox(width: 5)],
+          if (iconData != null) ...[Icon(iconData, size: 16, color: pal.deep), const SizedBox(width: 4)],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, fontWeight: active ? FontWeight.w700 : FontWeight.w400, color: active ? pal.deep : pal.ink),
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -169,8 +295,8 @@ Widget topBar({required String title, bool brand = false, bool back = false, Voi
             tapArea(child: Icon(Icons.arrow_back_rounded, size: 24, color: pal.ink), onTap: onBack ?? () {})
           else
             const SizedBox(width: 8),
-          if (brand) const Text('🌿', style: TextStyle(fontSize: 22)),
-          if (brand) const SizedBox(width: 10),
+          if (brand) const Emo('herb', size: 22),
+          if (brand) const SizedBox(width: 8),
           Expanded(
             child: Text(
               title,
@@ -185,14 +311,23 @@ Widget topBar({required String title, bool brand = false, bool back = false, Voi
   );
 }
 
-/// 空状态
-Widget emptyState(String emoji, String title, String desc, {String? action, VoidCallback? onAction}) {
+/// 空状态：图标轻微上浮淡入
+Widget emptyState(String icon, String title, String desc, {String? action, VoidCallback? onAction}) {
   return Padding(
     padding: const EdgeInsets.fromLTRB(30, 56, 30, 30),
     child: Column(
       children: [
-        Text(emoji, style: const TextStyle(fontSize: 40)),
-        const SizedBox(height: 10),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 520),
+          curve: Curves.easeOutBack,
+          builder: (context, v, child) => Opacity(
+            opacity: v.clamp(0.0, 1.0),
+            child: Transform.translate(offset: Offset(0, (1 - v) * 14), child: child),
+          ),
+          child: Emo(icon, size: 56),
+        ),
+        const SizedBox(height: 12),
         Text(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: pal.deep)),
         const SizedBox(height: 6),
         Text(desc, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: pal.muted)),
@@ -206,10 +341,10 @@ Widget emptyState(String emoji, String title, String desc, {String? action, Void
 }
 
 Widget filledButton(String label, VoidCallback onTap, {bool ghost = false, bool danger = false}) {
-  return GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  return PressScale(
     onTap: onTap,
-    child: Container(
+    child: AnimatedContainer(
+      duration: kFast,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
       decoration: BoxDecoration(
         color: danger ? const Color(0xFFFBECEC) : (ghost ? pal.soft : pal.primary),
@@ -258,34 +393,4 @@ Future<bool> confirmDialog(BuildContext context, String title, String message) a
 
 void toast(BuildContext context, String msg) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
-}
-
-/// 页面骨架：背景色 + 顶部栏 + 可滚动内容
-class PageFrame extends StatelessWidget {
-  const PageFrame({super.key, required this.title, required this.children, this.brand = false, this.back = false, this.actions = const [], this.bottomPad = 32});
-
-  final String title;
-  final List<Widget> children;
-  final bool brand;
-  final bool back;
-  final List<Widget> actions;
-  final double bottomPad;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: pal.bg,
-      child: Column(
-        children: [
-          topBar(title: title, brand: brand, back: back, onBack: () => Navigator.of(context).maybePop(), actions: actions),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
-              children: children,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

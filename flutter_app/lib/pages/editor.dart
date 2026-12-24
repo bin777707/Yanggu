@@ -7,11 +7,11 @@ import '../theme.dart';
 import '../widgets.dart';
 
 void openEditor(BuildContext context, Store store, VoidCallback changed, {Diary? diary}) {
-  Navigator.push(context, MaterialPageRoute(builder: (_) => EditorPage(store: store, changed: changed, diary: diary)));
+  Navigator.push(context, slideRoute(EditorPage(store: store, changed: changed, diary: diary)));
 }
 
 void openDetail(BuildContext context, Store store, VoidCallback changed, String id) {
-  Navigator.push(context, MaterialPageRoute(builder: (_) => DetailPage(store: store, changed: changed, id: id)));
+  Navigator.push(context, slideRoute(DetailPage(store: store, changed: changed, id: id)));
 }
 
 /// 写日记 / 编辑日记
@@ -225,10 +225,10 @@ class _EditorPageState extends State<EditorPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _title('此刻心情'),
-                      _choices([for (final m in moods) choiceChip('${m.emoji} ${m.label}', mood == m.id, () => setState(() => mood = m.id))], 3),
+                      _choices([for (final m in moods) choiceChip(m.label, mood == m.id, () => setState(() => mood = m.id), icon: m.icon)], 3),
                       const SizedBox(height: 18),
                       _title('今日天气'),
-                      _choices([for (final w in weathers) choiceChip('${w.emoji} ${w.label}', weather == w.id, () => setState(() => weather = w.id))], 3),
+                      _choices([for (final w in weathers) choiceChip(w.label, weather == w.id, () => setState(() => weather = w.id), icon: w.icon)], 3),
                       const SizedBox(height: 18),
                       _title('分类与标签'),
                       _choices([for (final c in widget.store.data.categories) choiceChip(c, category == c, () => setState(() => category = c))], 4),
@@ -253,7 +253,7 @@ class _EditorPageState extends State<EditorPage> {
                         onTap: () => setState(() => favorite = !favorite),
                         child: Row(
                           children: [
-                            Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, size: 22, color: const Color(0xFFF1A80B)),
+                            AnimatedSwitcher(duration: kFast, transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c), child: Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, key: ValueKey(favorite), size: 22, color: const Color(0xFFF1A80B))),
                             const SizedBox(width: 8),
                             Expanded(child: Text('收藏这篇日记', style: TextStyle(fontSize: 14.5, color: pal.ink))),
                             Switch(
@@ -308,7 +308,7 @@ class _DetailPageState extends State<DetailPage> {
   Widget build(BuildContext context) {
     final d = _d;
     if (d == null) {
-      return Scaffold(backgroundColor: pal.bg, body: SafeArea(child: Column(children: [topBar(title: '日记', back: true, onBack: () => Navigator.pop(context)), Expanded(child: emptyState('🍂', '这篇日记已不在了', '也许它已经被删除'))])));
+      return Scaffold(backgroundColor: pal.bg, body: SafeArea(child: Column(children: [topBar(title: '日记', back: true, onBack: () => Navigator.pop(context)), Expanded(child: emptyState('fallen-leaf', '这篇日记已不在了', '也许它已经被删除'))])));
     }
     final m = moodOf(d.mood);
     return Scaffold(
@@ -328,7 +328,7 @@ class _DetailPageState extends State<DetailPage> {
                   setState(() {});
                 }, color: const Color(0xFFF1A80B)),
                 iconTap(Icons.edit_outlined, () async {
-                  await Navigator.push(context, MaterialPageRoute(builder: (_) => EditorPage(store: widget.store, changed: widget.changed, diary: d)));
+                  await Navigator.push(context, slideRoute(EditorPage(store: widget.store, changed: widget.changed, diary: d)));
                   if (mounted) setState(() {});
                 }),
                 iconTap(Icons.delete_outline, () async {

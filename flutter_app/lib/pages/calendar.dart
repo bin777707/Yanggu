@@ -152,7 +152,8 @@ class _CalendarPageState extends State<CalendarPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
+            AnimatedContainer(
+              duration: kFast,
               width: 32,
               height: 32,
               alignment: Alignment.center,

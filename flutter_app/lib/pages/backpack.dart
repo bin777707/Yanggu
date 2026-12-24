@@ -13,7 +13,7 @@ class BackpackPage extends StatelessWidget {
   final VoidCallback changed;
 
   void _open(BuildContext context, Widget page) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    Navigator.push(context, slideRoute(page));
   }
 
   @override
@@ -251,7 +251,7 @@ class StatsPage extends StatelessWidget {
                         for (final m in moods) ...[
                           Row(
                             children: [
-                              SizedBox(width: 64, child: Text('${m.emoji} ${m.label}', style: TextStyle(fontSize: 13, color: pal.ink))),
+                              SizedBox(width: 72, child: Row(children: [Emo(m.icon, size: 18), const SizedBox(width: 5), Expanded(child: Text(m.label, style: TextStyle(fontSize: 13, color: pal.ink)))])),
                               Expanded(
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(999),
@@ -342,7 +342,7 @@ class _CapsulesPageState extends State<CapsulesPage> {
             topBar(title: '时光胶囊', back: true, onBack: () => Navigator.pop(context), actions: [iconTap(Icons.add, _add)]),
             Expanded(
               child: list.isEmpty
-                  ? emptyState('✉️', '还没有胶囊', '封存一句话，等到约定的那天再打开', action: '封存一封', onAction: _add)
+                  ? emptyState('envelope', '还没有胶囊', '封存一句话，等到约定的那天再打开', action: '封存一封', onAction: _add)
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                       children: [
@@ -426,7 +426,7 @@ class _WishesPageState extends State<WishesPage> {
             topBar(title: '心愿清单', back: true, onBack: () => Navigator.pop(context), actions: [iconTap(Icons.add, _addWish)]),
             Expanded(
               child: wishes.isEmpty
-                  ? emptyState('⭐', '还没有心愿', '写下一件想做的小事', action: '添加心愿', onAction: _addWish)
+                  ? emptyState('star', '还没有心愿', '写下一件想做的小事', action: '添加心愿', onAction: _addWish)
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                       children: [
@@ -516,7 +516,7 @@ class _TreeholePageState extends State<TreeholePage> {
             topBar(title: '树洞小屋', back: true, onBack: () => Navigator.pop(context), actions: [iconTap(Icons.edit_outlined, _write)]),
             Expanded(
               child: leaves.isEmpty
-                  ? emptyState('🌲', '树洞还很安静', '有些话，想悄悄放进树洞里…', action: '写一片叶子', onAction: _write)
+                  ? emptyState('evergreen-tree', '树洞还很安静', '有些话，想悄悄放进树洞里…', action: '写一片叶子', onAction: _write)
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                       children: [

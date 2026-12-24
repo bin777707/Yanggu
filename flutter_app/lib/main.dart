@@ -8,6 +8,7 @@ import 'pages/settings.dart';
 import 'pages/timeline.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,8 +37,9 @@ class _ShuyiAppState extends State<ShuyiApp> {
   }
 
   void _applySettings() {
-    pal = palettes[store.data.settings.theme] ?? palShuyi;
-    applyFont(store.data.settings.font);
+    final s = store.data.settings;
+    pal = palettes[s.theme] ?? palShuyi;
+    applyFont(s.font, customFamily: s.customFontFamily);
   }
 
   /// 数据变更后刷新界面并保存
@@ -64,7 +66,9 @@ class _ShuyiAppState extends State<ShuyiApp> {
         scaffoldBackgroundColor: pal.bg,
         colorScheme: ColorScheme.fromSeed(seedColor: pal.primary, brightness: pal.dark ? Brightness.dark : Brightness.light),
       ),
-      home: ready ? _shell() : Scaffold(backgroundColor: pal.bg, body: Center(child: Text('🌿', style: TextStyle(fontSize: 40, color: pal.primary)))),
+      home: ready
+          ? _shell()
+          : Scaffold(backgroundColor: pal.bg, body: const Center(child: Emo('herb', size: 48))),
     );
   }
 
@@ -79,12 +83,34 @@ class _ShuyiAppState extends State<ShuyiApp> {
       backgroundColor: pal.bg,
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(index: tab, children: pages),
+        child: Stack(
+          children: [
+            // 所有页面常驻（保留滚动位置与内部状态），仅切换透明度与位移
+            for (var i = 0; i < pages.length; i++)
+              Positioned.fill(
+                child: AnimatedOpacity(
+                  opacity: i == tab ? 1 : 0,
+                  duration: kMid,
+                  curve: Curves.easeOut,
+                  child: AnimatedSlide(
+                    offset: i == tab ? Offset.zero : const Offset(0, 0.025),
+                    duration: const Duration(milliseconds: 360),
+                    curve: Curves.easeOutCubic,
+                    child: IgnorePointer(
+                      ignoring: i != tab,
+                      child: TickerMode(enabled: i == tab, child: pages[i]),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
       bottomNavigationBar: BottomBar(
         tab: tab,
         onTab: (i) => setState(() => tab = i),
-        onWrite: () => openEditor(context, store, changed),
+        // 注意：这里的回调拿到的是 BottomBar 子树内的 context（位于 Navigator 之下）
+        onWrite: (ctx) => openEditor(ctx, store, changed),
       ),
     );
   }
@@ -96,27 +122,43 @@ class BottomBar extends StatelessWidget {
 
   final int tab;
   final ValueChanged<int> onTab;
-  final VoidCallback onWrite;
+  final void Function(BuildContext context) onWrite;
 
   static const List<String> labels = ['日记', '日历', '书包', '设定'];
   static const List<IconData> icons = [Icons.menu_book_outlined, Icons.calendar_month_outlined, Icons.backpack_outlined, Icons.settings_outlined];
+  static const List<IconData> activeIcons = [Icons.menu_book, Icons.calendar_month, Icons.backpack, Icons.settings];
 
   Widget _item(int i) {
     final active = tab == i;
     final color = active ? pal.deep : pal.muted;
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: PressScale(
         onTap: () => onTab(i),
-        child: Container(
+        scale: 0.92,
+        child: AnimatedContainer(
+          duration: kMid,
+          curve: Curves.easeOutCubic,
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(color: active ? pal.soft : Colors.transparent, borderRadius: BorderRadius.circular(999)),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icons[i], size: 22, color: color),
+              AnimatedScale(
+                scale: active ? 1.08 : 1,
+                duration: kMid,
+                curve: Curves.easeOutBack,
+                child: AnimatedSwitcher(
+                  duration: kFast,
+                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+                  child: Icon(active ? activeIcons[i] : icons[i], key: ValueKey(active), size: 22, color: color),
+                ),
+              ),
               const SizedBox(height: 1),
-              Text(labels[i], style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
+              AnimatedDefaultTextStyle(
+                duration: kFast,
+                style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400),
+                child: Text(labels[i]),
+              ),
             ],
           ),
         ),
@@ -151,7 +193,7 @@ class BottomBar extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.bottomCenter,
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
+                        padding: EdgeInsets.only(bottom: 4),
                         child: Text('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
                       ),
                     ),
@@ -167,19 +209,27 @@ class BottomBar extends StatelessWidget {
             left: 0,
             right: 0,
             child: Center(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onWrite,
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: pal.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+              child: Builder(
+                builder: (btnContext) => PressScale(
+                  scale: 0.9,
+                  onTap: () => onWrite(btnContext),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.6, end: 1),
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeOutBack,
+                    builder: (context, v, child) => Transform.scale(scale: v, child: child),
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: pal.primary,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+                      ),
+                      child: const Icon(Icons.edit_outlined, color: Colors.white, size: 26),
+                    ),
                   ),
-                  child: const Icon(Icons.edit_outlined, color: Colors.white, size: 26),
                 ),
               ),
             ),
