@@ -1,0 +1,8 @@
+[1/6] Java 编译完成 9 文件
+[2/6] DEX 生成完成
+[3/6] 资源与清单链接完成
+FAILED: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin/keytool -genkeypair -keystore /home/runner/work/Yanggu/Yanggu/.cache/toolchain/shuyi-release.jks -storepass shuyi2026 -keypass shuyi2026 -alias shuyi -keyalg RSA -validity 10000 -dname CN=Shuyi
+keytool error: java.io.FileNotFoundException: /home/runner/work/Yanggu/Yanggu/.cache/toolchain/shuyi-release.jks (No such file or directory)
+ Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 10,000 days
+	for: CN=Shuyi
+
