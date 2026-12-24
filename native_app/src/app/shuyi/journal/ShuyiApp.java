@@ -30,7 +30,7 @@ public class ShuyiApp extends Application {
 
     public static String traceOf(Throwable e) {
         StringWriter sw = new StringWriter();
-        sw.write("书忆 3.0.3 · 启动/运行异常\n");
+        sw.write("书忆 3.0.4 · 启动/运行异常\n");
         if (e == null) sw.write("未知错误\n");
         else {
             sw.write(e.toString());

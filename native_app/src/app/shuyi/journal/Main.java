@@ -23,7 +23,7 @@ import java.io.File;
 import java.util.Calendar;
 import java.io.FileOutputStream;
 
-final class Main extends Activity {
+public final class Main extends Activity {
     Data.Store store;
     Theme.Palette p;
     int tab = 0;
