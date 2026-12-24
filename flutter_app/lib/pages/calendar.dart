@@ -122,7 +122,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                fadeSwitcher(key: selected, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                fadeSlideSwitcher(key: selected, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (dayList.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
@@ -189,26 +189,40 @@ class _CalendarPageState extends State<CalendarPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: kFast,
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? pal.primary : Colors.transparent,
-                border: today && !isSelected ? Border.all(color: pal.primary, width: 1.2) : null,
-              ),
-              child: ScriptText(
-                '$day',
-                style: TextStyle(fontSize: 14, fontWeight: isSelected || today ? FontWeight.w800 : FontWeight.w400, color: isSelected ? Colors.white : pal.ink),
+            // 选中时圆圈弹出（缩放 + 颜色过渡），取消选中时平滑收回
+            AnimatedScale(
+              scale: isSelected ? 1 : 0.94,
+              duration: kMid,
+              curve: Curves.easeOutBack,
+              child: AnimatedContainer(
+                duration: kMid,
+                curve: Curves.easeOutCubic,
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected ? pal.primary : Colors.transparent,
+                  border: today && !isSelected ? Border.all(color: pal.primary, width: 1.2) : null,
+                ),
+                child: AnimatedDefaultTextStyle(
+                  duration: kMid,
+                  style: TextStyle(fontSize: 14, fontWeight: isSelected || today ? FontWeight.w800 : FontWeight.w400, color: isSelected ? Colors.white : pal.ink),
+                  child: ScriptText('$day'),
+                ),
               ),
             ),
             const SizedBox(height: 3),
-            if (dot != null)
-              Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle))
-            else
-              const SizedBox(height: 6),
+            SizedBox(
+              height: 6,
+              child: AnimatedSwitcher(
+                duration: kFast,
+                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+                child: dot != null
+                    ? Container(key: const ValueKey('dot'), width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle))
+                    : const SizedBox(key: ValueKey('none'), width: 6, height: 6),
+              ),
+            ),
           ],
         ),
       ),
