@@ -127,6 +127,7 @@ jobs:
           PKG=$(dirname "${MA#build/flutter_proj/android/app/src/main/kotlin/}" | tr / .)
           test "$PKG" = "app.shuyi.journal"
           sed "s/^package .*/package $PKG/" flutter_app/launcher/android/MainActivity.kt > "$MA"
+          sed "s/^package .*/package $PKG/" flutter_app/launcher/android/LaunchVariants.kt > "$(dirname "$MA")/LaunchVariants.kt"
           python3 flutter_app/tools/patch_launcher.py build/flutter_proj/android/app/src/main/AndroidManifest.xml flutter_app/launcher/android/variants.txt
           rm -rf build/flutter_proj/test
           cd build/flutter_proj

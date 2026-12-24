@@ -1,0 +1,28 @@
+// 由 tools/gen_launcher.py 生成：每个桌面图标变体对应一个 Activity，各自带启动主题
+// （activity-alias 不能单独设置 android:theme，所以每个变体需要自己的 Activity）
+package app.shuyi.journal
+
+class Launch_shuyi_light : MainActivity()
+class Launch_shuyi_dark : MainActivity()
+class Launch_autumn_light : MainActivity()
+class Launch_autumn_dark : MainActivity()
+class Launch_night_light : MainActivity()
+class Launch_night_dark : MainActivity()
+class Launch_pure_light : MainActivity()
+class Launch_pure_dark : MainActivity()
+class Launch_mist_light : MainActivity()
+class Launch_mist_dark : MainActivity()
+class Launch_morandi_light : MainActivity()
+class Launch_morandi_dark : MainActivity()
+class Launch_sakura_light : MainActivity()
+class Launch_sakura_dark : MainActivity()
+class Launch_matcha_light : MainActivity()
+class Launch_matcha_dark : MainActivity()
+class Launch_lavender_light : MainActivity()
+class Launch_lavender_dark : MainActivity()
+class Launch_ocean_light : MainActivity()
+class Launch_ocean_dark : MainActivity()
+class Launch_latte_light : MainActivity()
+class Launch_latte_dark : MainActivity()
+class Launch_midnight_light : MainActivity()
+class Launch_midnight_dark : MainActivity()

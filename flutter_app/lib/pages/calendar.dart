@@ -22,6 +22,7 @@ class _CalendarPageState extends State<CalendarPage> {
   late int month;
   late String selected;
   int _dir = 0; // 翻页方向：1 向后（下个月），-1 向前
+  int _dayDir = 0; // 选日方向：1 选择了更晚的日期，-1 更早（与时光足迹的切换方向一致）
 
   @override
   void initState() {
@@ -122,7 +123,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                fadeSlideSwitcher(key: selected, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                slideSwitcher(key: selected, dir: _dayDir, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (dayList.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
@@ -157,25 +158,8 @@ class _CalendarPageState extends State<CalendarPage> {
         '$year-$month',
       );
 
-  /// 方向感知的滑动切换：翻到下个月时新内容从右侧进入，翻到上个月时从左侧进入
-  Widget _slideSwitch(Widget child, String key) => AnimatedSwitcher(
-        duration: kMid,
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.topCenter,
-          children: [...previous, if (current != null) current],
-        ),
-        transitionBuilder: (c, a) {
-          final incoming = c.key == ValueKey(key);
-          final from = (incoming ? _dir : -_dir) * 0.14;
-          return FadeTransition(
-            opacity: a,
-            child: SlideTransition(position: Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).animate(a), child: c),
-          );
-        },
-        child: KeyedSubtree(key: ValueKey(key), child: child),
-      );
+  /// 方向感知的滑动切换（与时光足迹共用 slideSwitcher）：翻到下个月时新内容从右侧进入
+  Widget _slideSwitch(Widget child, String key) => slideSwitcher(key: key, dir: _dir, child: child);
 
   Widget _dayCell(int day, String key, List<Diary> entries) {
     final isSelected = key == selected;
@@ -184,7 +168,10 @@ class _CalendarPageState extends State<CalendarPage> {
     if (entries.isNotEmpty) dot = moodOf(entries.first.mood).color;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => selected = key),
+      onTap: () => setState(() {
+        _dayDir = key.compareTo(selected) >= 0 ? 1 : -1;
+        selected = key;
+      }),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
