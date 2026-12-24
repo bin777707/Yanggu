@@ -394,3 +394,48 @@ Future<bool> confirmDialog(BuildContext context, String title, String message) a
 void toast(BuildContext context, String msg) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
 }
+
+/// 密码输入框：confirm 时需二次确认，并要求至少 6 位。取消返回 null。
+Future<String?> askPassword(BuildContext context, String title, {bool confirm = false, String? hint}) async {
+  final c1 = TextEditingController();
+  final c2 = TextEditingController();
+  String? err;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => AlertDialog(
+        backgroundColor: pal.card,
+        title: Text(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(hint, style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5))),
+            TextField(controller: c1, obscureText: true, autofocus: true, decoration: const InputDecoration(hintText: '密码')),
+            if (confirm) TextField(controller: c2, obscureText: true, decoration: const InputDecoration(hintText: '再次输入')),
+            if (err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(err!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE25454)))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('取消', style: TextStyle(color: pal.muted))),
+          TextButton(
+            onPressed: () {
+              if (c1.text.isEmpty) {
+                refresh(() => err = '请输入密码');
+              } else if (confirm && c1.text.length < 6) {
+                refresh(() => err = '密码至少 6 位');
+              } else if (confirm && c1.text != c2.text) {
+                refresh(() => err = '两次输入不一致');
+              } else {
+                Navigator.pop(ctx, true);
+              }
+            },
+            child: Text('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    ),
+  );
+  // 不手动 dispose：对话框退场动画期间输入框仍可能引用控制器
+  return ok == true ? c1.text : null;
+}

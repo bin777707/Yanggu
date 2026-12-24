@@ -65,18 +65,27 @@ class Diary {
       );
 }
 
-/// 时光胶囊
+/// 时光胶囊（可封存文字与图片，开启前不显示）
 class Capsule {
-  Capsule({required this.id, required this.content, required this.createdAt, required this.unlockAt, this.opened = false});
+  Capsule({required this.id, required this.content, required this.createdAt, required this.unlockAt, this.opened = false, List<String>? images})
+      : images = images ?? <String>[];
   String id;
   String content;
   int createdAt;
   String unlockAt; // yyyy-MM-dd
   bool opened;
+  List<String> images; // 本地文件路径
 
   bool get locked => parseDay(unlockAt).isAfter(DateTime.now());
 
-  Map<String, dynamic> toJson() => {'id': id, 'content': content, 'createdAt': createdAt, 'unlockAt': unlockAt, 'opened': opened};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'content': content,
+        'createdAt': createdAt,
+        'unlockAt': unlockAt,
+        'opened': opened,
+        'images': images,
+      };
 
   factory Capsule.fromJson(Map<String, dynamic> j) => Capsule(
         id: '${j['id'] ?? ''}',
@@ -84,6 +93,7 @@ class Capsule {
         createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
         unlockAt: '${j['unlockAt'] ?? dayKey(DateTime.now())}',
         opened: j['opened'] == true,
+        images: List<String>.from((j['images'] ?? []) as List),
       );
 }
 
@@ -110,19 +120,32 @@ class Wish {
       );
 }
 
-/// 树洞
+/// 树洞条目：标题明文可见，正文以树洞密码加密（cipher）
 class Leaf {
-  Leaf({required this.id, required this.text, required this.createdAt, List<String>? responses}) : responses = responses ?? <String>[];
+  Leaf({required this.id, required this.createdAt, this.title = '', this.cipher = '', this.legacyText = '', List<String>? responses})
+      : responses = responses ?? <String>[];
   String id;
-  String text;
   int createdAt;
+  String title;
+  String cipher; // 加密后的正文（base64）
+  String legacyText; // 旧版明文正文，设置密码时会被加密并清空
   List<String> responses;
 
-  Map<String, dynamic> toJson() => {'id': id, 'text': text, 'createdAt': createdAt, 'responses': responses};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'createdAt': createdAt,
+        'title': title,
+        'cipher': cipher,
+        'legacyText': legacyText,
+        'responses': responses,
+      };
+
   factory Leaf.fromJson(Map<String, dynamic> j) => Leaf(
         id: '${j['id'] ?? ''}',
-        text: '${j['text'] ?? ''}',
         createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
+        title: '${j['title'] ?? ''}',
+        cipher: '${j['cipher'] ?? ''}',
+        legacyText: '${j['legacyText'] ?? j['text'] ?? ''}',
         responses: List<String>.from((j['responses'] ?? []) as List),
       );
 }
@@ -138,6 +161,8 @@ class Settings {
     this.customFontPath = '',
     this.customFontFamily,
     this.customFontLabel = '',
+    this.treeholeSalt = '',
+    this.treeholeVerifier = '',
   });
   String theme;
   String font; // system/song/hand/cute/yuan/grass/custom
@@ -148,6 +173,8 @@ class Settings {
   String customFontPath; // 应用私有目录中的字体文件
   String? customFontFamily; // 注册用的族名
   String customFontLabel; // 显示名（原文件名）
+  String treeholeSalt; // 树洞密码的盐（base64），空表示未设置
+  String treeholeVerifier; // 用于校验树洞密码的密文
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -159,6 +186,8 @@ class Settings {
         'customFontPath': customFontPath,
         'customFontFamily': customFontFamily,
         'customFontLabel': customFontLabel,
+        'treeholeSalt': treeholeSalt,
+        'treeholeVerifier': treeholeVerifier,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -171,6 +200,8 @@ class Settings {
         customFontPath: '${j['customFontPath'] ?? ''}',
         customFontFamily: j['customFontFamily'] as String?,
         customFontLabel: '${j['customFontLabel'] ?? ''}',
+        treeholeSalt: '${j['treeholeSalt'] ?? ''}',
+        treeholeVerifier: '${j['treeholeVerifier'] ?? ''}',
       );
 }
 
@@ -195,7 +226,7 @@ class AppData {
   Map<String, dynamic> toJson() => {
         'app': '书忆',
         'schema': 2,
-        'version': '3.1.1',
+        'version': '3.2.0',
         'exportedAt': DateTime.now().millisecondsSinceEpoch,
         'diaries': diaries.map((e) => e.toJson()).toList(),
         'capsules': capsules.map((e) => e.toJson()).toList(),
@@ -289,7 +320,7 @@ class AppData {
         Wish(id: 'wish-1', title: '今年的小愿望', items: [WishItem(text: '去海边看一次日出', done: true), WishItem(text: '学会做一道新菜'), WishItem(text: '读完三本旧书')]),
       ],
       leaves: [
-        Leaf(id: 'leaf-1', text: '有些话，想悄悄放进树洞里。', createdAt: t),
+        Leaf(id: 'leaf-1', legacyText: '有些话，想悄悄放进树洞里。', createdAt: t),
       ],
     );
   }

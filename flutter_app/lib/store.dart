@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'crypto.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -53,6 +55,8 @@ class Store {
     return target.path;
   }
 
+  // ---------- 字体 ----------
+
   /// 注册字体：每次导入使用唯一族名，避免 Flutter 缓存旧字体
   Future<void> _registerFont(String family, File f) async {
     final bytes = await f.readAsBytes();
@@ -70,8 +74,7 @@ class Store {
     try {
       await _registerFont(family, f);
     } catch (_) {
-      // 字体文件损坏时回退到系统字体
-      s.customFontFamily = null;
+      s.customFontFamily = null; // 字体文件损坏时回退到系统字体
     }
   }
 
@@ -84,7 +87,6 @@ class Store {
     final target = File('${fontsDir.path}/$family.$ext');
     await File(srcPath).copy(target.path);
     await _registerFont(family, target);
-    // 删除旧的导入字体文件
     final old = data.settings.customFontPath;
     if (old.isNotEmpty && old != target.path) {
       final of = File(old);
@@ -96,62 +98,180 @@ class Store {
       ..customFontLabel = label;
   }
 
-  /// 完整 JSON 备份：包含日记、胶囊、心愿、树洞、分类与设定（不含 WebDAV 密码），
-  /// 并把本地照片以 base64 内嵌，保证单个文件即可完整恢复。
-  Future<String> buildBackupJson() async {
+  // ---------- 备份：导出 ----------
+
+  List<String> _allImagePaths() => [
+        for (final d in data.diaries) ...d.images,
+        for (final c in data.capsules) ...c.images,
+      ];
+
+  /// 不含 WebDAV 密码的数据快照；portable 时照片路径改为压缩包内的 media/ 相对路径
+  Map<String, dynamic> _snapshot({required bool portable}) {
     final j = data.toJson();
     final s = Map<String, dynamic>.from(j['settings'] as Map)
       ..remove('webdavUrl')
       ..remove('webdavUser')
       ..remove('webdavPass');
     j['settings'] = s;
-    final embedded = <String, String>{};
-    for (final d in data.diaries) {
-      for (final p in d.images) {
-        if (p.startsWith('asset:') || embedded.containsKey(p)) continue;
-        final f = File(p);
-        if (await f.exists()) embedded[p] = base64Encode(await f.readAsBytes());
-      }
-    }
-    j['embeddedImages'] = embedded;
-    return const JsonEncoder.withIndent('  ').convert(j);
+    String pathOf(String p) => (portable && !p.startsWith('asset:')) ? 'media/${p.split('/').last}' : p;
+    j['diaries'] = [for (final d in data.diaries) (d.toJson()..['images'] = d.images.map(pathOf).toList())];
+    j['capsules'] = [for (final c in data.capsules) (c.toJson()..['images'] = c.images.map(pathOf).toList())];
+    return j;
   }
 
-  /// 从备份 JSON 恢复（合并模式：同 id 日记按 updatedAt 取较新者）
-  Future<int> restoreBackup(String text) async {
+  /// 加密压缩包（.syb）：内含 shuyi.json 与 media/ 照片，整体以密码加密
+  Future<Uint8List> buildEncryptedZip(String password) async {
+    final archive = Archive();
+    final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(_snapshot(portable: true)));
+    archive.addFile(ArchiveFile('shuyi.json', jsonBytes.length, jsonBytes));
+    final seen = <String>{};
+    for (final p in _allImagePaths()) {
+      if (p.startsWith('asset:') || !seen.add(p)) continue;
+      final f = File(p);
+      if (!await f.exists()) continue;
+      final b = await f.readAsBytes();
+      archive.addFile(ArchiveFile('media/${p.split('/').last}', b.length, b));
+    }
+    final zip = ZipEncoder().encode(archive) ?? <int>[];
+    return sealPackage(Uint8List.fromList(zip), password, kind: 1);
+  }
+
+  /// JSON 备份：照片以 base64 内嵌；可选密码加密
+  Future<Uint8List> buildJsonBytes({String? password}) async {
+    final j = _snapshot(portable: false);
+    final embedded = <String, String>{};
+    for (final p in _allImagePaths()) {
+      if (p.startsWith('asset:') || embedded.containsKey(p)) continue;
+      final f = File(p);
+      if (await f.exists()) embedded[p] = base64Encode(await f.readAsBytes());
+    }
+    j['embeddedImages'] = embedded;
+    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(j)));
+    return password == null ? bytes : sealPackage(bytes, password, kind: 2);
+  }
+
+  /// Markdown：按年月分段，每篇带日期标题、元信息行与段落正文
+  String buildMarkdown() {
+    final list = [...data.diaries]
+      ..sort((a, b) {
+        final c = a.date.compareTo(b.date);
+        return c != 0 ? c : a.time.compareTo(b.time);
+      });
+    final now = DateTime.now();
+    final buf = StringBuffer()
+      ..writeln('# 书忆 · 日记')
+      ..writeln()
+      ..writeln('> 导出于 ${now.year} 年 ${now.month} 月 ${now.day} 日 · 共 ${list.length} 篇')
+      ..writeln();
+    String? currentMonth;
+    for (final d in list) {
+      final dt = parseDay(d.date);
+      final month = '${dt.year} 年 ${dt.month} 月';
+      if (month != currentMonth) {
+        currentMonth = month;
+        buf
+          ..writeln('---')
+          ..writeln()
+          ..writeln('## $month')
+          ..writeln();
+      }
+      final time = d.time.isEmpty ? '' : ' · ${d.time}';
+      buf
+        ..writeln('### ${dt.day} 日 ${weekNames[dt.weekday - 1]}$time')
+        ..writeln()
+        ..writeln('心情 **${moodOf(d.mood).label}**　天气 **${weatherOf(d.weather).label}**　分类 **${d.category}**${d.favorite ? '　★ 收藏' : ''}')
+        ..writeln();
+      if (d.tags.isNotEmpty) {
+        buf
+          ..writeln(d.tags.map((t) => '`#$t`').join(' '))
+          ..writeln();
+      }
+      for (final para in d.content.split(RegExp(r'\n+'))) {
+        final t = para.trim();
+        if (t.isEmpty) continue;
+        buf
+          ..writeln(t)
+          ..writeln();
+      }
+      if (d.images.isNotEmpty) {
+        buf
+          ..writeln('> 附 ${d.images.length} 张照片，请使用加密完整备份查看')
+          ..writeln();
+      }
+    }
+    if (list.isEmpty) buf.writeln('还没有日记。');
+    return buf.toString();
+  }
+
+  // ---------- 备份：恢复 ----------
+
+  /// 统一入口：识别加密压缩包 / 加密 JSON / 明文 JSON。需要密码时请先用 isSealed 判断并询问。
+  Future<int> restorePackage(Uint8List bytes, {String? password}) async {
+    var payload = bytes;
+    if (isSealed(bytes)) {
+      if (password == null) throw const FormatException('这个备份已加密，请输入备份密码');
+      payload = (await openPackage(bytes, password)).plain;
+    }
+    if (payload.length > 1 && payload[0] == 0x50 && payload[1] == 0x4B) {
+      return _restoreZip(payload);
+    }
+    return _applyJson(utf8.decode(payload), {});
+  }
+
+  Future<int> _restoreZip(Uint8List bytes) async {
+    final archive = ZipDecoder().decodeBytes(bytes);
+    Uint8List? json;
+    final remap = <String, String>{};
+    for (final f in archive) {
+      if (!f.isFile) continue;
+      final content = Uint8List.fromList(f.content as List<int>);
+      if (f.name == 'shuyi.json') {
+        json = content;
+      } else if (f.name.startsWith('media/')) {
+        remap[f.name] = await _writeMedia(content, 'jpg');
+      }
+    }
+    if (json == null) throw const FormatException('备份中缺少数据文件');
+    return _applyJson(utf8.decode(json), remap);
+  }
+
+  /// 合并恢复：同 id 日记以较新的 updatedAt 为准；照片路径经 remap 指向本机文件
+  Future<int> _applyJson(String text, Map<String, String> remap) async {
     final j = jsonDecode(text) as Map<String, dynamic>;
     if (j['app'] != '书忆' || j['diaries'] == null) {
       throw const FormatException('不是书忆的备份文件');
     }
-    final remote = AppData.fromJson(j);
     final embedded = (j['embeddedImages'] as Map?)?.cast<String, dynamic>() ?? {};
-    final remap = <String, String>{};
     for (final e in embedded.entries) {
-      remap[e.key] = await _writeMedia(base64Decode(e.value as String), 'jpg');
+      if (!remap.containsKey(e.key)) remap[e.key] = await _writeMedia(base64Decode(e.value as String), 'jpg');
     }
+    final remote = AppData.fromJson(j);
+    String fix(String p) => remap[p] ?? p;
     for (final d in remote.diaries) {
-      d.images = [for (final p in d.images) remap[p] ?? p];
+      d.images = d.images.map(fix).toList();
+    }
+    for (final c in remote.capsules) {
+      c.images = c.images.map(fix).toList();
     }
     data.mergeFrom(remote);
+
     final rs = j['settings'];
     if (rs is Map) {
-      // 恢复外观与分类偏好；字体文件不跨设备，保留本机已导入的字体
       final s = data.settings;
       s.theme = '${rs['theme'] ?? s.theme}';
       s.font = '${rs['font'] ?? s.font}';
       s.lastCategory = '${rs['lastCategory'] ?? s.lastCategory}';
+      // 字体文件不跨设备，保留本机已导入的字体
       if (s.font == 'custom' && s.customFontFamily == null) s.font = 'system';
+      // 树洞密码体系：本机未设置时才采用备份中的盐与校验串
+      final rv = '${rs['treeholeVerifier'] ?? ''}';
+      if (s.treeholeVerifier.isEmpty && rv.isNotEmpty) {
+        s.treeholeVerifier = rv;
+        s.treeholeSalt = '${rs['treeholeSalt'] ?? ''}';
+      }
     }
     await save();
     return remote.diaries.length;
-  }
-
-  Future<File> exportFile(String name, String content) async {
-    final exportDir = Directory('${dir.path}/exports');
-    if (!await exportDir.exists()) await exportDir.create(recursive: true);
-    final f = File('${exportDir.path}/$name');
-    await f.writeAsString(content, flush: true);
-    return f;
   }
 
   /// 连续写日记天数（今天或昨天有记录即计入）
