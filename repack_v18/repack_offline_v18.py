@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""
+Route B Pure-Offline Single-APK Repackager for WPS Office v18.25.2 (cn.wps.moffice_eng).
+
+Strategy ("keep core engine untouched, wrap with clean MD2 home UI & strip bloat"):
+  1. Merge office-oth.zip + officeA-res+lib.zip into one base APK (keeping classes.dex..classes16.dex
+     and ALL 23 arm64-v8a core native .so libraries completely untouched!).
+  2. Drop 31.45 MB legacy 32-bit armeabi-v7a/*.so + Meta audience_network.dex (3.29 MB)
+     + promo/billing/ad properties & banners (keeps rect_detect_v3.zip, model.tnn, numfmt, dict, etc.).
+  3. Decode ONLY AndroidManifest.xml with apktool (preserving classes*.dex untouched via -s):
+       - Remove 21 network / ad / billing / push / overlay permissions (OS-enforced pure offline!).
+       - Remove ~102 ad / tracker / push / billing <activity>, <service>, <receiver>, <provider> entries.
+       - Move MAIN / LAUNCHER from WPS's bloated PreStartActivity / oversea_scanner_launcher
+         to our clean native MD2 com.yanggu.office.CleanHomeActivity.
+       - Replace launcher icon with user-approved #E95144 folded-paper W icon.
+       - Set app label cleanly to "Office".
+  4. Compile repack_v18/src/com/yanggu/office/CleanHomeActivity.java -> classes17.dex via javac + d8.
+  5. Rebuild APK, zipalign, sign with apksigner, emit SHA-256 and exact byte savings report.
+
+Use --dry-run to audit both archives without requiring apktool/d8/apksigner.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
+ET.register_namespace("android", ANDROID_NS)
+
+STRIP_PERMISSIONS = {
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.ACCESS_WIFI_STATE",
+    "android.permission.CHANGE_NETWORK_STATE",
+    "android.permission.CHANGE_WIFI_STATE",
+    "android.permission.ACCESS_ADSERVICES_AD_ID",
+    "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+    "android.permission.ACCESS_ADSERVICES_TOPICS",
+    "android.permission.GET_ACCOUNTS",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.SYSTEM_ALERT_WINDOW",
+    "android.permission.NFC",
+    "com.android.vending.BILLING",
+    "com.applovin.array.apphub.permission.BIND_APPHUB_SERVICE",
+    "com.google.android.c2dm.permission.RECEIVE",
+    "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+    "com.google.android.gms.permission.AD_ID",
+    "com.google.android.providers.gsf.permission.READ_GSERVICES",
+    "com.google.android.providers.gsf.permission.WRITE_GSERVICES",
+    "com.miui.systemAdSolution.LOCAL_AD_PROVIDER",
+    "com.miui.systemAdSolution.adSwitch.PROVIDER",
+    "miui.permission.ACCESS_CAST_PROVIDER",
+    "miui.permission.ACCESS_MILINK_CAST",
+}
+
+AD_COMPONENT_KEYWORDS = (
+    "facebook", "applovin", "bytedance", "pangle", "unity3d", "mopub",
+    "ironsource", "vungle", "admob", "gms.ads", "firebase", "crashlytics",
+    "billing", "adjust", "appsflyer", "ad_services", "adservices",
+    "measurement", "analytics", "push", "fcm", "messaging", "mipush",
+    "huawei", "oppo", "vivo", "meizu", "getui", "umeng", "sensorsdata",
+    "bugly", "apminsight", "omid", "mbridge", "mintegral", "chartboost",
+    "inmobi", "liftoff", "fyber", "tapjoy", "criteo", "pubmatic",
+    "verizon", "yahoo", "smaato", "bidmachine", "yandex", "mobilefuse",
+    "amazon.device.ads", "zeus.gmc", "ttsdk", "bykv",
+)
+
+DROP_ENTRY_PREFIXES = (
+    "META-INF/",
+    "lib/armeabi-v7a/",
+    "assets/audience_network.dex",
+    "assets/user_pop_banner.json",
+    "assets/premium_center/",
+    "assets/AiToolsWebview/",
+    "assets/chatpdf/",
+    "assets/normalTranslate/",
+    "assets/streamingTranslation/",
+    "assets/help/",
+    "billing.properties",
+    "firebase-",
+    "play-services-ads",
+    "play-services-measurement",
+    "play-services-analytics",
+    "play-services-tagmanager",
+    "play-services-clearcut",
+    "play-services-cloud-messaging",
+    "user-messaging-platform.properties",
+    "client_analytics.proto",
+)
+
+# Zip entries that should remain uncompressed (STORE) for Android 11+ compatibility
+NO_COMPRESS_EXTS = (".so", ".arsc")
+
+
+def strip_root_prefix(name: str, expected_prefix: str) -> str:
+    if name.startswith(expected_prefix):
+        return name[len(expected_prefix):]
+    return name
+
+
+def should_drop_entry(rel: str) -> bool:
+    if not rel or rel.endswith("/"):
+        return True
+    for p in DROP_ENTRY_PREFIXES:
+        if rel.startswith(p):
+            return True
+    return False
+
+
+def build_base_merged_apk(oth_zip: Path, reslib_zip: Path, out_apk: Path, dry_run: bool) -> dict:
+    stats = {"kept": 0, "dropped": 0, "kept_bytes": 0, "dropped_bytes": 0}
+    seen = set()
+
+    def iter_zip(zp: Path, root: str):
+        with zipfile.ZipFile(zp) as zf:
+            for zi in zf.infolist():
+                rel = strip_root_prefix(zi.filename, root)
+                if not rel or rel.endswith("/"):
+                    continue
+                if should_drop_entry(rel):
+                    stats["dropped"] += 1
+                    stats["dropped_bytes"] += zi.file_size
+                    continue
+                if rel in seen:
+                    continue
+                seen.add(rel)
+                stats["kept"] += 1
+                stats["kept_bytes"] += zi.file_size
+                if not dry_run:
+                    yield rel, zf.read(zi.filename)
+
+    if dry_run:
+        list(iter_zip(oth_zip, "office-oth/"))
+        list(iter_zip(reslib_zip, "officeA-res+lib/"))
+        return stats
+
+    with zipfile.ZipFile(out_apk, "w", allowZip64=True) as zout:
+        for rel, data in iter_zip(oth_zip, "office-oth/"):
+            ctype = zipfile.ZIP_STORED if rel.endswith(NO_COMPRESS_EXTS) else zipfile.ZIP_DEFLATED
+            zout.writestr(rel, data, compress_type=ctype)
+        for rel, data in iter_zip(reslib_zip, "officeA-res+lib/"):
+            ctype = zipfile.ZIP_STORED if rel.endswith(NO_COMPRESS_EXTS) else zipfile.ZIP_DEFLATED
+            zout.writestr(rel, data, compress_type=ctype)
+    return stats
+
+
+def patch_manifest(manifest_path: Path) -> dict:
+    tree = ET.parse(manifest_path)
+    root = tree.getroot()
+    name_attr = f"{{{ANDROID_NS}}}name"
+    label_attr = f"{{{ANDROID_NS}}}label"
+    icon_attr = f"{{{ANDROID_NS}}}icon"
+    exported_attr = f"{{{ANDROID_NS}}}exported"
+    theme_attr = f"{{{ANDROID_NS}}}theme"
+    extract_attr = f"{{{ANDROID_NS}}}extractNativeLibs"
+    cleartext_attr = f"{{{ANDROID_NS}}}usesCleartextTraffic"
+
+    stats = {"perms_removed": 0, "components_removed": 0, "launchers_moved": 0}
+
+    # 1. Strip network/ad/billing/push permissions (OS-enforced pure offline!)
+    for elem in list(root.findall("uses-permission")):
+        pname = elem.attrib.get(name_attr, "")
+        if pname in STRIP_PERMISSIONS:
+            root.remove(elem)
+            stats["perms_removed"] += 1
+
+    app = root.find("application")
+    if app is None:
+        raise RuntimeError("Missing <application> element in AndroidManifest.xml")
+
+    app.attrib[label_attr] = "Office"
+    app.attrib[extract_attr] = "true"
+    app.attrib[cleartext_attr] = "false"
+    app.attrib[icon_attr] = "@mipmap/ic_launcher_yanggu"
+
+    # 2. Remove ad/tracker/push/billing components & detach old LAUNCHER filters
+    for child in list(app):
+        tag = child.tag
+        if tag in ("activity", "activity-alias", "service", "receiver", "provider"):
+            cname = child.attrib.get(name_attr, "")
+            low = cname.lower()
+            if any(k in low for k in AD_COMPONENT_KEYWORDS):
+                app.remove(child)
+                stats["components_removed"] += 1
+                continue
+            if tag in ("activity", "activity-alias"):
+                for intent_filter in list(child.findall("intent-filter")):
+                    has_launcher = any(
+                        cat.attrib.get(name_attr) == "android.intent.category.LAUNCHER"
+                        for cat in intent_filter.findall("category")
+                    )
+                    if has_launcher:
+                        child.remove(intent_filter)
+                        stats["launchers_moved"] += 1
+
+    # 3. Add our pure local MD2 CleanHomeActivity as the single MAIN / LAUNCHER
+    home = ET.SubElement(app, "activity", {
+        name_attr: "com.yanggu.office.CleanHomeActivity",
+        label_attr: "Office",
+        exported_attr: "true",
+        theme_attr: "@android:style/Theme.DeviceDefault.NoActionBar",
+        f"{{{ANDROID_NS}}}configChanges": "orientation|screenSize|keyboardHidden|uiMode",
+    })
+    flt = ET.SubElement(home, "intent-filter")
+    ET.SubElement(flt, "action", {name_attr: "android.intent.action.MAIN"})
+    ET.SubElement(flt, "category", {name_attr: "android.intent.category.LAUNCHER"})
+
+    tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+    return stats
+
+
+def inject_approved_icons(decoded_dir: Path, icon_res_root: Path) -> int:
+    copied = 0
+    for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+        src = icon_res_root / f"mipmap-{density}" / "ic_launcher.png"
+        if src.exists():
+            dst_dir = decoded_dir / "res" / f"mipmap-{density}"
+            dst_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst_dir / "ic_launcher_yanggu.png")
+            copied += 1
+    return copied
+
+
+def compile_clean_home_dex(src_java: Path, android_jar: Path, d8_bin: Path, out_dex_dir: Path) -> Path:
+    cls_dir = out_dex_dir / "classes"
+    cls_dir.mkdir(parents=True, exist_ok=True)
+    run([
+        "javac", "--release", "8", "-cp", str(android_jar),
+        "-d", str(cls_dir), str(src_java),
+    ])
+    class_files = sorted(str(p) for p in cls_dir.rglob("*.class"))
+    run([str(d8_bin), "--min-api", "23", "--output", str(out_dex_dir), *class_files])
+    dex = out_dex_dir / "classes.dex"
+    if not dex.exists():
+        raise RuntimeError("d8 did not emit classes.dex")
+    return dex
+
+
+def run(cmd: list[str]) -> None:
+    print("+", " ".join(cmd), flush=True)
+    subprocess.run(cmd, check=True)
+
+
+def find_sdk_tool(name: str) -> Path:
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
+    if sdk:
+        matches = sorted(Path(sdk).glob(f"build-tools/*/{name}"), reverse=True)
+        if matches:
+            return matches[0]
+    found = shutil.which(name)
+    if found:
+        return Path(found)
+    raise RuntimeError(f"Required Android SDK tool not found: {name}")
+
+
+def find_android_jar() -> Path:
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
+    if sdk:
+        jars = sorted(Path(sdk).glob("platforms/android-*/android.jar"), reverse=True)
+        if jars:
+            return jars[0]
+    raise RuntimeError("android.jar not found under ANDROID_HOME/platforms/")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Repack WPS v18.25.2 into a pure-offline single APK with MD2 home UI.")
+    parser.add_argument("--oth", required=True, type=Path, help="Path to office-oth.zip")
+    parser.add_argument("--reslib", required=True, type=Path, help="Path to officeA-res+lib.zip")
+    parser.add_argument("--out", default=Path("Office-Pure-Offline-v18.25.2-arm64.apk"), type=Path)
+    parser.add_argument("--icon-res", default=Path("office_md2/android/app/src/main/res"), type=Path)
+    parser.add_argument("--home-java", default=Path("repack_v18/src/com/yanggu/office/CleanHomeActivity.java"), type=Path)
+    parser.add_argument("--apktool", default="apktool")
+    parser.add_argument("--keystore", type=Path, default=None)
+    parser.add_argument("--ks-pass", default="android")
+    parser.add_argument("--key-alias", default="androiddebugkey")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    if args.dry_run:
+        st = build_base_merged_apk(args.oth, args.reslib, args.out, dry_run=True)
+        print(f"[DRY RUN] Kept {st['kept']} entries ({st['kept_bytes']/1e6:.2f} MB), "
+              f"Dropped {st['dropped']} entries ({st['dropped_bytes']/1e6:.2f} MB)")
+        return 0
+
+    zipalign = find_sdk_tool("zipalign")
+    apksigner = find_sdk_tool("apksigner")
+    d8 = find_sdk_tool("d8")
+    android_jar = find_android_jar()
+
+    with tempfile.TemporaryDirectory(prefix="yanggu_repack_") as tmp:
+        work = Path(tmp)
+        merged_apk = work / "merged_base.apk"
+        decoded = work / "decoded"
+        rebuilt_apk = work / "rebuilt.apk"
+        with_dex_apk = work / "with_dex.apk"
+        aligned_apk = work / "aligned.apk"
+        dex_out = work / "dex_out"
+
+        print("1/6 Merging office-oth.zip + officeA-res+lib.zip (arm64-v8a only, ad bloat stripped)...")
+        mstats = build_base_merged_apk(args.oth, args.reslib, merged_apk, dry_run=False)
+        print(f"    Kept {mstats['kept']} entries ({mstats['kept_bytes']/1e6:.2f} MB), "
+              f"dropped {mstats['dropped']} entries ({mstats['dropped_bytes']/1e6:.2f} MB)")
+
+        print("2/6 Decoding manifest & resources with apktool (-s preserves classes.dex..classes16.dex untouched)...")
+        run([args.apktool, "d", "-f", "-s", "-o", str(decoded), str(merged_apk)])
+
+        print("3/6 Patching AndroidManifest.xml (pure offline + strip 102 ad/push components + set CleanHomeActivity)...")
+        pstats = patch_manifest(decoded / "AndroidManifest.xml")
+        print(f"    Permissions removed: {pstats['perms_removed']}, "
+              f"components removed: {pstats['components_removed']}, "
+              f"launchers moved: {pstats['launchers_moved']}")
+
+        icount = inject_approved_icons(decoded, args.icon_res)
+        print(f"    Injected {icount} approved #E95144 folded-paper W mipmap icons")
+
+        print("4/6 Rebuilding APK with apktool...")
+        run([args.apktool, "b", "--use-aapt2", "-o", str(rebuilt_apk), str(decoded)])
+
+        print("5/6 Compiling CleanHomeActivity.java -> classes17.dex and injecting into APK...")
+        dex17 = compile_clean_home_dex(args.home_java, android_jar, d8, dex_out)
+        with zipfile.ZipFile(rebuilt_apk, "r") as zin, zipfile.ZipFile(with_dex_apk, "w", allowZip64=True) as zout:
+            for zi in zin.infolist():
+                zout.writestr(zi, zin.read(zi.filename))
+            zout.write(dex17, "classes17.dex", compress_type=zipfile.ZIP_DEFLATED)
+
+        print("6/6 Aligning & signing final single offline APK...")
+        run([str(zipalign), "-f", "-p", "4", str(with_dex_apk), str(aligned_apk)])
+
+        ks = args.keystore
+        if ks is None:
+            ks = work / "debug.keystore"
+            run([
+                "keytool", "-genkeypair", "-v", "-keystore", str(ks),
+                "-storepass", "android", "-alias", "androiddebugkey",
+                "-keypass", "android", "-keyalg", "RSA", "-keysize", "2048",
+                "-validity", "10000", "-dname", "CN=YangguOffice,O=Offline,C=CN",
+            ])
+
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        run([
+            str(apksigner), "sign",
+            "--ks", str(ks),
+            "--ks-pass", f"pass:{args.ks_pass}",
+            "--ks-key-alias", args.key_alias,
+            "--out", str(args.out),
+            str(aligned_apk),
+        ])
+        run([str(apksigner), "verify", "--verbose", str(args.out)])
+
+    size = args.out.stat().st_size
+    sha = hashlib.sha256(args.out.read_bytes()).hexdigest()
+    print(f"\nSUCCESS: {args.out} ({size} B / {size/1e6:.2f} MB)\nSHA-256: {sha}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
