@@ -154,9 +154,25 @@ def build_base_merged_apk(oth_zip: Path, reslib_zip: Path, out_apk: Path, dry_ru
     return stats
 
 
+CORE_KEEP_SUBSTRINGS = (
+    "documentmanager",
+    "prestartactivity",
+    "kapplication",
+    "newscanactivity",
+    "startpdfhomeactivity",
+    "pdf_edit",
+    "pdf_sign",
+    "pdf_fill_form",
+    "doc2pdf",
+    "doc2longpic",
+    "img2pdf",
+)
+
+
 def patch_manifest(manifest_path: Path) -> dict:
     tree = ET.parse(manifest_path)
     root = tree.getroot()
+    pkg_name = root.attrib.get("package", "cn.wps.moffice_eng")
     name_attr = f"{{{ANDROID_NS}}}name"
     label_attr = f"{{{ANDROID_NS}}}label"
     icon_attr = f"{{{ANDROID_NS}}}icon"
@@ -189,7 +205,8 @@ def patch_manifest(manifest_path: Path) -> dict:
         if tag in ("activity", "activity-alias", "service", "receiver", "provider"):
             cname = child.attrib.get(name_attr, "")
             low = cname.lower()
-            if any(k in low for k in AD_COMPONENT_KEYWORDS):
+            is_core = any(k in low for k in CORE_KEEP_SUBSTRINGS)
+            if not is_core and any(k in low for k in AD_COMPONENT_KEYWORDS):
                 app.remove(child)
                 stats["components_removed"] += 1
                 continue
@@ -203,7 +220,24 @@ def patch_manifest(manifest_path: Path) -> dict:
                         child.remove(intent_filter)
                         stats["launchers_moved"] += 1
 
-    # 3. Add our pure local MD2 CleanHomeActivity as the single MAIN / LAUNCHER
+    # 3. Earliest-startup crash logger provider (runs BEFORE Application/Activities)
+    ET.SubElement(app, "provider", {
+        name_attr: "com.yanggu.office.CrashInitProvider",
+        f"{{{ANDROID_NS}}}authorities": f"{pkg_name}.yanggu.crashinit",
+        exported_attr: "false",
+        f"{{{ANDROID_NS}}}initOrder": "999999",
+    })
+
+    # 4. Built-in crash report viewer (one-tap Copy Log)
+    ET.SubElement(app, "activity", {
+        name_attr: "com.yanggu.office.CrashReportActivity",
+        label_attr: "崩溃检查与诊断日志",
+        exported_attr: "true",
+        theme_attr: "@android:style/Theme.DeviceDefault.NoActionBar",
+        f"{{{ANDROID_NS}}}configChanges": "orientation|screenSize|keyboardHidden|uiMode",
+    })
+
+    # 5. Add our pure local MD2 CleanHomeActivity as the single MAIN / LAUNCHER
     home = ET.SubElement(app, "activity", {
         name_attr: "com.yanggu.office.CleanHomeActivity",
         label_attr: "Office",
@@ -280,8 +314,9 @@ def find_android_jar() -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Repack WPS v18.25.2 into a pure-offline single APK with MD2 home UI.")
-    parser.add_argument("--oth", required=True, type=Path, help="Path to office-oth.zip")
-    parser.add_argument("--reslib", required=True, type=Path, help="Path to officeA-res+lib.zip")
+    parser.add_argument("--oth", type=Path, default=None, help="Path to office-oth.zip")
+    parser.add_argument("--reslib", type=Path, default=None, help="Path to officeA-res+lib.zip")
+    parser.add_argument("--merged-apk", type=Path, default=None, help="Pre-merged slim base APK/ZIP (skips step 1 merge)")
     parser.add_argument("--out", default=Path("Office-Pure-Offline-v18.25.2-arm64.apk"), type=Path)
     parser.add_argument("--icon-res", default=Path("office_md2/android/app/src/main/res"), type=Path)
     parser.add_argument("--home-java", default=Path("repack_v18/src/com/yanggu/office/CleanHomeActivity.java"), type=Path)
@@ -291,6 +326,9 @@ def main() -> int:
     parser.add_argument("--key-alias", default="androiddebugkey")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+
+    if args.merged_apk is None and (args.oth is None or args.reslib is None):
+        parser.error("Either --merged-apk or both --oth and --reslib are required")
 
     if args.dry_run:
         st = build_base_merged_apk(args.oth, args.reslib, args.out, dry_run=True)
@@ -305,22 +343,25 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="yanggu_repack_") as tmp:
         work = Path(tmp)
-        merged_apk = work / "merged_base.apk"
+        merged_apk = args.merged_apk if args.merged_apk is not None else (work / "merged_base.apk")
         decoded = work / "decoded"
         rebuilt_apk = work / "rebuilt.apk"
         with_dex_apk = work / "with_dex.apk"
         aligned_apk = work / "aligned.apk"
         dex_out = work / "dex_out"
 
-        print("1/6 Merging office-oth.zip + officeA-res+lib.zip (arm64-v8a only, ad bloat stripped)...")
-        mstats = build_base_merged_apk(args.oth, args.reslib, merged_apk, dry_run=False)
-        print(f"    Kept {mstats['kept']} entries ({mstats['kept_bytes']/1e6:.2f} MB), "
-              f"dropped {mstats['dropped']} entries ({mstats['dropped_bytes']/1e6:.2f} MB)")
+        if args.merged_apk is not None:
+            print(f"1/6 Using pre-merged slim base APK: {merged_apk} ({merged_apk.stat().st_size:,} B)")
+        else:
+            print("1/6 Merging office-oth.zip + officeA-res+lib.zip (arm64-v8a only, ad bloat stripped)...")
+            mstats = build_base_merged_apk(args.oth, args.reslib, merged_apk, dry_run=False)
+            print(f"    Kept {mstats['kept']} entries ({mstats['kept_bytes']/1e6:.2f} MB), "
+                  f"dropped {mstats['dropped']} entries ({mstats['dropped_bytes']/1e6:.2f} MB)")
 
         print("2/6 Decoding manifest & resources with apktool (-s preserves classes.dex..classes16.dex untouched)...")
         run([args.apktool, "d", "-f", "-s", "-o", str(decoded), str(merged_apk)])
 
-        print("3/6 Patching AndroidManifest.xml (pure offline + strip 102 ad/push components + set CleanHomeActivity)...")
+        print("3/6 Patching AndroidManifest.xml (pure offline + strip ad/push components + CrashLogger + CleanHomeActivity)...")
         pstats = patch_manifest(decoded / "AndroidManifest.xml")
         print(f"    Permissions removed: {pstats['perms_removed']}, "
               f"components removed: {pstats['components_removed']}, "
@@ -332,11 +373,18 @@ def main() -> int:
         print("4/6 Rebuilding APK with apktool...")
         run([args.apktool, "b", "--use-aapt2", "-o", str(rebuilt_apk), str(decoded)])
 
-        print("5/6 Compiling CleanHomeActivity.java -> classes17.dex and injecting into APK...")
+        print("5/6 Compiling CleanHomeActivity + CrashLogger + CrashInitProvider + CrashReportActivity -> classes17.dex...")
         dex17 = compile_clean_home_dex(args.home_java, android_jar, d8, dex_out)
         with zipfile.ZipFile(rebuilt_apk, "r") as zin, zipfile.ZipFile(with_dex_apk, "w", allowZip64=True) as zout:
             for zi in zin.infolist():
-                zout.writestr(zi, zin.read(zi.filename))
+                if zi.filename.startswith("META-INF/"):
+                    continue
+                data = zin.read(zi.filename)
+                ctype = zipfile.ZIP_STORED if zi.filename.endswith(NO_COMPRESS_EXTS) else zi.compress_type
+                info = zipfile.ZipInfo(zi.filename, date_time=zi.date_time)
+                info.compress_type = ctype
+                info.external_attr = zi.external_attr
+                zout.writestr(info, data)
             zout.write(dex17, "classes17.dex", compress_type=zipfile.ZIP_DEFLATED)
 
         print("6/6 Aligning & signing final single offline APK...")

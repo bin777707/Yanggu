@@ -3,12 +3,15 @@ name: Repack Pure-Offline Single APK (Route B - WPS v18.25.2)
 on:
   workflow_dispatch:
     inputs:
+      manifest_blob_sha:
+        description: "Git blob SHA of merged_base_slim.apk chunk manifest (uploaded without polluting branch history)"
+        default: "27a24fe1e8b75ed12e45d7a58276990bb5d57814"
       oth_file_id:
-        description: "Google Drive file ID for office-oth.zip"
-        default: "13BLAxruWE8RoCnSsX8OToShUvEPcLmMm"
+        description: "Optional Google Drive file ID for office-oth.zip (used only if manifest_blob_sha is empty)"
+        default: ""
       reslib_file_id:
-        description: "Google Drive file ID for officeA-res+lib.zip"
-        default: "1YmYHFUF9dsTiJb4L6b1khBc4q8exwuFx"
+        description: "Optional Google Drive file ID for officeA-res+lib.zip (used only if manifest_blob_sha is empty)"
+        default: ""
 
 permissions:
   contents: write
@@ -22,6 +25,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -29,74 +35,123 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK & apktool
+      - name: Set up Android SDK & apktool v2.11.1
         run: |
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          curl -sSL -o /usr/local/bin/apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
-          printf '#!/usr/bin/env bash\nexec java -Xmx4g -jar /usr/local/bin/apktool.jar "$@"\n' | sudo tee /usr/local/bin/apktool >/dev/null
+          curl -sSL -o /usr/local/bin/apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          printf '#!/usr/bin/env bash\nexec java -Xmx5g -jar /usr/local/bin/apktool.jar "$@"\n' | sudo tee /usr/local/bin/apktool >/dev/null
           sudo chmod +x /usr/local/bin/apktool
           apktool --version
 
-      - name: Download office-oth.zip & officeA-res+lib.zip from Google Drive
+      - name: Fetch pre-slimmed base APK from Git blob manifest
+        if: inputs.manifest_blob_sha != ''
         env:
-          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
-          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
-          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
-          OTH_ID: ${{ inputs.oth_file_id }}
-          RESLIB_ID: ${{ inputs.reslib_file_id }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MANIFEST_SHA: ${{ inputs.manifest_blob_sha }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ -z "$GDRIVE_CLIENT_ID" ] || [ -z "$GDRIVE_CLIENT_SECRET" ] || [ -z "$GDRIVE_REFRESH_TOKEN" ]; then
-            echo "::error::Please configure GDRIVE_CLIENT_ID, GDRIVE_CLIENT_SECRET, and GDRIVE_REFRESH_TOKEN secrets first (see docs/GDRIVE_AUTO_UPLOAD.md)."
-            exit 1
-          fi
           python3 - << 'PYEOF'
-          import json, os, urllib.parse, urllib.request
+          import base64, hashlib, json, os, urllib.request
           from pathlib import Path
 
-          tok_data = urllib.parse.urlencode({
-              "client_id": os.environ["GDRIVE_CLIENT_ID"],
-              "client_secret": os.environ["GDRIVE_CLIENT_SECRET"],
-              "refresh_token": os.environ["GDRIVE_REFRESH_TOKEN"],
-              "grant_type": "refresh_token",
-          }).encode()
-          with urllib.request.urlopen(urllib.request.Request(
-              "https://oauth2.googleapis.com/token", data=tok_data, method="POST"
-          ), timeout=30) as r:
-              access_token = json.loads(r.read())["access_token"]
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          msha = os.environ["MANIFEST_SHA"]
 
-          Path("inputs").mkdir(exist_ok=True)
-          for fid, out in [
-              (os.environ["OTH_ID"], "inputs/office-oth.zip"),
-              (os.environ["RESLIB_ID"], "inputs/officeA-res+lib.zip"),
-          ]:
+          def fetch_blob(sha: str) -> bytes:
               req = urllib.request.Request(
-                  f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media&supportsAllDrives=true",
-                  headers={"Authorization": f"Bearer {access_token}"},
+                  f"https://api.github.com/repos/{repo}/git/blobs/{sha}",
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github.raw+json",
+                      "User-Agent": "yanggu-ci",
+                  },
               )
-              with urllib.request.urlopen(req, timeout=300) as resp, open(out, "wb") as fp:
-                  while chunk := resp.read(1024 * 1024):
-                      fp.write(chunk)
-              print(f"Downloaded {out}: {Path(out).stat().st_size} B")
+              with urllib.request.urlopen(req, timeout=180) as r:
+                  return r.read()
+
+          manifest = json.loads(fetch_blob(msha).decode("utf-8"))
+          print(f"Manifest: {manifest['name']} | {manifest['size']:,} B | {len(manifest['chunks'])} chunks")
+          Path("inputs").mkdir(exist_ok=True)
+          out = Path("inputs/merged_base_slim.apk")
+          h = hashlib.sha256()
+          total = 0
+          with open(out, "wb") as fp:
+              for i, csha in enumerate(manifest["chunks"], 1):
+                  raw = fetch_blob(csha)
+                  fp.write(raw)
+                  h.update(raw)
+                  total += len(raw)
+                  print(f"  chunk {i}/{len(manifest['chunks'])}: {len(raw):,} B")
+          got_sha = h.hexdigest()
+          print(f"Reassembled: {total:,} B | sha256={got_sha}")
+          assert total == manifest["size"], f"Size mismatch: {total} != {manifest['size']}"
+          assert got_sha == manifest["sha256"], f"SHA mismatch: {got_sha} != {manifest['sha256']}"
           PYEOF
 
-      - name: Repack Pure-Offline Single APK (arm64-v8a + CleanHomeActivity + #E95144 icon)
+      - name: Verify Route B Java sources compile cleanly
         run: |
+          ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -r | head -n 1)
+          mkdir -p /tmp/yanggu_javac_check
+          javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
+
+      - name: Repack Pure-Offline Single APK (arm64-v8a + CleanHomeActivity + CrashLogger + #E95144 icon)
+        run: |
+          set -o pipefail
           mkdir -p dist
           python3 repack_v18/repack_offline_v18.py \
-            --oth inputs/office-oth.zip \
-            --reslib inputs/officeA-res+lib.zip \
-            --out dist/Office-Pure-Offline-v18.25.2-arm64.apk
+            --merged-apk inputs/merged_base_slim.apk \
+            --out dist/Office-Pure-Offline-v18.25.2-arm64.apk 2>&1 | tee /tmp/repack_build.log
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
 
+      - name: Stage build log on failure
+        if: failure()
+        run: |
+          mkdir -p artifacts
+          if [ -f /tmp/repack_build.log ]; then
+            tail -n 300 /tmp/repack_build.log > artifacts/repack_build_failure.log
+          else
+            echo "No repack_build.log generated" > artifacts/repack_build_failure.log
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts/repack_build_failure.log
+          git commit -m "ci: capture Route B failure log [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+      - name: Stage signed Pure-Offline APK in artifacts/ (split <= 40 MB per part)
+        if: success()
+        run: |
+          rm -rf artifacts
+          mkdir -p artifacts
+          APK="dist/Office-Pure-Offline-v18.25.2-arm64.apk"
+          SIZE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          split -b 40M -d -a 2 "$APK" "artifacts/Office-Pure-Offline-v18.25.2-arm64.apk.part."
+          echo "name=Office-Pure-Offline-v18.25.2-arm64.apk" > artifacts/PARTS_INFO.txt
+          echo "size=$SIZE" >> artifacts/PARTS_INFO.txt
+          echo "sha256=$SHA" >> artifacts/PARTS_INFO.txt
+          echo "run_id=${{ github.run_id }}" >> artifacts/PARTS_INFO.txt
+          echo "commit=${{ github.sha }}" >> artifacts/PARTS_INFO.txt
+          cp dist/SHA256SUMS.txt artifacts/SHA256SUMS.txt
+          ls -lh artifacts/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts/
+          git commit -m "ci: stage Pure-Offline v18.25.2 APK parts (${{ github.sha }}) [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+
       - name: Upload Pure-Offline APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: office-pure-offline-v18-arm64-apk
           path: dist/
           retention-days: 30
 
-      - name: Upload Pure-Offline APK directly to Google Drive (Office/产物)
+      - name: Upload Pure-Offline APK directly to Google Drive (optional)
+        if: success() && env.GDRIVE_CLIENT_ID != '' && env.GDRIVE_CLIENT_SECRET != '' && env.GDRIVE_REFRESH_TOKEN != ''
         env:
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}

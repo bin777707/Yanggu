@@ -108,11 +108,18 @@ public class CleanHomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashLogger.install(this);
+        CrashLogger.checkpoint("CleanHomeActivity.onCreate");
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         darkMode = prefs.getBoolean(KEY_DARK, false);
         buildUi();
         requestLocalStorageIfNeeded();
         refreshLocalFiles();
+        if (CrashLogger.hasPendingCrash(this)) {
+            Intent report = new Intent(this, CrashReportActivity.class);
+            report.putExtra("auto_crash", true);
+            startActivity(report);
+        }
     }
 
     @Override
@@ -552,7 +559,12 @@ public class CleanHomeActivity extends Activity {
         saveRecent(file.getAbsolutePath());
         String ext = extOf(file.getName());
         String mime = mimeForExt(ext);
+        CrashLogger.checkpoint("openInsideEngine: " + file.getName() + " (" + mime + ")");
         try {
+            // Allow local file:// handoff to same-package internal WPS engine on Android 7+
+            if (Build.VERSION.SDK_INT >= 24) {
+                android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().build());
+            }
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setComponent(new ComponentName(getPackageName(), "cn.wps.moffice.documentmanager.PreStartActivity2"));
             intent.setDataAndType(Uri.fromFile(file), mime);
@@ -563,19 +575,22 @@ public class CleanHomeActivity extends Activity {
             intent.putExtra("ClearBuffer", true);
             intent.putExtra("ClearTrace", true);
             startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "打开失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        } catch (Throwable e) {
+            CrashLogger.recordError("openInsideEngine", e);
+            Toast.makeText(this, "打开失败（已记录至日志）: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
     private void launchInternalActivity(String clsName) {
+        CrashLogger.checkpoint("launchInternalActivity: " + clsName);
         try {
             Intent intent = new Intent();
             intent.setComponent(new ComponentName(getPackageName(), clsName));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "无法启动模块: " + clsName + "\n" + e.getMessage(), Toast.LENGTH_LONG).show();
+        } catch (Throwable e) {
+            CrashLogger.recordError("launchInternalActivity:" + clsName, e);
+            Toast.makeText(this, "无法启动模块（已记录至日志）: " + clsName + "\n" + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
