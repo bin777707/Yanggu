@@ -1,25 +1,52 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
-/// In-app transparency report summarizing everything stripped from legacy
-/// `Office_Pro_11.4.1.12.apk` during the Flutter MD2 refactor.
+/// In-app transparency report documenting binary analysis of both uploaded archives:
+/// - Office Pro v11.4.1.12 (com.kingsoft.moffice_pro, 32-bit armeabi-v7a)
+/// - WPS Office v18.25.2 (cn.wps.moffice_eng, 64-bit arm64-v8a + armeabi-v7a)
+/// plus the complete removal of the temporary crippled MD2 lightweight editors.
 class AuditInfoScreen extends StatelessWidget {
   const AuditInfoScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final removedItems = const [
-      ('广告、推送与数据埋点', '468 个类', 'Push / InfoFlow / IntegralWalls / SnifferMonitorAd / KSOStat / 猎豹 dmc_config.json / GoogleAnalytics'),
-      ('付费会员与 HTML 商城', '443 个类', 'Pay / Membership / OverseaPay / Activation / 付费模板与皮肤商城（Avalon + Zepto + Swiper 3.3）'),
-      ('过期社交、语音与三方 SDK', '1,608 个类', 'QQ/微信/企业微信/微博/支付宝/淘宝/百度 TTS/讯飞语音/声网 RTC/华为 HiAI/Tapjoy/论坛'),
-      ('废弃基础库', '1,540 个类', 'Android Support v4/v7/v13、Apache HttpClient、Paho MQTT、Scribe OAuth 1.0'),
-      ('旧版内置字体与垃圾资源', '24.5 MB+', 'assets/custom/ 旧 TTF、assets/tapjoy/、assets/libwbsafeedit*、assets/template/html/'),
-      ('32 位 ARMv7 动态库', '18 个 .so', 'libgetuiext2.so、libweibosdkcore.so、libKSOStatEncryption.so、libksobsdiff.so 等'),
-      ('膨胀清单组件', '351 Activity', '合并为单一 Flutter MainActivity，剔除 REQUEST_INSTALL_PACKAGES 与 13 条旧 URL Scheme'),
+      (
+        '已彻底删除内置轻量编辑器',
+        '8 个文件 / 5 个依赖',
+        '移除全部残缺的 Writer/Sheet/Slides/PDF/Scan 页面及 ooxml_parser/spreadsheet_data/slide_deck，'
+            '并卸载 archive / csv / pdf / printing / xml 依赖；所有文档 100% 直连原版引擎。',
+      ),
+      (
+        'v18.25.2 二进制规模实测',
+        '17 DEX / 157,178 类',
+        '共 134.81 MB 字节码 + 46 个原生 C++ .so（76.00 MB，含 libkwopdf.so 20.98 MB、libkmp_sdk.so 8.23 MB、libopencv_world.so 8.06 MB）。'
+            '其中 94,164 个类已被 R8 扁平化混淆到默认包名，且无 .java/.kt/.cpp 源码，无法直接逆向重编为 Flutter 源码。',
+      ),
+      (
+        'v18.25.2 仍携带的广告与埋点',
+        '9,000+ 广告类',
+        'audience_network.dex (3.29 MB)、com.facebook.ads (2,498)、com.bytedance.sdk (2,189)、'
+            'com.applovin (2,186)、com.unity3d.services (735)、libapminsight*.so、libnms.so。',
+      ),
+      (
+        '旧版 v11.4.1.12 精简对照',
+        '18 DEX / 32 位',
+        '仅含 32 位 armeabi-v7a 动态库（18 个 .so），推送/积分墙/商城/废弃 Support 库占比极高；'
+            '保留其 PreStartActivity2 兼容作为旧机回退引擎。',
+      ),
+      (
+        '已对接的 v18.25.2 导出能力',
+        '22 个实测入口',
+        '全部从 office-oth/AndroidManifest.xml 解析确认 android:exported="true"：'
+            'NewDocAction、NewScanActivity、ScanQrCodeAction、StartPDFHomeActivity、'
+            'pdf_edit / pdf2word / pdf_sign / pdf_fill_form / pdf_chat / doc_summary / '
+            'doc_ai_spellcheck / img_ai_extract / img_translate / doc2pdf / doc2pic / doc2longpic / img2pdf。',
+      ),
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('重构与精简说明')),
+      appBar: AppBar(title: const Text('逆向分析与引擎架构')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -38,11 +65,11 @@ class AuditInfoScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Office MD2 v1.0.0',
+                              'Office MD2 · 纯净原版引擎壳',
                               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                             ),
                             SizedBox(height: 2),
-                            Text('基于 11.4.1.12 分析重构 · 图标源自 10.3.3'),
+                            Text('无残缺轻编辑 · 100% 调用原版引擎'),
                           ],
                         ),
                       ),
@@ -53,10 +80,10 @@ class AuditInfoScreen extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: const [
-                      _MetricChip(label: 'v11.4.1.12', value: '18 DEX / 32位'),
-                      _MetricChip(label: 'v18.25.2 新版', value: '16 DEX / 64位 arm64'),
-                      _MetricChip(label: '已对接引擎', value: 'PreStartActivity2'),
-                      _MetricChip(label: '新增功能', value: '扫描v3 / PDF / AI'),
+                      _MetricChip(label: '主引擎 v18.25.2', value: '64位 arm64-v8a'),
+                      _MetricChip(label: '原生库体积', value: '46 个 .so / 76MB'),
+                      _MetricChip(label: '导出工具', value: '22 个真实入口'),
+                      _MetricChip(label: '内置假引擎', value: '已彻底删除'),
                     ],
                   ),
                 ],
@@ -67,7 +94,7 @@ class AuditInfoScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 8),
             child: Text(
-              '已彻底剔除的历史包袱',
+              '真实二进制审计与改造结论',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: AppColors.brandPrimary,
                     fontWeight: FontWeight.w700,
@@ -98,7 +125,7 @@ class AuditInfoScreen extends StatelessWidget {
                               e.$2,
                               style: const TextStyle(
                                 color: AppColors.brandPrimary,
-                                fontSize: 11.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -106,7 +133,7 @@ class AuditInfoScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(e.$3, style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4)),
+                      Text(e.$3, style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45)),
                     ],
                   ),
                 ),

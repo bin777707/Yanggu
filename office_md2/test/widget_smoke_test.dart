@@ -5,7 +5,7 @@ import 'package:office_md2/services/document_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('OfficeMd2App renders 4 MD2 tabs and starter documents', (tester) async {
+  testWidgets('OfficeMd2App renders pure 4-tab MD2 shell without fake editors', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final repo = DocumentRepository();
     await repo.init();
@@ -18,14 +18,14 @@ void main() {
     expect(find.text('文件'), findsOneWidget);
     expect(find.text('工具'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
-    expect(find.text('Office MD2 使用指南'), findsOneWidget);
+    expect(find.text('导入本地文档或调用原版引擎新建'), findsOneWidget);
 
     await tester.tap(find.text('工具'));
     await tester.pumpAndSettle();
-    expect(find.text('核心工具 · 无广告无内购'), findsOneWidget);
+    expect(find.text('PDF 与格式转换（v18.25.2 导出入口）'), findsOneWidget);
 
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    expect(find.text('深色模式'), findsOneWidget);
+    expect(find.text('原版文档引擎'), findsOneWidget);
   });
 }

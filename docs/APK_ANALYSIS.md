@@ -105,11 +105,16 @@ flutter build apk --release
 | 新增核心资源 | 基础扫描与 PDF | `chatpdf` (1.46 MB)、`streamingTranslation` (0.59 MB)、`AiToolsWebview`、`rect_detect_v3.zip` (2.19 MB)、`model.tnn` (2.17 MB)、`numfmt` (203 XML / 20 语言) |
 | 仍含有的广告/冗余 | 推送、积分墙、猎豹配置、付费商城 | `audience_network.dex` (3.14 MB)、`libapminsight*.so`、`libnms.so`、`premium_center/`、`ad/` |
 
-### 已落地复用方案（MD2 UI 壳 + 双引擎桥接）
-- **核心文档**：`PreStartActivity2` + `OpenMode`/`SavePath`/`SendSaveBroad`/`SendCloseBroad`/`ThirdPackage`/`ClearBuffer`/`ClearTrace`/`EnterReviseMode` 及 `cn.wps.moffice.file.save` 广播均已在 v18.25.2 DEX 验证存在；`MainActivity.kt` 默认优先拉起 64 位 `cn.wps.moffice_eng`，未安装时自动回退 `com.kingsoft.moffice_pro` 或内置 MD2 轻编辑。
-- **v18.25.2 导出工具入口**（已核实 `android:exported="true"`）：
-  - 智能扫描：`cn.wps.moffice.scan.common.home.NewScanActivity` / `ScanMainActivity`
-  - PDF 编辑与转换：`cn.wps.pdf_edit_activity` / `cn.wps.moffice.service.lite.work.exportpdf.ConvertPdfMainActivity`
-  - 文档转 PDF / 图片 / 长图：`cn.wps.doc2pdf_activity`、`cn.wps.doc2pic_activity`、`cn.wps.doc2longpic_activity`
-  - AI 校对与图片提取：`cn.wps.doc_ai_spellcheck_activity`、`cn.wps.img_ai_extract_activity`
+### 已彻底删除残缺 MD2 内置轻编辑器 & 实测逆向结论
+- **已删除**：`screens/editors/{writer,spreadsheet,presentation}_editor_screen.dart`、`pdf_viewer_screen.dart`、`tools/scan_to_pdf_screen.dart`、`services/ooxml_parser.dart`、`models/{spreadsheet_data,slide_deck}.dart`，并从 `pubspec.yaml` 移除 `archive`、`csv`、`pdf`、`printing`、`xml` 5 个依赖。
+- **为什么不能直接反编译出完整源码并重编**：
+  - `office-oth.zip` 含 **17 个 DEX（134.81 MB，157,178 个已定义类，>1,000,000 个方法引用）**，其中 **`94,164` 个类（59.9%）被 R8/ProGuard 扁平化混淆到默认包名**（且沙盒不含 `jadx`/`apktool`/`baksmali`/`ghidra`）。
+  - `officeA-res+lib.zip` 含 **46 个闭源原生 C++ `.so`（76.00 MB）**：`libkwopdf.so`（20.98 MB arm64 / 16.37 MB armv7）、`libkmp_sdk.so`（8.23 MB / 5.25 MB）、`libopencv_world.so`（8.06 MB / 4.69 MB）、`libpainter.so`、`libdoc_encrypt.so`、`libcp-lib.so`、`libfreetype-jni.so` 等，核心排版/公式/PDF 渲染/加解密全部编译为机器码，**无源码无法重编译进单一 Flutter 工程**。
+  - 广告 SDK 仍深度打包在 `office-oth.zip`：`com.facebook.ads` (2,498 类)、`com.bytedance.sdk` (2,189 类)、`com.applovin` (2,186 类)、`com.unity3d.services` (735 类)、`audience_network.dex` (3.29 MB)。
+- **已落地的纯净复用方案（MD2 纯净外壳 + 22 个实测导出原版入口）**：
+  - 核心文档打开：`PreStartActivity2` + `OpenMode`/`SavePath`/`SendSaveBroad`/`SendCloseBroad`/`ThirdPackage`/`ClearBuffer`/`ClearTrace`/`EnterReviseMode` 及 `cn.wps.moffice.file.save` 广播均已在 v18.25.2 DEX 验证；默认优先 64 位 `cn.wps.moffice_eng`，回退 `com.kingsoft.moffice_pro` 或 Android 系统打开方式。
+  - **22 个实测 `android:exported="true"` 工具入口**（直接从 `office-oth/AndroidManifest.xml` AXML 解析）：
+    - 文档：`NewDocAction`、`AllDocAction`、`doc_tools`、`doc2pdf`、`doc2pic`、`doc2longpic`
+    - PDF：`StartPDFHomeActivity`、`pdf_edit`、`pdf2word`、`pdf_sign`、`pdf_fill_form`、`pdf_tools`、`ConvertPdfMainActivity`、`img2pdf`、`pdf_read_aloud`
+    - AI 与扫描：`NewScanActivity`/`ScanMainActivity`、`ScanQrCodeAction`、`pdf_chat`、`doc_summary`、`doc_ai_spellcheck`、`img_ai_extract`、`img_translate`
 

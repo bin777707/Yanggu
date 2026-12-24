@@ -2,17 +2,6 @@ import 'package:flutter/services.dart';
 
 import '../models/office_document.dart';
 
-/// How documents should be opened when an original WPS / Office engine is installed.
-enum EngineOpenMode {
-  preferOriginal('优先使用原版引擎', 'Excel / Word / PPT / PDF 默认交给原版引擎，100% 保留原版操作与格式'),
-  askEveryTime('每次打开询问', '每次点开文档时选择用原版引擎还是内置 MD2 轻编辑'),
-  builtInOnly('仅用内置 MD2 轻编辑', '始终在本应用极简编辑器内打开，不跳转外部应用');
-
-  final String label;
-  final String description;
-  const EngineOpenMode(this.label, this.description);
-}
-
 class InstalledEngine {
   final String packageName;
   final String versionName;
@@ -62,18 +51,48 @@ class EngineLaunchResult {
   const EngineLaunchResult({required this.ok, this.error, this.packageName});
 }
 
-/// Multi-engine bridge preferring the newer 64-bit WPS v18.25.2 (`cn.wps.moffice_eng`)
-/// engine with full fallback to legacy Office Pro v11.4.1.12 (`com.kingsoft.moffice_pro`).
+/// Pure native engine bridge — zero crippled built-in editors.
+/// Delegates 100% of document viewing/editing, PDF, scanning, and AI operations
+/// to WPS Office v18.25.2 (`cn.wps.moffice_eng`, 64-bit arm64-v8a) with automatic
+/// fallback to Office Pro v11.4.1.12 (`com.kingsoft.moffice_pro`) or Android chooser.
 class EngineBridge {
   static const _channel = MethodChannel('com.yanggu.office/engine');
   static const v18Package = 'cn.wps.moffice_eng';
   static const v11Package = 'com.kingsoft.moffice_pro';
 
+  /// Verified exported activity IDs from `office-oth/AndroidManifest.xml` (v18.25.2).
+  static const supportedV18Tools = <String>{
+    'new_doc',
+    'all_docs',
+    'scan',
+    'scan_qr',
+    'pdf_home',
+    'pdf_edit',
+    'pdf2word',
+    'pdf_sign',
+    'pdf_fill_form',
+    'pdf_chat',
+    'pdf_read_aloud',
+    'pdf_tools',
+    'doc_tools',
+    'doc2pdf',
+    'doc2pic',
+    'doc2longpic',
+    'img2pdf',
+    'convert_pdf',
+    'doc_summary',
+    'ai_spellcheck',
+    'ai_extract',
+    'img_translate',
+  };
+
   static bool supportsOriginalEngine(OfficeDocType type) {
     return type == OfficeDocType.spreadsheet ||
         type == OfficeDocType.writer ||
         type == OfficeDocType.presentation ||
-        type == OfficeDocType.pdf;
+        type == OfficeDocType.pdf ||
+        type == OfficeDocType.text ||
+        type == OfficeDocType.note;
   }
 
   static String mimeTypeForExtension(String ext) {
@@ -90,6 +109,12 @@ class EngineBridge {
         return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       case 'doc':
         return 'application/msword';
+      case 'wps':
+        return 'application/vnd.ms-works';
+      case 'et':
+        return 'application/vnd.ms-excel';
+      case 'dps':
+        return 'application/vnd.ms-powerpoint';
       case 'pptx':
         return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
       case 'ppt':

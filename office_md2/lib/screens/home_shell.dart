@@ -2,31 +2,24 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/office_document.dart';
 import '../services/document_repository.dart';
 import '../services/engine_bridge.dart';
 import '../services/intent_bridge.dart';
-import '../services/ooxml_parser.dart';
 import '../theme/app_theme.dart';
 import '../widgets/doc_type_icon.dart';
 import '../widgets/document_tile.dart';
 import '../widgets/new_document_sheet.dart';
-import 'editors/pdf_viewer_screen.dart';
-import 'editors/presentation_editor_screen.dart';
-import 'editors/spreadsheet_editor_screen.dart';
-import 'editors/writer_editor_screen.dart';
 import 'tools/audit_info_screen.dart';
 import 'tools/doc_info_screen.dart';
-import 'tools/scan_to_pdf_screen.dart';
 
-/// Clean 4-tab Material Design 2 shell:
+/// Clean 4-tab Material Design 2 launcher shell (ZERO crippled built-in editors):
 /// 1. 最近 (Recent + Search + Type Filter Chips + Grid/List Toggle)
-/// 2. 文件 (Local Folders + Starred + Device Import)
-/// 3. 工具 (Core Ad-Free Office Utilities)
-/// 4. 设置 (Theme, Font Size, Sort, Storage, Refactor Audit)
+/// 2. 文件 (Local Folders + Starred + Verbatim Device Import)
+/// 3. 工具 (Direct launchers for all 22 verified WPS v18.25.2 exported activities)
+/// 4. 设置 (Theme, Grid View, Installed Native Engine Switcher, Binary Audit Report)
 class HomeShell extends StatefulWidget {
   final DocumentRepository repository;
 
@@ -80,7 +73,7 @@ class _HomeShellState extends State<HomeShell> {
       bytes: file.bytes,
     );
     if (!mounted) return;
-    _openDocument(doc);
+    await _openDocument(doc);
   }
 
   @override
@@ -89,46 +82,68 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
-  void _openBuiltInEditor(OfficeDocument doc) {
-    Widget page;
-    switch (doc.type) {
-      case OfficeDocType.spreadsheet:
-        page = SpreadsheetEditorScreen(document: doc, repository: widget.repository);
-        break;
-      case OfficeDocType.presentation:
-        page = PresentationEditorScreen(document: doc, repository: widget.repository);
-        break;
-      case OfficeDocType.pdf:
-        page = PdfViewerScreen(document: doc);
-        break;
-      case OfficeDocType.writer:
-      case OfficeDocType.note:
-      case OfficeDocType.text:
-        page = WriterEditorScreen(document: doc, repository: widget.repository);
-        break;
-    }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-  }
-
-  Future<void> _openWithOriginalEngine(OfficeDocument doc) async {
+  Future<void> _openDocument(OfficeDocument doc) async {
     final path = await widget.repository.ensureLocalFilePath(doc);
-    final res = await EngineBridge.openWithOriginalEngine(
-      path: path,
-      extension: doc.extension,
-      readOnly: doc.type == OfficeDocType.pdf,
-      preferredPackage: widget.repository.preferredEnginePackage,
-    );
-    if (!mounted) return;
-    if (!res.ok) {
+    if (path == null) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('原版引擎打开失败，已回退到内置 MD2 编辑器${res.error != null ? '（${res.error}）' : ''}')),
+        const SnackBar(content: Text('本地文件不存在，请重新导入')),
       );
-      _openBuiltInEditor(doc);
+      return;
+    }
+
+    if (_engineStatus.installed) {
+      final res = await EngineBridge.openWithOriginalEngine(
+        path: path,
+        extension: doc.extension,
+        readOnly: doc.type == OfficeDocType.pdf,
+        preferredPackage: widget.repository.preferredEnginePackage,
+      );
+      if (res.ok) return;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('原版引擎拉起失败：${res.error ?? '未知错误'}，正在改用系统打开方式')),
+      );
+    } else {
+      if (!mounted) return;
+      final goChooser = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('未检测到原版 Office 引擎'),
+          content: const Text(
+            '已彻底移除残缺的内置轻编辑器。为完整保留 Excel / Word / PPT / PDF 原版排版与公式逻辑，请安装：\n\n'
+            '• WPS Office v18.25.2（cn.wps.moffice_eng，推荐，64位）\n'
+            '• 或 Office Pro v11.4.1.12（com.kingsoft.moffice_pro）\n\n'
+            '现在要改用系统其他应用打开此文件吗？',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.brandPrimary,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('系统打开'),
+            ),
+          ],
+        ),
+      );
+      if (goChooser != true) return;
+    }
+
+    final chooser = await EngineBridge.openSystemChooser(path: path, extension: doc.extension);
+    if (!mounted) return;
+    if (!chooser.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('无法打开文件${chooser.error != null ? '（${chooser.error}）' : ''}')),
+      );
     }
   }
 
   Future<void> _openWithSystemChooser(OfficeDocument doc) async {
     final path = await widget.repository.ensureLocalFilePath(doc);
+    if (path == null) return;
     final res = await EngineBridge.openSystemChooser(path: path, extension: doc.extension);
     if (!mounted) return;
     if (!res.ok) {
@@ -138,99 +153,33 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _openDocument(OfficeDocument doc) async {
-    final canUseOriginal = _engineStatus.installed && EngineBridge.supportsOriginalEngine(doc.type);
-    if (canUseOriginal) {
-      switch (widget.repository.engineOpenMode) {
-        case EngineOpenMode.preferOriginal:
-          await _openWithOriginalEngine(doc);
-          return;
-        case EngineOpenMode.askEveryTime:
-          final choice = await showModalBottomSheet<String>(
-            context: context,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-            ),
-            builder: (ctx) => SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    leading: DocTypeIcon(type: doc.type, size: 36),
-                    title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('选择文档打开引擎'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.verified_outlined, color: AppColors.brandPrimary),
-                    title: const Text('原版 Office 引擎（推荐）'),
-                    subtitle: const Text('完整复用 Excel / Word / PPT 原版编辑、公式与渲染逻辑'),
-                    onTap: () => Navigator.pop(ctx, 'original'),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.edit_note_outlined),
-                    title: const Text('内置 MD2 轻编辑'),
-                    subtitle: const Text('极简快速预览与轻量修改'),
-                    onTap: () => Navigator.pop(ctx, 'builtin'),
-                  ),
-                ],
-              ),
-            ),
-          );
-          if (!mounted || choice == null) return;
-          if (choice == 'original') {
-            await _openWithOriginalEngine(doc);
-          } else {
-            _openBuiltInEditor(doc);
-          }
-          return;
-        case EngineOpenMode.builtInOnly:
-          break;
-      }
+  Future<void> _launchV18Tool(String toolId, {OfficeDocument? doc}) async {
+    String? path;
+    if (doc != null) {
+      path = await widget.repository.ensureLocalFilePath(doc);
     }
-    _openBuiltInEditor(doc);
-  }
-
-  Future<void> _createNew(OfficeDocType type) async {
-    final nameCtrl = TextEditingController();
-    final title = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('新建${type.label}'),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          decoration: InputDecoration(hintText: '输入${type.label}名称'),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: type.color,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(nameCtrl.text),
-            child: const Text('创建'),
-          ),
-        ],
-      ),
-    );
-    nameCtrl.dispose();
-    if (title == null) return;
-    final doc = await widget.repository.createDocument(
-      title: title,
-      type: type,
-      folder: _activeFolder ?? '我的文档',
+    final res = await EngineBridge.launchEngineTool(
+      toolId: toolId,
+      path: path,
+      extension: doc?.extension,
     );
     if (!mounted) return;
-    _openDocument(doc);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? '请先安装 WPS v18.25.2 (cn.wps.moffice_eng)')),
+      );
+    }
   }
 
   Future<void> _importLocalFile() async {
     final res = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['docx', 'doc', 'xlsx', 'xls', 'xlsm', 'pptx', 'ppt', 'pdf', 'csv', 'txt', 'md', 'json', 'xml', 'log'],
+      allowedExtensions: [
+        'docx', 'doc', 'wps', 'rtf', 'odt',
+        'xlsx', 'xls', 'xlsm', 'et', 'csv', 'ods',
+        'pptx', 'ppt', 'dps', 'odp',
+        'pdf', 'txt', 'md', 'json', 'xml', 'log',
+      ],
       withData: true,
     );
     if (res == null || res.files.isEmpty) return;
@@ -243,28 +192,9 @@ class _HomeShellState extends State<HomeShell> {
     final doc = await widget.repository.importLocalBytes(fileName: f.name, bytes: bytes);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已导入「${doc.title}」')),
+      SnackBar(content: Text('已导入「${doc.title}」（原字节完整保留）')),
     );
-    _openDocument(doc);
-  }
-
-  void _openScanToPdf() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ScanToPdfScreen(repository: widget.repository)),
-    );
-  }
-
-  Future<void> _launchV18Tool(String toolId) async {
-    final res = await EngineBridge.launchEngineTool(toolId: toolId);
-    if (!mounted) return;
-    if (!res.ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.error ?? '请先安装 WPS v18.25.2 (cn.wps.moffice_eng)')),
-      );
-      if (toolId == 'scan') {
-        _openScanToPdf();
-      }
-    }
+    await _openDocument(doc);
   }
 
   void _showNewSheet() {
@@ -274,9 +204,12 @@ class _HomeShellState extends State<HomeShell> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (_) => NewDocumentSheet(
-        onCreateType: _createNew,
+        onNativeNewDoc: () => _launchV18Tool('new_doc'),
         onImportFile: _importLocalFile,
-        onScanToPdf: _openScanToPdf,
+        onNativeScan: () => _launchV18Tool('scan'),
+        onNativeImg2Pdf: () => _launchV18Tool('img2pdf'),
+        onNativePdfHome: () => _launchV18Tool('pdf_home'),
+        onNativeScanQr: () => _launchV18Tool('scan_qr'),
       ),
     );
   }
@@ -288,100 +221,152 @@ class _HomeShellState extends State<HomeShell> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
       ),
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: DocTypeIcon(type: doc.type, size: 36),
-              title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${doc.extension.toUpperCase()} · ${doc.displaySize} · ${doc.folder}'),
-            ),
-            const Divider(height: 1),
-            if (_engineStatus.installed && EngineBridge.supportsOriginalEngine(doc.type))
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: DocTypeIcon(type: doc.type, size: 36),
+                title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('${doc.extension.toUpperCase()} · ${doc.displaySize} · ${doc.folder}'),
+              ),
+              const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.verified_outlined, color: AppColors.brandPrimary),
-                title: const Text('用原版 Office 引擎打开'),
-                subtitle: const Text('完整 Excel / Word / PPT 原版操作'),
+                title: const Text('用原版引擎打开'),
+                subtitle: Text(
+                  _engineStatus.installed
+                      ? '直连 ${_engineStatus.displayName ?? _engineStatus.packageName}'
+                      : '需安装 WPS v18.25.2 或 Office Pro v11.4.1.12',
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _openWithOriginalEngine(doc);
+                  _openDocument(doc);
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.edit_note_outlined),
-              title: const Text('用内置 MD2 轻编辑打开'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openBuiltInEditor(doc);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.open_in_new_outlined),
-              title: const Text('用其他应用打开'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openWithSystemChooser(doc);
-              },
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: Icon(doc.isStarred ? Icons.star_border_rounded : Icons.star_rounded),
-              title: Text(doc.isStarred ? '取消星标' : '添加到星标'),
-              onTap: () {
-                Navigator.pop(ctx);
-                widget.repository.toggleStar(doc.id);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.drive_file_rename_outline),
-              title: const Text('重命名'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _renameDialog(doc);
-              },
-            ),
-            if (doc.type != OfficeDocType.pdf)
               ListTile(
-                leading: const Icon(Icons.picture_as_pdf_outlined),
-                title: const Text('导出为 PDF'),
+                leading: const Icon(Icons.open_in_new_outlined),
+                title: const Text('用系统其他应用打开'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openWithSystemChooser(doc);
+                },
+              ),
+              if (_engineStatus.supportsV18Tools) ...[
+                const Divider(height: 1),
+                if (doc.type == OfficeDocType.pdf) ...[
+                  ListTile(
+                    leading: const Icon(Icons.edit_document, color: AppColors.pdfRed),
+                    title: const Text('原版 PDF 编辑'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('pdf_edit', doc: doc);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.swap_horiz_outlined, color: AppColors.writerBlue),
+                    title: const Text('PDF 转 Word'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('pdf2word', doc: doc);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.draw_outlined, color: AppColors.brandPrimary),
+                    title: const Text('PDF 签名'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('pdf_sign', doc: doc);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.chat_outlined, color: AppColors.scanTeal),
+                    title: const Text('AI ChatPDF 对话'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('pdf_chat', doc: doc);
+                    },
+                  ),
+                ] else ...[
+                  ListTile(
+                    leading: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.pdfRed),
+                    title: const Text('原版导出为 PDF'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('doc2pdf', doc: doc);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.image_outlined, color: AppColors.slidesOrange),
+                    title: const Text('原版转长图'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('doc2longpic', doc: doc);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined, color: AppColors.writerBlue),
+                    title: const Text('AI 文档摘要'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('doc_summary', doc: doc);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.spellcheck_outlined, color: AppColors.sheetGreen),
+                    title: const Text('AI 文档校对'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _launchV18Tool('ai_spellcheck', doc: doc);
+                    },
+                  ),
+                ],
+              ],
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(doc.isStarred ? Icons.star_border_rounded : Icons.star_rounded),
+                title: Text(doc.isStarred ? '取消星标' : '添加到星标'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.repository.toggleStar(doc.id);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.drive_file_rename_outline),
+                title: const Text('重命名'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _renameDialog(doc);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.share_outlined),
+                title: const Text('分享原文件'),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final bytes = await OoxmlParser.exportDocumentToPdf(doc);
-                  await Printing.sharePdf(bytes: bytes, filename: '${doc.title}.pdf');
+                  if (doc.localPath != null && await File(doc.localPath!).exists()) {
+                    await Share.shareXFiles([XFile(doc.localPath!)], text: doc.title);
+                  }
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.share_outlined),
-              title: const Text('分享文件/内容'),
-              onTap: () async {
-                Navigator.pop(ctx);
-                if (doc.localPath != null && await File(doc.localPath!).exists()) {
-                  await Share.shareXFiles([XFile(doc.localPath!)], text: doc.title);
-                } else {
-                  await Share.share(
-                    doc.content.isNotEmpty ? doc.content : doc.title,
-                    subject: doc.title,
-                  );
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text('文档信息'),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => DocInfoScreen(document: doc)));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-              title: const Text('删除', style: TextStyle(color: Colors.redAccent)),
-              onTap: () {
-                Navigator.pop(ctx);
-                widget.repository.deleteDocument(doc.id);
-              },
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('文档信息'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => DocInfoScreen(document: doc)));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                title: const Text('删除', style: TextStyle(color: Colors.redAccent)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.repository.deleteDocument(doc.id);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -475,7 +460,7 @@ class _HomeShellState extends State<HomeShell> {
           ),
           floatingActionButton: (_tabIndex == 0 || _tabIndex == 1)
               ? FloatingActionButton(
-                  tooltip: '新建文档',
+                  tooltip: '导入或新建',
                   onPressed: _showNewSheet,
                   child: const Icon(Icons.add, size: 28),
                 )
@@ -524,7 +509,7 @@ class _HomeShellState extends State<HomeShell> {
           child: TextField(
             controller: _searchCtrl,
             decoration: InputDecoration(
-              hintText: '搜索文档名称或正文...',
+              hintText: '搜索文件名、扩展名或目录...',
               prefixIcon: const Icon(Icons.search, size: 20),
               suffixIcon: _searchCtrl.text.isNotEmpty
                   ? IconButton(
@@ -567,19 +552,47 @@ class _HomeShellState extends State<HomeShell> {
         Expanded(
           child: docs.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.description_outlined, size: 54, color: Colors.grey.shade400),
-                      const SizedBox(height: 10),
-                      Text('暂无匹配文档', style: Theme.of(context).textTheme.bodyMedium),
-                      const SizedBox(height: 12),
-                      TextButton.icon(
-                        onPressed: _showNewSheet,
-                        icon: const Icon(Icons.add),
-                        label: const Text('新建或导入'),
-                      ),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.folder_open_outlined, size: 58, color: Colors.grey.shade400),
+                        const SizedBox(height: 12),
+                        Text(
+                          _searchCtrl.text.isEmpty ? '导入本地文档或调用原版引擎新建' : '暂无匹配文档',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '已移除残缺轻编辑，所有 DOCX / XLSX / PPTX / PDF 均原字节交给 WPS v18.25.2 或 Office Pro 处理',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.brandPrimary,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: _importLocalFile,
+                              icon: const Icon(Icons.file_open_outlined, size: 18),
+                              label: const Text('导入文件'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _launchV18Tool('new_doc'),
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('WPS 新建'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : widget.repository.isGridView
@@ -624,7 +637,6 @@ class _HomeShellState extends State<HomeShell> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       children: [
-        // Quick filter chips (All / Starred / Folders)
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -734,43 +746,33 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildToolsTab() {
-    final tools = [
-      (
-        '新建文档',
-        'Markdown / 纯文本',
-        'assets/icons/svg/doc_writer.svg',
-        () => _createNew(OfficeDocType.writer),
-      ),
-      (
-        '新建表格',
-        '支持常用公式',
-        'assets/icons/svg/doc_sheet.svg',
-        () => _createNew(OfficeDocType.spreadsheet),
-      ),
-      (
-        '新建演示',
-        '卡片编辑与放映',
-        'assets/icons/svg/doc_slides.svg',
-        () => _createNew(OfficeDocType.presentation),
-      ),
-      (
-        '随手笔记',
-        '待办与会议速记',
-        'assets/icons/svg/doc_note.svg',
-        () => _createNew(OfficeDocType.note),
-      ),
-      (
-        '扫描转 PDF',
-        '多图离线合成',
-        'assets/icons/svg/doc_scan.svg',
-        _openScanToPdf,
-      ),
-      (
-        '导入文件',
-        'DOCX / XLSX / PPTX',
-        'assets/icons/svg/doc_folder.svg',
-        _importLocalFile,
-      ),
+    final quickGrid = [
+      ('原版新建', 'NewDocAction', 'assets/icons/svg/doc_writer.svg', () => _launchV18Tool('new_doc')),
+      ('智能扫描 v3', 'rect_detect_v3', 'assets/icons/svg/doc_scan.svg', () => _launchV18Tool('scan')),
+      ('PDF 主页', '阅读 / 批注 / 整理', 'assets/icons/svg/doc_pdf.svg', () => _launchV18Tool('pdf_home')),
+      ('扫二维码', 'ScanQrCodeAction', 'assets/icons/svg/doc_text.svg', () => _launchV18Tool('scan_qr')),
+      ('全部文档', 'AllDocAction', 'assets/icons/svg/doc_folder.svg', () => _launchV18Tool('all_docs')),
+      ('导入本地文件', '原字节直连引擎', 'assets/icons/svg/doc_sheet.svg', _importLocalFile),
+    ];
+
+    final pdfTools = [
+      (Icons.edit_document, AppColors.pdfRed, 'PDF 编辑', 'cn.wps.pdf_edit_activity', 'pdf_edit'),
+      (Icons.swap_horiz_outlined, AppColors.writerBlue, 'PDF 转 Word', 'cn.wps.pdf2word_activity', 'pdf2word'),
+      (Icons.draw_outlined, AppColors.brandPrimary, 'PDF 签名', 'cn.wps.pdf_sign_activity', 'pdf_sign'),
+      (Icons.assignment_outlined, AppColors.slidesOrange, 'PDF 填表', 'cn.wps.pdf_fill_form_activity', 'pdf_fill_form'),
+      (Icons.picture_as_pdf_outlined, AppColors.pdfRed, '文档转 PDF', 'cn.wps.doc2pdf_activity', 'doc2pdf'),
+      (Icons.collections_outlined, AppColors.scanTeal, '图片转 PDF', 'cn.wps.img2pdf_activity', 'img2pdf'),
+      (Icons.view_stream_outlined, AppColors.slidesOrange, '文档转长图 / 图片', 'cn.wps.doc2longpic_activity', 'doc2longpic'),
+      (Icons.build_outlined, AppColors.textGrey, '原版 PDF / 文档工具箱', 'ConvertPdfMainActivity', 'convert_pdf'),
+    ];
+
+    final aiTools = [
+      (Icons.chat_outlined, AppColors.scanTeal, 'AI ChatPDF 对话', 'cn.wps.pdf_chat_activity', 'pdf_chat'),
+      (Icons.summarize_outlined, AppColors.writerBlue, 'AI 文档摘要', 'cn.wps.doc_summary_activity', 'doc_summary'),
+      (Icons.spellcheck_outlined, AppColors.sheetGreen, 'AI 文档校对', 'cn.wps.doc_ai_spellcheck_activity', 'ai_spellcheck'),
+      (Icons.auto_awesome_outlined, AppColors.brandPrimary, 'AI 图片提取（OCR）', 'cn.wps.img_ai_extract_activity', 'ai_extract'),
+      (Icons.translate_outlined, AppColors.slidesOrange, 'AI 图片翻译', 'cn.wps.img_translate_activity', 'img_translate'),
+      (Icons.record_voice_over_outlined, AppColors.pdfRed, 'PDF 朗读', 'cn.wps.pdf_read_aloud_activity', 'pdf_read_aloud'),
     ];
 
     return ListView(
@@ -779,22 +781,24 @@ class _HomeShellState extends State<HomeShell> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            '核心工具 · 无广告无内购',
+            _engineStatus.supportsV18Tools
+                ? '原版引擎工具 · WPS v18.25.2 已就绪'
+                : '原版引擎工具 · 安装 WPS v18.25.2 (cn.wps.moffice_eng) 后直接调用',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: tools.length,
+          itemCount: quickGrid.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.35,
+            childAspectRatio: 1.38,
           ),
           itemBuilder: (_, i) {
-            final t = tools[i];
+            final t = quickGrid[i];
             return Card(
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
@@ -804,11 +808,11 @@ class _HomeShellState extends State<HomeShell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      NamedOfficeIcon(svgAsset: t.$3, size: 38),
+                      NamedOfficeIcon(svgAsset: t.$3, size: 36),
                       const Spacer(),
                       Text(t.$1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
-                      Text(t.$2, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11.5)),
+                      Text(t.$2, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11)),
                     ],
                   ),
                 ),
@@ -818,57 +822,52 @@ class _HomeShellState extends State<HomeShell> {
         ),
         const SizedBox(height: 16),
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            _engineStatus.supportsV18Tools
-                ? 'WPS v18.25.2 新版引擎增强工具（已就绪）'
-                : 'WPS v18.25.2 新版引擎增强工具（安装 cn.wps.moffice_eng 后可用）',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('PDF 与格式转换（v18.25.2 导出入口）', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
         ),
         Card(
           child: Column(
             children: [
-              ListTile(
-                leading: const Icon(Icons.document_scanner_outlined, color: AppColors.scanTeal),
-                title: const Text('智能文档扫描（v18 rect_detect_v3）'),
-                subtitle: const Text('调用新版 TNN 边缘检测相机扫描'),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => _launchV18Tool('scan'),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.pdfRed),
-                title: const Text('PDF 编辑与转换'),
-                subtitle: const Text('调用原版 v18.25.2 PDF 编辑与转换引擎'),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => _launchV18Tool('convert_pdf'),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.auto_awesome_outlined, color: AppColors.writerBlue),
-                title: const Text('AI 图片提取（OCR）'),
-                subtitle: const Text('调用原版 img_ai_extract_activity'),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => _launchV18Tool('ai_extract'),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.spellcheck_outlined, color: AppColors.sheetGreen),
-                title: const Text('AI 文档校对'),
-                subtitle: const Text('调用原版 doc_ai_spellcheck_activity'),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => _launchV18Tool('ai_spellcheck'),
-              ),
+              for (var i = 0; i < pdfTools.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                ListTile(
+                  leading: Icon(pdfTools[i].$1, color: pdfTools[i].$2),
+                  title: Text(pdfTools[i].$3),
+                  subtitle: Text(pdfTools[i].$4, style: const TextStyle(fontSize: 11.5)),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => _launchV18Tool(pdfTools[i].$5),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('AI 与扫描增强（v18.25.2 导出入口）', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+        ),
+        Card(
+          child: Column(
+            children: [
+              for (var i = 0; i < aiTools.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                ListTile(
+                  leading: Icon(aiTools[i].$1, color: aiTools[i].$2),
+                  title: Text(aiTools[i].$3),
+                  subtitle: Text(aiTools[i].$4, style: const TextStyle(fontSize: 11.5)),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => _launchV18Tool(aiTools[i].$5),
+                ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: 16),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.cleaning_services_outlined, color: AppColors.brandPrimary),
-            title: const Text('重构精简报告'),
-            subtitle: const Text('查看从 Office Pro 11.4.1.12 移除的旧组件与图标演进'),
+            leading: const Icon(Icons.analytics_outlined, color: AppColors.brandPrimary),
+            title: const Text('逆向分析与引擎架构'),
+            subtitle: const Text('查看 v18.25.2 / v11.4.1.12 二进制分析与 22 个已接入入口'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AuditInfoScreen()),
@@ -902,20 +901,6 @@ class _HomeShellState extends State<HomeShell> {
                 value: widget.repository.isGridView,
                 onChanged: widget.repository.setGridView,
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.format_size_outlined),
-                title: const Text('编辑区字号'),
-                subtitle: Slider(
-                  value: widget.repository.editorFontSize,
-                  min: 13,
-                  max: 22,
-                  divisions: 9,
-                  label: '${widget.repository.editorFontSize.toStringAsFixed(0)} px',
-                  onChanged: widget.repository.setEditorFontSize,
-                ),
-                trailing: Text('${widget.repository.editorFontSize.toStringAsFixed(0)}'),
-              ),
             ],
           ),
         ),
@@ -929,11 +914,11 @@ class _HomeShellState extends State<HomeShell> {
                   _engineStatus.installed ? Icons.verified_outlined : Icons.extension_outlined,
                   color: _engineStatus.installed ? AppColors.sheetGreen : AppColors.textGrey,
                 ),
-                title: const Text('文档处理引擎'),
+                title: const Text('原版文档引擎'),
                 subtitle: Text(
                   _engineStatus.installed
-                      ? '已连接 ${_engineStatus.displayName ?? _engineStatus.packageName}${_engineStatus.versionName != null ? ' v${_engineStatus.versionName}' : ''}（保存后自动回传同步）'
-                      : '未检测到 WPS v18.25.2 (cn.wps.moffice_eng) 或 Office Pro (com.kingsoft.moffice_pro)；安装任一原版包后自动启用完整 Excel / Word / PPT 引擎，当前使用内置 MD2 轻编辑',
+                      ? '已直连 ${_engineStatus.displayName ?? _engineStatus.packageName}${_engineStatus.versionName != null ? ' v${_engineStatus.versionName}' : ''}（保存自动回传）'
+                      : '未检测到 WPS v18.25.2 (cn.wps.moffice_eng) 或 Office Pro (com.kingsoft.moffice_pro)；已彻底移除内置假编辑器',
                 ),
                 trailing: IconButton(
                   tooltip: '重新检测',
@@ -973,19 +958,6 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
               ],
-              const Divider(height: 1),
-              ...EngineOpenMode.values.map(
-                (m) => RadioListTile<EngineOpenMode>(
-                  value: m,
-                  groupValue: widget.repository.engineOpenMode,
-                  activeColor: AppColors.brandPrimary,
-                  title: Text(m.label, style: const TextStyle(fontSize: 14.5)),
-                  subtitle: Text(m.description, style: const TextStyle(fontSize: 12)),
-                  onChanged: (v) {
-                    if (v != null) widget.repository.setEngineOpenMode(v);
-                  },
-                ),
-              ),
             ],
           ),
         ),
@@ -1001,8 +973,8 @@ class _HomeShellState extends State<HomeShell> {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.info_outline),
-                title: const Text('重构与精简说明'),
-                subtitle: const Text('Office Pro 11.4.1.12 → Flutter MD2'),
+                title: const Text('逆向分析与引擎架构'),
+                subtitle: const Text('WPS v18.25.2 / Office Pro v11.4.1.12'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const AuditInfoScreen()),

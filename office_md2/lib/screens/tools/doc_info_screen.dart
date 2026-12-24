@@ -11,8 +11,6 @@ class DocInfoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final df = DateFormat('yyyy-MM-dd HH:mm:ss');
-    final lines = document.content.isEmpty ? 0 : document.content.split('\n').length;
-    final chars = document.content.length;
 
     return Scaffold(
       appBar: AppBar(title: const Text('文档信息')),
@@ -54,15 +52,11 @@ class DocInfoScreen extends StatelessWidget {
                 const Divider(height: 1),
                 _InfoRow(label: '文件大小', value: document.displaySize),
                 const Divider(height: 1),
-                _InfoRow(label: '文本字符数', value: '$chars'),
-                const Divider(height: 1),
-                _InfoRow(label: '行数', value: '$lines'),
-                const Divider(height: 1),
                 _InfoRow(label: '创建时间', value: df.format(document.createdAt)),
                 const Divider(height: 1),
                 _InfoRow(label: '最后修改', value: df.format(document.updatedAt)),
                 const Divider(height: 1),
-                _InfoRow(label: '来源', value: document.isImported ? '本地导入' : '工作区新建'),
+                _InfoRow(label: '来源', value: document.isImported ? '本地导入（原字节保留）' : '本地空白文件'),
                 if (document.localPath != null) ...[
                   const Divider(height: 1),
                   _InfoRow(label: '本地路径', value: document.localPath!),

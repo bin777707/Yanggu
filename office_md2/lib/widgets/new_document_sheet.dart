@@ -1,58 +1,64 @@
 import 'package:flutter/material.dart';
-import '../models/office_document.dart';
 import 'doc_type_icon.dart';
 
-/// MD2 bottom sheet opened by the primary vermilion FAB.
+/// MD2 bottom sheet opened by the primary coral-red FAB.
+/// Launches native WPS v18.25.2 actions or imports real local documents verbatim.
 class NewDocumentSheet extends StatelessWidget {
-  final ValueChanged<OfficeDocType> onCreateType;
+  final VoidCallback onNativeNewDoc;
   final VoidCallback onImportFile;
-  final VoidCallback onScanToPdf;
+  final VoidCallback onNativeScan;
+  final VoidCallback onNativeImg2Pdf;
+  final VoidCallback onNativePdfHome;
+  final VoidCallback onNativeScanQr;
 
   const NewDocumentSheet({
     super.key,
-    required this.onCreateType,
+    required this.onNativeNewDoc,
     required this.onImportFile,
-    required this.onScanToPdf,
+    required this.onNativeScan,
+    required this.onNativeImg2Pdf,
+    required this.onNativePdfHome,
+    required this.onNativeScanQr,
   });
 
   @override
   Widget build(BuildContext context) {
     final items = <_SheetAction>[
       _SheetAction(
-        label: '新建文档',
-        subtitle: 'Writer / MD',
-        icon: const DocTypeIcon(type: OfficeDocType.writer, size: 46),
-        onTap: () => onCreateType(OfficeDocType.writer),
-      ),
-      _SheetAction(
-        label: '新建表格',
-        subtitle: 'Sheet / CSV',
-        icon: const DocTypeIcon(type: OfficeDocType.spreadsheet, size: 46),
-        onTap: () => onCreateType(OfficeDocType.spreadsheet),
-      ),
-      _SheetAction(
-        label: '新建演示',
-        subtitle: 'Slides',
-        icon: const DocTypeIcon(type: OfficeDocType.presentation, size: 46),
-        onTap: () => onCreateType(OfficeDocType.presentation),
-      ),
-      _SheetAction(
-        label: '新建笔记',
-        subtitle: '随手速记',
-        icon: const DocTypeIcon(type: OfficeDocType.note, size: 46),
-        onTap: () => onCreateType(OfficeDocType.note),
-      ),
-      _SheetAction(
-        label: '扫描转 PDF',
-        subtitle: '图片合成',
-        icon: const NamedOfficeIcon(svgAsset: 'assets/icons/svg/doc_scan.svg', size: 46),
-        onTap: onScanToPdf,
+        label: '原版新建',
+        subtitle: 'WPS 新建文档',
+        icon: const NamedOfficeIcon(svgAsset: 'assets/icons/svg/doc_writer.svg', size: 46),
+        onTap: onNativeNewDoc,
       ),
       _SheetAction(
         label: '导入文件',
-        subtitle: 'DOCX/XLSX/PDF',
+        subtitle: 'DOCX/XLSX/PPT/PDF',
         icon: const NamedOfficeIcon(svgAsset: 'assets/icons/svg/doc_folder.svg', size: 46),
         onTap: onImportFile,
+      ),
+      _SheetAction(
+        label: '智能扫描',
+        subtitle: 'v18 边缘检测',
+        icon: const NamedOfficeIcon(svgAsset: 'assets/icons/svg/doc_scan.svg', size: 46),
+        onTap: onNativeScan,
+      ),
+      _SheetAction(
+        label: '图片转 PDF',
+        subtitle: '原版引擎合成',
+        icon: const NamedOfficeIcon(svgAsset: 'assets/icons/svg/doc_pdf.svg', size: 46),
+        onTap: onNativeImg2Pdf,
+      ),
+      _SheetAction(
+        label: 'PDF 主页',
+        subtitle: '阅读/批注/转换',
+        icon: const NamedOfficeIcon(svgAsset: 'assets/icons/svg/doc_note.svg', size: 46),
+        onTap: onNativePdfHome,
+      ),
+      _SheetAction(
+        label: '扫二维码',
+        subtitle: '原版扫码入口',
+        icon: const NamedOfficeIcon(svgAsset: 'assets/icons/svg/doc_text.svg', size: 46),
+        onTap: onNativeScanQr,
       ),
     ];
 
@@ -75,7 +81,7 @@ class NewDocumentSheet extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              '新建或导入',
+              '导入或调用原版引擎',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -89,7 +95,7 @@ class NewDocumentSheet extends StatelessWidget {
                 crossAxisCount: 3,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.96,
+                childAspectRatio: 0.94,
               ),
               itemBuilder: (ctx, i) {
                 final item = items[i];
@@ -111,8 +117,10 @@ class NewDocumentSheet extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         item.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           color: Theme.of(context).textTheme.bodySmall?.color,
                         ),
                       ),
