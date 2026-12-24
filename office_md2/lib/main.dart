@@ -1,13 +1,28 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import 'screens/home_shell.dart';
+import 'services/crash_logger.dart';
 import 'services/document_repository.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    AppCrashLogger.recordError('FlutterError', details.exception, details.stack, fatal: true);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppCrashLogger.recordError('PlatformDispatcher', error, stack, fatal: true);
+    return false;
+  };
+
+  await AppCrashLogger.checkpoint('main() start');
   final repository = DocumentRepository();
   await repository.init();
+  await AppCrashLogger.checkpoint('repository.init() done');
   runApp(OfficeMd2App(repository: repository));
 }
 

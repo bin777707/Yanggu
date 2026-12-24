@@ -42,6 +42,16 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _initIntentBridge();
     _initEngineBridge();
+    _checkPendingCrash();
+  }
+
+  Future<void> _checkPendingCrash() async {
+    final pending = await AppCrashLogger.hasPendingCrash();
+    if (pending && mounted) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CrashLogScreen(autoFromCrash: true)),
+      );
+    }
   }
 
   Future<void> _initEngineBridge() async {
@@ -969,6 +979,16 @@ class _HomeShellState extends State<HomeShell> {
                 leading: const Icon(Icons.storage_outlined),
                 title: const Text('本地工作区占用'),
                 trailing: Text('${widget.repository.documents.length} 份 · $kb KB'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.bug_report_outlined, color: AppColors.brandPrimary),
+                title: const Text('崩溃检查与诊断日志'),
+                subtitle: const Text('一键复制 Log 发回定位问题'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CrashLogScreen()),
+                ),
               ),
               const Divider(height: 1),
               ListTile(

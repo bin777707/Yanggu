@@ -231,12 +231,18 @@ def inject_approved_icons(decoded_dir: Path, icon_res_root: Path) -> int:
     return copied
 
 
-def compile_clean_home_dex(src_java: Path, android_jar: Path, d8_bin: Path, out_dex_dir: Path) -> Path:
+def compile_clean_home_dex(src_java_or_dir: Path, android_jar: Path, d8_bin: Path, out_dex_dir: Path) -> Path:
     cls_dir = out_dex_dir / "classes"
     cls_dir.mkdir(parents=True, exist_ok=True)
+    if src_java_or_dir.is_dir():
+        java_files = sorted(str(p) for p in src_java_or_dir.rglob("*.java"))
+    else:
+        java_files = sorted(str(p) for p in src_java_or_dir.parent.rglob("*.java"))
+    if not java_files:
+        raise RuntimeError(f"No Java sources found under {src_java_or_dir}")
     run([
         "javac", "--release", "8", "-cp", str(android_jar),
-        "-d", str(cls_dir), str(src_java),
+        "-d", str(cls_dir), *java_files,
     ])
     class_files = sorted(str(p) for p in cls_dir.rglob("*.class"))
     run([str(d8_bin), "--min-api", "23", "--output", str(out_dex_dir), *class_files])

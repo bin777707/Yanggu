@@ -189,6 +189,12 @@ public class CleanHomeActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         appBar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        appBar.addView(makeBarAction("日志", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(CleanHomeActivity.this, CrashReportActivity.class));
+            }
+        }));
         appBar.addView(makeBarAction("导入", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -776,5 +782,8 @@ public class CleanHomeActivity extends Activity {
         if (bytes < 1024) return bytes + " B";
         if (bytes < 1024 * 1024) return String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0);
         return String.format(Locale.ROOT, "%.2f MB", bytes / (1024.0 * 1024.0));
+    }
+}
+2f MB", bytes / (1024.0 * 1024.0));
     }
 }
