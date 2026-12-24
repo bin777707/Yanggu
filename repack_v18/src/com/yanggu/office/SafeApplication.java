@@ -1,15 +1,20 @@
 package com.yanggu.office;
 
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Application;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Process;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Unbreakable diagnostic Application wrapper for WPS Office v18.25.2 (Route B).
@@ -17,13 +22,83 @@ import java.util.List;
  * - Runs in :crash process with ZERO WPS initialization (100% crash-proof log viewer).
  * - In main process, installs CrashLogger BEFORE any WPS code or ContentProvider executes,
  *   then delegates cleanly to cn.wps.moffice.OfficeApp(Application) inside try/catch.
- * - Any startup Throwable from OfficeApp is captured with full stack trace and surfaced
- *   immediately in CrashReportActivity (one-tap Copy Log) instead of silent OS termination.
+ * - Filters out ad/Firebase/analytics/push ActivityLifecycleCallbacks (which throw NPEs when
+ *   offline providers are stripped, e.g. FirebaseInAppMessage.onActivityCreated) AND wraps
+ *   every remaining callback in try/catch so no stray listener can crash any Activity.
  */
 public class SafeApplication extends Application {
     private static final String DELEGATE_CLASS = "cn.wps.moffice.OfficeApp";
+    private static final String[] BLOCKED_CALLBACK_KEYWORDS = {
+            "firebase", "inappmessage", "applovin", "facebook", "bytedance",
+            "pangle", "ironsource", "vungle", "admob", "gms.ads", "measurement",
+            "analytics", "appsflyer", "com.adjust.", "bugly", "apminsight",
+            "umeng", "miglobaladsdk", "mbridge", "mintegral", "unity3d", "mopub",
+            "omid", "crashlytics", "sensorsdata", "getui", "mipush", "fcm",
+    };
+
     private Object delegate;
     private boolean crashProc = false;
+    private final Map<ActivityLifecycleCallbacks, SafeLifecycleCallback> wrappedCallbacks = new WeakHashMap<>();
+
+    @Override
+    public void registerActivityLifecycleCallbacks(ActivityLifecycleCallbacks callback) {
+        if (callback == null) return;
+        String cls = callback.getClass().getName();
+        String low = cls.toLowerCase(Locale.ROOT);
+        for (String kw : BLOCKED_CALLBACK_KEYWORDS) {
+            if (low.contains(kw)) {
+                CrashLogger.checkpoint("Blocked offline lifecycle callback: " + cls);
+                return;
+            }
+        }
+        SafeLifecycleCallback wrapper = new SafeLifecycleCallback(callback, cls);
+        synchronized (wrappedCallbacks) {
+            wrappedCallbacks.put(callback, wrapper);
+        }
+        super.registerActivityLifecycleCallbacks(wrapper);
+    }
+
+    @Override
+    public void unregisterActivityLifecycleCallbacks(ActivityLifecycleCallbacks callback) {
+        if (callback == null) return;
+        SafeLifecycleCallback wrapper;
+        synchronized (wrappedCallbacks) {
+            wrapper = wrappedCallbacks.remove(callback);
+        }
+        super.unregisterActivityLifecycleCallbacks(wrapper != null ? wrapper : callback);
+    }
+
+    private static final class SafeLifecycleCallback implements ActivityLifecycleCallbacks {
+        private final ActivityLifecycleCallbacks real;
+        private final String name;
+
+        SafeLifecycleCallback(ActivityLifecycleCallbacks real, String name) {
+            this.real = real;
+            this.name = name;
+        }
+
+        @Override public void onActivityCreated(Activity a, Bundle b) {
+            try { real.onActivityCreated(a, b); } catch (Throwable t) { CrashLogger.recordError("ALC.created:" + name, t); }
+        }
+        @Override public void onActivityStarted(Activity a) {
+            try { real.onActivityStarted(a); } catch (Throwable t) { CrashLogger.recordError("ALC.started:" + name, t); }
+        }
+        @Override public void onActivityResumed(Activity a) {
+            try { real.onActivityResumed(a); } catch (Throwable t) { CrashLogger.recordError("ALC.resumed:" + name, t); }
+        }
+        @Override public void onActivityPaused(Activity a) {
+            try { real.onActivityPaused(a); } catch (Throwable t) { CrashLogger.recordError("ALC.paused:" + name, t); }
+        }
+        @Override public void onActivityStopped(Activity a) {
+            try { real.onActivityStopped(a); } catch (Throwable t) { CrashLogger.recordError("ALC.stopped:" + name, t); }
+        }
+        @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {
+            try { real.onActivitySaveInstanceState(a, b); } catch (Throwable t) { CrashLogger.recordError("ALC.save:" + name, t); }
+        }
+        @Override public void onActivityDestroyed(Activity a) {
+            try { real.onActivityDestroyed(a); } catch (Throwable t) { CrashLogger.recordError("ALC.destroyed:" + name, t); }
+        }
+    }
 
     public static boolean isCrashProcess(Context ctx) {
         try {
