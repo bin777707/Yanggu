@@ -88,6 +88,8 @@ jobs:
           head -n 40 /tmp/badging_full.txt | tee -a /tmp/repack_build.log
           echo "missing-resource warnings: $(grep -c 'no such path exists' /tmp/badging_full.txt || true)" | tee -a /tmp/repack_build.log
           grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:|native-code:|uses-permission:)' /tmp/badging_full.txt | tee -a /tmp/repack_build.log || true
+          ZIPALIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/zipalign | sort -r | head -n 1)
+          python3 repack_v18/forensic_check.py inputs/wps_original.apk "$OUT_APK" "$AAPT2" "$ZIPALIGN" || true
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
 
       - name: Stage build log on failure
@@ -121,6 +123,7 @@ jobs:
           echo "release_url=https://github.com/${{ github.repository }}/releases/download/lite-official-v18.25.2-arm64/Office-Lite-Official-v18.25.2-arm64.apk" >> artifacts/BUILD_INFO.txt
           cp dist/SHA256SUMS.txt artifacts/SHA256SUMS.txt
           cp /tmp/repack_build.log artifacts/repack_report.txt
+          test -f artifacts/forensic.txt || echo "missing forensic" > artifacts/forensic.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/
@@ -128,7 +131,7 @@ jobs:
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload single APK to GitHub Release (1-click direct phone download)
-        if: success()
+        if: false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
