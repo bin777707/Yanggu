@@ -7,6 +7,7 @@ on:
       - "arena/**"
     paths:
       - "repack_v18/repack_offline_v18.py"
+      - "repack_v18/patch_axml.py"
       - "repack_v18/src/**"
       - ".github/workflows/repack_office_v18.yml"
   workflow_dispatch:
@@ -119,6 +120,9 @@ jobs:
           python3 repack_v18/repack_offline_v18.py \
             --merged-apk inputs/merged_base_slim.apk \
             --out dist/Office-Pure-Offline-v18.25.2-arm64.apk 2>&1 | tee /tmp/repack_build.log
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -r | head -n 1)
+          echo "=== aapt2 dump badging ===" | tee -a /tmp/repack_build.log
+          "$AAPT2" dump badging dist/Office-Pure-Offline-v18.25.2-arm64.apk 2>&1 | head -n 80 | tee -a /tmp/repack_build.log
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
 
       - name: Stage build log on failure
@@ -151,6 +155,7 @@ jobs:
           echo "run_id=${{ github.run_id }}" >> artifacts/PARTS_INFO.txt
           echo "commit=${{ github.sha }}" >> artifacts/PARTS_INFO.txt
           cp dist/SHA256SUMS.txt artifacts/SHA256SUMS.txt
+          cp /tmp/repack_build.log artifacts/repack_report.txt
           ls -lh artifacts/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

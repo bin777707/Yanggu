@@ -358,36 +358,67 @@ def main() -> int:
             print(f"    Kept {mstats['kept']} entries ({mstats['kept_bytes']/1e6:.2f} MB), "
                   f"dropped {mstats['dropped']} entries ({mstats['dropped_bytes']/1e6:.2f} MB)")
 
-        print("2/6 Decoding manifest & resources with apktool (-s preserves classes.dex..classes16.dex untouched)...")
-        run([args.apktool, "d", "-f", "-s", "-o", str(decoded), str(merged_apk)])
+        print("2/5 Patching binary AndroidManifest.xml losslessly (keeps resources.arsc + all 16 DEX + all 23 arm64 .so untouched)...")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import patch_axml
 
-        print("3/6 Patching AndroidManifest.xml (pure offline + strip ad/push components + CrashLogger + CleanHomeActivity)...")
-        pstats = patch_manifest(decoded / "AndroidManifest.xml")
-        print(f"    Permissions removed: {pstats['perms_removed']}, "
-              f"components removed: {pstats['components_removed']}, "
-              f"launchers moved: {pstats['launchers_moved']}")
+        icon_map = {
+            "res/b_O.png": args.icon_res / "mipmap-mdpi" / "ic_launcher.png",
+            "res/jM_.png": args.icon_res / "mipmap-mdpi" / "ic_launcher.png",
+            "res/juY.png": args.icon_res / "mipmap-hdpi" / "ic_launcher.png",
+            "res/t3u.png": args.icon_res / "mipmap-xhdpi" / "ic_launcher.png",
+            "res/PSw.png": args.icon_res / "mipmap-xxhdpi" / "ic_launcher.png",
+            "res/Gqe.png": args.icon_res / "mipmap-xxxhdpi" / "ic_launcher.png",
+        }
+        icon_bytes = {k: v.read_bytes() for k, v in icon_map.items() if v.exists()}
 
-        icount = inject_approved_icons(decoded, args.icon_res)
-        print(f"    Injected {icount} approved #E95144 folded-paper W mipmap icons")
-
-        print("4/6 Rebuilding APK with apktool...")
-        run([args.apktool, "b", "--use-aapt2", "-o", str(rebuilt_apk), str(decoded)])
-
-        print("5/6 Compiling CleanHomeActivity + CrashLogger + CrashInitProvider + CrashReportActivity -> classes17.dex...")
+        print("3/5 Compiling CleanHomeActivity + CrashLogger + CrashInitProvider + CrashReportActivity -> classes17.dex...")
         dex17 = compile_clean_home_dex(args.home_java, android_jar, d8, dex_out)
-        with zipfile.ZipFile(rebuilt_apk, "r") as zin, zipfile.ZipFile(with_dex_apk, "w", allowZip64=True) as zout:
+
+        print("4/5 Reassembling single pure-offline APK (injecting classes17.dex + #E95144 folded-paper W icons)...")
+        icons_swapped = 0
+        with zipfile.ZipFile(merged_apk, "r") as zin, zipfile.ZipFile(with_dex_apk, "w", allowZip64=True) as zout:
             for zi in zin.infolist():
-                if zi.filename.startswith("META-INF/"):
+                name = zi.filename
+                if name.startswith("META-INF/"):
                     continue
-                data = zin.read(zi.filename)
-                ctype = zipfile.ZIP_STORED if zi.filename.endswith(NO_COMPRESS_EXTS) else zi.compress_type
-                info = zipfile.ZipInfo(zi.filename, date_time=zi.date_time)
+                if name == "AndroidManifest.xml":
+                    orig = zin.read(name)
+                    data, pstats = patch_axml.patch_android_manifest_axml(
+                        orig,
+                        strip_permissions=STRIP_PERMISSIONS,
+                        ad_keywords=AD_COMPONENT_KEYWORDS,
+                        core_keep_substrings=CORE_KEEP_SUBSTRINGS,
+                        app_label_override="Office",
+                        strip_shared_user_id=True,
+                    )
+                    print(
+                        f"    Manifest patched: perms_removed={pstats['perms_removed']}, "
+                        f"components_removed={pstats['components_removed']}, "
+                        f"launchers_moved={pstats['launchers_moved']}, "
+                        f"shared_user_removed={pstats['shared_user_removed']}"
+                    )
+                    ctype = zipfile.ZIP_DEFLATED
+                elif name == "resources.arsc":
+                    orig = zin.read(name)
+                    data, flipped = patch_axml.disable_adaptive_icon_in_arsc(orig, 0x7F0823BA)
+                    print(f"    resources.arsc: disabled anydpi-v26 adaptive icon wrapper (flipped={flipped}, size unchanged={len(data) == len(orig)})")
+                    ctype = zipfile.ZIP_STORED
+                elif name in icon_bytes:
+                    data = icon_bytes[name]
+                    ctype = zi.compress_type
+                    icons_swapped += 1
+                else:
+                    data = zin.read(name)
+                    ctype = zipfile.ZIP_STORED if name.endswith(NO_COMPRESS_EXTS) else zi.compress_type
+                info = zipfile.ZipInfo(name, date_time=zi.date_time)
                 info.compress_type = ctype
                 info.external_attr = zi.external_attr
                 zout.writestr(info, data)
             zout.write(dex17, "classes17.dex", compress_type=zipfile.ZIP_DEFLATED)
+        print(f"    Swapped {icons_swapped}/{len(icon_map)} launcher icon PNGs with approved #E95144 folded-paper W")
 
-        print("6/6 Aligning & signing final single offline APK...")
+        print("5/5 Aligning & signing final single offline APK...")
         run([str(zipalign), "-f", "-p", "4", str(with_dex_apk), str(aligned_apk)])
 
         ks = args.keystore
