@@ -37,6 +37,10 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
       _applySettings();
       _syncIcon();
       if (mounted) setState(() => ready = true);
+      // 后台整理存储：合并重复照片、清理无人引用的照片与临时文件
+      store.cleanupStorage().then((freed) {
+        if (mounted && freed > 0) setState(() {});
+      });
     });
   }
 
@@ -93,7 +97,7 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
       ),
       home: ready
           ? _shell()
-          : Scaffold(backgroundColor: pal.bg, body: const Center(child: Emo('herb', size: 48))),
+          : Scaffold(backgroundColor: pal.bg, body: const Center(child: Emo('seedling', size: 48))),
     );
   }
 

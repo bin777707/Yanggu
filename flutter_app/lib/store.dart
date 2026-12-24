@@ -21,6 +21,7 @@ class Store {
   Future<void> load() async {
     dir = await getApplicationDocumentsDirectory();
     _file = File('${dir.path}/$fileName');
+    await purgeTemp();
     if (await _file.exists()) {
       try {
         data = AppData.fromJson(jsonDecode(await _file.readAsString()) as Map<String, dynamic>);
@@ -47,12 +48,115 @@ class Store {
     return _writeMedia(bytes, 'jpg');
   }
 
+  /// 内容相同的照片只保存一份：重复导入或恢复同一份备份时直接复用已有文件
   Future<String> _writeMedia(List<int> bytes, String ext) async {
     final mediaDir = Directory('${dir.path}/media');
     if (!await mediaDir.exists()) await mediaDir.create(recursive: true);
+    await for (final e in mediaDir.list()) {
+      if (e is File && await e.length() == bytes.length && _sameBytes(await e.readAsBytes(), bytes)) return e.path;
+    }
     final target = File('${mediaDir.path}/img-${DateTime.now().microsecondsSinceEpoch}.$ext');
     await target.writeAsBytes(bytes, flush: true);
     return target.path;
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// 清理临时文件：选图、选文件、导出时系统会在缓存目录留下副本，用完即可删除
+  Future<void> purgeTemp() async {
+    try {
+      final tmp = await getTemporaryDirectory();
+      await for (final e in tmp.list()) {
+        try {
+          await e.delete(recursive: true);
+        } catch (_) {
+          // 正在使用或已被系统回收的文件忽略
+        }
+      }
+    } catch (_) {
+      // 缓存目录不可用时忽略
+    }
+  }
+
+  /// 存储整理：合并内容相同的照片、删除没有任何日记或胶囊引用的照片、清空临时缓存。
+  /// 返回释放的字节数（只统计照片文件）。
+  Future<int> cleanupStorage() async {
+    var freed = 0;
+    var changed = false;
+    final mediaDir = Directory('${dir.path}/media');
+    final canonical = <String, String>{};
+    if (await mediaDir.exists()) {
+      final bySize = <int, List<File>>{};
+      await for (final e in mediaDir.list()) {
+        if (e is File) bySize.putIfAbsent(await e.length(), () => []).add(e);
+      }
+      for (final group in bySize.values) {
+        if (group.length < 2) {
+          canonical[group.first.path] = group.first.path;
+          continue;
+        }
+        final kept = <File>[];
+        for (final f in group) {
+          final b = await f.readAsBytes();
+          File? same;
+          for (final k in kept) {
+            if (_sameBytes(await k.readAsBytes(), b)) {
+              same = k;
+              break;
+            }
+          }
+          if (same == null) {
+            kept.add(f);
+            canonical[f.path] = f.path;
+          } else {
+            canonical[f.path] = same.path;
+            freed += b.length;
+            await f.delete();
+            changed = true;
+          }
+        }
+      }
+    }
+    String fix(String p) => canonical[p] ?? p;
+    final used = <String>{};
+    for (final d in data.diaries) {
+      final next = d.images.map(fix).toSet().toList();
+      if (next.length != d.images.length || !_sameList(next, d.images)) changed = true;
+      d.images = next;
+      used.addAll(next);
+    }
+    for (final c in data.capsules) {
+      final next = c.images.map(fix).toSet().toList();
+      if (next.length != c.images.length || !_sameList(next, c.images)) changed = true;
+      c.images = next;
+      used.addAll(next);
+    }
+    if (await mediaDir.exists()) {
+      await for (final e in mediaDir.list()) {
+        if (e is File && !used.contains(e.path)) {
+          freed += await e.length();
+          await e.delete();
+          changed = true;
+        }
+      }
+    }
+    await purgeTemp();
+    if (changed) await save();
+    return freed;
+  }
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   // ---------- 字体 ----------

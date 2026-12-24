@@ -129,6 +129,7 @@ class _SettingsPageState extends State<SettingsPage> {
       allowedExtensions: exts,
       bytes: bytes,
     );
+    await widget.store.purgeTemp();
     if (mounted) toast(context, path == null ? '已取消导出' : done);
   }
 

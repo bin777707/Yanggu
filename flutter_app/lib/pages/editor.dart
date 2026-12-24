@@ -126,11 +126,12 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   Future<void> _pickPhotos() async {
-    final picked = await ImagePicker().pickMultiImage(imageQuality: 88);
+    final picked = await ImagePicker().pickMultiImage(imageQuality: 85, maxWidth: 1600, maxHeight: 1600);
     if (picked.isEmpty) return;
     for (final x in picked) {
       images.add(await widget.store.importImage(x.path));
     }
+    await widget.store.purgeTemp();
     if (mounted) setState(() {});
   }
 

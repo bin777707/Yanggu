@@ -117,15 +117,18 @@ Widget fadeSlideSwitcher({required Widget child, required Object key}) {
 
 /// 统一卡片：白色圆角 20、柔和投影、内边距 14，点按时轻微缩放
 Widget cardBox({required Widget child, EdgeInsets padding = const EdgeInsets.all(14), VoidCallback? onTap, Color? color}) {
-  final box = AnimatedContainer(
-    duration: kFast,
-    padding: padding,
-    decoration: BoxDecoration(
-      color: color ?? pal.card,
-      borderRadius: BorderRadius.circular(20),
-      boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+  // RepaintBoundary：卡片内容变化或滚动时，阴影不随列表整体重绘
+  final box = RepaintBoundary(
+    child: AnimatedContainer(
+      duration: kFast,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? pal.card,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+      ),
+      child: child,
     ),
-    child: child,
   );
   if (onTap == null) return box;
   return PressScale(onTap: onTap, scale: 0.985, child: box);
