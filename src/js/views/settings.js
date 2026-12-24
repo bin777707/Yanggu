@@ -5,7 +5,7 @@
   BX.views = BX.views || {};
   BX.views.settings = BX.views.settings || {};
   const { escapeHtml: esc } = BX.util;
-  const VERSION = '2.0.0';
+  const VERSION = '2.1.0';
 
   function applyTheme() {
     const s = BX.store.settings();
@@ -35,7 +35,7 @@
     document.body.style.setProperty('--ui-font', f.css);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', colors.bg);
-    root.setProperty('--hand', ['shuyi', 'hand', 'yuan', 'grass', 'xiao'].includes(s.font)
+    root.setProperty('--hand', ['shuyi', 'hand', 'song', 'cute', 'yuan', 'grass'].includes(s.font)
       ? f.css : "'Ma Shan Zheng','Long Cang','STKaiti','KaiTi',cursive");
   }
   BX.applyTheme = applyTheme;
@@ -70,7 +70,7 @@
         <span class="row-title">主题配色</span><span class="row-val">${esc(th.name)} ${BX.icon('next', '')}</span>
       </div>
       <div class="list-row clickable" data-act="fonts">
-        <span class="row-title">日记字体</span><span class="row-val">${esc(f.name)} ${BX.icon('next', '')}</span>
+        <span class="row-title">切换字体</span><span class="row-val">${esc(f.name)} ${BX.icon('next', '')}</span>
       </div>
       <div class="list-row clickable" data-act="fontSize">
         <span class="row-title">字体大小</span><span class="row-val">${Math.round((s.fontSize || 1) * 100)}% ${BX.icon('next', '')}</span>
@@ -81,7 +81,7 @@
       <div style="font-weight:600;font-size:16px;margin-bottom:6px">内容与隐私</div>
       <div class="list-row clickable" data-act="categories"><span class="row-title">🏷 分类管理</span><span class="row-val">${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="lock"><span class="row-title">🔒 应用锁</span><span class="row-val">${s.appLockPin ? '已开启' : '未开启'} ${BX.icon('next', '')}</span></div>
-      <div class="list-row clickable" data-act="export"><span class="row-title">📤 导出 / 备份</span><span class="row-val">TXT · JSON ${BX.icon('next', '')}</span></div>
+      <div class="list-row clickable" data-act="export"><span class="row-title">📤 导出 / 备份</span><span class="row-val">TXT · PDF · JSON ${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="import"><span class="row-title">📥 导入备份</span><span class="row-val">${BX.icon('next', '')}</span></div>
     </div>`;
 
@@ -120,7 +120,7 @@
   function themeSheet() {
     const s = BX.store.settings();
     BX.overlay(`
-      <h3>🎨 主题配色</h3>
+      <h3>切换皮肤</h3>
       ${BX.const.THEMES.map(t => `<div class="theme-option ${s.theme === t.id ? 'active' : ''}" data-theme="${t.id}">
         <span class="theme-swatch" style="background:${esc(t.primary)}"></span>
         <div class="t-info"><div class="t-name">${esc(t.name)}</div><div class="t-desc">${esc(t.desc)}</div></div>
@@ -128,12 +128,17 @@
       </div>`).join('')}
       <div id="customColorBox" style="${s.theme === 'custom' ? '' : 'display:none'}">
         <div class="divider"></div>
-        <div class="row-between mb-8"><span class="text-sm">自定义颜色</span></div>
+        <div class="row-between mb-8"><span class="text-sm">🎨 自定义配色 · 自由搭配你的专属皮肤</span></div>
+        <div class="choice-row" style="margin-bottom:10px">
+          ${BX.const.CUSTOM_PRESETS.map(p => `<button class="choice" data-preset="${p.id}"><span class="theme-swatch" style="width:16px;height:16px;background:${esc(p.primary)}"></span>${esc(p.name)}</button>`).join('')}
+        </div>
+        <div class="sync-status" id="themePreview" style="margin:4px 0 10px">预览效果：${esc(s.theme === 'custom' ? '当前使用自定义配色' : BX.util.themeById(s.theme).name)}</div>
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
           <label class="text-xs muted">背景<input type="color" class="color-input" id="ccBg" value="${esc(s.customColors.bg)}" /></label>
           <label class="text-xs muted">主色<input type="color" class="color-input" id="ccPrimary" value="${esc(s.customColors.primary)}" /></label>
           <label class="text-xs muted">文字<input type="color" class="color-input" id="ccInk" value="${esc(s.customColors.ink)}" /></label>
-          <button class="btn sm" style="margin-left:auto" data-act="saveCustom">保存并使用</button>
+          <button class="btn sm ghost" data-act="resetColor">重置</button>
+          <button class="btn sm" data-act="saveCustom">保存并使用</button>
         </div>
       </div>
     `).addEventListener('click', e => {
@@ -143,6 +148,26 @@
         BX.store.updateSettings({ theme: id });
         applyTheme(); BX.closeOverlay();
         if (id === 'custom') themeSheet(); else BX.app.render();
+        return;
+      }
+      const preset = e.target.closest('[data-preset]');
+      if (preset) {
+        const p = BX.const.CUSTOM_PRESETS.find(x => x.id === preset.dataset.preset);
+        if (p) {
+          document.getElementById('ccBg').value = p.bg;
+          document.getElementById('ccPrimary').value = p.primary;
+          document.getElementById('ccInk').value = p.ink;
+          BX.store.updateSettings({ theme: 'custom', customColors: { bg: p.bg, primary: p.primary, ink: p.ink } });
+          applyTheme();
+          const pv = document.getElementById('themePreview'); if (pv) pv.textContent = '预览效果：' + p.name;
+          BX.toast('已应用 ' + p.name);
+        }
+        return;
+      }
+      if (e.target.closest('[data-act="resetColor"]')) {
+        const p = BX.const.CUSTOM_PRESETS[0];
+        ['ccBg', 'ccPrimary', 'ccInk'].forEach((id, i) => { document.getElementById(id).value = [p.bg, p.primary, p.ink][i]; });
+        BX.toast('已重置配色');
         return;
       }
       if (e.target.closest('[data-act="saveCustom"]')) {
@@ -185,29 +210,89 @@
     });
   }
 
+  const EX = { fmt: 'txt', range: 'all', sort: 'new', page: 'continuous', images: true, from: '', to: '' };
+  function exportRows() {
+    const today = BX.util.nowKey();
+    let list = [...BX.store.allDiaries()];
+    if (EX.range === 'month') list = list.filter(d => d.date.slice(0, 7) === today.slice(0, 7));
+    else if (EX.range === '30') {
+      const from = BX.util.shiftDays(today, -29);
+      list = list.filter(d => d.date >= from && d.date <= today);
+    } else if (EX.range === 'custom') {
+      if (EX.from) list = list.filter(d => d.date >= EX.from);
+      if (EX.to) list = list.filter(d => d.date <= EX.to);
+    }
+    const cmp = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
+    return EX.sort === 'old' ? list.sort(cmp) : list.sort((a, b) => cmp(b, a));
+  }
   function exportSheet() {
-    BX.overlay(`
-      <h3>导出日记</h3>
-      <p style="text-align:center;font-size:12.5px">所有数据可离线保存，随时找回</p>
-      <div class="list-row clickable" data-exp="backup"><span class="row-title">💾 创建本地备份</span><span class="row-val">${BX.icon('download')}</span></div>
-      <div class="list-row clickable" data-exp="txt"><span class="row-title">📄 导出 TXT 文本</span><span class="row-val">${BX.icon('download')}</span></div>
-      <div class="list-row clickable" data-exp="json"><span class="row-title">🗂 完整备份 JSON</span><span class="row-val">${BX.icon('download')}</span></div>
-      <div class="list-row clickable" data-exp="print"><span class="row-title">🖨 打印 / 保存 PDF</span><span class="row-val">${BX.icon('download')}</span></div>
-    `).addEventListener('click', e => {
-      const k = e.target.closest('[data-exp]')?.dataset.exp;
-      if (!k) return;
-      BX.closeOverlay();
+    const exp = () => {
+      const list = exportRows();
+      if (!list.length) { BX.toast('没有符合条件的日记可导出'); return; }
       const day = BX.util.nowKey();
-      if (k === 'backup') { BX.toast(BX.store.backup() ? '备份已完成 💾' : '备份失败：存储空间不足'); BX.app.render(); }
-      else if (k === 'txt') { BX.downloadFile(`書憶-${day}.txt`, BX.store.exportTXT()); BX.toast('TXT 已导出'); }
-      else if (k === 'json') { BX.downloadFile(`書憶-备份-${day}.json`, BX.store.exportJSON(), 'application/json'); BX.toast('完整备份已导出'); }
-      else if (k === 'print') {
+      const withImg = EX.images;
+      if (EX.fmt === 'txt') {
+        const text = list.map(d => {
+          const m = BX.util.moodById(d.mood).label, w = BX.util.weatherById(d.weather).label;
+          const imgs = withImg && d.images ? d.images.map((src, i) => `\n![图片${i + 1}](${src})`).join('') : '';
+          return `【${BX.util.formatDateCN(d.date, true)} ${d.time}】 [${m} · ${w}]${d.location ? ' @' + d.location : ''}\n${d.content}\n${(d.tags || []).map(t => '#' + t).join(' ')}${imgs}`;
+        }).join('\n\n────────────────────\n\n');
+        BX.downloadFile(`書憶-${day}.txt`, text);
+        BX.toast(`已导出 ${list.length} 篇 TXT`);
+      } else if (EX.fmt === 'json') {
+        const snap = BX.store.snapshot ? BX.store.snapshot() : JSON.parse(BX.store.exportJSON());
+        snap.diaries = withImg ? list : list.map(d => ({ ...d, images: [] }));
+        BX.downloadFile(`書憶-备份-${day}.json`, JSON.stringify(snap, null, 2), 'application/json');
+        BX.toast(`已导出 ${list.length} 篇 JSON`);
+      } else {
         const w = window.open('', '_blank');
-        if (w) {
-          w.document.write(`<meta charset="utf-8"><title>書憶</title><style>body{font-family:serif;max-width:720px;margin:36px auto;line-height:1.9;color:#2B3A29}h1{font-size:22px}article{border-bottom:1px solid #eee;padding:16px 0}.m{color:#7A9A71;font-size:13px}img{max-width:100%}</style><h1>🌿 書憶</h1>` +
-            BX.store.allDiaries().map(d => `<article><div class="m">${esc(BX.util.formatDateCN(d.date, true))} ${esc(d.time)} · ${BX.util.moodById(d.mood).label} · ${BX.util.weatherById(d.weather).label}</div><p>${esc(d.content).replace(/\n/g, '<br>')}</p>${(d.images || []).map(s => `<img src="${esc(s)}"/>`).join('')}</article>`).join('') + '</body>');
-          w.document.close(); setTimeout(() => w.print(), 300);
-        } else BX.toast('请允许弹窗以打印 PDF');
+        if (!w) { BX.toast('请允许弹窗以打印 PDF'); return; }
+        let prevDay = '';
+        const body = list.map(d => {
+          const brk = EX.page === 'byDay' && prevDay && prevDay !== d.date ? '<div style="page-break-before:always"></div>' : '';
+          prevDay = d.date;
+          const imgs = withImg ? (d.images || []).map(s => `<img src="${esc(s)}"/>`).join('') : '';
+          return `${brk}<article><div class="m">${esc(BX.util.formatDateCN(d.date, true))} ${esc(d.time)} · ${BX.util.moodById(d.mood).label} · ${BX.util.weatherById(d.weather).label}${d.location ? ' · ' + esc(d.location) : ''}</div><p>${esc(d.content).replace(/\n/g, '<br>')}</p>${imgs}</article>`;
+        }).join('');
+        w.document.write(`<meta charset="utf-8"><title>書憶</title><style>@page{margin:18mm}body{font-family:serif;max-width:720px;margin:36px auto;line-height:1.9;color:#2B3A29}h1{font-size:22px}article{border-bottom:1px solid #eee;padding:16px 0}.m{color:#7A9A72;font-size:13px}img{max-width:100%}</style><h1>🌿 書憶</h1>` + body + '</body>');
+        w.document.close(); setTimeout(() => w.print(), 300);
+      }
+    };
+    const mask = BX.overlay(`
+      <h3>导出日记</h3>
+      <div class="field-group"><label>格式</label><div class="choice-row" data-g="fmt">
+        ${[['txt','TXT'],['pdf','PDF / 打印'],['json','JSON']].map(([k,n]) => `<button class="choice ${EX.fmt===k?'active':''}" data-k="fmt" data-v="${k}">${n}</button>`).join('')}
+      </div></div>
+      <div class="field-group"><label>范围</label><div class="choice-row" data-g="range">
+        ${[['all','全部'],['month','本月'],['30','近30天'],['custom','自定义']].map(([k,n]) => `<button class="choice ${EX.range===k?'active':''}" data-k="range" data-v="${k}">${n}</button>`).join('')}
+      </div></div>
+      <div id="customRange" style="${EX.range==='custom'?'':'display:none'}">
+        <div class="date-time-row"><input type="date" class="input" id="exFrom" value="${esc(EX.from)}" /><input type="date" class="input" id="exTo" value="${esc(EX.to)}" /></div>
+        <div class="text-xs muted" style="margin:4px 2px">选择日期范围</div>
+      </div>
+      <div class="field-group"><label>排序</label><div class="choice-row" data-g="sort">
+        ${[['new','新→旧'],['old','旧→新']].map(([k,n]) => `<button class="choice ${EX.sort===k?'active':''}" data-k="sort" data-v="${k}">${n}</button>`).join('')}
+      </div></div>
+      <div class="field-group"><label>分页</label><div class="choice-row" data-g="page">
+        ${[['continuous','连续'],['byDay','按天']].map(([k,n]) => `<button class="choice ${EX.page===k?'active':''}" data-k="page" data-v="${k}">${n}</button>`).join('')}
+      </div></div>
+      <div class="list-row"><span class="row-title">包含图片</span><button class="switch ${EX.images?'on':''}" id="exImages"></button></div>
+      <div class="dialog-actions"><button class="btn ghost" data-a="cancel">取消</button><button class="btn" data-a="go">开始导出</button></div>
+      <div class="text-xs muted center mt-8">💾 本地备份可在下方「备份与恢复」中创建</div>
+    `);
+    mask.addEventListener('click', e => {
+      const c = e.target.closest('[data-k]');
+      if (c) {
+        EX[c.dataset.k] = c.dataset.v;
+        BX.closeOverlay(); exportSheet(); return;
+      }
+      if (e.target.closest('#exImages')) { EX.images = !EX.images; document.getElementById('exImages').classList.toggle('on'); return; }
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'cancel') BX.closeOverlay();
+      if (a === 'go') {
+        EX.from = document.getElementById('exFrom')?.value || '';
+        EX.to = document.getElementById('exTo')?.value || '';
+        BX.closeOverlay(); exp();
       }
     });
   }
@@ -263,7 +348,7 @@
     const map = {
       agreement: ['《用户协议》', '欢迎使用書憶。\n\n1. 所有日记默认保存在您的设备本地。\n2. 您对自己的日记内容负全部责任，请妥善备份。\n3. 若主动配置 WebDAV 或局域网同步，请自行确保目标服务与网络环境可信。\n4. 本软件按「现状」提供，不附带任何明示或暗示担保。'],
       privacy: ['《隐私政策》', '我们重视你的私密时光。\n\n1. 日记与图片默认仅保存在浏览器/设备本地存储，不上传任何服务器。\n2. 图片在你选择后于本地压缩，不会离开设备。\n3. 「AI 润色」在本地执行，不发送正文到网络。\n4. 只有当你主动填写 WebDAV 地址或发起局域网直连时，数据才会发送到你指定的目标。\n5. 你可以随时导出全部数据或清空本地存储。'],
-      about: ['关于書憶', `🌿 書憶 · 提筆留念\n\n版本 v${VERSION}\n\n愿每个人都能轻松、免费地记录生活。`],
+      about: ['关于書憶', `🌿 書憶 · 提筆留念\n\n版本 v${VERSION}\n\n开源许可：MIT\n联系：本项目仓库 Issues\n\n愿每个人都能轻松、免费地记录生活。`],
       beta: ['🌱 書憶', `🌸 提笔时光，温存常在\n\nv${VERSION}\n\n一切数据，皆属于你。`]
     };
     const [title, body] = map[kind] || map.about;

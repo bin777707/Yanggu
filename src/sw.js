@@ -1,5 +1,5 @@
 /* 离线缓存 Service Worker — 日记本体与示例美术资源离线可用 */
-const CACHE = 'shuyi-journal-v2';
+const CACHE = 'shuyi-journal-v2.1.0';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './js/data.js', './js/icons.js', './js/store.js', './js/ui.js', './js/app.js',

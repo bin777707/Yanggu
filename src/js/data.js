@@ -13,7 +13,7 @@
     { id: 'gloomy', label: '阴郁', emoji: '😞', icon: '😟', color: '#9C28B1', score: 2,
       suggestions: ['这个月有些小情绪，不妨出去走走散散心 🌥️'] },
     { id: 'sad', label: '难过', emoji: '😢', icon: '😢', color: '#E91E63', score: 1,
-      suggestions: ['允许自己慢一点，难过也会随风飘走 🌧️'] }
+      suggestions: ['这个月辛苦了，给自己一个温暖的拥抱 🌧️'] }
   ];
   const WEATHERS = [
     { id: 'sunny', label: '晴天', emoji: '☀️', color: '#F5A623' },
@@ -23,24 +23,33 @@
     { id: 'windy', label: '有风', emoji: '🍃', color: '#7A9A71' }
   ];
   const THEMES = [
-    { id: 'shuyi', name: '青纸墨绿', desc: '素纸墨绿，温和治愈 (推荐)', bg: '#FAF9F5', card: '#FFFFFF', primary: '#7A9A71', primaryDeep: '#5C7D55', soft: '#EAF0E6', dot: '#4CB050', ink: '#2B3A29' },
-    { id: 'morning', name: '晨光暖纸', desc: '柔和暖阳，翻开旧时光', bg: '#FCF7EF', card: '#FFFFFF', primary: '#C08A5B', primaryDeep: '#9A6940', soft: '#F7EBDD', dot: '#E39B57', ink: '#3D3026' },
+    { id: 'shuyi', name: '青纸墨绿', desc: '草木香气，温和治愈 (推荐)', bg: '#FBF9F5', card: '#FFFFFF', primary: '#7A9A72', primaryDeep: '#5D7A68', soft: '#E2E7E2', dot: '#4CB050', ink: '#2B3A29' },
+    { id: 'autumn', name: '暮秋暖橙', desc: '暖阳晚霞，温馨惬意', bg: '#FCF7F2', card: '#FFFFFF', primary: '#E2A48E', primaryDeep: '#D48265', soft: '#F7EBDD', dot: '#E2A48E', ink: '#3D2C2A' },
+    { id: 'night', name: '深墨夜鸮', desc: '月下蝉鸣，深夜静谧', bg: '#161A18', card: '#202622', primary: '#6E947B', primaryDeep: '#9CB597', soft: '#2A332D', dot: '#9CB597', ink: '#E2E7E2', dark: true },
+    { id: 'pure', name: '极简素白', desc: '纯净无杂，白纸黑字', bg: '#F7F7F7', card: '#FFFFFF', primary: '#333333', primaryDeep: '#111111', soft: '#EBEBEB', dot: '#333333', ink: '#111111' },
     { id: 'mist', name: '雨后青雾', desc: '安静清透，适合慢慢写', bg: '#F4F8F7', card: '#FFFFFF', primary: '#6E9A96', primaryDeep: '#4E7874', soft: '#E3F0EE', dot: '#4CB09C', ink: '#263A38' },
-    { id: 'night', name: '静谧夜读', desc: '深色护眼，深夜心事', bg: '#252A26', card: '#313732', primary: '#9BB890', primaryDeep: '#B4CFA9', soft: '#3B453B', dot: '#7CC47C', ink: '#EAEDE7', dark: true },
-    { id: 'custom', name: '自定义配色', desc: '调出属于你的書憶色彩', bg: '#FAF9F5', card: '#FFFFFF', primary: '#7A9A71', primaryDeep: '#5C7D55', soft: '#EAF0E6', dot: '#4CB050', ink: '#2B3A29' }
+    { id: 'custom', name: '自定义配色', desc: '自由搭配你的专属皮肤', bg: '#FBF9F5', card: '#FFFFFF', primary: '#7A9A72', primaryDeep: '#5D7A68', soft: '#E2E7E2', dot: '#4CB050', ink: '#2B3A29' }
+  ];
+  const CUSTOM_PRESETS = [
+    { id: 'sakura', name: '🌸 樱花粉', primary: '#E8A0BF', bg: '#FDF6FA', ink: '#4A3038', muted: '#9A7A85' },
+    { id: 'mint', name: '🌿 薄荷青', primary: '#6BAF8D', bg: '#F2F9F5', ink: '#2A4034', muted: '#7A9A84' },
+    { id: 'lavender', name: '💜 薰衣草', primary: '#9B8EC4', bg: '#F8F6FC', ink: '#36304A', muted: '#8A7DA0' },
+    { id: 'sea', name: '🌊 海盐蓝', primary: '#7BA8C9', bg: '#F4F9FC', ink: '#2D3D4A', muted: '#7A95A8' }
   ];
   const FONTS = [
     { id: 'system', name: '系统默认', desc: '清晰易读，适合长文', css: 'var(--body)' },
-    { id: 'hand', name: '温柔手札', desc: '温柔手写，提笔留念', css: "'Ma Shan Zheng','STKaiti','KaiTi',cursive" },
-    { id: 'yuan', name: '清新圆体', desc: '圆润可爱，活泼手账', css: "'ZCOOL KuaiLe','PingFang SC',sans-serif" },
-    { id: 'grass', name: '草书', desc: '挥洒写意，随性记录', css: "'Long Cang','STKaiti',cursive" },
-    { id: 'xiao', name: '小薇手札', desc: '轻盈清雅，信纸风格', css: "'ZCOOL XiaoWei','STKaiti',serif" }
+    { id: 'song', name: '宋体', desc: '端庄清雅，书卷气息', css: "'Songti SC','Noto Serif SC','SimSun',serif" },
+    { id: 'hand', name: '行楷手写', desc: '温柔手写，提笔留念', css: "'Ma Shan Zheng','STKaiti','KaiTi',cursive" },
+    { id: 'cute', name: '可爱圆体', desc: '圆润可爱，活泼手账', css: "'ZCOOL KuaiLe','PingFang SC',sans-serif" },
+    { id: 'yuan', name: '清新圆体', desc: '轻盈清雅，信纸风格', css: "'ZCOOL XiaoWei','STKaiti',serif" },
+    { id: 'grass', name: '草书', desc: '挥洒写意，随性记录', css: "'Long Cang','STKaiti',cursive" }
   ];
   const SHARE_TEMPLATES = [
-    { id: 'minimal', name: '纯文字大字', desc: '纯文字大字，适合分享一句心得', cls: 'tpl-minimal' },
-    { id: 'scrap', name: '活泼手账', desc: '活泼手账，心情天气置顶', cls: 'tpl-scrap' },
-    { id: 'letter', name: '仿信纸', desc: '仿信纸风格，正文居中', cls: 'tpl-letter' },
-    { id: 'classic', name: '经典留念', desc: '日期、图片、正文、标签、品牌', cls: 'tpl-classic' }
+    { id: 'classic', name: '经典', desc: '日期、图片、正文、标签、品牌', cls: 'tpl-classic' },
+    { id: 'minimal', name: '极简', desc: '纯文字大字，适合分享一句心得', cls: 'tpl-minimal' },
+    { id: 'letter', name: '书信', desc: '仿信纸风格，正文居中', cls: 'tpl-letter' },
+    { id: 'scrap', name: '手账', desc: '活泼手账，心情天气置顶', cls: 'tpl-scrap' },
+    { id: 'mono', name: '黑白', desc: '黑白极简，图片自动转灰', cls: 'tpl-mono' }
   ];
   const WISH_TEMPLATES = [
     { id: 'travel', name: '旅行清单', emoji: '🧳', items: ['去三个没去过的地方', '去大理发呆', '看一次海边日出', '拍一组城市漫步照片'] },
@@ -51,12 +60,13 @@
     { id: 'blank', name: '自己写', emoji: '✍️', items: [] }
   ];
   const CATEGORIES = [
-    { id: 'daily', name: '日常', color: '#7A9A71' },
-    { id: 'life', name: '生活', color: '#E0A06B' },
+    { id: 'daily', name: '日常', color: '#7A9A72' },
+    { id: 'life', name: '生活', color: '#E2A48E' },
+    { id: 'travel', name: '旅行', color: '#6FB1A8' },
     { id: 'work', name: '工作', color: '#8AA6D6' },
     { id: 'study', name: '学习', color: '#B08BC4' },
-    { id: 'travel', name: '旅行', color: '#6FB1A8' },
-    { id: 'handbook', name: '手账', color: '#D48A99' }
+    { id: 'mood', name: '心情', color: '#E8A0BF' },
+    { id: 'essay', name: '随笔', color: '#9B8EC4' }
   ];
   const TREE_QUOTES = [
     '这里没有人认识你。\n你可以完全做自己。\n\n把想说的话挂在墙上\n路过的人轻轻回应\n不追问，不打扰\n\n7天后，一切随风飘走',
@@ -200,7 +210,7 @@
       ],
       categories: CATEGORIES.map(c => ({ ...c })),
       settings: {
-        theme: 'shuyi', font: 'hand', fontSize: 1, customColors: { bg: '#FAF9F5', primary: '#7A9A71', ink: '#2B3A29' },
+        theme: 'shuyi', font: 'hand', fontSize: 1, customColors: { bg: '#FBF9F5', primary: '#7A9A72', ink: '#2B3A29' },
         appLockPin: '', autoBackup: true, onboarded: false, cardMode: 'timeline',
         webdav: { url: '', user: '', pass: '', file: 'shuyi-journal.json', auto: false, lastSync: '' }
       }
@@ -208,7 +218,7 @@
   }
 
   BX.const = {
-    MOODS, WEATHERS, THEMES, FONTS, SHARE_TEMPLATES, WISH_TEMPLATES, CATEGORIES,
+    MOODS, WEATHERS, THEMES, CUSTOM_PRESETS, FONTS, SHARE_TEMPLATES, WISH_TEMPLATES, CATEGORIES,
     TREE_QUOTES, TREE_RESPONSES, BRAND, SLOGAN,
     WEEKDAYS, WEEKDAYS_LONG, MONTH_CN
   };

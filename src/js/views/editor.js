@@ -49,21 +49,50 @@
         ${E.images.length < 9 ? `<label class="add-image" for="edFile">${BX.icon('image')}<span>添加图片</span></label>` : ''}
       </div>
       <input type="file" id="edFile" accept="image/*" multiple hidden />
-      <div class="field-label"><span>分类</span></div>
+      <div class="field-label"><span>分类</span><button class="btn sm ghost" data-act="addCat">🏷️ 新增随笔分类</button></div>
       <div class="choice-row" id="edCats">
         ${BX.store.allCategories().map(c => `<button class="choice ${E.category === c.name ? 'active' : ''}" data-cat="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
       </div>
       <div class="field-label"><span>标签</span><span class="muted">回车添加</span></div>
       <input class="input" id="edTagInput" placeholder="输入标签后按回车，如：散步、晚风" value="${esc(E.tagInput)}" />
       ${E.tags.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${E.tags.map((t, i) => `<span class="tag-chip pointer" data-rmtag="${i}">#${esc(t)} ×</span>`).join('')}</div>` : ''}
-      <div class="field-label"><span>位置</span></div>
+      <div class="field-label"><span>位置</span><span class="muted">${E.location ? esc(E.location) : '未记录位置'}</span></div>
       <input class="input" id="edLocation" placeholder="选择位置 / 记录地点（选填）" value="${esc(E.location)}" />
+      <div class="choice-row" style="margin-top:8px">
+        <button class="choice" data-act="pickLoc">📍 选择位置</button>
+        <button class="choice" data-act="refreshLoc">🔄 刷新定位</button>
+        <button class="choice" data-act="clearLoc">清除位置</button>
+      </div>
+      <div class="text-xs muted" style="margin:6px 4px 0">位置仅保存在本机，不上传任何服务器</div>
       <div class="editor-actions">
         <button class="btn ghost" data-act="ai">${BX.icon('sparkle')} AI 润色</button>
         <button class="btn primary-action" data-act="save">保存日记</button>
       </div>
     </div>`;
     container.innerHTML = html;
+    markClean();
+
+    // 未保存离开确认（复用原作交互文案）
+    const backBtn = container.querySelector('[data-nav="back"]');
+    if (backBtn) backBtn.addEventListener('click', e => {
+      if (!isDirty()) return;
+      e.stopPropagation(); e.preventDefault();
+      BX.overlay(`
+        <h3>是否保存？</h3>
+        <p style="text-align:center">${E.id ? '内容已修改，是否要保存再离开？' : '内容还没有保存，是否要保存再离开？'}</p>
+        <div class="dialog-actions">
+          <button class="btn ghost" data-a="discard">不保存</button>
+          <button class="btn ghost" data-a="cancel">取消</button>
+          <button class="btn" data-a="save">保存</button>
+        </div>
+      `, { center: true }).addEventListener('click', ev => {
+        const a = ev.target.closest('[data-a]')?.dataset.a;
+        if (!a) return;
+        BX.closeOverlay();
+        if (a === 'save') onAction('save');
+        else if (a === 'discard') { markClean(); BX.app.back(); }
+      });
+    }, true);
 
     container.querySelector('#edContent').addEventListener('input', e => {
       E.content = e.target.value;
@@ -90,6 +119,21 @@
     });
   }
 
+  let savedSnapshot = '';
+  function snapshotState() {
+    return JSON.stringify([
+      E.date, E.time, E.content, E.mood, E.weather, E.category, E.tags,
+      E.location, E.images, document.getElementById('edTagInput')?.value || ''
+    ]);
+  }
+  function markClean() {
+    setTimeout(() => { savedSnapshot = snapshotState(); }, 0);
+  }
+  function isDirty() {
+    const cur = snapshotState();
+    return savedSnapshot !== '' && cur !== savedSnapshot;
+  }
+
   function localPolish(text) {
     let t = text.trim();
     if (!t) return t;
@@ -106,15 +150,30 @@
       const polished = localPolish(E.content);
       if (polished === E.content) { BX.toast('这段文字已经很温柔了 ✨'); return; }
       BX.overlay(`
-        <h3>✨ AI 优化建议</h3>
-        <p style="background:#F7F8F4;border-radius:12px;padding:12px;margin-bottom:10px">${esc(E.content)}</p>
-        <p style="background:#EBF2E8;border-radius:12px;padding:12px;color:var(--ink)">${esc(polished)}</p>
-        <div class="dialog-actions"><button class="btn ghost" data-a="cancel">保留原文</button><button class="btn" data-a="apply">采用建议</button></div>
+        <h3>AI 优化建议</h3>
+        <div class="field-label" style="margin-top:4px">原文</div>
+        <p style="background:#F7F8F4;border-radius:12px;padding:12px;margin:0;white-space:pre-wrap">${esc(E.content)}</p>
+        <div class="field-label">优化后</div>
+        <p style="background:#EBF2E8;border-radius:12px;padding:12px;margin:0;color:var(--ink);white-space:pre-wrap">${esc(polished)}</p>
+        <div class="dialog-actions"><button class="btn ghost" data-a="cancel">取消</button><button class="btn" data-a="apply">应用</button></div>
       `, { center: true }).addEventListener('click', ev => {
         const a = ev.target.closest('[data-a]')?.dataset.a;
         if (a === 'cancel') BX.closeOverlay();
         if (a === 'apply') { E.content = polished; BX.closeOverlay(); BX.app.render(); BX.toast('已应用润色建议 ✨'); }
       });
+    } else if (act === 'addCat') {
+      BX.prompt('🏷️ 新增随笔分类', '输入分类名称 (例如: 灵感、美食...)', '', v => {
+        if (BX.store.addCategory(v)) { E.category = v; BX.app.render(); BX.toast('已添加分类'); }
+        else BX.toast('该分类已存在');
+      });
+    } else if (act === 'pickLoc' || act === 'refreshLoc') {
+      BX.prompt('选择位置', '输入地点名称（仅保存在本机）', E.location || '', v => {
+        E.location = v; const inp = document.getElementById('edLocation'); if (inp) inp.value = v;
+        BX.app.render(); BX.toast('位置已更新 📍');
+      }, { placeholder: '例如：窗边、湖畔步道' });
+    } else if (act === 'clearLoc') {
+      E.location = ''; const inp = document.getElementById('edLocation'); if (inp) inp.value = '';
+      BX.app.render(); BX.toast('已清除位置');
     } else if (act === 'save') {
       if (!E.content.trim()) { BX.toast('提笔忘字，正文不能为空哦 ✍️'); return; }
       const pendingTag = (document.getElementById('edTagInput')?.value || E.tagInput || '').trim().replace(/^#/, '');
@@ -126,6 +185,7 @@
       };
       BX.store.saveDiary(d);
       BX.store.updateSettings({ lastCategory: E.category });
+      markClean();
       BX.toast(E.id ? '日记已更新 🌿' : '已记下此刻 🌿');
       BX.app.back();
     }

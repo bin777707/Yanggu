@@ -1,6 +1,6 @@
 {
   "name": "shuyi-journal",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "書憶 · 治愈私密日记本（纯静态 PWA，本地优先，支持 WebDAV 与局域网直连同步）",
   "scripts": {

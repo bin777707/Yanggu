@@ -426,6 +426,8 @@ svg { display: block; }
 .share-card-preview.tpl-scrap { background: #F3F7F0; border: 1px solid #DDE8D8; }
 .share-card-preview.tpl-minimal { background: #FFFFFF; border: 1px solid #ECEEE8; }
 .share-card-preview.tpl-classic { background: linear-gradient(160deg, #F8F5EC, #EDF2E9); }
+.share-card-preview.tpl-mono { background: #FFFFFF; border: 1px solid #DCDCDC; color: #222; filter: grayscale(1); }
+.share-card-preview.tpl-mono .sc-img { filter: grayscale(1); }
 .share-card-preview .sc-date { font-family: var(--hand); font-size: 20px; color: var(--primary-deep); }
 .share-card-preview .sc-body { font-size: 15px; line-height: 1.9; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .share-card-preview .sc-footer { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); margin-top: 12px; }

@@ -73,7 +73,7 @@
         <div class="list-row clickable" data-go="categories"><span class="row-title">🏷 分类管理</span><span class="row-val">${BX.store.allCategories().length} 个分类 ${BX.icon('next', '')}</span></div>
         <div class="list-row clickable" data-go="backup"><span class="row-title">💾 备份与恢复</span><span class="row-val">${BX.icon('next', '')}</span></div>
         <div class="list-row clickable" data-go="sync"><span class="row-title">🔄 同步与转移</span><span class="row-val">WebDAV · 局域网 ${BX.icon('next', '')}</span></div>
-        <div class="list-row clickable" data-act="export"><span class="row-title">📤 导出日记</span><span class="row-val">TXT / JSON ${BX.icon('next', '')}</span></div>
+        <div class="list-row clickable" data-act="export"><span class="row-title">📤 导出日记</span><span class="row-val">TXT / PDF / JSON ${BX.icon('next', '')}</span></div>
         <div class="list-row clickable" data-go="settings"><span class="row-title">⚙ 设定与外观</span><span class="row-val">${BX.icon('next', '')}</span></div>
       </div>
     </div>`;

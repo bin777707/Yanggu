@@ -50,7 +50,7 @@
         <div class="list-row clickable" data-m="favorite"><span>${d.favorite ? '♥ 取消收藏' : '♡ 收藏日记'}</span></div>
         <div class="list-row clickable" data-m="share"><span>生成分享卡片</span></div>
         <div class="list-row clickable" data-m="copy"><span>复制正文</span></div>
-        <div class="list-row clickable" data-m="delete" style="color:var(--danger)"><span>删除日记</span></div>
+        <div class="list-row clickable" data-m="delete" style="color:var(--danger)"><span>🍂 撕下这页</span></div>
       `).addEventListener('click', e => {
         const m = e.target.closest('[data-m]')?.dataset.m;
         if (!m) return;
@@ -61,9 +61,9 @@
           if (navigator.clipboard) navigator.clipboard.writeText(d.content).then(() => BX.toast('已复制到剪贴板'));
           else BX.toast('当前环境不支持剪贴板');
         } else if (m === 'delete') {
-          BX.confirm('删除日记', '删除后将无法恢复，确定删除？', () => {
-            BX.store.deleteDiary(d.id); BX.toast('日记已删除'); BX.app.back();
-          }, { danger: true, okText: '删除' });
+          BX.confirm('🍂 撕下这页？', '撕下这篇随笔后，往日的回忆将彻底消散哦。确认要撕下这一页吗？', () => {
+            BX.store.deleteDiary(d.id); BX.toast('日记已撕下 🍂'); BX.app.back();
+          }, { danger: true, okText: '撕下' });
         }
       });
     }

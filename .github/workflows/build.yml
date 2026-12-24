@@ -87,7 +87,7 @@ jobs:
           git fetch origin "$GITHUB_REF_NAME"
           git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/書憶-v2.0.0-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/書憶-v2.1.0-debug.apk"
           git add -f artifacts/
-          git commit -m "chore: 临时寄存 v2.0.0 Android APK 产物" || true
+          git commit -m "chore: 临时寄存 v2.1.0 Android APK 产物" || true
           git push origin "HEAD:$GITHUB_REF_NAME"

@@ -25,7 +25,7 @@
 python3 -m http.server 8000 --directory src --bind 0.0.0.0
 
 # 方式二：直接双击单文件版（完全离线）
-書憶-单文件版-v2.0.0.html
+書憶-单文件版-v2.1.0.html
 
 # 方式三：构建全部分发包
 python3 tools/build.py
@@ -78,6 +78,7 @@ src/
 tools/build.py               单文件 HTML + 分发包构建
 tools/lan_sync.py            零依赖局域网 WebDAV 同步服务
 docs/DESIGN_NOTES.md         视觉与数据设计说明
+docs/REUSED_ORIGINAL_SPEC.md 原作代码分析与复用规格（经原作者许可）
 .github/workflows/build.yml  CI 打包与 APK 构建
 ```
 

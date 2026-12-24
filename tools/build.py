@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 DIST = ROOT / 'dist'
-VERSION = '2.0.0'
+VERSION = '2.1.0'
 DIST.mkdir(exist_ok=True)
 
 
@@ -62,7 +62,7 @@ def main():
     src_files = [(p, p.relative_to(ROOT).as_posix()) for p in sorted(SRC.rglob('*')) if p.is_file()]
     extra = [ROOT / 'README.md', ROOT / '.gitignore', ROOT / 'package.json',
              ROOT / '.github/workflows/build.yml', ROOT / 'tools/lan_sync.py',
-             ROOT / 'docs/DESIGN_NOTES.md']
+             ROOT / 'docs/DESIGN_NOTES.md', ROOT / 'docs/REUSED_ORIGINAL_SPEC.md']
     extra = [(p, p.relative_to(ROOT).as_posix()) for p in extra if p.exists()]
     zip_src = build_zip(f'書憶-源码包-v{VERSION}.zip', src_files + extra + [(single, single.name)])
     print('source zip:', zip_src.name, f'{zip_src.stat().st_size / 1024:.0f} KB')

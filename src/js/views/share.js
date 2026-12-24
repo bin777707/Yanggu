@@ -47,11 +47,12 @@
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
-    const bg = tplId === 'letter' ? '#FDF8EE' : tplId === 'scrap' ? '#F3F7F0' : tplId === 'minimal' ? '#FFFFFF' : '#F7F4EA';
+    const bg = tplId === 'letter' ? '#FDF8EE' : tplId === 'scrap' ? '#F3F7F0' : tplId === 'minimal' || tplId === 'mono' ? '#FFFFFF' : '#F7F4EA';
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#E3E7DE'; ctx.lineWidth = 2; ctx.strokeRect(26, 26, W - 52, H - 52);
+    ctx.strokeStyle = tplId === 'mono' ? '#DCDCDC' : '#E3E7DE'; ctx.lineWidth = 2; ctx.strokeRect(26, 26, W - 52, H - 52);
+    if (tplId === 'mono') ctx.filter = 'grayscale(1)';
     const m = moodById(d.mood), w = weatherById(d.weather);
-    ctx.fillStyle = '#5C7D55';
+    ctx.fillStyle = tplId === 'mono' ? '#222222' : '#5C7D55';
     ctx.font = '34px "Ma Shan Zheng", "STKaiti", serif';
     ctx.fillText(formatDateCN(d.date, true), 64, 110);
     ctx.fillStyle = '#8A908A';
@@ -82,7 +83,7 @@
 
     function drawText(diary, c, startY, tpl) {
       const isLetter = tpl === 'letter';
-      c.fillStyle = '#2B3A29';
+      c.fillStyle = tpl === 'mono' ? '#222222' : '#2B3A29';
       c.font = isLetter ? '32px "Ma Shan Zheng","STKaiti",serif' : '26px "Noto Sans SC",sans-serif';
       c.textAlign = isLetter ? 'center' : 'left';
       const x = isLetter ? W / 2 : 64;
@@ -99,7 +100,7 @@
         c.fillText(line, x, yy); yy += lineH;
       });
       c.textAlign = 'left';
-      c.fillStyle = '#7A9A71';
+      c.fillStyle = tpl === 'mono' ? '#555555' : '#7A9A72';
       c.font = '22px "Noto Sans SC",sans-serif';
       c.fillText((diary.tags || []).map(t => '#' + t).join(' '), 64, H - 78);
       c.fillStyle = '#8A908A';
