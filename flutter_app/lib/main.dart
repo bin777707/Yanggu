@@ -90,6 +90,11 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: '书忆',
+      // 根级默认文字样式：无下划线。Flutter 在缺少 DefaultTextStyle 时会给文字加黄色双下划线（写日记页曾出现）
+      builder: (context, child) => DefaultTextStyle(
+        style: const TextStyle(decoration: TextDecoration.none),
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: ThemeData(
         useMaterial3: false,
         scaffoldBackgroundColor: pal.bg,
