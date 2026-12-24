@@ -1,0 +1,104 @@
+name: Legacy Office APK analysis
+
+on:
+  push:
+    branches:
+      - "arena/7fd081db-yanggu"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: legacy-office-apk-analysis
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download and verify the legacy APK from Drive
+        env:
+          DRIVE_FILE_ID: 1qCBXWbbUTiEge_jVZjDrVhSj5umo41K1
+          APK_NAME: Office-v2586_53-.apk
+        run: |
+          set -euo pipefail
+          mkdir -p analysis
+          python3 -m pip install --user gdown
+          export PATH="$HOME/.local/bin:$PATH"
+          gdown --fuzzy "https://drive.google.com/uc?id=${DRIVE_FILE_ID}&export=download" -O "$APK_NAME"
+          test -s "$APK_NAME"
+          actual_size=$(stat -c '%s' "$APK_NAME")
+          if [ "$actual_size" != "271490972" ]; then
+            echo "Unexpected APK size: $actual_size" >&2
+            exit 1
+          fi
+          sha256sum "$APK_NAME" | tee analysis/SHA256SUMS.txt
+          ls -lh "$APK_NAME"
+
+      - name: Publish original APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: legacy-office-v2586-analysis
+          APK_NAME: Office-v2586_53-.apk
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK_NAME" \
+              --target "$GITHUB_SHA" \
+              --title "Legacy Office v2586 APK analysis" \
+              --notes "Original legacy APK for authorized reverse-engineering analysis. Uploaded by GitHub Actions; see the analysis assets and workflow logs for details."
+          fi
+
+      - name: Install jadx
+        run: |
+          set -euo pipefail
+          jadx_version=1.5.7
+          curl -fsSL "https://github.com/skylot/jadx/releases/download/v${jadx_version}/jadx-${jadx_version}.zip" -o /tmp/jadx.zip
+          rm -rf /tmp/jadx
+          unzip -q /tmp/jadx.zip -d /tmp/jadx
+          jadx_bin=$(find /tmp/jadx -type f -path '*/bin/jadx' | head -n 1)
+          test -n "$jadx_bin"
+          chmod +x "$jadx_bin"
+          "$jadx_bin" --version
+
+      - name: Decompile APK and create analysis archive
+        run: |
+          set -euo pipefail
+          jadx_bin=$(find /tmp/jadx -type f -path '*/bin/jadx' | head -n 1)
+          mkdir -p analysis/jadx
+          "$jadx_bin" --no-res --show-bad-code -d analysis/jadx "Office-v2586_53-.apk" > analysis/jadx.log 2>&1
+          {
+            echo "Legacy Office v2586 analysis"
+            echo "APK: Office-v2586_53-.apk"
+            echo "APK bytes: $(stat -c '%s' Office-v2586_53-.apk)"
+            echo "Decompiled files: $(find analysis/jadx -type f | wc -l)"
+            du -sh analysis/jadx
+          } | tee analysis/summary.txt
+          zip -qr analysis/office-v2586-jadx.zip analysis/jadx
+          ls -lh analysis/office-v2586-jadx.zip
+
+      - name: Publish decompiled analysis to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: legacy-office-v2586-analysis
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" analysis/office-v2586-jadx.zip analysis/summary.txt analysis/SHA256SUMS.txt --clobber
+
+      - name: Upload analysis summary as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-v2586-analysis-summary
+          path: |
+            analysis/summary.txt
+            analysis/jadx.log
+            analysis/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
