@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">
+  <defs>
+    <mask id="wCut">
+      <rect width="108" height="108" fill="white"/>
+      <g transform="translate(54, 54) scale(0.80) translate(-54, -54)">
+        <path d="M40.5 72 L64.5 36" stroke="black" stroke-width="11.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </g>
+    </mask>
+  </defs>
+  <g transform="translate(54, 54) scale(0.80) translate(-54, -54)">
+    <g mask="url(#wCut)">
+      <path d="M21.5 36 L43.5 36 L67.5 72 L86.5 36 L64.5 36"
+            stroke="#000000" stroke-width="8.0" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </g>
+    <path d="M21.5 36 L40.5 72 L64.5 36"
+          stroke="#000000" stroke-width="8.0" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+</svg>

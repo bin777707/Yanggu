@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="office_brand_vermilion">#E34C3E</color>
+    <color name="office_surface_light">#FAFAFA</color>
+    <color name="office_surface_dark">#121212</color>
+</resources>
