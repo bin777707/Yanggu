@@ -12,22 +12,19 @@ on:
       - ".github/workflows/repack_office_v18.yml"
   workflow_dispatch:
     inputs:
-      manifest_blob_sha:
-        description: "Git blob SHA of merged_base_slim.apk chunk manifest (uploaded without polluting branch history)"
-        default: "27a24fe1e8b75ed12e45d7a58276990bb5d57814"
-      oth_file_id:
-        description: "Optional Google Drive file ID for office-oth.zip (used only if manifest_blob_sha is empty)"
-        default: ""
-      reslib_file_id:
-        description: "Optional Google Drive file ID for officeA-res+lib.zip (used only if manifest_blob_sha is empty)"
-        default: ""
+      source_gdrive_id:
+        description: "Public/link-shared Google Drive file ID of un-extracted original WPS v18.25.2 APK"
+        default: "1VWv9vJGi5OKXE_8fCCcM1Cna6uQQj1bx"
+      source_md5:
+        description: "Optional MD5 checksum for downloaded APK"
+        default: "f53c5c9bf98c7861b85f9f875b710530"
 
 permissions:
   contents: write
 
 jobs:
   repack-offline-apk:
-    name: Assemble Pure-Offline v18.25.2 Single APK
+    name: Assemble Pure-Offline v18.25.2 Single APK (Zero Missing Res)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -44,87 +41,49 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK & apktool v2.11.1
+      - name: Set up Android SDK
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          SDKMANAGER="$(command -v sdkmanager || ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
-          echo "SDK_ROOT=$SDK_ROOT | SDKMANAGER=$SDKMANAGER"
-          if [ ! -d "$SDK_ROOT/platforms/android-34" ] || [ ! -d "$SDK_ROOT/build-tools/34.0.0" ]; then
-            if [ -n "$SDKMANAGER" ]; then
-              yes | "$SDKMANAGER" --licenses >/dev/null || true
-              "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
-            fi
-          fi
           ls -d "$SDK_ROOT"/platforms/android-* "$SDK_ROOT"/build-tools/*
-          sudo curl -fsSL -o /usr/local/bin/apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
-          printf '#!/usr/bin/env bash\nexec java -Xmx5g -jar /usr/local/bin/apktool.jar "$@"\n' | sudo tee /usr/local/bin/apktool >/dev/null
-          sudo chmod +x /usr/local/bin/apktool
-          apktool --version
 
-      - name: Fetch pre-slimmed base APK from Git blob manifest
+      - name: Download original un-extracted WPS v18.25.2 APK from Google Drive
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MANIFEST_SHA: ${{ inputs.manifest_blob_sha || '27a24fe1e8b75ed12e45d7a58276990bb5d57814' }}
-          REPO: ${{ github.repository }}
+          GDRIVE_ID: ${{ inputs.source_gdrive_id || '1VWv9vJGi5OKXE_8fCCcM1Cna6uQQj1bx' }}
+          EXPECTED_MD5: ${{ inputs.source_md5 || 'f53c5c9bf98c7861b85f9f875b710530' }}
         run: |
-          python3 - << 'PYEOF'
-          import base64, hashlib, json, os, urllib.request
-          from pathlib import Path
-
-          token = os.environ["GH_TOKEN"]
-          repo = os.environ["REPO"]
-          msha = os.environ["MANIFEST_SHA"]
-
-          def fetch_blob(sha: str) -> bytes:
-              req = urllib.request.Request(
-                  f"https://api.github.com/repos/{repo}/git/blobs/{sha}",
-                  headers={
-                      "Authorization": f"Bearer {token}",
-                      "Accept": "application/vnd.github.raw+json",
-                      "User-Agent": "yanggu-ci",
-                  },
-              )
-              with urllib.request.urlopen(req, timeout=180) as r:
-                  return r.read()
-
-          manifest = json.loads(fetch_blob(msha).decode("utf-8"))
-          print(f"Manifest: {manifest['name']} | {manifest['size']:,} B | {len(manifest['chunks'])} chunks")
-          Path("inputs").mkdir(exist_ok=True)
-          out = Path("inputs/merged_base_slim.apk")
-          h = hashlib.sha256()
-          total = 0
-          with open(out, "wb") as fp:
-              for i, csha in enumerate(manifest["chunks"], 1):
-                  raw = fetch_blob(csha)
-                  fp.write(raw)
-                  h.update(raw)
-                  total += len(raw)
-                  print(f"  chunk {i}/{len(manifest['chunks'])}: {len(raw):,} B")
-          got_sha = h.hexdigest()
-          print(f"Reassembled: {total:,} B | sha256={got_sha}")
-          assert total == manifest["size"], f"Size mismatch: {total} != {manifest['size']}"
-          assert got_sha == manifest["sha256"], f"SHA mismatch: {got_sha} != {manifest['sha256']}"
-          PYEOF
+          set -o pipefail
+          python3 -m pip install -q gdown
+          mkdir -p inputs
+          python3 -m gdown "https://drive.google.com/uc?id=${GDRIVE_ID}" -O inputs/wps_original.apk
+          ls -lh inputs/wps_original.apk
+          GOT_MD5=$(md5sum inputs/wps_original.apk | awk '{print $1}')
+          echo "Downloaded MD5=$GOT_MD5 (expected=$EXPECTED_MD5)"
+          if [ -n "$EXPECTED_MD5" ] && [ "$GOT_MD5" != "$EXPECTED_MD5" ]; then
+            echo "::error::MD5 mismatch! Got $GOT_MD5 != $EXPECTED_MD5"
+            exit 1
+          fi
 
       - name: Verify Route B Java sources compile cleanly
         run: |
-          ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-34/android.jar "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | head -n 1)
+          ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-35/android.jar "$ANDROID_HOME"/platforms/android-34/android.jar "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | head -n 1)
           echo "Using ANDROID_JAR=$ANDROID_JAR"
-          javap -constants -cp "$ANDROID_JAR" 'android.R$style' | grep -E 'Theme_DeviceDefault_NoActionBar|Theme_NoTitleBar'
           mkdir -p /tmp/yanggu_javac_check
           javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
 
-      - name: Repack Pure-Offline Single APK (arm64-v8a + CleanHomeActivity + CrashLogger + #E95144 icon)
+      - name: Repack Pure-Offline Single APK (Zero Missing Res + SafeApplication + #E95144 icon)
         run: |
           set -o pipefail
           mkdir -p dist
+          OUT_APK="dist/Office-Pure-Offline-v18.25.2-full.apk"
           python3 repack_v18/repack_offline_v18.py \
-            --merged-apk inputs/merged_base_slim.apk \
-            --out dist/Office-Pure-Offline-v18.25.2-arm64.apk 2>&1 | tee /tmp/repack_build.log
+            --merged-apk inputs/wps_original.apk \
+            --out "$OUT_APK" 2>&1 | tee /tmp/repack_build.log
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -r | head -n 1)
-          echo "=== aapt2 dump badging ===" | tee -a /tmp/repack_build.log
-          "$AAPT2" dump badging dist/Office-Pure-Offline-v18.25.2-arm64.apk 2>&1 | head -n 80 | tee -a /tmp/repack_build.log
+          echo "=== aapt2 dump badging (filtered warnings count) ===" | tee -a /tmp/repack_build.log
+          "$AAPT2" dump badging "$OUT_APK" 2>&1 > /tmp/badging_full.txt || true
+          echo "missing-resource warnings: $(grep -c 'no such path exists' /tmp/badging_full.txt || true)" | tee -a /tmp/repack_build.log
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:|native-code:|uses-permission:)' /tmp/badging_full.txt | tee -a /tmp/repack_build.log
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
 
       - name: Stage build log on failure
@@ -132,14 +91,14 @@ jobs:
         run: |
           mkdir -p artifacts
           if [ -f /tmp/repack_build.log ]; then
-            tail -n 300 /tmp/repack_build.log > artifacts/repack_build_failure.log
+            tail -n 200 /tmp/repack_build.log > artifacts/repack_build_failure.log
           else
             echo "No repack_build.log generated" > artifacts/repack_build_failure.log
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/repack_build_failure.log
-          git commit -m "ci: capture Route B failure log [skip ci]"
+          git commit -m "ci: capture Route B full-res failure log [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Stage build metadata in artifacts/ (APK published on GitHub Release)
@@ -147,21 +106,21 @@ jobs:
         run: |
           rm -rf artifacts
           mkdir -p artifacts
-          APK="dist/Office-Pure-Offline-v18.25.2-arm64.apk"
+          APK="dist/Office-Pure-Offline-v18.25.2-full.apk"
           SIZE=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
-          echo "name=Office-Pure-Offline-v18.25.2-arm64.apk" > artifacts/BUILD_INFO.txt
+          echo "name=Office-Pure-Offline-v18.25.2-full.apk" > artifacts/BUILD_INFO.txt
           echo "size=$SIZE" >> artifacts/BUILD_INFO.txt
           echo "sha256=$SHA" >> artifacts/BUILD_INFO.txt
           echo "run_id=${{ github.run_id }}" >> artifacts/BUILD_INFO.txt
           echo "commit=${{ github.sha }}" >> artifacts/BUILD_INFO.txt
-          echo "release_url=https://github.com/${{ github.repository }}/releases/download/route-b-v18.25.2-arm64/Office-Pure-Offline-v18.25.2-arm64.apk" >> artifacts/BUILD_INFO.txt
+          echo "release_url=https://github.com/${{ github.repository }}/releases/download/route-b-v18.25.2-full/Office-Pure-Offline-v18.25.2-full.apk" >> artifacts/BUILD_INFO.txt
           cp dist/SHA256SUMS.txt artifacts/SHA256SUMS.txt
           cp /tmp/repack_build.log artifacts/repack_report.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/
-          git commit -m "ci: record Pure-Offline v18.25.2 Release metadata (${{ github.sha }}) [skip ci]"
+          git commit -m "ci: record Pure-Offline v18.25.2 full-res Release metadata (${{ github.sha }}) [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload single APK to GitHub Release (1-click direct phone download)
@@ -169,24 +128,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="route-b-v18.25.2-arm64"
+          TAG="route-b-v18.25.2-full"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "${{ github.ref_name }}" --title "Office 纯净离线独立版 v18.25.2 (Route B · arm64-v8a)" --notes "100% 独立单 APK（无需安装官方 WPS/Office）。"
+            gh release create "$TAG" --target "${{ github.ref_name }}" --title "Office 纯净离线独立版 v18.25.2（零缺失完整资源版）" --notes "基于未解压原版 wps_18.25.2_abi32_en00000.apk 构建的 100% 独立纯净离线单 APK。"
           fi
-          gh release upload "$TAG" dist/Office-Pure-Offline-v18.25.2-arm64.apk dist/SHA256SUMS.txt --clobber
+          gh release upload "$TAG" dist/Office-Pure-Offline-v18.25.2-full.apk dist/SHA256SUMS.txt --clobber
 
       - name: Upload Pure-Offline APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: office-pure-offline-v18-arm64-apk
+          name: office-pure-offline-v18-full-apk
           path: dist/
           retention-days: 30
-
-      - name: Upload Pure-Offline APK directly to Google Drive (optional)
-        if: success() && env.GDRIVE_CLIENT_ID != '' && env.GDRIVE_CLIENT_SECRET != '' && env.GDRIVE_REFRESH_TOKEN != ''
-        env:
-          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
-          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
-          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
-        run: python3 scripts/upload_to_gdrive.py dist/Office-Pure-Offline-v18.25.2-arm64.apk dist/SHA256SUMS.txt

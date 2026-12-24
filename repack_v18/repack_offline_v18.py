@@ -322,11 +322,101 @@ def find_android_jar() -> Path:
     raise RuntimeError("android.jar not found under ANDROID_HOME/platforms/")
 
 
+def audit_arsc_res(zip_path: Path) -> tuple[int, int, int]:
+    import struct
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        names = set(zf.namelist())
+        arsc = zf.read("resources.arsc")
+    _t, hsz, _sz = struct.unpack_from("<HHI", arsc, 12)
+    sc, _stc, flags, sstart, _ = struct.unpack_from("<IIIII", arsc, 12 + 8)
+    u8 = bool(flags & 256)
+    offs = struct.unpack_from(f"<{sc}I", arsc, 12 + hsz)
+    base = 12 + sstart
+    res_paths = set()
+    for so in offs:
+        p = base + so
+        if u8:
+            n = arsc[p]
+            p += 1 + (1 if n & 0x80 else 0)
+            n2 = arsc[p]
+            p += 1
+            if n2 & 0x80:
+                n2 = ((n2 & 0x7F) << 8) | arsc[p]
+                p += 1
+            s = arsc[p : p + n2].decode("utf-8", "replace")
+        else:
+            n = struct.unpack_from("<H", arsc, p)[0]
+            p += 2
+            if n & 0x8000:
+                n = ((n & 0x7FFF) << 16) | struct.unpack_from("<H", arsc, p)[0]
+                p += 2
+            s = arsc[p : p + n * 2].decode("utf-16le", "replace")
+        if s.startswith("res/"):
+            res_paths.add(s)
+    present = len(res_paths & names)
+    missing = len(res_paths - names)
+    return len(res_paths), present, missing
+
+
+def lookup_icon_files(arsc_bytes: bytes, icon_res_id: int) -> dict[int, list[str]]:
+    import struct
+    _t, hsz, pool_sz = struct.unpack_from("<HHI", arsc_bytes, 12)
+    sc, _stc, flags, sstart, _ = struct.unpack_from("<IIIII", arsc_bytes, 12 + 8)
+    u8 = bool(flags & 256)
+    offs = struct.unpack_from(f"<{sc}I", arsc_bytes, 12 + hsz)
+    base = 12 + sstart
+    gp: list[str] = []
+    for so in offs:
+        p = base + so
+        if u8:
+            n = arsc_bytes[p]
+            p += 1 + (1 if n & 0x80 else 0)
+            n2 = arsc_bytes[p]
+            p += 1
+            if n2 & 0x80:
+                n2 = ((n2 & 0x7F) << 8) | arsc_bytes[p]
+                p += 1
+            gp.append(arsc_bytes[p : p + n2].decode("utf-8", "replace"))
+        else:
+            n = struct.unpack_from("<H", arsc_bytes, p)[0]
+            p += 2
+            if n & 0x8000:
+                n = ((n & 0x7FFF) << 16) | struct.unpack_from("<H", arsc_bytes, p)[0]
+                p += 2
+            gp.append(arsc_bytes[p : p + n * 2].decode("utf-16le", "replace"))
+
+    tt = (icon_res_id >> 16) & 0xFF
+    te = icon_res_id & 0xFFFF
+    by_dpi: dict[int, list[str]] = {}
+    q = 12 + pool_sz
+    while q < len(arsc_bytes):
+        ct, chsz, csz = struct.unpack_from("<HHI", arsc_bytes, q)
+        if ct == 0x0200:
+            sp = q + chsz
+            while sp < q + csz:
+                st, shsz, ssz = struct.unpack_from("<HHI", arsc_bytes, sp)
+                if st == 0x0201 and arsc_bytes[sp + 8] == tt:
+                    ecnt, estart = struct.unpack_from("<II", arsc_bytes, sp + 12)
+                    if te < ecnt:
+                        eo = struct.unpack_from("<I", arsc_bytes, sp + shsz + te * 4)[0]
+                        if eo != 0xFFFFFFFF:
+                            ep = sp + estart + eo
+                            esz, eflags, _ekey = struct.unpack_from("<HHI", arsc_bytes, ep)
+                            if not (eflags & 1):
+                                _vsz, _v0, vtype, vdata = struct.unpack_from("<HBBI", arsc_bytes, ep + esz)
+                                if vtype == 3:
+                                    dpi = struct.unpack_from("<H", arsc_bytes, sp + 20 + 14)[0] if shsz >= 36 else 0
+                                    by_dpi.setdefault(dpi, []).append(gp[vdata])
+                sp += ssz
+        q += csz
+    return by_dpi
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Repack WPS v18.25.2 into a pure-offline single APK with MD2 home UI.")
     parser.add_argument("--oth", type=Path, default=None, help="Path to office-oth.zip")
     parser.add_argument("--reslib", type=Path, default=None, help="Path to officeA-res+lib.zip")
-    parser.add_argument("--merged-apk", type=Path, default=None, help="Pre-merged slim base APK/ZIP (skips step 1 merge)")
+    parser.add_argument("--merged-apk", type=Path, default=None, help="Un-extracted original APK or pre-merged slim base APK")
     parser.add_argument("--out", default=Path("Office-Pure-Offline-v18.25.2-arm64.apk"), type=Path)
     parser.add_argument("--icon-res", default=Path("office_md2/android/app/src/main/res"), type=Path)
     parser.add_argument("--home-java", default=Path("repack_v18/src/com/yanggu/office/CleanHomeActivity.java"), type=Path)
@@ -354,44 +444,85 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="yanggu_repack_") as tmp:
         work = Path(tmp)
         merged_apk = args.merged_apk if args.merged_apk is not None else (work / "merged_base.apk")
-        decoded = work / "decoded"
-        rebuilt_apk = work / "rebuilt.apk"
         with_dex_apk = work / "with_dex.apk"
         aligned_apk = work / "aligned.apk"
         dex_out = work / "dex_out"
 
         if args.merged_apk is not None:
-            print(f"1/6 Using pre-merged slim base APK: {merged_apk} ({merged_apk.stat().st_size:,} B)")
+            print(f"1/5 Using input APK: {merged_apk} ({merged_apk.stat().st_size:,} B)")
         else:
-            print("1/6 Merging office-oth.zip + officeA-res+lib.zip (arm64-v8a only, ad bloat stripped)...")
+            print("1/5 Merging office-oth.zip + officeA-res+lib.zip...")
             mstats = build_base_merged_apk(args.oth, args.reslib, merged_apk, dry_run=False)
             print(f"    Kept {mstats['kept']} entries ({mstats['kept_bytes']/1e6:.2f} MB), "
                   f"dropped {mstats['dropped']} entries ({mstats['dropped_bytes']/1e6:.2f} MB)")
 
-        print("2/5 Patching binary AndroidManifest.xml losslessly (keeps resources.arsc + all 16 DEX + all 23 arm64 .so untouched)...")
+        total_res, present_res, missing_res = audit_arsc_res(merged_apk)
+        print(f"    ARSC res/* audit: {present_res}/{total_res} present, {missing_res} MISSING")
+
+        print("2/5 Inspecting ABI, dex count & launcher icon resource IDs...")
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import patch_axml
 
-        icon_map = {
-            "res/b_O.png": args.icon_res / "mipmap-mdpi" / "ic_launcher.png",
-            "res/jM_.png": args.icon_res / "mipmap-mdpi" / "ic_launcher.png",
-            "res/juY.png": args.icon_res / "mipmap-hdpi" / "ic_launcher.png",
-            "res/t3u.png": args.icon_res / "mipmap-xhdpi" / "ic_launcher.png",
-            "res/PSw.png": args.icon_res / "mipmap-xxhdpi" / "ic_launcher.png",
-            "res/Gqe.png": args.icon_res / "mipmap-xxxhdpi" / "ic_launcher.png",
+        with zipfile.ZipFile(merged_apk, "r") as zf:
+            all_names = zf.namelist()
+            has_arm64 = any(n.startswith("lib/arm64-v8a/") and n.endswith(".so") for n in all_names)
+            has_v7a = any(n.startswith("lib/armeabi-v7a/") and n.endswith(".so") for n in all_names)
+            drop_v7a = has_arm64 and has_v7a
+            dex_nums = []
+            for n in all_names:
+                m = re.fullmatch(r"classes(\d*)\.dex", n)
+                if m:
+                    dex_nums.append(int(m.group(1)) if m.group(1) else 1)
+            next_dex_name = f"classes{max(dex_nums, default=1) + 1}.dex"
+            print(f"    ABI: arm64={has_arm64}, v7a={has_v7a}, drop_v7a={drop_v7a} | DEX count={len(dex_nums)} -> inject {next_dex_name}")
+
+            # Dynamically resolve <application android:icon> resource ID
+            orig_manifest = zf.read("AndroidManifest.xml")
+            ms, _, _, mt = patch_axml._parse_axml(orig_manifest)
+            mm = next(n for n in mt if n.kind == "elem" and ms[n.tag_idx] == "manifest")
+            ma = next(n for n in mm.children if n.kind == "elem" and ms[n.tag_idx] == "application")
+            icon_attr = patch_axml._find_attr(ma, ms, "icon")
+            icon_res_id = icon_attr[4] if (icon_attr and icon_attr[3] == 1) else 0x7F0823BA
+            orig_arsc = zf.read("resources.arsc")
+            icon_by_dpi = lookup_icon_files(orig_arsc, icon_res_id)
+            print(f"    Launcher icon res_id=0x{icon_res_id:08x} -> {icon_by_dpi}")
+
+        dpi_to_mipmap = {
+            120: args.icon_res / "mipmap-mdpi" / "ic_launcher.png",
+            160: args.icon_res / "mipmap-mdpi" / "ic_launcher.png",
+            240: args.icon_res / "mipmap-hdpi" / "ic_launcher.png",
+            320: args.icon_res / "mipmap-xhdpi" / "ic_launcher.png",
+            480: args.icon_res / "mipmap-xxhdpi" / "ic_launcher.png",
+            640: args.icon_res / "mipmap-xxxhdpi" / "ic_launcher.png",
         }
-        icon_bytes = {k: v.read_bytes() for k, v in icon_map.items() if v.exists()}
+        icon_bytes: dict[str, bytes] = {}
+        for dpi, paths in icon_by_dpi.items():
+            if dpi in dpi_to_mipmap and dpi_to_mipmap[dpi].exists():
+                b = dpi_to_mipmap[dpi].read_bytes()
+                for p in paths:
+                    if p.endswith(".png"):
+                        icon_bytes[p] = b
 
-        print("3/5 Compiling CleanHomeActivity + CrashLogger + CrashInitProvider + CrashReportActivity -> classes17.dex...")
-        dex17 = compile_clean_home_dex(args.home_java, android_jar, d8, dex_out)
+        print(f"3/5 Compiling SafeApplication + CleanHomeActivity + CrashLogger + CrashInitProvider + CrashReportActivity -> {next_dex_name}...")
+        dex_new = compile_clean_home_dex(args.home_java, android_jar, d8, dex_out)
 
-        print("4/5 Reassembling single pure-offline APK (injecting classes17.dex + #E95144 folded-paper W icons)...")
+        print("4/5 Reassembling pure-offline single APK (lossless AXML + zero res loss + #E95144 folded-paper W icons)...")
         icons_swapped = 0
+        dropped_bloat = 0
         with zipfile.ZipFile(merged_apk, "r") as zin, zipfile.ZipFile(with_dex_apk, "w", allowZip64=True) as zout:
             for zi in zin.infolist():
                 name = zi.filename
+                if not name or name.endswith("/"):
+                    continue
                 if name.startswith("META-INF/"):
                     continue
+                if should_drop_entry(name):
+                    # NEVER drop the only ABI present!
+                    if name.startswith("lib/armeabi-v7a/") and not drop_v7a:
+                        pass
+                    else:
+                        dropped_bloat += 1
+                        continue
                 if name == "AndroidManifest.xml":
                     orig = zin.read(name)
                     data, pstats = patch_axml.patch_android_manifest_axml(
@@ -411,8 +542,8 @@ def main() -> int:
                     ctype = zipfile.ZIP_DEFLATED
                 elif name == "resources.arsc":
                     orig = zin.read(name)
-                    data, flipped = patch_axml.disable_adaptive_icon_in_arsc(orig, 0x7F0823BA)
-                    print(f"    resources.arsc: disabled anydpi-v26 adaptive icon wrapper (flipped={flipped}, size unchanged={len(data) == len(orig)})")
+                    data, flipped = patch_axml.disable_adaptive_icon_in_arsc(orig, icon_res_id)
+                    print(f"    resources.arsc: disabled anydpi-v26 adaptive icon wrapper (id=0x{icon_res_id:08x}, flipped={flipped}, size unchanged={len(data) == len(orig)})")
                     ctype = zipfile.ZIP_STORED
                 elif name in icon_bytes:
                     data = icon_bytes[name]
@@ -425,8 +556,8 @@ def main() -> int:
                 info.compress_type = ctype
                 info.external_attr = zi.external_attr
                 zout.writestr(info, data)
-            zout.write(dex17, "classes17.dex", compress_type=zipfile.ZIP_DEFLATED)
-        print(f"    Swapped {icons_swapped}/{len(icon_map)} launcher icon PNGs with approved #E95144 folded-paper W")
+            zout.write(dex_new, next_dex_name, compress_type=zipfile.ZIP_DEFLATED)
+        print(f"    Dropped {dropped_bloat} bloat entries | Swapped {icons_swapped}/{len(icon_bytes)} launcher icon PNGs with #E95144 folded-paper W")
 
         print("5/5 Aligning & signing final single offline APK...")
         run([str(zipalign), "-f", "-p", "4", str(with_dex_apk), str(aligned_apk)])
