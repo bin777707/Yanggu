@@ -425,8 +425,9 @@ def patch_manifest_keep_official_ui(axml_bytes: bytes) -> tuple[bytes, dict]:
     if len(app_node.attrs) < b:
         stats["shared_user_removed"] = True
 
-    # Set SafeApplication + label="Office" + usesCleartextTraffic=false
-    sa_i = intern("com.yanggu.office.SafeApplication")
+    # Set SafeKApplication (real subclass of cn.wps.moffice.base.KApplication!)
+    # + label="Office" + usesCleartextTraffic=false
+    sa_i = intern("com.yanggu.office.SafeKApplication")
     a_name = PA._find_attr(app_node, strings, "name")
     if a_name is not None:
         a_name[2], a_name[3], a_name[4] = sa_i, PA.TYPE_STRING, sa_i
@@ -459,6 +460,11 @@ def patch_manifest_keep_official_ui(axml_bytes: bytes) -> tuple[bytes, dict]:
         stats["extract_native_libs"] = True
     app_node.attrs = sort_attrs(app_node.attrs)
 
+    # False-positive substring guards discovered via audit_culprit.py:
+    #   NewDocumengtTransitActivity contains "umeng" (documengt)
+    #   BackLocalUploadServices contains "adservices" (uploadservices)
+    FALSE_POSITIVE_KEEP = ("newdocumengttransitactivity", "backlocaluploadservices")
+
     # Remove ONLY ad/tracker/push/billing components & duplicate scanner launcher icon
     # — KEEP official PreStartActivity MAIN/LAUNCHER untouched!
     kept_ch = []
@@ -468,7 +474,7 @@ def patch_manifest_keep_official_ui(axml_bytes: bytes) -> tuple[bytes, dict]:
             if tag in ("activity", "activity-alias", "service", "receiver", "provider"):
                 cname = PA._get_str_attr(ch, strings, "name") or ""
                 low = cname.lower()
-                is_core = any(k in low for k in R.CORE_KEEP_SUBSTRINGS)
+                is_core = any(k in low for k in R.CORE_KEEP_SUBSTRINGS) or any(k in low for k in FALSE_POSITIVE_KEEP)
                 if not is_core and any(k in low for k in R.AD_COMPONENT_KEYWORDS):
                     stats["components_removed"] += 1
                     continue
@@ -575,6 +581,70 @@ def add_extract_native_libs_true(axml_bytes: bytes) -> bytes:
     return struct.pack("<HHI", PA.CHUNK_AXML_FILE, 8, total) + pool_bytes + new_res_map + bytes(body)
 
 
+def compile_safe_kapp_dex(src_dir: Path, android_jar: Path, d8: Path, out_dir: Path) -> Path:
+    """
+    Compile com.yanggu.office.* (including SafeKApplication extends KApplication)
+    using a compile-only stub of cn.wps.moffice.base.KApplication.
+    The stub is NOT passed to d8 and NOT packaged in classes17.dex, so at runtime
+    ART binds directly to WPS's real KApplication in classes9.dex!
+    """
+    stub_src = out_dir / "stub_src" / "cn" / "wps" / "moffice" / "base" / "KApplication.java"
+    stub_cls = out_dir / "stub_classes"
+    real_cls = out_dir / "real_classes"
+    stub_src.parent.mkdir(parents=True, exist_ok=True)
+    stub_cls.mkdir(parents=True, exist_ok=True)
+    real_cls.mkdir(parents=True, exist_ok=True)
+
+    stub_src.write_text(
+        "package cn.wps.moffice.base;\n"
+        "import android.app.Application;\n"
+        "public class KApplication extends Application {\n"
+        "    public KApplication() { super(); }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    R.run(["javac", "-encoding", "UTF-8", "--release", "8", "-cp", str(android_jar), "-d", str(stub_cls), str(stub_src)])
+
+    java_files = sorted(str(p) for p in src_dir.glob("*.java"))
+    cp = f"{android_jar}{os.pathsep}{stub_cls}"
+    R.run(["javac", "-encoding", "UTF-8", "--release", "8", "-cp", cp, "-d", str(real_cls), *java_files])
+
+    class_files = sorted(str(p) for p in real_cls.rglob("*.class"))
+    R.run([
+        str(d8), "--min-api", "23",
+        "--lib", str(android_jar),
+        "--classpath", str(stub_cls),
+        "--output", str(out_dir),
+        *class_files,
+    ])
+    dex_path = out_dir / "classes.dex"
+    assert dex_path.exists(), f"d8 did not produce {dex_path}"
+    dex_bytes = dex_path.read_bytes()
+    # Hard safety check: KApplication must NOT be defined as a class_def inside classes17.dex!
+    assert _dex_defines_class(dex_bytes, "Lcn/wps/moffice/base/KApplication;") is False, "FATAL: stub KApplication leaked into classes17.dex!"
+    assert _dex_defines_class(dex_bytes, "Lcom/yanggu/office/SafeKApplication;") is True, "FATAL: SafeKApplication missing from classes17.dex!"
+    return dex_path
+
+
+def _dex_defines_class(dex_bytes: bytes, target_desc: str) -> bool:
+    s_sz, s_off = struct.unpack_from("<II", dex_bytes, 56)
+    t_sz, t_off = struct.unpack_from("<II", dex_bytes, 64)
+    c_sz, c_off = struct.unpack_from("<II", dex_bytes, 96)
+    def gs(i: int) -> str:
+        o = struct.unpack_from("<I", dex_bytes, s_off + i * 4)[0]
+        p = o
+        while dex_bytes[p] & 0x80:
+            p += 1
+        p += 1
+        return dex_bytes[p : dex_bytes.find(b"\x00", p)].decode("utf-8", "replace")
+    for i in range(c_sz):
+        ci = struct.unpack_from("<I", dex_bytes, c_off + i * 32)[0]
+        ti = struct.unpack_from("<I", dex_bytes, t_off + ci * 4)[0]
+        if gs(ti) == target_desc:
+            return True
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Slim official WPS v18.25.2 into a lightweight pure-offline APK.")
     parser.add_argument("--input-apk", required=True, type=Path)
@@ -645,8 +715,8 @@ def main() -> int:
                     if p.endswith(".png"):
                         icon_bytes[p] = b
 
-        print(f"2/5 Compiling SafeApplication + CrashInitProvider + CrashReportActivity -> {next_dex_name}...")
-        dex_new = R.compile_clean_home_dex(args.home_java, android_jar, d8, dex_out)
+        print(f"2/5 Compiling SafeKApplication (extends real KApplication) + CrashReportActivity -> {next_dex_name}...")
+        dex_new = compile_safe_kapp_dex(args.home_java.parent, android_jar, d8, dex_out)
 
         print("3/5 Patching manifest (official UI intact, pure offline) + slimming resources.arsc & bloat...")
         dropped_cnt = 0

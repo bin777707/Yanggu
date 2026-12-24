@@ -65,12 +65,14 @@ jobs:
             exit 1
           fi
 
-      - name: Verify Route B Java sources compile cleanly
+      - name: Verify Route B Java sources compile cleanly (with compile-only KApplication stub)
         run: |
           ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-35/android.jar "$ANDROID_HOME"/platforms/android-34/android.jar "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | head -n 1)
           echo "Using ANDROID_JAR=$ANDROID_JAR"
-          mkdir -p /tmp/yanggu_javac_check
-          javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
+          mkdir -p /tmp/yanggu_stub_src/cn/wps/moffice/base /tmp/yanggu_stub_cls /tmp/yanggu_javac_check
+          printf 'package cn.wps.moffice.base;\nimport android.app.Application;\npublic class KApplication extends Application { public KApplication() { super(); } }\n' > /tmp/yanggu_stub_src/cn/wps/moffice/base/KApplication.java
+          javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_stub_cls /tmp/yanggu_stub_src/cn/wps/moffice/base/KApplication.java
+          javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR:/tmp/yanggu_stub_cls" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
 
       - name: Build Official-Based Slim Pure-Offline Single APK (deflate .so + strip foreign locales + keep official UI)
         run: |
@@ -135,7 +137,7 @@ jobs:
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload single APK to GitHub Release (1-click direct phone download)
-        if: false
+        if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
