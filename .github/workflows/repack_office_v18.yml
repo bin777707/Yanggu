@@ -9,6 +9,7 @@ on:
       - "repack_v18/repack_offline_v18.py"
       - "repack_v18/slim_official_v18.py"
       - "repack_v18/build_ab_test.py"
+      - "repack_v18/build_cd_test.py"
       - "repack_v18/patch_axml.py"
       - "repack_v18/src/**"
       - ".github/workflows/repack_office_v18.yml"
@@ -75,21 +76,16 @@ jobs:
           javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_stub_cls /tmp/yanggu_stub_src/cn/wps/moffice/base/KApplication.java
           javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR:/tmp/yanggu_stub_cls" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
 
-      - name: Build controlled A/B APKs (zero SafeKApplication, zero component stripping)
+      - name: Build decisive C/D control APKs + anti-tamper forensic scan
         run: |
           set -o pipefail
           mkdir -p dist
-          python3 repack_v18/build_ab_test.py \
-            --input-apk inputs/wps_original.apk \
-            --out-dir dist 2>&1 | tee /tmp/repack_build.log
+          python3 repack_v18/build_cd_test.py inputs/wps_original.apk dist 2>&1 | tee /tmp/repack_build.log
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -r | head -n 1)
           ZIPALIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/zipalign | sort -r | head -n 1)
           for APK in dist/*.apk; do
             echo "=== CHECK $APK ===" | tee -a /tmp/repack_build.log
             "$ZIPALIGN" -c 4 "$APK" && echo "zipalign OK" | tee -a /tmp/repack_build.log
-            "$AAPT2" dump badging "$APK" > /tmp/b.txt 2>&1 || true
-            echo "missing-res: $(grep -c 'no such path exists' /tmp/b.txt || true)" | tee -a /tmp/repack_build.log
-            grep -E '^(package:|application-label:|launchable-activity:|native-code:)' /tmp/b.txt | tee -a /tmp/repack_build.log || true
             "$AAPT2" dump resources "$APK" > /dev/null 2>/tmp/r_err.txt && echo "aapt2 dump resources OK (stderr=$(wc -c < /tmp/r_err.txt))" | tee -a /tmp/repack_build.log
           done
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
@@ -106,7 +102,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/repack_build_failure.log
-          git commit -m "ci: capture AB test failure log [skip ci]"
+          git commit -m "ci: capture CD test failure log [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Stage build metadata in artifacts/ (APK published on GitHub Release)
@@ -119,19 +115,19 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/
-          git commit -m "ci: record AB test Release metadata (${{ github.sha }}) [skip ci]"
+          git commit -m "ci: record CD test Release metadata (${{ github.sha }}) [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
 
-      - name: Upload A/B test APKs to GitHub Release
+      - name: Upload C/D test APKs to GitHub Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="lite-ab-test-v18.25.2"
+          TAG="lite-cd-test-v18.25.2"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "${{ github.ref_name }}" --title "WPS v18.25.2 黑屏二分定位包（TestA vs TestB）" --notes "二分定位黑屏根因：两个包均保留官方原版 KApplication 与全部组件（不注入 SafeKApplication/classes17.dex），仅比较是否精简 resources.arsc。"
+            gh release create "$TAG" --target "${{ github.ref_name }}" --title "WPS v18.25.2 黑屏终极定位包（TestC 纯重签 vs TestD 不改extractNativeLibs）" --notes "TestC=原版零修改仅重签名；TestD=不改extractNativeLibs、.so保持STORE、精简ARSC与去联网。"
           fi
-          gh release upload "$TAG" dist/Office-Lite-TestA-Safe.apk dist/Office-Lite-TestB-SlimARSC.apk dist/SHA256SUMS.txt --clobber
+          gh release upload "$TAG" dist/Office-TestC-PureReSignOnly.apk dist/Office-TestD-NoExtractLibs.apk dist/SHA256SUMS.txt --clobber
 
       - name: Upload Pure-Offline APK artifact
         if: success()
