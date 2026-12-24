@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'script_text.dart';
 import 'theme.dart';
 
 export 'script_text.dart';
