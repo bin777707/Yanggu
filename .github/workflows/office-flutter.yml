@@ -41,7 +41,19 @@ jobs:
             escaped=${line//'%'/%25}
             printf '::error::%s\n' "$escaped"
           done < /tmp/flutter-analyze.txt
-      - run: flutter test
+      - name: Run flutter test
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/flutter-test.txt
+      - name: Annotate test output
+        if: failure()
+        shell: bash
+        run: |
+          while IFS= read -r line; do
+            escaped=${line//'%'/%25}
+            printf '::error::%s\n' "$escaped"
+          done < /tmp/flutter-test.txt
       - run: flutter build apk --release
       - name: Upload release APK
         uses: actions/upload-artifact@v4
