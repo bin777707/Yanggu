@@ -2,20 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:office_flutter/main.dart';
 
+Future<void> usePhoneSurface(WidgetTester tester) async {
+  await tester.binding.setSurfaceSize(const Size(400, 800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+}
+
 void main() {
-  setUpAll(() async {
-    await TestWidgetsFlutterBinding.ensureInitialized().setSurfaceSize(
-      const Size(400, 800),
-    );
-  });
-
-  tearDownAll(() async {
-    await TestWidgetsFlutterBinding.ensureInitialized().setSurfaceSize(null);
-  });
-
   testWidgets('opens the Office home screen and searches files', (
     WidgetTester tester,
   ) async {
+    await usePhoneSurface(tester);
     await tester.pumpWidget(const OfficeApp());
     await tester.pumpAndSettle();
 
@@ -37,6 +33,7 @@ void main() {
   testWidgets('creates and edits a plain text document', (
     WidgetTester tester,
   ) async {
+    await usePhoneSurface(tester);
     await tester.pumpWidget(const OfficeApp());
     await tester.pumpAndSettle();
 
@@ -60,6 +57,7 @@ void main() {
   testWidgets('switches between light and dark themes', (
     WidgetTester tester,
   ) async {
+    await usePhoneSurface(tester);
     await tester.pumpWidget(const OfficeApp());
     await tester.pumpAndSettle();
 
