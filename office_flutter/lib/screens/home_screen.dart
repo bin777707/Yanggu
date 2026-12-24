@@ -342,7 +342,7 @@ class _HomeScreenState extends State<HomeScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 1.35,
+          mainAxisExtent: 104,
           children: [
             _quickAction(
               Icons.add_circle_outline,

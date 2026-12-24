@@ -51,8 +51,12 @@ jobs:
         shell: bash
         run: |
           while IFS= read -r line; do
-            escaped=${line//'%'/%25}
-            printf '::error::%s\n' "$escaped"
+            case "$line" in
+              *"Expected:"*|*"Actual:"*|*"❌ "*|*"tests passed"*)
+                escaped=${line//'%'/%25}
+                printf '::error::%s\n' "$escaped"
+                ;;
+            esac
           done < /tmp/flutter-test.txt
       - run: flutter build apk --release
       - name: Upload release APK
