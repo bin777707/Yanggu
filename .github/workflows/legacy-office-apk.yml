@@ -1,9 +1,6 @@
 name: Legacy Office APK analysis
 
 on:
-  push:
-    branches:
-      - "arena/7fd081db-yanggu"
   workflow_dispatch:
 
 permissions:
@@ -70,11 +67,21 @@ jobs:
           "$jadx_bin" --version
 
       - name: Decompile APK and create analysis archive
+        env:
+          JAVA_TOOL_OPTIONS: -Xmx4g
         run: |
           set -euo pipefail
           jadx_bin=$(find /tmp/jadx -type f -path '*/bin/jadx' | head -n 1)
           mkdir -p analysis/jadx
+          set +e
           "$jadx_bin" --no-res --show-bad-code -d analysis/jadx "Office-v2586_53-.apk" > analysis/jadx.log 2>&1
+          jadx_status=$?
+          set -e
+          if [ "$jadx_status" -ne 0 ]; then
+            tail -n 80 analysis/jadx.log
+            echo "::error::jadx exited with status $jadx_status; see Release diagnostics"
+            exit "$jadx_status"
+          fi
           {
             echo "Legacy Office v2586 analysis"
             echo "APK: Office-v2586_53-.apk"
@@ -92,6 +99,41 @@ jobs:
         run: |
           set -euo pipefail
           gh release upload "$RELEASE_TAG" analysis/office-v2586-jadx.zip analysis/summary.txt analysis/SHA256SUMS.txt --clobber
+
+      - name: Record failure diagnostics in GitHub Release
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: legacy-office-v2586-analysis
+        run: |
+          set -euo pipefail
+          mkdir -p analysis
+          {
+            echo "# Legacy Office v2586 analysis diagnostics"
+            echo
+            echo "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+            echo
+            if [ -f analysis/jadx.log ]; then
+              echo "## jadx log tail"
+              tail -n 200 analysis/jadx.log
+            else
+              echo "No jadx log was produced."
+            fi
+            if [ -f Office-v2586_53-.apk ]; then
+              echo
+              echo "## APK"
+              ls -lh Office-v2586_53-.apk
+              sha256sum Office-v2586_53-.apk
+            fi
+          } > analysis/diagnostic.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --notes-file analysis/diagnostic.md
+          else
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
+              --title "Legacy Office v2586 APK analysis" \
+              --notes-file analysis/diagnostic.md
+          fi
 
       - name: Upload analysis summary as a workflow artifact
         uses: actions/upload-artifact@v4
