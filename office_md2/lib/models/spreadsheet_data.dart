@@ -34,12 +34,16 @@ class SpreadsheetData {
   }
 
   factory SpreadsheetData.fromCsv(String raw) {
-    if (raw.trim().isEmpty) {
+    final normalizedRaw = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trimRight();
+    if (normalizedRaw.trim().isEmpty) {
       return SpreadsheetData(
         List.generate(8, (_) => List.generate(5, (_) => '')),
       );
     }
-    final parsed = const CsvToListConverter(shouldParseNumbers: false).convert(raw);
+    final parsed = const CsvToListConverter(
+      shouldParseNumbers: false,
+      eol: '\n',
+    ).convert(normalizedRaw);
     final maxCols = parsed.isEmpty
         ? 5
         : parsed.map((r) => r.length).reduce((a, b) => a > b ? a : b);
@@ -56,7 +60,7 @@ class SpreadsheetData {
     return SpreadsheetData(normalized);
   }
 
-  String toCsv() => const ListToCsvConverter().convert(rows);
+  String toCsv() => const ListToCsvConverter(eol: '\n').convert(rows);
 
   String rawValue(int row, int col) {
     if (row < 0 || row >= rows.length) return '';

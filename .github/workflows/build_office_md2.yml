@@ -59,15 +59,30 @@ jobs:
 
       - name: Analyze Dart code
         working-directory: office_md2
-        run: flutter analyze --no-fatal-infos
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee /tmp/analyze.log || {
+            echo "::error title=flutter analyze failed::$(tail -n 25 /tmp/analyze.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
 
       - name: Run unit & widget tests
         working-directory: office_md2
-        run: flutter test --reporter expanded
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded 2>&1 | tee /tmp/test.log || {
+            echo "::error title=flutter test failed::$(grep -E 'EXCEPTION|Expected|Actual|FAILED|Some tests failed|Error:|error:' /tmp/test.log | tail -n 20 | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
 
       - name: Build release APK (universal)
         working-directory: office_md2
-        run: flutter build apk --release --verbose
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee /tmp/build.log || {
+            echo "::error title=flutter build apk failed::$(tail -n 30 /tmp/build.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
 
       - name: Collect APK & source archive
         id: pkg

@@ -22,7 +22,7 @@ void main() {
 
     await tester.tap(find.text('工具'));
     await tester.pumpAndSettle();
-    expect(find.text('重构精简报告'), findsOneWidget);
+    expect(find.text('核心工具 · 无广告无内购'), findsOneWidget);
 
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
