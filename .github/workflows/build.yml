@@ -109,6 +109,7 @@ jobs:
           cache: true
       - name: 生成 Android 工程壳并覆盖书忆源码（不修改仓库）
         run: |
+          exec > >(tee "$GITHUB_WORKSPACE/flutter_build.log") 2>&1
           set -euo pipefail
           rm -rf build/flutter_proj
           mkdir -p build
@@ -119,7 +120,20 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="书忆"/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           flutter analyze --no-fatal-infos || true
-          flutter build apk --release --build-name=3.1.0 --build-number=35 2>&1 | tee ../../flutter_build.log
+          flutter build apk --release --build-name=3.1.0 --build-number=35
+      - name: 临时寄存 Flutter 构建日志到当前分支（失败排查用）
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$GITHUB_REF_NAME"
+          git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
+          cp flutter_build.log "flutter-build-$(date +%s).log" || true
+          git add -f flutter-build-*.log || true
+          git commit -m "chore: 临时寄存 Flutter 构建日志（排查用）" || true
+          git push origin "HEAD:$GITHUB_REF_NAME"
       - name: 用稳定发布签名重签（与 v3.0.4 同签名，可直接覆盖安装）
         run: |
           set -euo pipefail
