@@ -134,6 +134,7 @@ jobs:
       - name: Compile-check Route B pure-offline Java sources (incl. CrashChecker)
         continue-on-error: true
         run: |
+          set -o pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           AJAR=$(find "$SDK/platforms" -name android.jar 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -z "$AJAR" ]; then
@@ -149,18 +150,21 @@ jobs:
           ls -lh /tmp/repack_cls/com/yanggu/office/
 
       - name: Stage built APK on branch temporarily for direct Drive sync [skip ci]
+        if: success() && github.event_name == 'workflow_dispatch'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
           {
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch origin "$GITHUB_REF_NAME"
+            git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
             rm -rf artifacts && mkdir -p artifacts
             cp dist/*.apk dist/SHA256SUMS.txt artifacts/
             git add -f artifacts/
             git commit -m "chore: 临时寄存 CI 构建 APK 以便同步至 Drive [skip ci]"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           } 2>&1 | tee /tmp/stage.log || {
             echo "::error title=stage apk failed::$(tail -n 30 /tmp/stage.log | tr '\n' ' ' | cut -c1-1200)"
             exit 1
