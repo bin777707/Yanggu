@@ -5,6 +5,5 @@
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg_dark</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_sprout</item>
-        <item name="android:postSplashScreenTheme">@style/NormalTheme</item>
     </style>
 </resources>
