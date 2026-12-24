@@ -21,6 +21,7 @@ class DocumentRepository extends ChangeNotifier {
   static const _sortModeKey = 'office_md2_sort_mode';
   static const _fontSizeKey = 'office_md2_editor_font_size';
   static const _engineModeKey = 'office_md2_engine_open_mode';
+  static const _preferredEngineKey = 'office_md2_preferred_engine_pkg';
 
   final _uuid = const Uuid();
   SharedPreferences? _prefs;
@@ -32,6 +33,7 @@ class DocumentRepository extends ChangeNotifier {
   DocSortMode sortMode = DocSortMode.recentDesc;
   double editorFontSize = 15.5;
   EngineOpenMode engineOpenMode = EngineOpenMode.preferOriginal;
+  String preferredEnginePackage = ''; // empty = auto-select newest (cn.wps.moffice_eng)
 
   bool get initialized => _initialized;
   List<OfficeDocument> get documents => List.unmodifiable(_docs);
@@ -56,6 +58,7 @@ class DocumentRepository extends ChangeNotifier {
     editorFontSize = _prefs?.getDouble(_fontSizeKey) ?? 15.5;
     final engIdx = _prefs?.getInt(_engineModeKey) ?? 0;
     engineOpenMode = EngineOpenMode.values[engIdx.clamp(0, EngineOpenMode.values.length - 1)];
+    preferredEnginePackage = _prefs?.getString(_preferredEngineKey) ?? '';
 
     final raw = _prefs?.getString(_storageKey);
     if (raw != null && raw.isNotEmpty) {
@@ -404,6 +407,12 @@ class DocumentRepository extends ChangeNotifier {
   Future<void> setEngineOpenMode(EngineOpenMode mode) async {
     engineOpenMode = mode;
     await _prefs?.setInt(_engineModeKey, mode.index);
+    notifyListeners();
+  }
+
+  Future<void> setPreferredEnginePackage(String pkg) async {
+    preferredEnginePackage = pkg;
+    await _prefs?.setString(_preferredEngineKey, pkg);
     notifyListeners();
   }
 

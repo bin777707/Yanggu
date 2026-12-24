@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../models/office_document.dart';
 
-/// How documents should be opened when the original Office Pro engine is installed.
+/// How documents should be opened when an original WPS / Office engine is installed.
 enum EngineOpenMode {
   preferOriginal('优先使用原版引擎', 'Excel / Word / PPT / PDF 默认交给原版引擎，100% 保留原版操作与格式'),
   askEveryTime('每次打开询问', '每次点开文档时选择用原版引擎还是内置 MD2 轻编辑'),
@@ -13,15 +13,42 @@ enum EngineOpenMode {
   const EngineOpenMode(this.label, this.description);
 }
 
+class InstalledEngine {
+  final String packageName;
+  final String versionName;
+  final String displayName;
+  final bool supportsV18Tools;
+
+  const InstalledEngine({
+    required this.packageName,
+    required this.versionName,
+    required this.displayName,
+    required this.supportsV18Tools,
+  });
+
+  factory InstalledEngine.fromMap(Map<dynamic, dynamic> map) => InstalledEngine(
+        packageName: (map['packageName'] as String?) ?? '',
+        versionName: (map['versionName'] as String?) ?? 'unknown',
+        displayName: (map['displayName'] as String?) ?? '',
+        supportsV18Tools: map['supportsV18Tools'] == true,
+      );
+}
+
 class EngineStatus {
   final bool installed;
   final String packageName;
   final String? versionName;
+  final String? displayName;
+  final bool supportsV18Tools;
+  final List<InstalledEngine> availableEngines;
 
   const EngineStatus({
     required this.installed,
-    this.packageName = 'com.kingsoft.moffice_pro',
+    this.packageName = 'cn.wps.moffice_eng',
     this.versionName,
+    this.displayName,
+    this.supportsV18Tools = false,
+    this.availableEngines = const [],
   });
 
   static const notInstalled = EngineStatus(installed: false);
@@ -30,15 +57,17 @@ class EngineStatus {
 class EngineLaunchResult {
   final bool ok;
   final String? error;
+  final String? packageName;
 
-  const EngineLaunchResult({required this.ok, this.error});
+  const EngineLaunchResult({required this.ok, this.error, this.packageName});
 }
 
-/// Bridge to the original Office Pro (`com.kingsoft.moffice_pro`) document engine
-/// over `com.yanggu.office/engine`. Keeps our new Flutter MD2 UI while delegating
-/// Excel / Word / PPT / PDF editing to the original engine when installed.
+/// Multi-engine bridge preferring the newer 64-bit WPS v18.25.2 (`cn.wps.moffice_eng`)
+/// engine with full fallback to legacy Office Pro v11.4.1.12 (`com.kingsoft.moffice_pro`).
 class EngineBridge {
   static const _channel = MethodChannel('com.yanggu.office/engine');
+  static const v18Package = 'cn.wps.moffice_eng';
+  static const v11Package = 'com.kingsoft.moffice_pro';
 
   static bool supportsOriginalEngine(OfficeDocType type) {
     return type == OfficeDocType.spreadsheet ||
@@ -80,10 +109,18 @@ class EngineBridge {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>('getEngineStatus');
       if (raw == null) return EngineStatus.notInstalled;
+      final list = (raw['availableEngines'] as List?)
+              ?.whereType<Map>()
+              .map(InstalledEngine.fromMap)
+              .toList() ??
+          const <InstalledEngine>[];
       return EngineStatus(
         installed: raw['installed'] == true,
-        packageName: (raw['packageName'] as String?) ?? 'com.kingsoft.moffice_pro',
+        packageName: (raw['packageName'] as String?) ?? v18Package,
         versionName: raw['versionName'] as String?,
+        displayName: raw['displayName'] as String?,
+        supportsV18Tools: raw['supportsV18Tools'] == true,
+        availableEngines: list,
       );
     } on PlatformException {
       return EngineStatus.notInstalled;
@@ -96,6 +133,7 @@ class EngineBridge {
     required String path,
     required String extension,
     bool readOnly = false,
+    String? preferredPackage,
   }) async {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>(
@@ -104,6 +142,35 @@ class EngineBridge {
           'path': path,
           'mimeType': mimeTypeForExtension(extension),
           'readOnly': readOnly,
+          if (preferredPackage != null && preferredPackage.isNotEmpty)
+            'preferredPackage': preferredPackage,
+        },
+      );
+      if (raw == null) return const EngineLaunchResult(ok: false, error: '无返回结果');
+      return EngineLaunchResult(
+        ok: raw['ok'] == true,
+        error: raw['error'] as String?,
+        packageName: raw['packageName'] as String?,
+      );
+    } on PlatformException catch (e) {
+      return EngineLaunchResult(ok: false, error: e.message);
+    } on MissingPluginException {
+      return const EngineLaunchResult(ok: false, error: '当前平台不支持原版引擎桥接');
+    }
+  }
+
+  static Future<EngineLaunchResult> launchEngineTool({
+    required String toolId,
+    String? path,
+    String? extension,
+  }) async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'launchEngineTool',
+        {
+          'toolId': toolId,
+          if (path != null) 'path': path,
+          if (extension != null) 'mimeType': mimeTypeForExtension(extension),
         },
       );
       if (raw == null) return const EngineLaunchResult(ok: false, error: '无返回结果');
@@ -114,7 +181,7 @@ class EngineBridge {
     } on PlatformException catch (e) {
       return EngineLaunchResult(ok: false, error: e.message);
     } on MissingPluginException {
-      return const EngineLaunchResult(ok: false, error: '当前平台不支持原版引擎桥接');
+      return const EngineLaunchResult(ok: false, error: '当前平台不支持新版引擎工具调用');
     }
   }
 

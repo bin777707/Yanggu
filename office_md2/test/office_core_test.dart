@@ -105,6 +105,8 @@ Cnt,,,=COUNT(D2:D3)
       expect(EngineBridge.supportsOriginalEngine(OfficeDocType.pdf), isTrue);
       expect(EngineBridge.supportsOriginalEngine(OfficeDocType.note), isFalse);
       expect(EngineBridge.supportsOriginalEngine(OfficeDocType.text), isFalse);
+      expect(EngineBridge.v18Package, 'cn.wps.moffice_eng');
+      expect(EngineBridge.v11Package, 'com.kingsoft.moffice_pro');
     });
   });
 }

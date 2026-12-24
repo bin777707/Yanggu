@@ -116,6 +116,7 @@ class _HomeShellState extends State<HomeShell> {
       path: path,
       extension: doc.extension,
       readOnly: doc.type == OfficeDocType.pdf,
+      preferredPackage: widget.repository.preferredEnginePackage,
     );
     if (!mounted) return;
     if (!res.ok) {
@@ -251,6 +252,19 @@ class _HomeShellState extends State<HomeShell> {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ScanToPdfScreen(repository: widget.repository)),
     );
+  }
+
+  Future<void> _launchV18Tool(String toolId) async {
+    final res = await EngineBridge.launchEngineTool(toolId: toolId);
+    if (!mounted) return;
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? '请先安装 WPS v18.25.2 (cn.wps.moffice_eng)')),
+      );
+      if (toolId == 'scan') {
+        _openScanToPdf();
+      }
+    }
   }
 
   void _showNewSheet() {
@@ -803,6 +817,53 @@ class _HomeShellState extends State<HomeShell> {
           },
         ),
         const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            _engineStatus.supportsV18Tools
+                ? 'WPS v18.25.2 新版引擎增强工具（已就绪）'
+                : 'WPS v18.25.2 新版引擎增强工具（安装 cn.wps.moffice_eng 后可用）',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.document_scanner_outlined, color: AppColors.scanTeal),
+                title: const Text('智能文档扫描（v18 rect_detect_v3）'),
+                subtitle: const Text('调用新版 TNN 边缘检测相机扫描'),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => _launchV18Tool('scan'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.pdfRed),
+                title: const Text('PDF 编辑与转换'),
+                subtitle: const Text('调用原版 v18.25.2 PDF 编辑与转换引擎'),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => _launchV18Tool('convert_pdf'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.auto_awesome_outlined, color: AppColors.writerBlue),
+                title: const Text('AI 图片提取（OCR）'),
+                subtitle: const Text('调用原版 img_ai_extract_activity'),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => _launchV18Tool('ai_extract'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.spellcheck_outlined, color: AppColors.sheetGreen),
+                title: const Text('AI 文档校对'),
+                subtitle: const Text('调用原版 doc_ai_spellcheck_activity'),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => _launchV18Tool('ai_spellcheck'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         Card(
           child: ListTile(
             leading: const Icon(Icons.cleaning_services_outlined, color: AppColors.brandPrimary),
@@ -871,8 +932,8 @@ class _HomeShellState extends State<HomeShell> {
                 title: const Text('文档处理引擎'),
                 subtitle: Text(
                   _engineStatus.installed
-                      ? '已连接原版引擎 ${_engineStatus.packageName}${_engineStatus.versionName != null ? ' v${_engineStatus.versionName}' : ''}（保存后自动回传同步）'
-                      : '未检测到原版引擎 ${_engineStatus.packageName}；安装原版 APK 后可一键复用完整 Excel / Word / PPT 引擎，当前使用内置 MD2 轻编辑',
+                      ? '已连接 ${_engineStatus.displayName ?? _engineStatus.packageName}${_engineStatus.versionName != null ? ' v${_engineStatus.versionName}' : ''}（保存后自动回传同步）'
+                      : '未检测到 WPS v18.25.2 (cn.wps.moffice_eng) 或 Office Pro (com.kingsoft.moffice_pro)；安装任一原版包后自动启用完整 Excel / Word / PPT 引擎，当前使用内置 MD2 轻编辑',
                 ),
                 trailing: IconButton(
                   tooltip: '重新检测',
@@ -883,6 +944,35 @@ class _HomeShellState extends State<HomeShell> {
                   },
                 ),
               ),
+              if (_engineStatus.availableEngines.length > 1) ...[
+                const Divider(height: 1),
+                ListTile(
+                  dense: true,
+                  title: const Text('首选引擎包名', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    widget.repository.preferredEnginePackage.isEmpty
+                        ? '自动优先最新（WPS v18.25.2）'
+                        : widget.repository.preferredEnginePackage,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: DropdownButton<String>(
+                    value: widget.repository.preferredEnginePackage,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('自动最新')),
+                      ..._engineStatus.availableEngines.map(
+                        (e) => DropdownMenuItem(
+                          value: e.packageName,
+                          child: Text(e.packageName == EngineBridge.v18Package ? 'v18 新版' : 'v11 旧版'),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) widget.repository.setPreferredEnginePackage(v);
+                    },
+                  ),
+                ),
+              ],
               const Divider(height: 1),
               ...EngineOpenMode.values.map(
                 (m) => RadioListTile<EngineOpenMode>(

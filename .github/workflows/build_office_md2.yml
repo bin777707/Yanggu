@@ -132,53 +132,65 @@ jobs:
           retention-days: 30
 
       - name: Stage APK chunks for api.github.com relay
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - << 'PYEOF'
-          import base64, hashlib, json, os, urllib.request
+          import base64, hashlib, json, os, sys, traceback, urllib.error, urllib.request
           from pathlib import Path
 
-          apk = sorted(Path("dist").glob("*.apk"))[0]
-          data = apk.read_bytes()
-          sha256 = hashlib.sha256(data).hexdigest()
-          repo = os.environ["GITHUB_REPOSITORY"]
-          token = os.environ["GH_TOKEN"]
-          chunk_size = 5 * 1024 * 1024
+          try:
+              apk = sorted(Path("dist").glob("*.apk"))[0]
+              data = apk.read_bytes()
+              sha256 = hashlib.sha256(data).hexdigest()
+              repo = os.environ["GITHUB_REPOSITORY"]
+              token = os.environ["GH_TOKEN"]
+              chunk_size = 2 * 1024 * 1024
 
-          def post_blob(raw: bytes) -> str:
-              body = json.dumps({
-                  "content": base64.b64encode(raw).decode("ascii"),
-                  "encoding": "base64",
-              }).encode("utf-8")
-              req = urllib.request.Request(
-                  f"https://api.github.com/repos/{repo}/git/blobs",
-                  data=body,
-                  headers={
-                      "Authorization": f"token {token}",
-                      "Accept": "application/vnd.github+json",
-                      "Content-Type": "application/json",
-                  },
-                  method="POST",
-              )
-              with urllib.request.urlopen(req, timeout=120) as resp:
-                  return json.loads(resp.read().decode("utf-8"))["sha"]
+              def post_blob(raw: bytes) -> str:
+                  body = json.dumps({
+                      "content": base64.b64encode(raw).decode("ascii"),
+                      "encoding": "base64",
+                  }).encode("utf-8")
+                  req = urllib.request.Request(
+                      f"https://api.github.com/repos/{repo}/git/blobs",
+                      data=body,
+                      headers={
+                          "Authorization": f"Bearer {token}",
+                          "Accept": "application/vnd.github+json",
+                          "Content-Type": "application/json",
+                          "User-Agent": "office-md2-ci",
+                      },
+                      method="POST",
+                  )
+                  try:
+                      with urllib.request.urlopen(req, timeout=120) as resp:
+                          return json.loads(resp.read().decode("utf-8"))["sha"]
+                  except urllib.error.HTTPError as e:
+                      detail = e.read().decode("utf-8", "replace")[:600]
+                      raise RuntimeError(f"HTTP {e.code} {detail}") from e
 
-          chunks = []
-          for off in range(0, len(data), chunk_size):
-              csha = post_blob(data[off:off + chunk_size])
-              chunks.append(csha)
-              print(f"Staged chunk {len(chunks)}: {csha} ({min(chunk_size, len(data)-off)} B)")
+              chunks = []
+              for off in range(0, len(data), chunk_size):
+                  csha = post_blob(data[off:off + chunk_size])
+                  chunks.append(csha)
+                  print(f"Staged chunk {len(chunks)}: {csha} ({min(chunk_size, len(data)-off)} B)")
 
-          manifest = {
-              "apk_name": apk.name,
-              "size": len(data),
-              "sha256": sha256,
-              "chunks": chunks,
-          }
-          msha = post_blob(json.dumps(manifest).encode("utf-8"))
-          print(f"::notice title=APK_MANIFEST_BLOB::{msha}")
-          print(f"Manifest blob SHA: {msha} (apk={apk.name}, size={len(data)}, sha256={sha256})")
+              manifest = {
+                  "apk_name": apk.name,
+                  "size": len(data),
+                  "sha256": sha256,
+                  "chunks": chunks,
+              }
+              msha = post_blob(json.dumps(manifest).encode("utf-8"))
+              print(f"::notice title=APK_MANIFEST_BLOB::{msha}")
+              print(f"Manifest blob SHA: {msha} (apk={apk.name}, size={len(data)}, sha256={sha256})")
+          except Exception as exc:
+              msg = str(exc).replace("\n", " ")[:1000]
+              print(f"::error title=APK relay failed::{msg}")
+              traceback.print_exc()
+              sys.exit(1)
           PYEOF
 
       - name: Upload APK & Source directly to Google Drive (Office/产物)

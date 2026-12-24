@@ -13,8 +13,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
-    <!-- Android 11+ package visibility for delegating docs to original Office Pro engine -->
+    <!-- Android 11+ package visibility for delegating docs to original WPS/Office engines -->
     <queries>
+        <package android:name="cn.wps.moffice_eng" />
         <package android:name="com.kingsoft.moffice_pro" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
