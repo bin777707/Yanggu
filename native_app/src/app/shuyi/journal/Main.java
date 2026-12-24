@@ -230,55 +230,57 @@ public final class Main extends Activity {
     }
 
     View iconBtn(int kind, int color, View.OnClickListener l) {
-        View v = UI.icon(this, kind, color, 23);
-        v.setPadding(UI.dp(7), UI.dp(7), UI.dp(7), UI.dp(7));
-        v.setOnClickListener(l);
-        return v;
+        return UI.tap(this, UI.icon(this, kind, color, 23), l);
     }
 
     View bottomNav() {
         String[] labels = {"日记", "日历", "书包", "设定"};
         int[] icons = {UI.I_BOOK, UI.I_CAL, UI.I_BAG, UI.I_GEAR};
         FrameLayout bar = new FrameLayout(this);
-        bar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(84)));
-        LinearLayout pill = UI.row(this, 6, 4, 6, 4, 0);
+        bar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(96)));
+        // 导航条：固定在底部 64dp 高的白色胶囊
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(64), Gravity.BOTTOM);
-        pp.setMargins(UI.dp(14), 0, UI.dp(14), UI.dp(14));
+        pp.setMargins(UI.dp(14), 0, UI.dp(14), UI.dp(10));
         pill.setLayoutParams(pp);
         pill.setBackground(UI.round(p.card, 999, p.soft, 1));
         pill.setElevation(UI.dp(8));
-        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(UI.dp(6), UI.dp(6), UI.dp(6), UI.dp(6));
         for (int i = 0; i < 4; i++) {
             final int idx = i;
             boolean active = tab == i;
-            LinearLayout cell = UI.col(this, 0, 4, 0, 4, 2);
-            cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout cell = UI.col(this, 0, 0, 0, 0, 1);
+            cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            cell.setGravity(Gravity.CENTER);
             cell.setBackground(UI.round(active ? p.soft : Color.TRANSPARENT, 999, null, 0));
             cell.addView(UI.icon(this, icons[i], active ? p.primaryDeep : p.muted, 22));
-            cell.addView(UI.txt(this, labels[i], 10.5f, active ? p.primaryDeep : p.muted, active ? Typeface.BOLD : Typeface.NORMAL));
+            cell.addView(UI.txt(this, labels[i], 11, active ? p.primaryDeep : p.muted, active ? Typeface.BOLD : Typeface.NORMAL));
             cell.setOnClickListener(v -> { if (!overlayMustStay()) { tab = idx; overlay = null; render(); } });
             pill.addView(cell);
             if (i == 1) {
-                View sp = new View(this);
-                sp.setLayoutParams(new LinearLayout.LayoutParams(UI.dp(58), 1));
-                pill.addView(sp);
+                // 中间留给写日记按钮的槽位，底部显示文字「写日记」
+                LinearLayout slot = UI.col(this, 0, 0, 0, 0, 0);
+                slot.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f));
+                slot.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                slot.addView(UI.txt(this, "写日记", 11, p.primaryDeep, Typeface.BOLD));
+                pill.addView(slot);
             }
         }
         bar.addView(pill);
-        View write = new View(this);
-        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(UI.dp(58), UI.dp(58), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        wp.setMargins(0, 0, 0, 0);
+        // 中央写日记按钮：上浮于导航条之上，白色笔形图标
+        FrameLayout write = new FrameLayout(this);
+        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(UI.dp(60), UI.dp(60), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         write.setLayoutParams(wp);
-        write.setBackground(UI.round(p.primary, 999, null, 0));
+        write.setBackground(UI.round(p.primary, 999, Color.WHITE, 3));
         write.setElevation(UI.dp(10));
+        write.setClickable(true);
+        write.setContentDescription("写日记");
         write.setOnClickListener(v -> { overlay = "editor:new"; render(); });
+        View pen = UI.icon(this, UI.I_EDIT, Color.WHITE, 26);
+        write.addView(pen, new FrameLayout.LayoutParams(UI.dp(26), UI.dp(26), Gravity.CENTER));
         bar.addView(write);
-        View pen = UI.icon(this, UI.I_EDIT, Color.WHITE, 28);
-        FrameLayout.LayoutParams pn = new FrameLayout.LayoutParams(UI.dp(28), UI.dp(28), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        pn.topMargin = UI.dp(15);
-        pen.setLayoutParams(pn);
-        bar.addView(pen);
         return bar;
     }
     boolean overlayMustStay() { return false; }

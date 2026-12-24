@@ -13,6 +13,8 @@ import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.net.Uri;
 import android.text.InputType;
+import android.text.Layout;
+import android.util.TypedValue;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -65,14 +67,29 @@ final class Screens {
     static View moodChip(Main a, String id, boolean withLabel) {
         String[] m = Theme.mood(id);
         int c = Color.parseColor(m[3]);
-        return pillChip(a, withLabel ? m[2] + " " + m[1] : m[2], Theme.mix(c, Color.WHITE, .87f), c, withLabel ? 12 : 16);
+        if (!withLabel) return moodBadge(a, id);
+        return pillChip(a, m[2] + " " + m[1], Theme.mix(c, Color.WHITE, .87f), c, 12);
     }
+    /** 心情：圆形彩色表情徽标（仅表情） */
+    static View moodBadge(Main a, String id) {
+        String[] m = Theme.mood(id);
+        int c = Color.parseColor(m[3]);
+        TextView t = UI.txt(a, m[2], 17, c, NORMAL);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(UI.round(Theme.mix(c, Color.WHITE, .86f), 999, null, 0));
+        t.setLayoutParams(new LinearLayout.LayoutParams(UI.dp(34), UI.dp(34)));
+        return t;
+    }
+    /** 天气：圆角方形文字标签（表情 + 文字），与心情圆形徽标区分 */
     static View weatherChip(Main a, String id, boolean withLabel) {
         String[] w = Theme.weather(id);
-        return pillChip(a, withLabel ? w[2] + " " + w[1] : w[2], a.p.soft, a.p.dark ? a.p.ink : Color.parseColor("#6E7870"), 12);
+        TextView t = UI.txt(a, w[2] + " " + w[1], 11.5f, a.p.dark ? a.p.ink : Color.parseColor("#5F6B61"), NORMAL);
+        t.setBackground(UI.round(a.p.soft, 8, null, 0));
+        UI.pad(t, 8, 4, 8, 4);
+        return t;
     }
     static View statChip(Main a, String icon, String text) {
-        TextView t = UI.txt(a, icon + "  " + text, 12, fg(a), NORMAL);
+        TextView t = UI.txt(a, icon == null || icon.isEmpty() ? text : icon + "  " + text, 12, fg(a), NORMAL);
         t.setBackground(UI.round(soft(a), 11, null, 0));
         UI.pad(t, 10, 7, 10, 7);
         return t;
@@ -110,6 +127,31 @@ final class Screens {
         }
         if (cur.getChildCount() > 0) rows.addView(cur);
         return rows;
+    }
+    /** 等宽网格：每行固定列数，最后一行用占位格补齐，所有标签左边缘与格子对齐 */
+    static View gridRow(Main a, List<View> chips, int cols, float gapDp) {
+        LinearLayout box = UI.col(a, 0, 0, 0, 0, gapDp);
+        LinearLayout row = null;
+        for (int i = 0; i < chips.size(); i++) {
+            if (i % cols == 0) {
+                row = UI.row(a, 0, 0, 0, 0, gapDp);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                box.addView(row);
+            }
+            View c = chips.get(i);
+            if (c instanceof TextView) ((TextView) c).setGravity(Gravity.CENTER);
+            c.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(c);
+        }
+        if (row != null) {
+            int rest = cols - (chips.size() % cols == 0 ? cols : chips.size() % cols);
+            for (int i = 0; i < rest; i++) {
+                View pad = new View(a);
+                pad.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1));
+                row.addView(pad);
+            }
+        }
+        return box;
     }
     static LinearLayout listRow(Main a, String title, String value, boolean next, View.OnClickListener click) {
         LinearLayout l = UI.row(a, 2, 12, 2, 12, 8);
@@ -165,6 +207,40 @@ final class Screens {
         t.setMaxLines(lines);
         t.setEllipsize(TextUtils.TruncateAt.END);
     }
+    /** 正文预览：被截断时去掉省略处前的句末标点，避免出现「。…」的重复标点。 */
+    static class Preview extends TextView {
+        int pass = 0;
+        Preview(Context c, String text, int lines) {
+            super(c);
+            setText(text);
+            setMaxLines(lines);
+            setEllipsize(TextUtils.TruncateAt.END);
+        }
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            Layout lay = getLayout();
+            if (lay == null || pass >= 2) return;
+            int ln = lay.getLineCount() - 1;
+            if (ln < 0 || lay.getEllipsisCount(ln) <= 0) return;
+            String cur = getText().toString();
+            int vis = Math.min(cur.length(), lay.getLineStart(ln) + lay.getEllipsisStart(ln));
+            String cut = cur.substring(0, vis);
+            String trimmed = cut.replaceAll("[\\s。，、；：,.;:！？!?…]+$", "");
+            if (!trimmed.equals(cut) && !trimmed.isEmpty()) {
+                pass++;
+                setText(trimmed);
+            }
+        }
+    }
+    static TextView preview(Main a, String text, int lines, float sp, int color) {
+        Preview t = new Preview(a, text, lines);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        t.setTypeface(bodyFont(a));
+        t.setIncludeFontPadding(false);
+        t.setLineSpacing(UI.dp(3), 1f);
+        return t;
+    }
     static Typeface bodyFont(Main a) {
         String f = Theme.fontFile(a.store.data.settings.font);
         return f.isEmpty() ? ("song".equals(a.store.data.settings.font) ? Typeface.SERIF : Typeface.DEFAULT)
@@ -189,7 +265,7 @@ final class Screens {
         for (int i = 0; i < 2; i++) {
             final int m = i;
             TextView b = UI.txt(a, i == 0 ? "时光足迹" : "日记卡片", 14,
-                timelineMode == m ? deep(a) : a.p.muted, timelineMode == m ? BOLD : NORMAL);
+                timelineMode == m ? deep(a) : Theme.mix(fg(a), Color.WHITE, .35f), timelineMode == m ? BOLD : NORMAL);
             b.setGravity(Gravity.CENTER);
             b.setBackground(UI.round(timelineMode == m ? a.p.card : Color.TRANSPARENT, 12, null, 0));
             UI.pad(b, 0, 9, 0, 9);
@@ -216,13 +292,18 @@ final class Screens {
             for (DiaryItems di : diaries) groups.computeIfAbsent(di.d.date, k -> new ArrayList<>()).add(di.d);
             for (Map.Entry<String, List<Data.Diary>> e : groups.entrySet()) kids.add(timelineGroup(a, e.getKey(), e.getValue()));
         } else {
-            for (int i = 0; i < diaries.size(); i += 2) {
-                LinearLayout r = UI.row(a, 0, 0, 0, 10, 10);
-                r.addView(cardTile(a, diaries.get(i).d));
-                if (i + 1 < diaries.size()) r.addView(cardTile(a, diaries.get(i + 1).d));
-                else r.addView(UI.spacer(1));
-                kids.add(r);
+            LinearLayout grid = UI.row(a, 0, 0, 0, 0, 10);
+            grid.setGravity(Gravity.TOP);
+            LinearLayout left = UI.col(a, 0, 0, 0, 0, 10);
+            LinearLayout right = UI.col(a, 0, 0, 0, 0, 10);
+            left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            right.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            for (int i = 0; i < diaries.size(); i++) {
+                (i % 2 == 0 ? left : right).addView(cardTile(a, diaries.get(i).d));
             }
+            grid.addView(left);
+            grid.addView(right);
+            kids.add(grid);
         }
         return screen(a, "书忆", false, acts, kids.toArray(new View[0]));
     }
@@ -255,33 +336,30 @@ final class Screens {
     }
 
     static View diaryCard(Main a, Data.Diary d) {
-        LinearLayout card = UI.col(a, 14, 13, 14, 12, 0);
+        LinearLayout card = UI.col(a, 14, 14, 14, 12, 0);
         card.setBackground(UI.round(a.p.card, 20, null, 0));
         card.setElevation(UI.dp(3));
-        LinearLayout top = UI.row(a, 0, 0, 0, 0, 6);
+        LinearLayout top = UI.row(a, 0, 0, 0, 0, 8);
         top.addView(moodChip(a, d.mood, false));
         top.addView(weatherChip(a, d.weather, false));
         top.addView(UI.spacer(1));
-        if (d.favorite) top.addView(UI.txt(a, "★", 14, Color.parseColor("#F1A80B"), NORMAL));
+        if (d.favorite) top.addView(UI.icon(a, UI.I_STAR, Color.parseColor("#F1A80B"), 16));
         if (d.category != null && !d.category.isEmpty() && !"日常".equals(d.category))
-            top.addView(pillChip(a, d.category, soft(a), deep(a), 10.5f));
+            top.addView(pillChip(a, d.category, soft(a), deep(a), 11));
         card.addView(top);
-        TextView body = UI.txt(a, d.content, 14.5f, fg(a), NORMAL, bodyFont(a));
-        ellipsis(body, 3);
-        UI.lp(body, 0, 9, 0, 0);
+        TextView body = preview(a, d.content, 3, 14.5f, fg(a));
+        UI.lp(body, 0, 10, 0, 0);
         card.addView(body);
-        card.addView(photos(a, d.images, 4, 104));
+        card.addView(photos(a, d.images, 4, 120));
         if (!d.tags.isEmpty()) {
-            LinearLayout tags = UI.row(a, 0, 8, 0, 0, 6);
+            LinearLayout tags = UI.row(a, 0, 10, 0, 0, 6);
             for (int i = 0; i < Math.min(4, d.tags.size()); i++)
-                tags.addView(pillChip(a, "#" + d.tags.get(i), soft(a), deep(a), 10.5f));
+                tags.addView(pillChip(a, "#" + d.tags.get(i), soft(a), deep(a), 11));
             card.addView(tags);
         }
-        LinearLayout foot = UI.row(a, 0, 2, 0, 0, 0);
+        LinearLayout foot = UI.row(a, 0, 0, 0, 0, 0);
         foot.addView(UI.spacer(1));
-        View more = UI.icon(a, UI.I_MORE, a.p.muted, 19);
-        more.setOnClickListener(v -> diaryMenu(a, d));
-        foot.addView(more);
+        foot.addView(UI.tap(a, UI.icon(a, UI.I_MORE, a.p.muted, 20), v -> diaryMenu(a, d)));
         card.addView(foot);
         card.setOnClickListener(v -> a.open("detail:" + d.id));
         return card;
@@ -299,27 +377,31 @@ final class Screens {
         a.sheet(box);
     }
     static View cardTile(Main a, Data.Diary d) {
-        LinearLayout card = UI.col(a, 12, 12, 12, 12, 0);
+        LinearLayout card = UI.col(a, 14, 14, 14, 14, 0);
         card.setBackground(UI.round(a.p.card, 20, null, 0));
         card.setElevation(UI.dp(3));
         Calendar c = Theme.parseDay(d.date);
-        LinearLayout top = UI.row(a, 0, 0, 0, 0, 4);
+        LinearLayout top = UI.row(a, 0, 0, 0, 0, 8);
         top.addView(UI.txt(a, (c.get(Calendar.MONTH) + 1) + "月" + c.get(Calendar.DAY_OF_MONTH) + "日",
             12.5f, deep(a), BOLD));
         top.addView(UI.spacer(1));
         top.addView(moodChip(a, d.mood, false));
         card.addView(top);
-        TextView body = UI.txt(a, d.content, 13, fg(a), NORMAL, bodyFont(a));
-        ellipsis(body, 4); UI.lp(body, 0, 7, 0, 0);
+        TextView body = preview(a, d.content, 4, 14.5f, fg(a));
+        UI.lp(body, 0, 10, 0, 0);
         card.addView(body);
         if (!d.images.isEmpty()) {
-            View im = new ImageViewCell(a, d.images.get(0), 54, soft(a));
-            im.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(54)));
-            UI.lp(im, 0, 7, 0, 0);
+            View im = new ImageViewCell(a, d.images.get(0), 110, soft(a));
+            im.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(110)));
+            UI.lp(im, 0, 10, 0, 0);
             card.addView(im);
         }
+        LinearLayout foot = UI.row(a, 0, 10, 0, 0, 6);
+        foot.addView(weatherChip(a, d.weather, false));
+        foot.addView(UI.spacer(1));
+        if (d.favorite) foot.addView(UI.icon(a, UI.I_STAR, Color.parseColor("#F1A80B"), 16));
+        card.addView(foot);
         card.setOnClickListener(v -> a.open("detail:" + d.id));
-        card.setLayoutParams(new LinearLayout.LayoutParams(0, UI.dp(190), 1));
         return card;
     }
     static View empty(Main a, String emoji, String title, String desc, View.OnClickListener action) {
@@ -535,12 +617,12 @@ final class Screens {
         mh.addView(UI.icon(a, UI.I_CHEVRON, a.p.muted, 20));
         moodCard.addView(mh);
         List<View> chips = new ArrayList<>();
-        chips.add(statChip(a, "☰", "本月 " + month.size() + " 篇"));
-        chips.add(statChip(a, "Tt", "本月 " + monthChars + " 字"));
-        chips.add(statChip(a, "📖", "共 " + d.diaries.size() + " 篇"));
-        chips.add(statChip(a, "📄", "共 " + allChars + " 字"));
-        chips.add(statChip(a, "🌿", "连写 " + streak + " 天"));
-        chips.add(statChip(a, "🙂", "高频: " + top));
+        chips.add(statChip(a, "", "本月 " + month.size() + " 篇"));
+        chips.add(statChip(a, "", "本月 " + monthChars + " 字"));
+        chips.add(statChip(a, "", "共 " + d.diaries.size() + " 篇"));
+        chips.add(statChip(a, "", "共 " + allChars + " 字"));
+        chips.add(statChip(a, "", "连写 " + streak + " 天"));
+        chips.add(statChip(a, "", "高频：" + top));
         View wrapped = wrapRow(a, chips, 8);
         UI.lp(wrapped, 0, 15, 0, 0);
         moodCard.addView(wrapped);
@@ -551,14 +633,15 @@ final class Screens {
         kids.add(moodCard);
 
         LinearLayout halves = UI.row(a, 0, 14, 0, 0, 12);
+        halves.setGravity(Gravity.TOP);
         LinearLayout capCard = UI.col(a, 15, 16, 13, 16, 0);
         capCard.setBackground(UI.round(a.p.card, 22, null, 0)); capCard.setElevation(UI.dp(4));
-        capCard.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        capCard.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         LinearLayout ch = UI.row(a, 0, 0, 0, 0, 4);
         ch.addView(UI.txt(a, "时光胶囊", 17, fg(a), BOLD));
         ch.addView(UI.spacer(1)); ch.addView(UI.icon(a, UI.I_CHEVRON, a.p.muted, 18));
         capCard.addView(ch);
-        for (String[] s : new String[][]{{"🔒", "封存中", "" + locked}, {"✉️", "待开启", "" + ready}, {"📜", "已开启", "" + opened}}) {
+        for (String[] s : new String[][]{{"•", "封存中", "" + locked}, {"•", "待开启", "" + ready}, {"•", "已开启", "" + opened}}) {
             LinearLineHolder.addStatRow(a, capCard, s[0], s[1], s[2]);
         }
         capCard.setOnClickListener(v -> a.open("capsules"));
@@ -566,20 +649,24 @@ final class Screens {
 
         LinearLayout wishCard = UI.col(a, 15, 16, 13, 16, 0);
         wishCard.setBackground(UI.round(a.p.card, 22, null, 0)); wishCard.setElevation(UI.dp(4));
-        wishCard.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        wishCard.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         LinearLayout wh = UI.row(a, 0, 0, 0, 0, 4);
         wh.addView(UI.txt(a, "心愿清单", 17, fg(a), BOLD));
         wh.addView(UI.spacer(1)); wh.addView(UI.icon(a, UI.I_CHEVRON, a.p.muted, 18));
         wishCard.addView(wh);
         LinearLayout bar = UI.row(a, 0, 24, 0, 0, 8);
         LinearLayout track = new LinearLayout(a);
+        track.setOrientation(LinearLayout.HORIZONTAL);
         track.setLayoutParams(new LinearLayout.LayoutParams(0, UI.dp(11), 1));
         track.setBackground(UI.round(soft(a), 999, null, 0));
         track.setClipToOutline(true);
-        LinearLayout fill = new LinearLayout(a);
-        fill.setLayoutParams(new LinearLayout.LayoutParams(UI.dp(Math.max(1, pct)), UI.dp(11)));
+        View fill = new View(a);
+        fill.setLayoutParams(new LinearLayout.LayoutParams(0, UI.dp(11), Math.max(0, pct)));
         fill.setBackgroundColor(a.p.primary);
         track.addView(fill);
+        View rest = new View(a);
+        rest.setLayoutParams(new LinearLayout.LayoutParams(0, UI.dp(11), Math.max(0, 100 - pct)));
+        track.addView(rest);
         bar.addView(track);
         bar.addView(UI.txt(a, pct + "%", 14, deep(a), BOLD));
         wishCard.addView(bar);

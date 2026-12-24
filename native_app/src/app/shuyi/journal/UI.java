@@ -18,6 +18,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -168,7 +169,7 @@ final class UI {
     /* ---------- 简洁线性图标（原生 Canvas 绘制，不依赖任何资源包） ---------- */
     static final int I_BOOK = 1, I_CAL = 2, I_BAG = 3, I_GEAR = 4, I_EDIT = 5,
         I_SEARCH = 6, I_PALETTE = 7, I_BACK = 8, I_CHEVRON = 9, I_SPA = 10,
-        I_DOTS = 11, I_MORE = 12, I_SHARE = 13, I_CHECK = 14;
+        I_DOTS = 11, I_MORE = 12, I_SHARE = 13, I_CHECK = 14, I_STAR = 15;
 
     static class IconView extends View {
         final int kind;
@@ -198,13 +199,15 @@ final class UI {
                     canvas.drawLine(x + rw * .75f, y, x + rw * .75f, y + h * .20f, p);
                     break;
                 case I_BAG:
-                    Path bp = new Path();
-                    bp.moveTo(x + rw * .2f, y + rh * .28f);
-                    bp.lineTo(x + rw * .8f, y + rh * .28f);
-                    bp.lineTo(x + rw * .86f, y + rh * .95f);
-                    bp.lineTo(x + rw * .14f, y + rh * .95f);
-                    bp.close(); canvas.drawPath(bp, p);
-                    canvas.drawArc(new android.graphics.RectF(x + rw * .3f, y - h * .02f, x + rw * .7f, y + rh * .5f), 180, 180, true, p);
+                    // 背包：顶部提手 + 圆角包身 + 前袋（替代原先像挂锁的造型）
+                    Path hp = new Path();
+                    hp.moveTo(x + rw * .34f, y + rh * .30f);
+                    hp.lineTo(x + rw * .34f, y + rh * .12f);
+                    hp.lineTo(x + rw * .66f, y + rh * .12f);
+                    hp.lineTo(x + rw * .66f, y + rh * .30f);
+                    canvas.drawPath(hp, p);
+                    canvas.drawRoundRect(new android.graphics.RectF(x + rw * .12f, y + rh * .30f, x + rw * .88f, y + rh * .98f), dp(4), dp(4), p);
+                    canvas.drawRoundRect(new android.graphics.RectF(x + rw * .28f, y + rh * .56f, x + rw * .72f, y + rh * .88f), dp(2), dp(2), p);
                     break;
                 case I_GEAR:
                     canvas.drawCircle(w / 2, h / 2, rw * .22f, p);
@@ -271,12 +274,36 @@ final class UI {
                     canvas.drawLine(w * .7f, h * .35f, w / 2, h * .14f, p);
                     canvas.drawRoundRect(new android.graphics.RectF(x, y + rh * .62f, x + rw, y + rh), dp(2), dp(2), p);
                     break;
+                case I_STAR: {
+                    Path sp = new Path();
+                    for (int i = 0; i < 10; i++) {
+                        double ang = -Math.PI / 2 + i * Math.PI / 5;
+                        float rad = (i % 2 == 0) ? rw * .5f : rw * .22f;
+                        float px = (float) (w / 2 + Math.cos(ang) * rad), py = (float) (h / 2 + Math.sin(ang) * rad);
+                        if (i == 0) sp.moveTo(px, py); else sp.lineTo(px, py);
+                    }
+                    sp.close();
+                    p.setStyle(Paint.Style.FILL);
+                    canvas.drawPath(sp, p);
+                    break;
+                }
                 case I_CHECK:
                     canvas.drawLine(x + rw * .18f, h / 2, x + rw * .42f, y + rh * .75f, p);
                     canvas.drawLine(x + rw * .42f, y + rh * .75f, x + rw * .85f, y + rh * .22f, p);
                     break;
             }
         }
+    }
+    /** 44dp 最小点击热区：图标居中，整个区域可点。 */
+    static View tap(Context c, View icon, View.OnClickListener l) {
+        FrameLayout f = new FrameLayout(c);
+        int box = dp(44);
+        f.setLayoutParams(new LinearLayout.LayoutParams(box, box));
+        f.addView(icon, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        f.setClickable(true);
+        f.setFocusable(true);
+        f.setOnClickListener(l);
+        return f;
     }
     static IconView icon(Context c, int kind, int color) { return new IconView(c, kind, color, 23); }
     static IconView icon(Context c, int kind, int color, float sizeDp) { return new IconView(c, kind, color, sizeDp); }

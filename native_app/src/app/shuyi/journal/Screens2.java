@@ -21,6 +21,8 @@ import static app.shuyi.journal.Screens.statChip;
 import static app.shuyi.journal.Screens.sub;
 import static app.shuyi.journal.Screens.weatherChip;
 import static app.shuyi.journal.Screens.wrapRow;
+import static app.shuyi.journal.Screens.gridRow;
+import static app.shuyi.journal.Screens.preview;
 
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -342,17 +344,18 @@ final class Screens2 {
         body.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16.5f);
         body.setTextColor(fg(a)); body.setHintTextColor(a.p.muted);
         body.setTypeface(bodyFont(a));
-        body.setBackground(null);
+        body.setBackground(UI.round(Theme.mix(a.p.primary, Color.WHITE, .9f), 14, Theme.mix(a.p.primary, Color.WHITE, .6f), 1));
+        UI.pad(body, 12, 12, 12, 12);
         body.setGravity(Gravity.TOP);
         body.setMinLines(7);
         body.setLineSpacing(UI.dp(4), 1f);
         EditText tags = new EditText(a); editorTags = tags;
         tags.setText(st.tags);
         tags.setHint("标签，用空格分开（如：散步 晚风）");
-        tags.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+        tags.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
         tags.setTextColor(fg(a)); tags.setHintTextColor(a.p.muted);
-        tags.setBackground(UI.round(Screens.soft(a), 13, null, 0));
-        UI.pad(tags, 12, 10, 12, 10);
+        tags.setBackground(UI.round(Theme.mix(a.p.primary, Color.WHITE, .9f), 13, Theme.mix(a.p.primary, Color.WHITE, .6f), 1));
+        UI.pad(tags, 14, 12, 14, 12);
         TextView counter = sub(a, Theme.charCount(st.content) + " 字");
         body.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
@@ -377,22 +380,33 @@ final class Screens2 {
         for (String[] m : Theme.MOODS) moodChips.add(choice(a, m[2] + " " + m[1], m[0].equals(st.mood), v -> {
             cacheEditor(st); st.mood = m[0]; a.render();
         }));
-        second.addView(wrapRow(a, moodChips, 8));
+        second.addView(gridRow(a, moodChips, 3, 8));
         second.addView(UI.margin(section(a, "今日天气", 0), 0, 12, 0, 0));
         List<View> wChips = new ArrayList<>();
         for (String[] w : Theme.WEATHERS) wChips.add(choice(a, w[2] + " " + w[1], w[0].equals(st.weather), v -> {
             cacheEditor(st); st.weather = w[0]; a.render();
         }));
-        second.addView(wrapRow(a, wChips, 8));
+        second.addView(gridRow(a, wChips, 3, 8));
         second.addView(UI.margin(section(a, "分类与标签", 0), 0, 12, 0, 0));
         List<View> cChips = new ArrayList<>();
         for (Data.Category c : a.store.data.categories) cChips.add(choice(a, c.name, c.name.equals(st.category), v -> {
             cacheEditor(st); st.category = c.name; a.render();
         }));
-        second.addView(wrapRow(a, cChips, 8));
+        second.addView(gridRow(a, cChips, 4, 8));
         second.addView(UI.margin(tags, 0, 10, 0, 0));
-        second.addView(UI.margin(listRow(a, "⭐ 收藏这篇日记", st.favorite ? "已收藏" : "", false,
-            v -> { cacheEditor(st); st.favorite = !st.favorite; a.render(); }), 0, 8, 0, 0));
+        LinearLayout favRow = UI.row(a, 14, 12, 14, 12, 10);
+        favRow.setBackground(UI.round(Theme.mix(a.p.primary, Color.WHITE, .9f), 14, null, 0));
+        favRow.addView(UI.icon(a, UI.I_STAR, Color.parseColor("#F1A80B"), 18));
+        favRow.addView(UI.txt(a, "收藏这篇日记", 14.5f, fg(a), NORMAL));
+        favRow.addView(UI.spacer(1));
+        android.widget.Switch fav = new android.widget.Switch(a);
+        fav.setChecked(st.favorite);
+        fav.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        fav.setTrackTintList(android.content.res.ColorStateList.valueOf(st.favorite ? a.p.primary : Theme.mix(a.p.ink, Color.WHITE, .7f)));
+        fav.setOnCheckedChangeListener((btn, on) -> { cacheEditor(st); st.favorite = on; });
+        favRow.addView(fav);
+        favRow.setOnClickListener(v -> fav.setChecked(!fav.isChecked()));
+        second.addView(UI.margin(favRow, 0, 12, 0, 0));
         return screen(a, "new".equals(target) ? "写日记" : "编辑日记", true, acts, first, second);
     }
     static EditText editorBody, editorTags;
