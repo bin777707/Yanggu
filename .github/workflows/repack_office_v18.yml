@@ -8,6 +8,7 @@ on:
     paths:
       - "repack_v18/repack_offline_v18.py"
       - "repack_v18/slim_official_v18.py"
+      - "repack_v18/build_ab_test.py"
       - "repack_v18/patch_axml.py"
       - "repack_v18/src/**"
       - ".github/workflows/repack_office_v18.yml"
@@ -74,27 +75,23 @@ jobs:
           javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_stub_cls /tmp/yanggu_stub_src/cn/wps/moffice/base/KApplication.java
           javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR:/tmp/yanggu_stub_cls" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
 
-      - name: Build Official-Based Slim Pure-Offline Single APK (deflate .so + strip foreign locales + keep official UI)
+      - name: Build controlled A/B APKs (zero SafeKApplication, zero component stripping)
         run: |
           set -o pipefail
           mkdir -p dist
-          OUT_APK="dist/Office-Lite-Official-v18.25.2-arm64.apk"
-          python3 repack_v18/slim_official_v18.py \
+          python3 repack_v18/build_ab_test.py \
             --input-apk inputs/wps_original.apk \
-            --out "$OUT_APK" \
-            --deflate-so \
-            --strip-locales 2>&1 | tee /tmp/repack_build.log
+            --out-dir dist 2>&1 | tee /tmp/repack_build.log
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -r | head -n 1)
-          echo "=== aapt2 dump badging ===" | tee -a /tmp/repack_build.log
-          "$AAPT2" dump badging "$OUT_APK" > /tmp/badging_full.txt 2>&1 || echo "aapt2 exit=$?" | tee -a /tmp/repack_build.log
-          head -n 40 /tmp/badging_full.txt | tee -a /tmp/repack_build.log
-          echo "missing-resource warnings: $(grep -c 'no such path exists' /tmp/badging_full.txt || true)" | tee -a /tmp/repack_build.log
-          grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:|native-code:|uses-permission:)' /tmp/badging_full.txt | tee -a /tmp/repack_build.log || true
           ZIPALIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/zipalign | sort -r | head -n 1)
-          mkdir -p artifacts
-          python3 repack_v18/forensic_check.py inputs/wps_original.apk "$OUT_APK" "$AAPT2" "$ZIPALIGN" > /tmp/forensic_stdout.txt 2>&1 || true
-          if [ -f artifacts/forensic.txt ]; then cp artifacts/forensic.txt /tmp/forensic.txt; else cp /tmp/forensic_stdout.txt /tmp/forensic.txt; fi
-          python3 repack_v18/audit_culprit.py inputs/wps_original.apk || true
+          for APK in dist/*.apk; do
+            echo "=== CHECK $APK ===" | tee -a /tmp/repack_build.log
+            "$ZIPALIGN" -c 4 "$APK" && echo "zipalign OK" | tee -a /tmp/repack_build.log
+            "$AAPT2" dump badging "$APK" > /tmp/b.txt 2>&1 || true
+            echo "missing-res: $(grep -c 'no such path exists' /tmp/b.txt || true)" | tee -a /tmp/repack_build.log
+            grep -E '^(package:|application-label:|launchable-activity:|native-code:)' /tmp/b.txt | tee -a /tmp/repack_build.log || true
+            "$AAPT2" dump resources "$APK" > /dev/null 2>/tmp/r_err.txt && echo "aapt2 dump resources OK (stderr=$(wc -c < /tmp/r_err.txt))" | tee -a /tmp/repack_build.log
+          done
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
 
       - name: Stage build log on failure
@@ -109,7 +106,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/repack_build_failure.log
-          git commit -m "ci: capture Route B full-res failure log [skip ci]"
+          git commit -m "ci: capture AB test failure log [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Stage build metadata in artifacts/ (APK published on GitHub Release)
@@ -117,35 +114,24 @@ jobs:
         run: |
           rm -rf artifacts
           mkdir -p artifacts
-          APK="dist/Office-Lite-Official-v18.25.2-arm64.apk"
-          SIZE=$(stat -c%s "$APK")
-          SHA=$(sha256sum "$APK" | awk '{print $1}')
-          echo "name=Office-Lite-Official-v18.25.2-arm64.apk" > artifacts/BUILD_INFO.txt
-          echo "size=$SIZE" >> artifacts/BUILD_INFO.txt
-          echo "sha256=$SHA" >> artifacts/BUILD_INFO.txt
-          echo "run_id=${{ github.run_id }}" >> artifacts/BUILD_INFO.txt
-          echo "commit=${{ github.sha }}" >> artifacts/BUILD_INFO.txt
-          echo "release_url=https://github.com/${{ github.repository }}/releases/download/lite-official-v18.25.2-arm64/Office-Lite-Official-v18.25.2-arm64.apk" >> artifacts/BUILD_INFO.txt
           cp dist/SHA256SUMS.txt artifacts/SHA256SUMS.txt
           cp /tmp/repack_build.log artifacts/repack_report.txt
-          test -f /tmp/forensic.txt && cp /tmp/forensic.txt artifacts/forensic.txt || echo "missing forensic" > artifacts/forensic.txt
-          test -f /tmp/audit_culprit.txt && cp /tmp/audit_culprit.txt artifacts/audit_culprit.txt || echo "missing audit" > artifacts/audit_culprit.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts/
-          git commit -m "ci: record Official-Based Lite v18.25.2 Release metadata (${{ github.sha }}) [skip ci]"
+          git commit -m "ci: record AB test Release metadata (${{ github.sha }}) [skip ci]"
           git push origin "HEAD:${{ github.ref_name }}"
 
-      - name: Upload single APK to GitHub Release (1-click direct phone download)
+      - name: Upload A/B test APKs to GitHub Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="lite-official-v18.25.2-arm64"
+          TAG="lite-ab-test-v18.25.2"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "${{ github.ref_name }}" --title "Office 精简纯净离线版 v18.25.2（基于官方原版瘦身 · arm64）" --notes "基于官方原版 wps_18.25.2_abi32_en00000.apk 深度精简：保留原版 UI 与稳定引擎，移除广告/追踪/联网权限、32位库、147种无关多语言与冗余资源。"
+            gh release create "$TAG" --target "${{ github.ref_name }}" --title "WPS v18.25.2 黑屏二分定位包（TestA vs TestB）" --notes "二分定位黑屏根因：两个包均保留官方原版 KApplication 与全部组件（不注入 SafeKApplication/classes17.dex），仅比较是否精简 resources.arsc。"
           fi
-          gh release upload "$TAG" dist/Office-Lite-Official-v18.25.2-arm64.apk dist/SHA256SUMS.txt --clobber
+          gh release upload "$TAG" dist/Office-Lite-TestA-Safe.apk dist/Office-Lite-TestB-SlimARSC.apk dist/SHA256SUMS.txt --clobber
 
       - name: Upload Pure-Offline APK artifact
         if: success()
