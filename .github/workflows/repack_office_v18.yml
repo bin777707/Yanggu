@@ -133,7 +133,7 @@ jobs:
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload single APK to GitHub Release (1-click direct phone download)
-        if: false
+        if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

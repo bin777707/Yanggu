@@ -23,6 +23,7 @@ file-handling engine intact while aggressively removing real bloat & adware:
 from __future__ import annotations
 
 import argparse
+import bisect
 import hashlib
 import os
 import re
@@ -40,11 +41,12 @@ import repack_offline_v18 as R
 
 KEEP_LANGS = {b"\x00\x00", b"en", b"zh"}
 
-# Extra non-core promo/ad/template/lottie bloat inside assets/
+# Extra non-core promo/ad/template bloat inside assets/
+# NOTE: Do NOT strip assets/lottie/ (49 DEX refs incl. data_home/docs/files/apps/me.json),
+# assets/entryurl/ (5 DEX refs incl. oversea.json), assets/jssdk.zip, or assets/tt_mime_type.pro
+# because WPS official UI reads them on startup.
 EXTRA_DROP_PREFIXES = (
-    "assets/lottie/",
     "assets/h5-plugins/",
-    "assets/entryurl/",
     "assets/template/th-TH/",
     "assets/template/iw/",
     "assets/template/ar/",
@@ -61,8 +63,6 @@ EXTRA_DROP_PREFIXES = (
     "assets/template/vi-",
     "assets/template/id-",
     "assets/template/hi-",
-    "assets/tt_mime_type.pro",
-    "assets/jssdk.zip",
 )
 
 
@@ -179,12 +179,12 @@ def _encode_pool_raw_items(raw_strings: list[bytes], raw_styles: list[bytes], is
 
 def slim_arsc_locales(
     arsc_bytes: bytes,
-    icon_res_id: int | None = None,
+    icon_res_ids: set[int] | None = None,
     keep_langs: set[bytes] = KEEP_LANGS,
 ) -> tuple[bytes, dict]:
     """
     Remove unused foreign-language TYPE chunks from resources.arsc, disable the
-    anydpi-v26 adaptive wrapper for `icon_res_id` (if given), and compact the
+    anydpi-v26 adaptive wrapper for `icon_res_ids` (if given), and compact the
     global string pool by dropping unreferenced strings. Preserves ALL resource IDs!
     """
     t_type, t_hsz, t_sz = struct.unpack_from("<HHI", arsc_bytes, 0)
@@ -192,8 +192,7 @@ def slim_arsc_locales(
     pkg_count = struct.unpack_from("<I", arsc_bytes, 8)[0]
 
     raw_strings, raw_styles, is_utf8, p = _read_pool_raw_items(arsc_bytes, t_hsz)
-    icon_type = ((icon_res_id >> 16) & 0xFF) if icon_res_id is not None else -1
-    icon_entry = (icon_res_id & 0xFFFF) if icon_res_id is not None else -1
+    icon_targets = {((rid >> 16) & 0xFF, rid & 0xFFFF) for rid in (icon_res_ids or set())}
 
     kept_pkgs: list[tuple[bytes, list[bytearray]]] = []  # (pkg_header, kept_subchunks)
     dropped_chunks = 0
@@ -221,11 +220,13 @@ def slim_arsc_locales(
                     dropped_chunks += 1
                     sp += ssz
                     continue
-                if tid == icon_type and dpi == 65534 and icon_entry < ecnt:
-                    off_pos = shsz + icon_entry * 4
-                    if struct.unpack_from("<I", chunk, off_pos)[0] != 0xFFFFFFFF:
-                        struct.pack_into("<I", chunk, off_pos, 0xFFFFFFFF)
-                        icon_flipped += 1
+                if dpi == 65534:
+                    for itid, ientry in icon_targets:
+                        if tid == itid and ientry < ecnt:
+                            off_pos = shsz + ientry * 4
+                            if struct.unpack_from("<I", chunk, off_pos)[0] != 0xFFFFFFFF:
+                                struct.pack_into("<I", chunk, off_pos, 0xFFFFFFFF)
+                                icon_flipped += 1
                 kept_chunks += 1
             subs.append(chunk)
             sp += ssz
@@ -520,15 +521,16 @@ def patch_manifest_keep_official_ui(axml_bytes: bytes) -> tuple[bytes, dict]:
 def add_extract_native_libs_true(axml_bytes: bytes) -> bytes:
     """
     Safely insert android:extractNativeLibs="true" (0x010104EA) into AXML ResMap +
-    string pool (by replacing an unused slot? NO — insert cleanly at index len(res_ids)
-    and remap string index references across the entire AXML tree!).
+    string pool AT ITS SORTED POSITION (keeping res_ids strictly sorted, matching
+    Android's AttributeFinder / ResXMLTree requirements!).
     """
     strings, res_map_bytes, res_ids, top = PA._parse_axml(axml_bytes)
     EXTRACT_ID = 0x010104EA
     if any(r == EXTRACT_ID for r in res_ids):
         return axml_bytes
 
-    insert_at = len(res_ids)  # right after the existing ResMap strings
+    insert_at = bisect.bisect_left(res_ids, EXTRACT_ID)
+
     # Shift all string indices >= insert_at by +1 across the entire node tree
     def shift_idx(i: int) -> int:
         if i == PA.NO_INDEX:
@@ -561,7 +563,8 @@ def add_extract_native_libs_true(axml_bytes: bytes) -> bytes:
     for n in top:
         shift_node(n)
     strings.insert(insert_at, "extractNativeLibs")
-    res_ids.append(EXTRACT_ID)
+    res_ids.insert(insert_at, EXTRACT_ID)
+    assert res_ids == sorted(res_ids), "ResMap must remain sorted!"
     new_res_map = struct.pack("<HHI", PA.CHUNK_RESOURCE_MAP, 8, 8 + 4 * len(res_ids)) + struct.pack(f"<{len(res_ids)}I", *res_ids)
 
     pool_bytes = PA._encode_string_pool_utf16(strings)
@@ -611,9 +614,20 @@ def main() -> int:
             mm = next(n for n in mt if n.kind == "elem" and ms[n.tag_idx] == "manifest")
             ma = next(n for n in mm.children if n.kind == "elem" and ms[n.tag_idx] == "application")
             icon_attr = PA._find_attr(ma, ms, "icon")
-            icon_res_id = icon_attr[4] if (icon_attr and icon_attr[3] == 1) else 0x7F0823BA
+            app_icon_res_id = icon_attr[4] if (icon_attr and icon_attr[3] == 1) else 0x7F0823BA
+            icon_res_ids = {app_icon_res_id}
+            for ch in ma.children:
+                if ch.kind == "elem" and ms[ch.tag_idx] == "activity":
+                    if (PA._get_str_attr(ch, ms, "name") or "").endswith(".PreStartActivity"):
+                        pa_icon = PA._find_attr(ch, ms, "icon")
+                        if pa_icon and pa_icon[3] == 1:
+                            icon_res_ids.add(pa_icon[4])
             orig_arsc = zf.read("resources.arsc")
-            icon_by_dpi = R.lookup_icon_files(orig_arsc, icon_res_id)
+            icon_by_dpi: dict[int, list[str]] = {}
+            for rid in sorted(icon_res_ids):
+                for dpi, paths in R.lookup_icon_files(orig_arsc, rid).items():
+                    icon_by_dpi.setdefault(dpi, []).extend(paths)
+            print(f"    Icon res IDs to swap & flatten adaptive: {[hex(x) for x in sorted(icon_res_ids)]}")
 
         dpi_to_mipmap = {
             120: args.icon_res / "mipmap-mdpi" / "ic_launcher.png",
@@ -657,14 +671,18 @@ def main() -> int:
                 elif name == "resources.arsc":
                     orig = zin.read(name)
                     if args.strip_locales:
-                        data, astats = slim_arsc_locales(orig, icon_res_id=icon_res_id)
+                        data, astats = slim_arsc_locales(orig, icon_res_ids=icon_res_ids)
                         print(
                             f"    ARSC slimmed: {astats['orig_bytes']/1e6:.2f} MB -> {astats['new_bytes']/1e6:.2f} MB "
                             f"(dropped {astats['dropped_chunks']} foreign chunks, kept {astats['kept_chunks']}, "
                             f"strings {astats['orig_strings']} -> {astats['new_strings']}, icon_flipped={astats['icon_flipped']})"
                         )
                     else:
-                        data, flipped = PA.disable_adaptive_icon_in_arsc(orig, icon_res_id)
+                        data = orig
+                        flipped = 0
+                        for rid in sorted(icon_res_ids):
+                            data, f = PA.disable_adaptive_icon_in_arsc(data, rid)
+                            flipped += f
                         print(f"    ARSC icon flipped={flipped}")
                     ctype = zipfile.ZIP_STORED
                 elif name in icon_bytes:

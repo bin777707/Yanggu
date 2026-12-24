@@ -4,9 +4,12 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Application;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 
 import java.lang.reflect.Constructor;
@@ -78,12 +81,14 @@ public class SafeApplication extends Application {
         }
 
         @Override public void onActivityCreated(Activity a, Bundle b) {
+            CrashLogger.checkpoint("ALC.created:" + a.getClass().getSimpleName());
             try { real.onActivityCreated(a, b); } catch (Throwable t) { CrashLogger.recordError("ALC.created:" + name, t); }
         }
         @Override public void onActivityStarted(Activity a) {
             try { real.onActivityStarted(a); } catch (Throwable t) { CrashLogger.recordError("ALC.started:" + name, t); }
         }
         @Override public void onActivityResumed(Activity a) {
+            CrashLogger.checkpoint("ALC.resumed:" + a.getClass().getSimpleName());
             try { real.onActivityResumed(a); } catch (Throwable t) { CrashLogger.recordError("ALC.resumed:" + name, t); }
         }
         @Override public void onActivityPaused(Activity a) {
@@ -151,20 +156,76 @@ public class SafeApplication extends Application {
         }
     }
 
+    private void launchCrashViewer(String title, Throwable t) {
+        try {
+            if (t != null) {
+                CrashLogger.recordCrash(title, t);
+            }
+            String report = CrashLogger.readFullReport(this);
+            Intent i = new Intent(this, CrashReportActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            i.putExtra("auto_crash", true);
+            i.putExtra("report_text", report.length() > 60000 ? report.substring(0, 60000) : report);
+            startActivity(i);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void startStartupAnrWatchdog() {
+        final Handler mainHandler = new Handler(Looper.getMainLooper());
+        final long startMs = System.currentTimeMillis();
+        final long[] lastPong = { startMs };
+        final Runnable pong = new Runnable() {
+            @Override public void run() {
+                lastPong[0] = System.currentTimeMillis();
+            }
+        };
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                boolean fired = false;
+                while (!fired && System.currentTimeMillis() - startMs < 45000L) {
+                    mainHandler.post(pong);
+                    try { Thread.sleep(2000L); } catch (InterruptedException e) { return; }
+                    long stalled = System.currentTimeMillis() - lastPong[0];
+                    if (stalled >= 8000L) {
+                        fired = true;
+                        StringBuilder sb = new StringBuilder();
+                        sb.append("Startup ANR Watchdog: main thread stalled for ").append(stalled).append(" ms\n\n");
+                        try {
+                            Thread mainThread = Looper.getMainLooper().getThread();
+                            sb.append("Main thread state: ").append(mainThread.getState()).append("\n");
+                            for (StackTraceElement ste : mainThread.getStackTrace()) {
+                                sb.append("  at ").append(ste).append("\n");
+                            }
+                        } catch (Throwable ex) {
+                            sb.append("Failed to read main stack: ").append(ex).append("\n");
+                        }
+                        launchCrashViewer("ANR_WATCHDOG_STARTUP", new RuntimeException(sb.toString()));
+                        return;
+                    }
+                }
+            }
+        }, "yanggu-anr-watchdog");
+        t.setDaemon(true);
+        t.start();
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
         if (crashProc) return;
         CrashLogger.checkpoint("SafeApplication(main).onCreate");
+        startStartupAnrWatchdog();
         if (delegate != null) {
             try {
                 invokeIfPresent(delegate, "onCreate", new Class<?>[0]);
                 CrashLogger.checkpoint("OfficeApp.onCreate OK");
             } catch (Throwable t) {
-                CrashLogger.recordCrash("SafeApplication.onCreate(" + DELEGATE_CLASS + ")", t);
+                launchCrashViewer("SafeApplication.onCreate(" + DELEGATE_CLASS + ")", t);
             }
         } else {
-            CrashLogger.checkpoint("OfficeApp delegate is null (see crash log above)");
+            CrashLogger.checkpoint("OfficeApp delegate is null (launching crash viewer)");
+            launchCrashViewer("SafeApplication.onCreate(delegate==null)", null);
         }
     }
 
