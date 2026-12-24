@@ -1,2 +1,8 @@
 /google_drive/
 /office-analysis/
+/office_md2/.dart_tool/
+/office_md2/build/
+/office_md2/android/.gradle/
+/office_md2/android/local.properties
+/office_md2/.flutter-plugins*
+/office_md2/dist/
