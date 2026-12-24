@@ -18,16 +18,30 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Download and verify the legacy APK from Drive
+      - name: Download and verify the legacy APK
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRIVE_FILE_ID: 1qCBXWbbUTiEge_jVZjDrVhSj5umo41K1
           APK_NAME: Office-v2586_53-.apk
+          RELEASE_TAG: legacy-office-v2586-analysis
         run: |
           set -euo pipefail
           mkdir -p analysis
-          curl -fL --retry 3 --retry-delay 5 --connect-timeout 20 --max-time 900 \
-            "https://drive.usercontent.google.com/download?id=${DRIVE_FILE_ID}&export=download&confirm=t" \
-            -o "$APK_NAME"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Trying the APK already published in the GitHub Release"
+            if ! curl -fL --retry 3 --retry-delay 5 --connect-timeout 20 --max-time 900 \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${APK_NAME}" \
+              -o "$APK_NAME"; then
+              echo "Release asset is unavailable; trying Drive"
+              curl -fL --retry 3 --retry-delay 5 --connect-timeout 20 --max-time 900 \
+                "https://drive.usercontent.google.com/download?id=${DRIVE_FILE_ID}&export=download&confirm=t" \
+                -o "$APK_NAME"
+            fi
+          else
+            curl -fL --retry 3 --retry-delay 5 --connect-timeout 20 --max-time 900 \
+              "https://drive.usercontent.google.com/download?id=${DRIVE_FILE_ID}&export=download&confirm=t" \
+              -o "$APK_NAME"
+          fi
           test -s "$APK_NAME"
           actual_size=$(stat -c '%s' "$APK_NAME")
           if [ "$actual_size" != "271490972" ]; then
@@ -46,12 +60,16 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
+            if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq "$APK_NAME"; then
+              echo "Original APK is already present in the Release"
+            else
+              gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
+            fi
           else
             gh release create "$RELEASE_TAG" "$APK_NAME" \
               --target "$GITHUB_SHA" \
               --title "Legacy Office v2586 APK analysis" \
-              --notes "Original legacy APK for authorized reverse-engineering analysis. Uploaded by GitHub Actions; see the analysis assets and workflow logs for details."
+              --notes "Original legacy APK for authorized reverse-engineering analysis."
           fi
 
       - name: Install jadx
@@ -66,7 +84,7 @@ jobs:
           chmod +x "$jadx_bin"
           "$jadx_bin" --version
 
-      - name: Decompile APK and create analysis archive
+      - name: Decompile APK and preserve partial results
         env:
           JAVA_TOOL_OPTIONS: -Xmx4g
         run: |
@@ -77,15 +95,25 @@ jobs:
           "$jadx_bin" --no-res --show-bad-code -d analysis/jadx "Office-v2586_53-.apk" > analysis/jadx.log 2>&1
           jadx_status=$?
           set -e
-          if [ "$jadx_status" -ne 0 ]; then
-            tail -n 80 analysis/jadx.log
-            echo "::error::jadx exited with status $jadx_status; see Release diagnostics"
+          {
+            echo "jadx exit status: $jadx_status"
+            echo "Decompiled files: $(find analysis/jadx -type f | wc -l)"
+            echo
+            echo "Errors and exceptions:"
+            tr '\r' '\n' < analysis/jadx.log | grep -E 'ERROR|Error|Exception|OutOfMemory|finished with errors' | tail -n 120 || true
+          } > analysis/jadx-errors.txt
+          if [ "$jadx_status" -ne 0 ] && ! find analysis/jadx -type f -print -quit | grep -q .; then
+            cat analysis/jadx-errors.txt
             exit "$jadx_status"
+          fi
+          if [ "$jadx_status" -ne 0 ]; then
+            echo "jadx reported errors; archiving the partial output"
           fi
           {
             echo "Legacy Office v2586 analysis"
             echo "APK: Office-v2586_53-.apk"
             echo "APK bytes: $(stat -c '%s' Office-v2586_53-.apk)"
+            echo "jadx exit status: $jadx_status"
             echo "Decompiled files: $(find analysis/jadx -type f | wc -l)"
             du -sh analysis/jadx
           } | tee analysis/summary.txt
@@ -98,7 +126,22 @@ jobs:
           RELEASE_TAG: legacy-office-v2586-analysis
         run: |
           set -euo pipefail
-          gh release upload "$RELEASE_TAG" analysis/office-v2586-jadx.zip analysis/summary.txt analysis/SHA256SUMS.txt --clobber
+          gh release upload "$RELEASE_TAG" \
+            analysis/office-v2586-jadx.zip analysis/summary.txt \
+            analysis/SHA256SUMS.txt analysis/jadx-errors.txt --clobber
+          {
+            echo "# Legacy Office v2586 APK analysis"
+            echo
+            echo "The original APK and jadx analysis assets are attached to this Release."
+            echo
+            cat analysis/summary.txt
+            if [ -s analysis/jadx-errors.txt ]; then
+              echo
+              echo "## jadx diagnostics"
+              cat analysis/jadx-errors.txt
+            fi
+          } > analysis/README.md
+          gh release edit "$RELEASE_TAG" --notes-file analysis/README.md
 
       - name: Record failure diagnostics in GitHub Release
         if: failure()
@@ -115,8 +158,11 @@ jobs:
             echo "Commit: ${{ github.sha }}"
             echo
             if [ -f analysis/jadx.log ]; then
+              echo "## jadx errors"
+              tr '\r' '\n' < analysis/jadx.log | grep -E 'ERROR|Error|Exception|OutOfMemory|finished with errors' | tail -n 100 || true
+              echo
               echo "## jadx log tail"
-              tail -n 200 analysis/jadx.log
+              tr '\r' '\n' < analysis/jadx.log | tail -n 40
             else
               echo "No jadx log was produced."
             fi
@@ -141,7 +187,7 @@ jobs:
           name: office-v2586-analysis-summary
           path: |
             analysis/summary.txt
-            analysis/jadx.log
+            analysis/jadx-errors.txt
             analysis/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
