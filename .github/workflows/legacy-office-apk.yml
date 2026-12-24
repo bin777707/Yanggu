@@ -28,9 +28,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p analysis
-          python3 -m pip install --user gdown
-          export PATH="$HOME/.local/bin:$PATH"
-          gdown --fuzzy "https://drive.google.com/uc?id=${DRIVE_FILE_ID}&export=download" -O "$APK_NAME"
+          python3 -m venv /tmp/office-drive-venv
+          /tmp/office-drive-venv/bin/pip install --upgrade pip
+          /tmp/office-drive-venv/bin/pip install gdown
+          /tmp/office-drive-venv/bin/gdown --fuzzy "https://drive.google.com/uc?id=${DRIVE_FILE_ID}&export=download" -O "$APK_NAME"
           test -s "$APK_NAME"
           actual_size=$(stat -c '%s' "$APK_NAME")
           if [ "$actual_size" != "271490972" ]; then
