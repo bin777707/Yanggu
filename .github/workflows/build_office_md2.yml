@@ -1,0 +1,184 @@
+name: Build Office MD2 APK & Source Package
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+    paths:
+      - "office_md2/**"
+      - ".github/workflows/build_office_md2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Test, Build APK & Package Source
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter 3.24.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Gradle wrapper
+        working-directory: office_md2
+        run: |
+          if [ ! -f android/gradlew ]; then
+            TMPDIR=$(mktemp -d)
+            flutter create --org com.yanggu --project-name office_md2 --platforms android "$TMPDIR/tpl"
+            cp "$TMPDIR/tpl/android/gradlew" android/gradlew
+            cp "$TMPDIR/tpl/android/gradlew.bat" android/gradlew.bat
+            mkdir -p android/gradle/wrapper
+            cp -r "$TMPDIR/tpl/android/gradle/wrapper/"* android/gradle/wrapper/
+            chmod +x android/gradlew
+            # Align Gradle with AGP 8.3.2
+            sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip|' android/gradle/wrapper/gradle-wrapper.properties
+            rm -rf "$TMPDIR"
+          fi
+          cat android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Install dependencies
+        working-directory: office_md2
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        working-directory: office_md2
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee /tmp/analyze.log || {
+            echo "::error title=flutter analyze failed::$(tail -n 25 /tmp/analyze.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
+
+      - name: Run unit & widget tests
+        working-directory: office_md2
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded 2>&1 | tee /tmp/test.log || {
+            echo "::error title=flutter test failed::$(grep -E 'EXCEPTION|Expected|Actual|FAILED|Some tests failed|Error:|error:' /tmp/test.log | tail -n 20 | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
+
+      - name: Build release APK (universal)
+        working-directory: office_md2
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee /tmp/build.log || {
+            echo "::error title=flutter build apk failed::$(tail -n 30 /tmp/build.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
+
+      - name: Collect APK & source archive
+        id: pkg
+        run: |
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          mkdir -p dist
+          cp office_md2/build/app/outputs/flutter-apk/app-release.apk "dist/Office-MD2-1.0.0-${SHORT_SHA}.apk"
+          zip -r "dist/Office-MD2-1.0.0-${SHORT_SHA}-source.zip" \
+            README.md \
+            docs \
+            office_md2 \
+            -x "office_md2/build/*" \
+               "office_md2/.dart_tool/*" \
+               "office_md2/android/.gradle/*" \
+               "office_md2/android/local.properties" \
+               "office_md2/.flutter-plugins*"
+          ls -lh dist/
+          (cd dist && sha256sum *) | tee dist/SHA256SUMS.txt
+          {
+            echo "### Office MD2 Build Artifacts"
+            echo "- Commit: \`${SHORT_SHA}\`"
+            echo "- Files:"
+            ls -lh dist/ | tail -n +2 | sed 's/^/  - /'
+            echo ""
+            echo "#### SHA-256"
+            echo '```'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-md2-release-apk
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Upload Source Package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-md2-source
+          path: |
+            dist/*-source.zip
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Compile-check Route B pure-offline Java sources (incl. CrashChecker)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          AJAR=$(find "$SDK/platforms" -name android.jar 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$AJAR" ]; then
+            echo "::error title=android.jar missing::Checked SDK=$SDK"
+            exit 1
+          fi
+          echo "Using android.jar: $AJAR"
+          mkdir -p /tmp/repack_cls
+          javac -encoding UTF-8 --release 8 -cp "$AJAR" -d /tmp/repack_cls repack_v18/src/com/yanggu/office/*.java 2>&1 | tee /tmp/javac.log || {
+            echo "::error title=javac failed::$(cat /tmp/javac.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
+          ls -lh /tmp/repack_cls/com/yanggu/office/
+
+      - name: Stage built APK on branch temporarily for direct Drive sync [skip ci]
+        if: success() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch origin "$GITHUB_REF_NAME"
+            git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
+            rm -rf artifacts && mkdir -p artifacts
+            cp dist/*.apk dist/SHA256SUMS.txt artifacts/
+            git add -f artifacts/
+            git commit -m "chore: 临时寄存 CI 构建 APK 以便同步至 Drive [skip ci]"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          } 2>&1 | tee /tmp/stage.log || {
+            echo "::error title=stage apk failed::$(tail -n 30 /tmp/stage.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
+
+      - name: Upload APK & Source directly to Google Drive (Office/产物)
+        env:
+          GDRIVE_FOLDER_ID: ${{ vars.GDRIVE_FOLDER_ID || '1f6YnLHPYkWo1AceHM1C6eccqP4a7f8lg' }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "${GDRIVE_SERVICE_ACCOUNT_JSON}" ]; then
+            python3 -m pip install --quiet google-auth requests
+          fi
+          python3 scripts/upload_to_gdrive.py dist/*.apk dist/*-source.zip dist/SHA256SUMS.txt

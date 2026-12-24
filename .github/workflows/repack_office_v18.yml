@@ -1,0 +1,138 @@
+name: Repack Pure-Offline Single APK (Route B - WPS v18.25.2)
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+    paths:
+      - "repack_v18/repack_offline_v18.py"
+      - "repack_v18/slim_official_v18.py"
+      - "repack_v18/build_ab_test.py"
+      - "repack_v18/build_cd_test.py"
+      - "repack_v18/patch_axml.py"
+      - "repack_v18/src/**"
+      - ".github/workflows/repack_office_v18.yml"
+  workflow_dispatch:
+    inputs:
+      source_gdrive_id:
+        description: "Public/link-shared Google Drive file ID of un-extracted original WPS v18.25.2 APK"
+        default: "1VWv9vJGi5OKXE_8fCCcM1Cna6uQQj1bx"
+      source_md5:
+        description: "Optional MD5 checksum for downloaded APK"
+        default: "f53c5c9bf98c7861b85f9f875b710530"
+
+permissions:
+  contents: write
+
+jobs:
+  repack-offline-apk:
+    name: Assemble Pure-Offline v18.25.2 Single APK (Zero Missing Res)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          ls -d "$SDK_ROOT"/platforms/android-* "$SDK_ROOT"/build-tools/*
+
+      - name: Download original un-extracted WPS v18.25.2 APK from Google Drive
+        env:
+          GDRIVE_ID: ${{ inputs.source_gdrive_id || '1VWv9vJGi5OKXE_8fCCcM1Cna6uQQj1bx' }}
+          EXPECTED_MD5: ${{ inputs.source_md5 || 'f53c5c9bf98c7861b85f9f875b710530' }}
+        run: |
+          set -o pipefail
+          python3 -m pip install -q gdown
+          mkdir -p inputs
+          python3 -m gdown "https://drive.google.com/uc?id=${GDRIVE_ID}" -O inputs/wps_original.apk
+          ls -lh inputs/wps_original.apk
+          GOT_MD5=$(md5sum inputs/wps_original.apk | awk '{print $1}')
+          echo "Downloaded MD5=$GOT_MD5 (expected=$EXPECTED_MD5)"
+          if [ -n "$EXPECTED_MD5" ] && [ "$GOT_MD5" != "$EXPECTED_MD5" ]; then
+            echo "::error::MD5 mismatch! Got $GOT_MD5 != $EXPECTED_MD5"
+            exit 1
+          fi
+
+      - name: Verify Route B Java sources compile cleanly (with compile-only KApplication stub)
+        run: |
+          ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-35/android.jar "$ANDROID_HOME"/platforms/android-34/android.jar "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | head -n 1)
+          echo "Using ANDROID_JAR=$ANDROID_JAR"
+          mkdir -p /tmp/yanggu_stub_src/cn/wps/moffice/base /tmp/yanggu_stub_cls /tmp/yanggu_javac_check
+          printf 'package cn.wps.moffice.base;\nimport android.app.Application;\npublic class KApplication extends Application { public KApplication() { super(); } }\n' > /tmp/yanggu_stub_src/cn/wps/moffice/base/KApplication.java
+          javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d /tmp/yanggu_stub_cls /tmp/yanggu_stub_src/cn/wps/moffice/base/KApplication.java
+          javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR:/tmp/yanggu_stub_cls" -d /tmp/yanggu_javac_check repack_v18/src/com/yanggu/office/*.java
+
+      - name: Build decisive C/D control APKs + anti-tamper forensic scan
+        run: |
+          set -o pipefail
+          mkdir -p dist
+          python3 repack_v18/build_cd_test.py inputs/wps_original.apk dist 2>&1 | tee /tmp/repack_build.log
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -r | head -n 1)
+          ZIPALIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/zipalign | sort -r | head -n 1)
+          for APK in dist/*.apk; do
+            echo "=== CHECK $APK ===" | tee -a /tmp/repack_build.log
+            "$ZIPALIGN" -c 4 "$APK" && echo "zipalign OK" | tee -a /tmp/repack_build.log
+            "$AAPT2" dump resources "$APK" > /dev/null 2>/tmp/r_err.txt && echo "aapt2 dump resources OK (stderr=$(wc -c < /tmp/r_err.txt))" | tee -a /tmp/repack_build.log
+          done
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh)
+
+      - name: Stage build log on failure
+        if: failure()
+        run: |
+          mkdir -p artifacts
+          if [ -f /tmp/repack_build.log ]; then
+            tail -n 200 /tmp/repack_build.log > artifacts/repack_build_failure.log
+          else
+            echo "No repack_build.log generated" > artifacts/repack_build_failure.log
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts/repack_build_failure.log
+          git commit -m "ci: capture CD test failure log [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+      - name: Stage build metadata in artifacts/ (APK published on GitHub Release)
+        if: success()
+        run: |
+          rm -rf artifacts
+          mkdir -p artifacts
+          cp dist/SHA256SUMS.txt artifacts/SHA256SUMS.txt
+          cp /tmp/repack_build.log artifacts/repack_report.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts/
+          git commit -m "ci: record CD test Release metadata (${{ github.sha }}) [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+      - name: Upload C/D test APKs to GitHub Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="lite-cd-test-v18.25.2"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "${{ github.ref_name }}" --title "WPS v18.25.2 黑屏终极定位包（TestC 纯重签 vs TestD 不改extractNativeLibs）" --notes "TestC=原版零修改仅重签名；TestD=不改extractNativeLibs、.so保持STORE、精简ARSC与去联网。"
+          fi
+          gh release upload "$TAG" dist/Office-TestC-PureReSignOnly.apk dist/Office-TestD-NoExtractLibs.apk dist/SHA256SUMS.txt --clobber
+
+      - name: Upload Pure-Offline APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-pure-offline-v18-full-apk
+          path: dist/
+          retention-days: 30

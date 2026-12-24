@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <defs>
+    <clipPath id="circle">
+      <circle cx="54" cy="54" r="48"/>
+    </clipPath>
+    <linearGradient id="md2BgR" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E75446"/>
+      <stop offset="100%" stop-color="#DC4436"/>
+    </linearGradient>
+    <linearGradient id="toneCastR" x1="0.2" y1="0.2" x2="0.92" y2="0.92">
+      <stop offset="0%" stop-color="#8A1A11" stop-opacity="0.20"/>
+      <stop offset="72%" stop-color="#8A1A11" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#8A1A11" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="54" cy="54" r="48" fill="url(#md2BgR)"/>
+  <g clip-path="url(#circle)">
+    <path d="M23 36 L85 36 L108 59 L108 108 L62 108 L38 73 Z" fill="url(#toneCastR)"/>
+    
+  <defs>
+    <linearGradient id="creaseGrad_rd" x1="0.35" y1="0.35" x2="0.65" y2="0.65">
+      <stop offset="0%" stop-color="#8E1E16" stop-opacity="0.0"/>
+      <stop offset="45%" stop-color="#8E1E16" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#8E1E16" stop-opacity="0.0"/>
+    </linearGradient>
+    <clipPath id="backStroke_rd">
+      <rect x="44" y="42" width="22" height="22"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(54, 54) scale(0.96) translate(-54, -54)">
+    <g opacity="0.18" transform="translate(0, 1.9)">
+        <path d="M21 36 L40.5 72.5 L64.5 36 L87 36 L67.5 72.5 L54 51 L43.5 36 L21 36"
+              stroke="#5A0F0A" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </g>
+    <!-- Back loop: left top wing -> center crossing -> right bottom apex -->
+    <path d="M21.5 36 L43.5 36 L67.5 72"
+          stroke="#FFFFFF" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- Subtle folded-ribbon crease shade tightly hugging the crossing -->
+    <path d="M46 39.8 L63 65.2"
+          stroke="url(#creaseGrad_rd)" stroke-width="8" stroke-linecap="butt" fill="none"/>
+    <!-- Left outer descending leg -->
+    <path d="M21.5 36 L40.5 72"
+          stroke="#FFFFFF" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- Right outer wing -->
+    <path d="M64.5 36 L86.5 36 L67.5 72"
+          stroke="#FFFFFF" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- Front rising ribbon bridge crossing center cleanly -->
+    <path d="M40.5 72 L64.5 36"
+          stroke="#FFFFFF" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  </g>
+</svg>

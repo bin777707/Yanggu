@@ -1,0 +1,22 @@
+# Local downloaded artifacts & scratch analysis files (do not commit 57MB APK)
+google_drive/
+work/
+deliverables/
+__pycache__/
+
+# Flutter / Dart
+office_md2/.dart_tool/
+office_md2/.flutter-plugins
+office_md2/.flutter-plugins-dependencies
+office_md2/.packages
+office_md2/build/
+office_md2/.metadata
+office_md2/coverage/
+office_md2/pubspec.lock
+
+# Android / IDE
+*.iml
+.idea/
+.vscode/
+.DS_Store
+*.log
