@@ -67,9 +67,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          {
-            grep -Ei 'error|failed|failure|exception|could not|what went wrong|caused by|sdk|gradle|java|android' /tmp/flutter-build.txt || true
-          } | tail -30 | while IFS= read -r line; do
+          tail -15 /tmp/flutter-build.txt | while IFS= read -r line; do
             escaped=${line//'%'/%25}
             printf '::error::%s\n' "$escaped"
           done
