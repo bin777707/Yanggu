@@ -57,4 +57,34 @@ const List<DiaryTemplate> diaryTemplates = [
     icon: 'leaf-fluttering-in-wind',
     body: '路线：\n路上的声音与气味：\n停下来注意到的一件小事：',
   ),
+  DiaryTemplate(
+    name: '运动打卡',
+    hint: '动一动，身体会记得',
+    icon: 'person-running',
+    body: '今天的运动：\n时长与强度：\n身体的感受：\n下次想试的一项：',
+  ),
+  DiaryTemplate(
+    name: '饮食记录',
+    hint: '吃了什么，感觉如何',
+    icon: 'bowl-with-spoon',
+    body: '早餐：\n午餐：\n晚餐：\n加餐或饮品：\n吃完后的感觉：',
+  ),
+  DiaryTemplate(
+    name: '学习复盘',
+    hint: '今天学到了什么',
+    icon: 'books',
+    body: '今天学了：\n最有收获的一点：\n卡住的地方：\n明天的第一步：',
+  ),
+  DiaryTemplate(
+    name: '早起计划',
+    hint: '为新的一天定个小目标',
+    icon: 'sunrise',
+    body: '今天最重要的一件事：\n今天想照顾好的一件事：\n早饭想吃：',
+  ),
+  DiaryTemplate(
+    name: '独处时光',
+    hint: '一个人的时间，做了什么',
+    icon: 'potted-plant',
+    body: '这段独处我做了：\n让我放松的一件事：\n想对自己说的一句话：',
+  ),
 ];

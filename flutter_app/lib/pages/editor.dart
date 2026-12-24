@@ -188,9 +188,12 @@ class _EditorPageState extends State<EditorPage> {
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: pal.primary.withOpacity(0.35), width: 1),
     );
-    return Container(
-      color: pal.bg,
-      child: Column(
+    // Scaffold 提供 Material 祖先（去掉文字下划线警告）并处理顶部安全区
+    return Scaffold(
+      backgroundColor: pal.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
         children: [
           topBar(
             title: isNew ? '写日记' : '编辑日记',
@@ -341,6 +344,7 @@ class _EditorPageState extends State<EditorPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
