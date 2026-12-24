@@ -2,11 +2,9 @@ package app.shuyi.journal;
 
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -115,17 +113,38 @@ final class Sync {
         void stop() { running = false; try { server.close(); } catch (Exception ignored) {} }
         private void handle(Socket s) {
             try {
-                BufferedReader br = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-                String line = br.readLine();
-                if (line == null) { s.close(); return; }
-                String[] parts = line.split(" ");
+                InputStream in = s.getInputStream();
+                ByteArrayOutputStream headBuf = new ByteArrayOutputStream();
+                int prev = -1, cur;
+                while ((cur = in.read()) >= 0) {
+                    headBuf.write(cur);
+                    if (prev == '\r' && cur == '\n' && headBuf.size() >= 4) {
+                        byte[] hb = headBuf.toByteArray();
+                        if (hb[hb.length - 4] == '\r' && hb[hb.length - 3] == '\n') break;
+                    }
+                    prev = cur;
+                }
+                String[] lines = new String(headBuf.toByteArray(), StandardCharsets.ISO_8859_1).split("\r\n");
+                if (lines.length == 0) { s.close(); return; }
+                String[] parts = lines[0].split(" ");
                 String method = parts.length > 0 ? parts[0] : "GET";
                 int len = 0;
-                String l;
-                while ((l = br.readLine()) != null && !l.isEmpty())
-                    if (l.toLowerCase(Locale.US).startsWith("content-length:")) len = Integer.parseInt(l.substring(15).trim());
+                for (int i = 1; i < lines.length; i++) {
+                    if (lines[i].toLowerCase(Locale.US).startsWith("content-length:")) {
+                        try { len = Integer.parseInt(lines[i].substring(15).trim()); } catch (Exception ignored) {}
+                    }
+                }
                 String body = "";
-                if (len > 0) { char[] cb = new char[len]; int r = 0; while (r < len) { int k = br.read(cb, r, len - r); if (k < 0) break; r += k; } body = new String(cb, 0, r); }
+                if (len > 0) {
+                    byte[] b = new byte[len];
+                    int got = 0;
+                    while (got < len) {
+                        int k = in.read(b, got, len - got);
+                        if (k < 0) break;
+                        got += k;
+                    }
+                    body = new String(b, 0, got, StandardCharsets.UTF_8);
+                }
                 int code = 200; String out = "";
                 if (method.equals("OPTIONS")) { code = 204; }
                 else if (method.equals("GET")) { out = store.data.encode(); }

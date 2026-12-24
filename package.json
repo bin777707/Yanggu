@@ -1,6 +1,6 @@
 {
   "name": "shuyi-journal",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "description": "书忆 · 治愈私密日记本（原生 Android Java 应用 + 离线 PWA，本地优先，支持 WebDAV 与局域网直连）",
   "scripts": {

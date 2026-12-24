@@ -20,6 +20,7 @@ import android.widget.ScrollView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.util.Calendar;
 import java.io.FileOutputStream;
 
 final class Main extends Activity {
@@ -31,6 +32,31 @@ final class Main extends Activity {
     String lanUrl = "";
     FrameLayout content;
     LinearLayout root;
+    final android.os.Handler autoHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    long lastAutoSync;
+    final Runnable autoSyncTask = new Runnable() {
+        @Override public void run() {
+            autoHandler.removeCallbacks(this);
+            try {
+                Data.Settings s = store.data.settings;
+                if (s.webdav.auto && !s.webdav.url.trim().isEmpty()
+                        && System.currentTimeMillis() - lastAutoSync >= 600000L) {
+                    lastAutoSync = System.currentTimeMillis();
+                    final String body = store.data.encode();
+                    final Data.WebDav cfg = new Data.WebDav();
+                    cfg.url = s.webdav.url; cfg.user = s.webdav.user; cfg.pass = s.webdav.pass; cfg.file = s.webdav.file;
+                    new Thread(() -> {
+                        try {
+                            Sync.request("PUT", cfg, body);
+                            s.webdav.lastSync = Theme.dayKey(Calendar.getInstance()) + "T" + Theme.timeNow();
+                            store.persist();
+                        } catch (Exception ignored) {}
+                    }).start();
+                }
+            } catch (Exception ignored) {}
+            autoHandler.postDelayed(this, 600000L);
+        }
+    };
 
     interface Callback<T> { void call(T v); }
 
@@ -48,6 +74,12 @@ final class Main extends Activity {
         root.addView(bottomNav());
         setContentView(root);
         render();
+        autoSyncTask.run();
+    }
+    @Override protected void onDestroy() {
+        autoHandler.removeCallbacks(autoSyncTask);
+        if (lanServer != null) lanServer.stop();
+        super.onDestroy();
     }
 
     void applyTheme() {
@@ -149,11 +181,7 @@ final class Main extends Activity {
 
     void setTab(int i) { tab = i; overlay = null; render(); }
     void open(String o) { overlay = o; render(); }
-    void close() {
-        if (overlay != null && overlay.startsWith("editor:") && !saveEditorDraft) { /* handled by editor */ }
-        overlay = null; saveEditorDraft = true; render();
-    }
-    boolean saveEditorDraft = true;
+    void close() { overlay = null; render(); }
 
     void render() {
         applyTheme();
@@ -219,7 +247,9 @@ final class Main extends Activity {
             i.setType("image/png");
             i.putExtra(Intent.EXTRA_TEXT, text);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            Uri uri = Uri.parse("content://" + getPackageName() + ".fileprovider/" + f.getAbsolutePath());
+            Uri uri = new Uri.Builder().scheme("content")
+                .authority(getPackageName() + ".fileprovider")
+                .appendEncodedPath(f.getAbsolutePath()).build();
             i.putExtra(Intent.EXTRA_STREAM, uri);
             startActivity(Intent.createChooser(i, "分享到"));
         } catch (Exception e) { toast("无法分享：" + e.getMessage()); }

@@ -324,7 +324,7 @@ final class Screens2 {
         }
         final EditorState st = state;
         List<View> acts = new ArrayList<>();
-        acts.add(a.iconBtn( UI.I_SHARE, a.p.primaryDeep, v -> {
+        acts.add(a.iconBtn( UI.I_CHECK, a.p.primaryDeep, v -> {
             st.content = editorBody != null ? editorBody.getText().toString() : st.content;
             st.tags = editorTags != null ? editorTags.getText().toString() : st.tags;
             st.content = Theme.polish(st.content);
@@ -585,7 +585,13 @@ final class Screens2 {
         if (s.webdav.url.isEmpty()) { a.toast("请先填写 WebDAV 地址"); return; }
         new Thread(() -> {
             try {
-                if ("test".equals(action)) { Sync.request("GET", s.webdav, null); a.runOnUiThread(() -> a.toast("连接成功 ✓")); }
+                if ("test".equals(action)) {
+                    try { Sync.request("GET", s.webdav, null); }
+                    catch (Exception ex) {
+                        if (!ex.getMessage().contains("远端文件不存在")) throw ex;
+                    }
+                    a.runOnUiThread(() -> a.toast("连接成功 ✓"));
+                }
                 else if ("up".equals(action)) {
                     Sync.request("PUT", s.webdav, a.store.data.encode());
                     s.webdav.lastSync = Theme.dayKey(Calendar.getInstance()) + "T" + Theme.timeNow();
@@ -709,10 +715,19 @@ final class Screens2 {
         pt.setTextSize(UI.spPx("minimal".equals(tpl) ? 21 : 15));
         pt.setTypeface("minimal".equals(tpl) ? Theme.font(a, "hand") : bodyFont(a));
         float lh = pt.getTextSize() * 1.8f;
-        String[] lines = d.content.replace("\n", " ").split("(?<=\\G.{18})");
-        int maxLines = (int) Math.min(lines.length, (h - y - UI.dp(60)) / lh);
+        List<String> lines = new ArrayList<>();
+        for (String para : d.content.split("\n")) {
+            String rest = para;
+            while (!rest.isEmpty()) {
+                int take = pt.breakText(rest, true, cw, null);
+                if (take <= 0) break;
+                lines.add(rest.substring(0, take));
+                rest = rest.substring(take);
+            }
+        }
+        int maxLines = (int) Math.min(lines.size(), Math.max(0, (h - y - UI.dp(60)) / Math.max(1, lh)));
         for (int i = 0; i < maxLines; i++) {
-            cv.drawText(lines[i], x, y + (i + 1) * lh - lh * .25f, pt);
+            cv.drawText(lines.get(i), x, y + (i + 1) * lh - lh * .25f, pt);
         }
         pt.setTypeface(Typeface.DEFAULT); pt.setFakeBoldText(true); pt.setTextSize(UI.spPx(13)); pt.setColor(accent);
         cv.drawText("🌿  " + Theme.BRAND, x, h - UI.dp(22), pt);
@@ -731,7 +746,9 @@ final class Screens2 {
             i.setType("image/png");
             i.putExtra(Intent.EXTRA_TEXT, Theme.SLOGAN);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            i.putExtra(Intent.EXTRA_STREAM, Uri.parse("content://" + a.getPackageName() + ".fileprovider/" + f.getAbsolutePath()));
+            i.putExtra(Intent.EXTRA_STREAM, new Uri.Builder().scheme("content")
+                .authority(a.getPackageName() + ".fileprovider")
+                .appendEncodedPath(f.getAbsolutePath()).build());
             a.startActivity(Intent.createChooser(i, "分享卡片"));
         } catch (Exception e) { a.toast("生成图片失败"); }
     }
@@ -774,7 +791,7 @@ final class Screens2 {
     static void searchSheet(Main a) {
         EditText et = field(a, "", "", "搜索日记内容、标签、地点…");
         LinearLayout results = UI.col(a, 0, 10, 0, 0, 10);
-        et.addTextChangedListener(new android.text.TextWatcher() {
+        android.text.TextWatcher watcher = new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
             public void afterTextChanged(android.text.Editable s) {}
             public void onTextChanged(CharSequence s, int x, int y, int z) {
@@ -790,10 +807,9 @@ final class Screens2 {
                 }
                 if (n == 0) results.addView(sub(a, "没有找到，试试换个关键词吧"));
             }
-        });
-        // 初始显示最近日记
-        et.setText(" ");
-        et.setText("");
+        };
+        et.addTextChangedListener(watcher);
+        watcher.onTextChanged("", 0, 0, 0);
         LinearLayout box = UI.col(a, 0, 0, 0, 0, 0, et, results);
         a.sheet(box);
     }
