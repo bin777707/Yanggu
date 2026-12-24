@@ -12,5 +12,6 @@ dist/
 
 artifacts/
 data/
+build_native.log
 
 .cache/
