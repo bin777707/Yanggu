@@ -784,6 +784,3 @@ public class CleanHomeActivity extends Activity {
         return String.format(Locale.ROOT, "%.2f MB", bytes / (1024.0 * 1024.0));
     }
 }
-2f MB", bytes / (1024.0 * 1024.0));
-    }
-}
