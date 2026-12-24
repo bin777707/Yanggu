@@ -28,7 +28,19 @@ jobs:
           channel: stable
           flutter-version: 3.24.5
       - run: flutter pub get
-      - run: flutter analyze --fatal-infos
+      - name: Run flutter analyze --fatal-infos
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter analyze --fatal-infos 2>&1 | tee /tmp/flutter-analyze.txt
+      - name: Annotate analyzer output
+        if: failure()
+        shell: bash
+        run: |
+          while IFS= read -r line; do
+            escaped=${line//%'/%25}
+            printf '::error::%s\n' "$escaped"
+          done < /tmp/flutter-analyze.txt
       - run: flutter test
       - run: flutter build apk --release
       - name: Upload release APK
