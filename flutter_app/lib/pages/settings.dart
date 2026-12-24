@@ -76,6 +76,12 @@ class _SettingsPageState extends State<SettingsPage> {
     widget.changed();
   }
 
+  /// 图标设置变更：保存后由 changed() 同步到桌面图标（退出应用后切换）
+  void _setIcon(VoidCallback change) {
+    change();
+    widget.changed();
+  }
+
   Future<void> _removeFont(FontEntry f) async {
     final ok = await confirmDialog(context, '删除字体', '删除「${f.label}」？正在使用它的位置会恢复为默认字体。');
     if (!ok) return;
@@ -301,21 +307,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 cardBox(
                   child: Column(
                     children: [
-                      _row(
-                        '背景跟随系统',
-                        s.iconFollowSystem ? '系统深色时图标背景为黑，浅色时为白' : '图标背景始终为白色',
-                        () {
-                          s.iconFollowSystem = !s.iconFollowSystem;
-                          widget.changed();
-                        },
-                      ),
+                      _fontSlot('图标背景', '白、黑或跟随系统明暗', [
+                        choiceChip('跟随系统', s.iconBackground == 'system', () => _setIcon(() => s.iconBackground = 'system')),
+                        choiceChip('白色', s.iconBackground == 'white', () => _setIcon(() => s.iconBackground = 'white')),
+                        choiceChip('黑色', s.iconBackground == 'black', () => _setIcon(() => s.iconBackground = 'black')),
+                      ]),
+                      const SizedBox(height: 12),
                       _row(
                         s.iconLocked ? '图标已锁定（点击解锁）' : '锁定图标',
                         s.iconLocked ? '图标保持当前样式，不随主题或系统变化' : '锁定后图标保持当前样式，不随主题或系统变化',
-                        () {
-                          s.iconLocked = !s.iconLocked;
-                          widget.changed();
-                        },
+                        () => _setIcon(() => s.iconLocked = !s.iconLocked),
                       ),
                       ScriptText(
                         '新芽图标颜色跟随主题强调色。更改后，退出应用时生效，桌面刷新可能需要数秒。',
@@ -346,12 +347,16 @@ class _SettingsPageState extends State<SettingsPage> {
                       const SizedBox(height: 14),
                       _fontSlot('英文字母', '不设置则跟随中文', [
                         choiceChip('跟随中文', s.latinFont.isEmpty, () => _setFont(() => s.latinFont = '')),
+                        for (final f in fontOptions.where((f) => f[0] != 'system'))
+                          choiceChip(f[1], s.latinFont == f[0], () => _setFont(() => s.latinFont = f[0])),
                         for (final f in s.fonts)
                           choiceChip(f.label, s.latinFont == 'custom:${f.id}', () => _setFont(() => s.latinFont = 'custom:${f.id}')),
                       ]),
                       const SizedBox(height: 14),
                       _fontSlot('数字', '不设置则跟随英文', [
                         choiceChip('跟随英文', s.digitFont.isEmpty, () => _setFont(() => s.digitFont = '')),
+                        for (final f in fontOptions.where((f) => f[0] != 'system'))
+                          choiceChip(f[1], s.digitFont == f[0], () => _setFont(() => s.digitFont = f[0])),
                         for (final f in s.fonts)
                           choiceChip(f.label, s.digitFont == 'custom:${f.id}', () => _setFont(() => s.digitFont = 'custom:${f.id}')),
                       ]),

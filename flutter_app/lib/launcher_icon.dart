@@ -15,7 +15,7 @@ class LauncherIcon {
   static Future<void> sync(Settings s, Brightness platformBrightness) async {
     if (defaultTargetPlatform != TargetPlatform.android || s.iconLocked) return;
     final id = palettes.containsKey(s.theme) ? s.theme : 'shuyi';
-    final dark = s.iconFollowSystem && platformBrightness == Brightness.dark;
+    final dark = s.iconBackground == 'black' || (s.iconBackground == 'system' && platformBrightness == Brightness.dark);
     try {
       await _channel.invokeMethod('setVariant', {'variant': '${id}_${dark ? 'dark' : 'light'}'});
     } on PlatformException {
