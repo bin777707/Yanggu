@@ -19,7 +19,7 @@ jobs:
         working-directory: office_flutter
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -28,49 +28,9 @@ jobs:
           channel: stable
           flutter-version: 3.24.5
       - run: flutter pub get
-      - name: Run flutter analyze --fatal-infos
-        shell: bash
-        run: |
-          set -o pipefail
-          flutter analyze --fatal-infos 2>&1 | tee /tmp/flutter-analyze.txt
-      - name: Annotate analyzer output
-        if: failure()
-        shell: bash
-        run: |
-          while IFS= read -r line; do
-            escaped=${line//'%'/%25}
-            printf '::error::%s\n' "$escaped"
-          done < /tmp/flutter-analyze.txt
-      - name: Run flutter test
-        shell: bash
-        run: |
-          set -o pipefail
-          flutter test 2>&1 | tee /tmp/flutter-test.txt
-      - name: Annotate test output
-        if: failure()
-        shell: bash
-        run: |
-          while IFS= read -r line; do
-            case "$line" in
-              *"Expected:"*|*"Actual:"*|*"❌ "*|*"tests passed"*)
-                escaped=${line//'%'/%25}
-                printf '::error::%s\n' "$escaped"
-                ;;
-            esac
-          done < /tmp/flutter-test.txt
-      - name: Run flutter build apk --release
-        shell: bash
-        run: |
-          set -o pipefail
-          flutter build apk --release 2>&1 | tee /tmp/flutter-build.txt
-      - name: Annotate build output
-        if: failure()
-        shell: bash
-        run: |
-          tail -15 /tmp/flutter-build.txt | while IFS= read -r line; do
-            escaped=${line//'%'/%25}
-            printf '::error::%s\n' "$escaped"
-          done
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:

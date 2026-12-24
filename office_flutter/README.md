@@ -4,8 +4,8 @@ A clean-room Flutter 3 / Material 3 interface inspired by the requested Office w
 
 ## Requirements
 
-- Flutter 3.19 or newer (Dart 3.3+)
-- Android SDK 34 and a Java 17 JDK for release builds
+- Flutter 3.24.5 (the version pinned in CI; Dart 3.5+)
+- Android SDK 35 for compilation and a Java 17 JDK for release builds
 
 ## Run
 
