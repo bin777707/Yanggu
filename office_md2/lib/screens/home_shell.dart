@@ -914,7 +914,7 @@ class _HomeShellState extends State<HomeShell> {
                   label: '${widget.repository.editorFontSize.toStringAsFixed(0)} px',
                   onChanged: widget.repository.setEditorFontSize,
                 ),
-                trailing: Text('${widget.repository.editorFontSize.toStringAsFixed(0)}'),
+                trailing: Text(widget.repository.editorFontSize.toStringAsFixed(0)),
               ),
             ],
           ),

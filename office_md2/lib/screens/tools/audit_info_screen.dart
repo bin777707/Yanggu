@@ -8,7 +8,7 @@ class AuditInfoScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final removedItems = const [
+    const removedItems = [
       ('广告、推送与数据埋点', '468 个类', 'Push / InfoFlow / IntegralWalls / SnifferMonitorAd / KSOStat / 猎豹 dmc_config.json / GoogleAnalytics'),
       ('付费会员与 HTML 商城', '443 个类', 'Pay / Membership / OverseaPay / Activation / 付费模板与皮肤商城（Avalon + Zepto + Swiper 3.3）'),
       ('过期社交、语音与三方 SDK', '1,608 个类', 'QQ/微信/企业微信/微博/支付宝/淘宝/百度 TTS/讯飞语音/声网 RTC/华为 HiAI/Tapjoy/论坛'),
@@ -49,10 +49,10 @@ class AuditInfoScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Wrap(
+                  const Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: const [
+                    children: [
                       _MetricChip(label: 'v11.4.1.12', value: '18 DEX / 32位'),
                       _MetricChip(label: 'v18.25.2 新版', value: '16 DEX / 64位 arm64'),
                       _MetricChip(label: '已对接引擎', value: 'PreStartActivity2'),
