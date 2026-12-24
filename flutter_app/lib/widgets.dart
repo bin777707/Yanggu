@@ -5,6 +5,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'theme.dart';
 
+export 'script_text.dart';
+
 const Duration kFast = Duration(milliseconds: 180);
 const Duration kMid = Duration(milliseconds: 280);
 
@@ -78,6 +80,26 @@ Route<T> slideRoute<T>(Widget page) {
   );
 }
 
+/// 视图切换（时光足迹 / 日记卡片）：只做淡入淡出，高度平滑过渡，避免内容横向或纵向跳动
+Widget fadeSwitcher({required Object key, required Widget child}) {
+  return AnimatedSize(
+    duration: kMid,
+    curve: Curves.easeOutCubic,
+    alignment: Alignment.topCenter,
+    child: AnimatedSwitcher(
+      duration: kMid,
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+      child: KeyedSubtree(key: ValueKey(key), child: child),
+    ),
+  );
+}
+
 /// 列表内容切换：淡入并轻微上移
 Widget fadeSlideSwitcher({required Widget child, required Object key}) {
   return AnimatedSwitcher(
@@ -145,7 +167,7 @@ Widget weatherTag(String id) {
       children: [
         Emo(w.icon, size: 14),
         const SizedBox(width: 4),
-        Text(w.label, style: TextStyle(fontSize: 11.5, color: pal.dark ? pal.ink : const Color(0xFF5F6B61))),
+        ScriptText(w.label, style: TextStyle(fontSize: 11.5, color: pal.dark ? pal.ink : const Color(0xFF5F6B61))),
       ],
     ),
   );
@@ -155,7 +177,7 @@ Widget softPill(String label, {Color? bg, Color? fg, double size = 11}) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(color: bg ?? pal.soft, borderRadius: BorderRadius.circular(999)),
-    child: Text(label, style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: fg ?? pal.deep)),
+    child: ScriptText(label, style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: fg ?? pal.deep)),
   );
 }
 
@@ -173,7 +195,7 @@ class Preview extends StatelessWidget {
     final style = bodyStyle(size: size, color: color);
     return LayoutBuilder(builder: (context, c) {
       final shown = fitText(text, style, c.maxWidth, lines);
-      return Text(shown, style: style, maxLines: lines, overflow: TextOverflow.ellipsis);
+      return ScriptText(shown, style: style, maxLines: lines, overflow: TextOverflow.ellipsis);
     });
   }
 }
@@ -220,7 +242,7 @@ Widget segmented(List<String> labels, int index, ValueChanged<int> onChanged) {
                           fontWeight: i == index ? FontWeight.w700 : FontWeight.w400,
                           color: i == index ? pal.deep : Color.lerp(pal.ink, Colors.white, 0.35),
                         ),
-                        child: Text(labels[i]),
+                        child: ScriptText(labels[i]),
                       ),
                     ),
                   ),
@@ -254,7 +276,7 @@ Widget choiceChip(String label, bool active, VoidCallback onTap, {String? icon, 
           if (icon != null) ...[Emo(icon, size: 16), const SizedBox(width: 5)],
           if (iconData != null) ...[Icon(iconData, size: 16, color: pal.deep), const SizedBox(width: 4)],
           Flexible(
-            child: Text(
+            child: ScriptText(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -298,7 +320,7 @@ Widget topBar({required String title, bool brand = false, bool back = false, Voi
           if (brand) const Emo('herb', size: 22),
           if (brand) const SizedBox(width: 8),
           Expanded(
-            child: Text(
+            child: ScriptText(
               title,
               textAlign: back ? TextAlign.center : TextAlign.start,
               style: TextStyle(fontSize: brand ? 22 : 19, fontWeight: FontWeight.w800, color: pal.ink),
@@ -328,9 +350,9 @@ Widget emptyState(String icon, String title, String desc, {String? action, VoidC
           child: Emo(icon, size: 56),
         ),
         const SizedBox(height: 12),
-        Text(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: pal.deep)),
+        ScriptText(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: pal.deep)),
         const SizedBox(height: 6),
-        Text(desc, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: pal.muted)),
+        ScriptText(desc, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: pal.muted)),
         if (action != null && onAction != null) ...[
           const SizedBox(height: 16),
           filledButton(action, onAction),
@@ -350,7 +372,7 @@ Widget filledButton(String label, VoidCallback onTap, {bool ghost = false, bool 
         color: danger ? const Color(0xFFFBECEC) : (ghost ? pal.soft : pal.primary),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Text(
+      child: ScriptText(
         label,
         style: TextStyle(
           fontSize: 14,
@@ -380,11 +402,11 @@ Future<bool> confirmDialog(BuildContext context, String title, String message) a
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: pal.card,
-      title: Text(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
-      content: Text(message, style: TextStyle(color: pal.ink)),
+      title: ScriptText(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+      content: ScriptText(message, style: TextStyle(color: pal.ink)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('取消', style: TextStyle(color: pal.muted))),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: ScriptText('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
       ],
     ),
   );
@@ -392,7 +414,7 @@ Future<bool> confirmDialog(BuildContext context, String title, String message) a
 }
 
 void toast(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: ScriptText(msg), duration: const Duration(seconds: 2)));
 }
 
 /// 密码输入框：confirm 时需二次确认，并要求至少 6 位。取消返回 null。
@@ -405,19 +427,19 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, refresh) => AlertDialog(
         backgroundColor: pal.card,
-        title: Text(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+        title: ScriptText(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(hint, style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5))),
+            if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: ScriptText(hint, style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5))),
             TextField(controller: c1, obscureText: true, autofocus: true, decoration: const InputDecoration(hintText: '密码')),
             if (confirm) TextField(controller: c2, obscureText: true, decoration: const InputDecoration(hintText: '再次输入')),
-            if (err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(err!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE25454)))),
+            if (err != null) Padding(padding: const EdgeInsets.only(top: 8), child: ScriptText(err!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE25454)))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('取消', style: TextStyle(color: pal.muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
           TextButton(
             onPressed: () {
               if (c1.text.isEmpty) {
@@ -430,7 +452,7 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
                 Navigator.pop(ctx, true);
               }
             },
-            child: Text('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700)),
+            child: ScriptText('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700)),
           ),
         ],
       ),

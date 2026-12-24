@@ -21,6 +21,7 @@ class _CalendarPageState extends State<CalendarPage> {
   late int year;
   late int month;
   late String selected;
+  int _dir = 0; // 翻页方向：1 向后（下个月），-1 向前
 
   @override
   void initState() {
@@ -33,6 +34,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
   void _shift(int delta) {
     setState(() {
+      _dir = delta;
       month += delta;
       if (month < 1) {
         month = 12;
@@ -79,13 +81,20 @@ class _CalendarPageState extends State<CalendarPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               children: [
-                cardBox(
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragEnd: (d) {
+                    final v = d.primaryVelocity ?? 0;
+                    if (v < -250) _shift(1);
+                    if (v > 250) _shift(-1);
+                  },
+                  child: cardBox(
                   child: Column(
                     children: [
                       Row(
                         children: [
                           iconTap(Icons.chevron_left_rounded, () => _shift(-1), size: 26),
-                          Expanded(child: Center(child: Text('$year年$month月', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)))),
+                          Expanded(child: Center(child: _monthTitle())),
                           iconTap(Icons.chevron_right_rounded, () => _shift(1), size: 26),
                         ],
                       ),
@@ -93,12 +102,13 @@ class _CalendarPageState extends State<CalendarPage> {
                       Row(
                         children: [
                           for (final w in ['日', '一', '二', '三', '四', '五', '六'])
-                            Expanded(child: Center(child: Text(w, style: TextStyle(fontSize: 12, color: pal.muted)))),
+                            Expanded(child: Center(child: ScriptText(w, style: TextStyle(fontSize: 12, color: pal.muted)))),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      ...rows,
+                      _slideSwitch(Column(children: rows), '$year-$month'),
                     ],
+                  ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -106,16 +116,17 @@ class _CalendarPageState extends State<CalendarPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(
                     children: [
-                      Expanded(child: Text(cnDate(selected), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink))),
+                      Expanded(child: ScriptText(cnDate(selected), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink))),
                       filledButton('写这一天', () => openEditor(context, widget.store, widget.changed)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 10),
+                fadeSwitcher(key: selected, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (dayList.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: Text('这一天还没有日记', style: TextStyle(color: pal.muted))),
+                    child: Center(child: ScriptText('这一天还没有日记', style: TextStyle(color: pal.muted))),
                   )
                 else
                   for (final d in dayList) ...[
@@ -132,6 +143,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     ),
                     const SizedBox(height: 10),
                   ],
+                ])),
               ],
             ),
           ),
@@ -139,6 +151,31 @@ class _CalendarPageState extends State<CalendarPage> {
       ),
     );
   }
+
+  Widget _monthTitle() => _slideSwitch(
+        ScriptText('$year年$month月', key: ValueKey('t-$year-$month'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)),
+        '$year-$month',
+      );
+
+  /// 方向感知的滑动切换：翻到下个月时新内容从右侧进入，翻到上个月时从左侧进入
+  Widget _slideSwitch(Widget child, String key) => AnimatedSwitcher(
+        duration: kMid,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, if (current != null) current],
+        ),
+        transitionBuilder: (c, a) {
+          final incoming = c.key == ValueKey(key);
+          final from = (incoming ? _dir : -_dir) * 0.14;
+          return FadeTransition(
+            opacity: a,
+            child: SlideTransition(position: Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).animate(a), child: c),
+          );
+        },
+        child: KeyedSubtree(key: ValueKey(key), child: child),
+      );
 
   Widget _dayCell(int day, String key, List<Diary> entries) {
     final isSelected = key == selected;
@@ -162,7 +199,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 color: isSelected ? pal.primary : Colors.transparent,
                 border: today && !isSelected ? Border.all(color: pal.primary, width: 1.2) : null,
               ),
-              child: Text(
+              child: ScriptText(
                 '$day',
                 style: TextStyle(fontSize: 14, fontWeight: isSelected || today ? FontWeight.w800 : FontWeight.w400, color: isSelected ? Colors.white : pal.ink),
               ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 配色（来自原版对象池还原的色值，见 docs/REUSED_ORIGINAL_SPEC.md）
+/// 配色：原版还原色 + 常见的莫兰迪、樱花、抹茶等温和配色
 class Palette {
   const Palette({
     required this.id,
@@ -52,19 +52,51 @@ const Palette palMist = Palette(
   bg: Color(0xFFF4F8F7), card: Color(0xFFFFFFFF), primary: Color(0xFF6E9A96),
   deep: Color(0xFF4E7874), soft: Color(0xFFE3F0EE), ink: Color(0xFF263A38), muted: Color(0xFF7F9391),
 );
+const Palette palMorandi = Palette(
+  id: 'morandi', name: '莫兰迪雾蓝',
+  bg: Color(0xFFF6F8FA), card: Color(0xFFFFFFFF), primary: Color(0xFF8FA3B5),
+  deep: Color(0xFF5F7587), soft: Color(0xFFE4EAF0), ink: Color(0xFF2E3A46), muted: Color(0xFF8A96A0),
+);
+const Palette palSakura = Palette(
+  id: 'sakura', name: '樱花粉雾',
+  bg: Color(0xFFFFF8FA), card: Color(0xFFFFFFFF), primary: Color(0xFFE8A0B4),
+  deep: Color(0xFFC9708A), soft: Color(0xFFFBE4EA), ink: Color(0xFF4A2B36), muted: Color(0xFFA08890),
+);
+const Palette palMatcha = Palette(
+  id: 'matcha', name: '抹茶清露',
+  bg: Color(0xFFF8FAF4), card: Color(0xFFFFFFFF), primary: Color(0xFF9DB88C),
+  deep: Color(0xFF6D8C5E), soft: Color(0xFFE6EFDB), ink: Color(0xFF2F3C26), muted: Color(0xFF889480),
+);
+const Palette palLavender = Palette(
+  id: 'lavender', name: '薰衣草梦',
+  bg: Color(0xFFFAF8FD), card: Color(0xFFFFFFFF), primary: Color(0xFFA99BD0),
+  deep: Color(0xFF7D6DAE), soft: Color(0xFFECE8F5), ink: Color(0xFF332B45), muted: Color(0xFF908AA0),
+);
+const Palette palOcean = Palette(
+  id: 'ocean', name: '海盐蓝',
+  bg: Color(0xFFF5FAFC), card: Color(0xFFFFFFFF), primary: Color(0xFF5FA8C8),
+  deep: Color(0xFF3C7FA0), soft: Color(0xFFDFEEF5), ink: Color(0xFF22384A), muted: Color(0xFF7F98A6),
+);
+const Palette palLatte = Palette(
+  id: 'latte', name: '拿铁暖棕',
+  bg: Color(0xFFFBF7F2), card: Color(0xFFFFFFFF), primary: Color(0xFFC8A07A),
+  deep: Color(0xFF98704C), soft: Color(0xFFF3E7D9), ink: Color(0xFF3E2F22), muted: Color(0xFF9C8A7A),
+);
+const Palette palMidnight = Palette(
+  id: 'midnight', name: '午夜蓝',
+  bg: Color(0xFF121A26), card: Color(0xFF1B2635), primary: Color(0xFF5C7FB0),
+  deep: Color(0xFF9AB8E0), soft: Color(0xFF243347), ink: Color(0xFFE3EAF5), muted: Color(0xFF8D9AAE), dark: true,
+);
 
 final Map<String, Palette> palettes = {
-  'shuyi': palShuyi,
-  'autumn': palAutumn,
-  'night': palNight,
-  'pure': palPure,
-  'mist': palMist,
+  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palNight, palMidnight])
+    p.id: p,
 };
 
 /// 当前配色（切换主题后由应用根组件刷新）
 Palette pal = palShuyi;
 
-/// 内置字体：id、名称、说明。自定义字体由设定页导入，id 为 custom。
+/// 内置字体：id、名称、说明。自定义字体由设定页导入，id 为 custom:<导入编号>。
 const List<List<String>> fontOptions = [
   ['system', '系统默认', '清晰易读，适合长文'],
   ['song', '宋体', '端庄清雅，书卷气息'],
@@ -74,44 +106,70 @@ const List<List<String>> fontOptions = [
   ['grass', '草书', '挥洒写意，随性记录'],
 ];
 
-/// 当前正文字体族（null 表示系统默认）
-String? fontFamily;
+const Map<String, String> builtInFamilies = {
+  'song': 'ZCOOLXiaoWei',
+  'hand': 'MaShanZheng',
+  'cute': 'ZCOOLKuaiLe',
+  'yuan': 'ZCOOLKuaiLe',
+  'grass': 'LongCang',
+};
 
-/// 切换字体。custom 时使用导入字体注册的族名。
-void applyFont(String id, {String? customFamily}) {
-  if (id == 'custom') {
-    fontFamily = customFamily;
-    return;
+/// 已成功注册到引擎的导入字体族名
+final Set<String> loadedFontFamilies = <String>{};
+
+String customFamilyName(String fontId) => 'UserFont_$fontId';
+
+/// 三个字体槽位（由 applyFonts 刷新）
+String? fontFamily; // 中文与符号（正文基础字体）
+String? latinFamily; // 英文字母，null 表示跟随中文
+String? digitFamily; // 数字，null 表示跟随英文
+
+/// 根据设置刷新三个字体槽位。id 以 custom: 开头表示导入字体。
+void applyFonts({
+  required String font,
+  required String latin,
+  required String digit,
+}) {
+  String? familyOf(String id) {
+    if (id.isEmpty || id == 'system') return null;
+    if (id.startsWith('custom:')) {
+      final fam = customFamilyName(id.substring(7));
+      return loadedFontFamilies.contains(fam) ? fam : null;
+    }
+    return builtInFamilies[id];
   }
-  const families = <String, String>{
-    'song': 'ZCOOLXiaoWei',
-    'hand': 'MaShanZheng',
-    'cute': 'ZCOOLKuaiLe',
-    'yuan': 'ZCOOLKuaiLe',
-    'grass': 'LongCang',
-  };
-  fontFamily = families[id];
+
+  fontFamily = familyOf(font);
+  latinFamily = familyOf(latin);
+  digitFamily = familyOf(digit);
 }
 
-/// 心情：icon 为 assets/emoji 下的 Fluent Emoji（flat）文件名
+/// 心情：icon 为 assets/emoji 下的 Fluent Emoji（flat）文件名，score 用于情绪温度计计算
 class MoodInfo {
-  const MoodInfo(this.id, this.label, this.icon, this.color, this.tip);
+  const MoodInfo(this.id, this.label, this.icon, this.color, this.tip, this.score);
   final String id;
   final String label;
   final String icon;
   final Color color;
   final String tip;
+  final double score;
 }
 
 const List<MoodInfo> moods = [
-  MoodInfo('ecstasy', '狂喜', 'star-struck', Color(0xFFF1A80B), '这个月你能量满满！记得分享快乐给身边的人'),
-  MoodInfo('happy', '开心', 'smiling-face-with-smiling-eyes', Color(0xFF4CB050), '这个月心情不错，保持这份好心情继续前行'),
-  MoodInfo('calm', '平静', 'relieved-face', Color(0xFF2196F3), '这个月内心平静安详，享受这份宁静时光'),
-  MoodInfo('gloomy', '阴郁', 'disappointed-face', Color(0xFF9C28B1), '这个月有些小情绪，不妨出去走走散散心'),
-  MoodInfo('sad', '难过', 'crying-face', Color(0xFFE91E63), '这个月辛苦了，给自己一个温暖的拥抱'),
+  MoodInfo('ecstasy', '狂喜', 'star-struck', Color(0xFFF1A80B), '这一阵子能量满满，记得把快乐分享给身边的人', 2),
+  MoodInfo('excited', '兴奋', 'partying-face', Color(0xFFFF7043), '对什么事充满期待，给它留一点准备的时间', 1.8),
+  MoodInfo('happy', '开心', 'smiling-face-with-smiling-eyes', Color(0xFF4CB050), '心情不错，保持这份好心情继续前行', 1),
+  MoodInfo('grateful', '感恩', 'smiling-face-with-hearts', Color(0xFFEC407A), '心里有被爱和被善待的感觉，这很珍贵', 1),
+  MoodInfo('calm', '平静', 'relieved-face', Color(0xFF2196F3), '内心平静安详，享受这份宁静时光', 0.3),
+  MoodInfo('tired', '疲惫', 'sleeping-face', Color(0xFF8D8D9E), '身体或心里累了，允许自己慢下来、早点休息', -0.5),
+  MoodInfo('anxious', '焦虑', 'anxious-face-with-sweat', Color(0xFFFFA000), '担心的事先写下来，把它从脑子里搬到纸上', -1),
+  MoodInfo('gloomy', '阴郁', 'disappointed-face', Color(0xFF9C28B1), '有些低落的情绪，出去走走、晒晒太阳会好一些', -1),
+  MoodInfo('lonely', '孤单', 'pensive-face', Color(0xFF5C6BC0), '想念与陪伴是很自然的需要，可以联系一个想念的人', -1),
+  MoodInfo('angry', '生气', 'angry-face', Color(0xFFE53935), '生气说明在意，先深呼吸，再决定怎么表达', -1.2),
+  MoodInfo('sad', '难过', 'crying-face', Color(0xFFE91E63), '这段时间辛苦了，给自己一个温暖的拥抱', -1.8),
 ];
 
-MoodInfo moodOf(String id) => moods.firstWhere((m) => m.id == id, orElse: () => moods[1]);
+MoodInfo moodOf(String id) => moods.firstWhere((m) => m.id == id, orElse: () => moods[2]);
 
 class WeatherInfo {
   const WeatherInfo(this.id, this.label, this.icon);
@@ -151,7 +209,7 @@ String cnDate(String day) {
   return '${d.month}月${d.day}日 ${weekNames[d.weekday - 1]}';
 }
 
-/// 正文字体样式（随设置切换字体）
+/// 正文字体样式（中文槽位；英文与数字由 ScriptText 按字符切换）
 TextStyle bodyStyle({double size = 14.5, Color? color, FontWeight weight = FontWeight.w400, double height = 1.55}) {
   return TextStyle(
     fontSize: size,

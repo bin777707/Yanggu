@@ -6,6 +6,7 @@ import 'pages/calendar.dart';
 import 'pages/editor.dart';
 import 'pages/settings.dart';
 import 'pages/timeline.dart';
+import 'quotes.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -30,7 +31,7 @@ class _ShuyiAppState extends State<ShuyiApp> {
   @override
   void initState() {
     super.initState();
-    store.load().then((_) {
+    Future.wait([store.load(), loadQuotes()]).then((_) {
       _applySettings();
       if (mounted) setState(() => ready = true);
     });
@@ -39,7 +40,7 @@ class _ShuyiAppState extends State<ShuyiApp> {
   void _applySettings() {
     final s = store.data.settings;
     pal = palettes[s.theme] ?? palShuyi;
-    applyFont(s.font, customFamily: s.customFontFamily);
+    applyFonts(font: s.font, latin: s.latinFont, digit: s.digitFont);
   }
 
   /// 数据变更后刷新界面并保存
@@ -157,7 +158,7 @@ class BottomBar extends StatelessWidget {
               AnimatedDefaultTextStyle(
                 duration: kFast,
                 style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400),
-                child: Text(labels[i]),
+                child: ScriptText(labels[i]),
               ),
             ],
           ),
@@ -194,7 +195,7 @@ class BottomBar extends StatelessWidget {
                       alignment: Alignment.bottomCenter,
                       child: Padding(
                         padding: EdgeInsets.only(bottom: 4),
-                        child: Text('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
+                        child: ScriptText('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ),

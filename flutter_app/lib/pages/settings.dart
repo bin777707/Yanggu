@@ -60,8 +60,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final name = result!.files.single.name;
     setState(() => busy = true);
     try {
-      await widget.store.importFont(path, name);
-      widget.store.data.settings.font = 'custom';
+      final entry = await widget.store.importFont(path, name);
+      widget.store.data.settings.font = 'custom:${entry.id}';
       widget.changed();
       if (mounted) toast(context, '已导入字体：$name');
     } catch (e) {
@@ -70,6 +70,35 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  void _setFont(VoidCallback change) {
+    change();
+    widget.changed();
+  }
+
+  Future<void> _removeFont(FontEntry f) async {
+    final ok = await confirmDialog(context, '删除字体', '删除「${f.label}」？正在使用它的位置会恢复为默认字体。');
+    if (!ok) return;
+    await widget.store.removeFont(f.id);
+    widget.changed();
+  }
+
+  Widget _fontSlot(String title, String hint, List<Widget> chips) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              ScriptText(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.ink)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(hint, style: TextStyle(fontSize: 11.5, color: pal.muted))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          gridChips(chips, 3),
+        ],
+      );
 
   // ---------- 备份 ----------
 
@@ -227,7 +256,6 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final s = widget.store.data.settings;
-    final hasCustom = s.customFontFamily != null;
     return Container(
       color: pal.bg,
       child: Column(
@@ -255,7 +283,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 const SizedBox(width: 8),
                                 Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
                                 const SizedBox(width: 12),
-                                Expanded(child: Text(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
+                                Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
                                 AnimatedOpacity(
                                   opacity: s.theme == p.id ? 1 : 0,
                                   duration: kFast,
@@ -278,22 +306,28 @@ class _SettingsPageState extends State<SettingsPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(color: pal.bg, borderRadius: BorderRadius.circular(14)),
-                        child: Text('提笔留念，慢慢记下生活里的小温柔。', style: bodyStyle(size: 17, height: 1.6)),
+                        child: ScriptText('提笔留念 2026，慢慢记下生活里的小温柔。', style: bodyStyle(size: 17, height: 1.6)),
                       ),
-                      const SizedBox(height: 12),
-                      gridChips([
+                      const SizedBox(height: 14),
+                      _fontSlot('中文', '正文与标点', [
                         for (final f in fontOptions)
-                          choiceChip(f[1], s.font == f[0], () {
-                            s.font = f[0];
-                            widget.changed();
-                          }),
-                        if (hasCustom)
-                          choiceChip(s.customFontLabel.isEmpty ? '自定义字体' : s.customFontLabel, s.font == 'custom', () {
-                            s.font = 'custom';
-                            widget.changed();
-                          }, iconData: Icons.font_download_outlined),
-                      ], 3),
-                      const SizedBox(height: 12),
+                          choiceChip(f[1], s.font == f[0], () => _setFont(() => s.font = f[0])),
+                        for (final f in s.fonts)
+                          choiceChip(f.label, s.font == 'custom:${f.id}', () => _setFont(() => s.font = 'custom:${f.id}'), iconData: Icons.font_download_outlined),
+                      ]),
+                      const SizedBox(height: 14),
+                      _fontSlot('英文字母', '不设置则跟随中文', [
+                        choiceChip('跟随中文', s.latinFont.isEmpty, () => _setFont(() => s.latinFont = '')),
+                        for (final f in s.fonts)
+                          choiceChip(f.label, s.latinFont == 'custom:${f.id}', () => _setFont(() => s.latinFont = 'custom:${f.id}')),
+                      ]),
+                      const SizedBox(height: 14),
+                      _fontSlot('数字', '不设置则跟随英文', [
+                        choiceChip('跟随英文', s.digitFont.isEmpty, () => _setFont(() => s.digitFont = '')),
+                        for (final f in s.fonts)
+                          choiceChip(f.label, s.digitFont == 'custom:${f.id}', () => _setFont(() => s.digitFont = 'custom:${f.id}')),
+                      ]),
+                      const SizedBox(height: 14),
                       PressScale(
                         onTap: () {
                           if (!busy) _importFont();
@@ -303,16 +337,26 @@ class _SettingsPageState extends State<SettingsPage> {
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(14)),
-                          child: Text(
-                            hasCustom ? '更换字体文件' : '导入字体文件（ttf / otf）',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: pal.deep),
-                          ),
+                          child: Text('导入字体文件（ttf / otf）', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: pal.deep)),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Text('可导入手机里的 ttf / otf 字体文件，仅保存在本机应用目录中。', style: TextStyle(fontSize: 12, color: pal.muted, height: 1.5)),
+                      if (s.fonts.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        for (final f in s.fonts)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Icon(Icons.text_fields_rounded, size: 18, color: pal.muted),
+                                const SizedBox(width: 8),
+                                Expanded(child: ScriptText(f.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: pal.ink))),
+                                iconTap(Icons.delete_outline_rounded, () => _removeFont(f), size: 20, color: pal.muted),
+                              ],
+                            ),
+                          ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text('可以为中文、英文字母、数字分别指定字体。导入的字体保存在本机，不随备份迁移。', style: TextStyle(fontSize: 12, color: pal.muted, height: 1.5)),
                     ],
                   ),
                 ),
@@ -335,7 +379,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('只会访问你自己填写的地址，上传前会加密；不填写则完全离线使用。', style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5)),
+                      ScriptText('只会访问你自己填写的地址，上传前会加密；不填写则完全离线使用。', style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5)),
                       const SizedBox(height: 10),
                       _field(url, 'WebDAV 地址（如 https://dav.example.com/shuyi/）'),
                       const SizedBox(height: 8),
@@ -363,17 +407,37 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [const Emo('herb', size: 22), const SizedBox(width: 8), Text('书忆', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink))]),
+                      Row(children: [const Emo('herb', size: 22), const SizedBox(width: 8), ScriptText('书忆', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink))]),
                       const SizedBox(height: 4),
-                      Text('提笔留念', style: TextStyle(fontSize: 14, color: pal.muted)),
-                      const SizedBox(height: 12),
-                      Text(
-                        '所有日记只保存在这台设备的应用私有目录中。书忆没有账号、没有云端服务，也不做统计上报。'
-                        '可选的 WebDAV 同步只访问你自己填写的地址。',
+                      ScriptText('提笔留念', style: TextStyle(fontSize: 14, color: pal.muted)),
+                      const SizedBox(height: 14),
+                      for (final line in const [
+                        ['日记', '时光足迹与日记卡片两种视图，日历按月浏览，支持全文搜索、照片、标签与收藏。'],
+                        ['日记模板', '八款模板（今日三件小事、感恩记录、睡前复盘等），一键套用后随意修改。'],
+                        ['情绪温度计', '按本周、本月、本年查看情绪分布与波动，给出温和建议，并可只看让你开心的事。'],
+                        ['时光胶囊', '把文字与照片封存到约定的日子，到期后再打开。'],
+                        ['心愿清单', '记下想做的小事，一项项完成。每天的一句话也在书包里等你。'],
+                        ['树洞小屋', '标题可见，正文需要密码才能查看。'],
+                        ['外观与字体', '多套配色；中文、英文、数字可分别选择字体。'],
+                        ['备份', '加密压缩包、加密 JSON、Markdown 导出，可选 WebDAV 加密同步。'],
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(width: 92, child: ScriptText(line[0], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: pal.ink))),
+                              Expanded(child: ScriptText(line[1], style: TextStyle(fontSize: 13, color: pal.muted, height: 1.5))),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      ScriptText(
+                        '隐私：所有数据只保存在这台设备的应用私有目录中。书忆没有账号、没有云端服务，也不做统计上报。WebDAV 同步是可选的，只访问你自己填写的地址。',
                         style: TextStyle(fontSize: 13, color: pal.ink, height: 1.6),
                       ),
                       const SizedBox(height: 8),
-                      Text('版本 3.2.0 · 表情图标为 Microsoft Fluent Emoji（MIT）', style: TextStyle(fontSize: 12, color: pal.muted)),
+                      Text('版本 3.3.0 · 表情图标为 Microsoft Fluent Emoji（MIT）', style: TextStyle(fontSize: 12, color: pal.muted)),
                     ],
                   ),
                 ),
@@ -387,7 +451,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 0, 8),
-        child: Text(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: pal.ink)),
+        child: ScriptText(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: pal.ink)),
       );
 
   Widget _row(String title, String sub, VoidCallback? onTap) => PressScale(
@@ -400,9 +464,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontSize: 15, color: pal.ink)),
+                    ScriptText(title, style: TextStyle(fontSize: 15, color: pal.ink)),
                     const SizedBox(height: 2),
-                    Text(sub, style: TextStyle(fontSize: 12, color: pal.muted, height: 1.4)),
+                    ScriptText(sub, style: TextStyle(fontSize: 12, color: pal.muted, height: 1.4)),
                   ],
                 ),
               ),

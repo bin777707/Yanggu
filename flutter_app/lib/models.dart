@@ -150,59 +150,87 @@ class Leaf {
       );
 }
 
+/// 导入的字体文件（保存在应用私有目录，不随备份迁移）
+class FontEntry {
+  FontEntry({required this.id, required this.label, required this.path});
+
+  final String id;
+  final String label;
+  final String path;
+
+  Map<String, dynamic> toJson() => {'id': id, 'label': label, 'path': path};
+
+  factory FontEntry.fromJson(Map<String, dynamic> j) => FontEntry(
+        id: '${j['id'] ?? ''}',
+        label: '${j['label'] ?? ''}',
+        path: '${j['path'] ?? ''}',
+      );
+}
+
 class Settings {
   Settings({
     this.theme = 'shuyi',
     this.font = 'system',
+    this.latinFont = '',
+    this.digitFont = '',
     this.webdavUrl = '',
     this.webdavUser = '',
     this.webdavPass = '',
     this.lastCategory = '日常',
-    this.customFontPath = '',
-    this.customFontFamily,
-    this.customFontLabel = '',
+    List<FontEntry>? fonts,
     this.treeholeSalt = '',
     this.treeholeVerifier = '',
-  });
+  }) : fonts = fonts ?? <FontEntry>[];
+
   String theme;
-  String font; // system/song/hand/cute/yuan/grass/custom
+  String font; // system / song / hand / cute / yuan / grass / custom:<编号>（中文）
+  String latinFont; // 英文字母字体，空表示跟随中文
+  String digitFont; // 数字字体，空表示跟随英文
   String webdavUrl;
   String webdavUser;
   String webdavPass;
   String lastCategory;
-  String customFontPath; // 应用私有目录中的字体文件
-  String? customFontFamily; // 注册用的族名
-  String customFontLabel; // 显示名（原文件名）
+  List<FontEntry> fonts; // 已导入的字体
   String treeholeSalt; // 树洞密码的盐（base64），空表示未设置
   String treeholeVerifier; // 用于校验树洞密码的密文
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
         'font': font,
+        'latinFont': latinFont,
+        'digitFont': digitFont,
         'webdavUrl': webdavUrl,
         'webdavUser': webdavUser,
         'webdavPass': webdavPass,
         'lastCategory': lastCategory,
-        'customFontPath': customFontPath,
-        'customFontFamily': customFontFamily,
-        'customFontLabel': customFontLabel,
+        'fonts': fonts.map((f) => f.toJson()).toList(),
         'treeholeSalt': treeholeSalt,
         'treeholeVerifier': treeholeVerifier,
       };
 
-  factory Settings.fromJson(Map<String, dynamic> j) => Settings(
-        theme: '${j['theme'] ?? 'shuyi'}',
-        font: '${j['font'] ?? 'system'}',
-        webdavUrl: '${j['webdavUrl'] ?? ''}',
-        webdavUser: '${j['webdavUser'] ?? ''}',
-        webdavPass: '${j['webdavPass'] ?? ''}',
-        lastCategory: '${j['lastCategory'] ?? '日常'}',
-        customFontPath: '${j['customFontPath'] ?? ''}',
-        customFontFamily: j['customFontFamily'] as String?,
-        customFontLabel: '${j['customFontLabel'] ?? ''}',
-        treeholeSalt: '${j['treeholeSalt'] ?? ''}',
-        treeholeVerifier: '${j['treeholeVerifier'] ?? ''}',
-      );
+  factory Settings.fromJson(Map<String, dynamic> j) {
+    final fonts = ((j['fonts'] ?? []) as List).map((e) => FontEntry.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    var font = '${j['font'] ?? 'system'}';
+    // 旧版只支持一个自定义字体，迁移为字体列表中的一项
+    final legacyPath = '${j['customFontPath'] ?? ''}';
+    if (legacyPath.isNotEmpty && fonts.isEmpty) {
+      fonts.add(FontEntry(id: 'legacy', label: '${j['customFontLabel'] ?? '自定义字体'}', path: legacyPath));
+    }
+    if (font == 'custom') font = fonts.isNotEmpty ? 'custom:${fonts.first.id}' : 'system';
+    return Settings(
+      theme: '${j['theme'] ?? 'shuyi'}',
+      font: font,
+      latinFont: '${j['latinFont'] ?? ''}',
+      digitFont: '${j['digitFont'] ?? ''}',
+      webdavUrl: '${j['webdavUrl'] ?? ''}',
+      webdavUser: '${j['webdavUser'] ?? ''}',
+      webdavPass: '${j['webdavPass'] ?? ''}',
+      lastCategory: '${j['lastCategory'] ?? '日常'}',
+      fonts: fonts,
+      treeholeSalt: '${j['treeholeSalt'] ?? ''}',
+      treeholeVerifier: '${j['treeholeVerifier'] ?? ''}',
+    );
+  }
 }
 
 const List<String> defaultCategories = ['日常', '生活', '旅行', '工作', '学习', '心情', '随笔'];
@@ -226,7 +254,7 @@ class AppData {
   Map<String, dynamic> toJson() => {
         'app': '书忆',
         'schema': 2,
-        'version': '3.2.0',
+        'version': '3.3.0',
         'exportedAt': DateTime.now().millisecondsSinceEpoch,
         'diaries': diaries.map((e) => e.toJson()).toList(),
         'capsules': capsules.map((e) => e.toJson()).toList(),

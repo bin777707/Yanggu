@@ -2,13 +2,17 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../crypto.dart';
+import '../insights.dart';
 import '../models.dart';
+import '../quotes.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'capsule_editor.dart';
+import 'mood.dart';
 
 /// 书包：情绪温度计、时光胶囊、心愿清单、树洞小屋
 class BackpackPage extends StatelessWidget {
@@ -41,7 +45,8 @@ class BackpackPage extends StatelessWidget {
         topMood = k;
       }
     });
-    final tip = moodOf(topMood).tip;
+    final report = buildReport(data.diaries, RangeKind.month, now);
+    final tip = report.advice.first;
     final streak = store.streakDays();
     final locked = data.capsules.where((c) => c.locked).length;
     final ready = data.capsules.where((c) => !c.locked && !c.opened).length;
@@ -72,16 +77,18 @@ class BackpackPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(greet, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: pal.ink)),
+                      ScriptText(greet, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: pal.ink)),
                       const SizedBox(height: 6),
-                      Text('${now.year}年${now.month}月${now.day}日  ·  持续 $streak 天', style: TextStyle(fontSize: 14, color: pal.muted)),
+                      ScriptText('${now.year}年${now.month}月${now.day}日  ·  持续 $streak 天', style: TextStyle(fontSize: 14, color: pal.muted)),
                     ],
                   ),
                 ),
+                const DailyQuoteCard(),
+                const SizedBox(height: 14),
                 // 情绪温度计
                 cardBox(
                   padding: const EdgeInsets.all(16),
-                  onTap: () => _open(context, StatsPage(store: store)),
+                  onTap: () => _open(context, MoodPage(store: store, changed: changed)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -89,7 +96,7 @@ class BackpackPage extends StatelessWidget {
                         children: [
                           _iconBox(Icons.bar_chart_rounded, const Color(0xFFE5A07C)),
                           const SizedBox(width: 12),
-                          Text('情绪温度计', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: pal.ink)),
+                          ScriptText('情绪温度计', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: pal.ink)),
                           const Spacer(),
                           Icon(Icons.chevron_right_rounded, color: pal.muted),
                         ],
@@ -108,7 +115,7 @@ class BackpackPage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text(tip, style: TextStyle(fontSize: 13, color: pal.muted, height: 1.5)),
+                      ScriptText(tip, style: TextStyle(fontSize: 13, color: pal.muted, height: 1.5)),
                     ],
                   ),
                 ),
@@ -124,7 +131,7 @@ class BackpackPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(children: [Text('时光胶囊', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)), const Spacer(), Icon(Icons.chevron_right_rounded, size: 18, color: pal.muted)]),
+                              Row(children: [ScriptText('时光胶囊', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)), const Spacer(), Icon(Icons.chevron_right_rounded, size: 18, color: pal.muted)]),
                               const SizedBox(height: 12),
                               _capRow('封存中', locked),
                               _capRow('待开启', ready),
@@ -141,7 +148,7 @@ class BackpackPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(children: [Text('心愿清单', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)), const Spacer(), Icon(Icons.chevron_right_rounded, size: 18, color: pal.muted)]),
+                              Row(children: [ScriptText('心愿清单', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)), const Spacer(), Icon(Icons.chevron_right_rounded, size: 18, color: pal.muted)]),
                               const SizedBox(height: 22),
                               Row(
                                 children: [
@@ -152,11 +159,11 @@ class BackpackPage extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  Text('$pct%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.deep)),
+                                  ScriptText('$pct%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.deep)),
                                 ],
                               ),
                               const SizedBox(height: 14),
-                              Text('已完成 $doneSubs/$totalSubs', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                              ScriptText('已完成 $doneSubs/$totalSubs', style: TextStyle(fontSize: 12.5, color: pal.muted)),
                             ],
                           ),
                         ),
@@ -176,18 +183,18 @@ class BackpackPage extends StatelessWidget {
                         children: [
                           _iconBox(Icons.park_outlined, const Color(0xFF9BAEDB)),
                           const SizedBox(width: 12),
-                          Text('树洞小屋', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: pal.ink)),
+                          ScriptText('树洞小屋', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: pal.ink)),
                           const Spacer(),
                           Icon(Icons.chevron_right_rounded, color: pal.muted),
                         ],
                       ),
                       const SizedBox(height: 14),
                       if (data.leaves.isNotEmpty) ...[
-                        Text(data.leaves.first.title.isEmpty ? '（无标题）' : data.leaves.first.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: bodyStyle(size: 14.5)),
+                        ScriptText(data.leaves.first.title.isEmpty ? '（无标题）' : data.leaves.first.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: bodyStyle(size: 14.5)),
                         const SizedBox(height: 6),
-                        Text('${data.leaves.first.responses.length} 个回应', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                        ScriptText('${data.leaves.first.responses.length} 个回应', style: TextStyle(fontSize: 12.5, color: pal.muted)),
                       ] else
-                        Text('有些话，想悄悄放进树洞里…', style: TextStyle(fontSize: 13, color: pal.muted)),
+                        ScriptText('有些话，想悄悄放进树洞里…', style: TextStyle(fontSize: 13, color: pal.muted)),
                     ],
                   ),
                 ),
@@ -210,80 +217,18 @@ class BackpackPage extends StatelessWidget {
   Widget _stat(String text) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(11)),
-        child: Text(text, style: TextStyle(fontSize: 12, color: pal.ink)),
+        child: ScriptText(text, style: TextStyle(fontSize: 12, color: pal.ink)),
       );
 
   Widget _capRow(String label, int count) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Row(
           children: [
-            Expanded(child: Text(label, style: TextStyle(fontSize: 13.5, color: pal.ink))),
+            Expanded(child: ScriptText(label, style: TextStyle(fontSize: 13.5, color: pal.ink))),
             softPill('$count', size: 12.5),
           ],
         ),
       );
-}
-
-/// 情绪分布（本月）
-class StatsPage extends StatelessWidget {
-  const StatsPage({super.key, required this.store});
-
-  final Store store;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final monthKey = '${now.year}-${two(now.month)}';
-    final month = store.data.diaries.where((d) => d.date.startsWith(monthKey)).toList();
-    final total = month.isEmpty ? 1 : month.length;
-    return Scaffold(
-      backgroundColor: pal.bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            topBar(title: '情绪温度计', back: true, onBack: () => Navigator.pop(context)),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                children: [
-                  cardBox(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('本月心情分布', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink)),
-                        const SizedBox(height: 14),
-                        for (final m in moods) ...[
-                          Row(
-                            children: [
-                              SizedBox(width: 72, child: Row(children: [Emo(m.icon, size: 18), const SizedBox(width: 5), Expanded(child: Text(m.label, style: TextStyle(fontSize: 13, color: pal.ink)))])),
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: LinearProgressIndicator(
-                                    value: month.where((d) => d.mood == m.id).length / total,
-                                    minHeight: 12,
-                                    backgroundColor: pal.soft,
-                                    color: m.color,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 36, child: Text('${month.where((d) => d.mood == m.id).length}', textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: pal.muted))),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// 时光胶囊：封存文字与图片，到期后开启
@@ -300,6 +245,14 @@ class CapsulesPage extends StatefulWidget {
 class _CapsulesPageState extends State<CapsulesPage> {
   Future<void> _newCapsule() async {
     await Navigator.push(context, slideRoute(CapsuleEditorPage(store: widget.store, changed: widget.changed)));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _delete(Capsule c) async {
+    final ok = await confirmDialog(context, '删除胶囊', c.locked ? '这封胶囊还在封存中，删除后内容将永久消失。确定删除吗？' : '删除后无法恢复，确定吗？');
+    if (!ok) return;
+    widget.store.data.capsules.remove(c);
+    widget.changed();
     if (mounted) setState(() {});
   }
 
@@ -352,14 +305,16 @@ class _CapsulesPageState extends State<CapsulesPage> {
             children: [
               Icon(locked ? Icons.lock_outline : (c.opened ? Icons.mail_outline : Icons.drafts_outlined), color: pal.deep),
               const SizedBox(width: 10),
-              Expanded(child: Text(hint, style: TextStyle(fontSize: 13.5, color: pal.muted))),
-              if (c.images.isNotEmpty) Text('${c.images.length} 张照片', style: TextStyle(fontSize: 12, color: pal.muted)),
+              Expanded(child: ScriptText(hint, style: TextStyle(fontSize: 13.5, color: pal.muted))),
+              if (c.images.isNotEmpty) ScriptText('${c.images.length} 张照片', style: TextStyle(fontSize: 12, color: pal.muted)),
+              const SizedBox(width: 4),
+              iconTap(Icons.delete_outline_rounded, () => _delete(c), size: 20, color: pal.muted),
             ],
           ),
           if (showBody) ...[
             if (c.content.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text(c.content, style: bodyStyle(size: 15)),
+              ScriptText(c.content, style: bodyStyle(size: 15)),
             ],
             for (final img in c.images) ...[
               const SizedBox(height: 12),
@@ -384,17 +339,33 @@ class WishesPage extends StatefulWidget {
 }
 
 class _WishesPageState extends State<WishesPage> {
+  Future<void> _deleteWish(Wish w) async {
+    final ok = await confirmDialog(context, '删除心愿', '删除「${w.title}」及其全部事项？');
+    if (!ok) return;
+    widget.store.data.wishes.remove(w);
+    widget.changed();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _deleteItem(Wish w, WishItem s) async {
+    final ok = await confirmDialog(context, '删除这一项', '确定删除「${s.text}」吗？');
+    if (!ok) return;
+    w.items.remove(s);
+    widget.changed();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _addWish() async {
     final c = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: pal.card,
-        title: Text('新的心愿', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+        title: ScriptText('新的心愿', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
         content: TextField(controller: c, decoration: const InputDecoration(hintText: '想做的一件小事')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('取消', style: TextStyle(color: pal.muted))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('添加', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: ScriptText('添加', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
         ],
       ),
     );
@@ -424,8 +395,15 @@ class _WishesPageState extends State<WishesPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(w.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink)),
-                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(child: ScriptText(w.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink))),
+                                    iconTap(Icons.delete_outline_rounded, () => _deleteWish(w), size: 20, color: pal.muted),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text('长按某一项可删除', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                                const SizedBox(height: 6),
                                 for (final s in w.items)
                                   GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -433,6 +411,7 @@ class _WishesPageState extends State<WishesPage> {
                                       setState(() => s.done = !s.done);
                                       widget.changed();
                                     },
+                                    onLongPress: () => _deleteItem(w, s),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(vertical: 7),
                                       child: Row(
@@ -440,7 +419,7 @@ class _WishesPageState extends State<WishesPage> {
                                           Icon(s.done ? Icons.check_circle_rounded : Icons.radio_button_unchecked, size: 22, color: s.done ? pal.primary : pal.muted),
                                           const SizedBox(width: 10),
                                           Expanded(
-                                            child: Text(
+                                            child: ScriptText(
                                               s.text,
                                               style: TextStyle(fontSize: 14.5, color: s.done ? pal.muted : pal.ink, decoration: s.done ? TextDecoration.lineThrough : null),
                                             ),
@@ -555,7 +534,7 @@ class _TreeholePageState extends State<TreeholePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: pal.card,
-        title: Text('悄悄说给树洞听', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+        title: ScriptText('悄悄说给树洞听', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -566,8 +545,8 @@ class _TreeholePageState extends State<TreeholePage> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('取消', style: TextStyle(color: pal.muted))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('保存', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: ScriptText('保存', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
         ],
       ),
     );
@@ -603,24 +582,24 @@ class _TreeholePageState extends State<TreeholePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: pal.card,
-        title: Text(l.title.isEmpty ? '（无标题）' : l.title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
-        content: SingleChildScrollView(child: Text(body, style: bodyStyle(size: 15.5))),
+        title: ScriptText(l.title.isEmpty ? '（无标题）' : l.title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+        content: SingleChildScrollView(child: ScriptText(body, style: bodyStyle(size: 15.5))),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               _delete(l);
             },
-            child: const Text('删除', style: TextStyle(color: Color(0xFFE25454))),
+            child: const ScriptText('删除', style: TextStyle(color: Color(0xFFE25454))),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               _write(edit: l);
             },
-            child: Text('编辑', style: TextStyle(color: pal.deep)),
+            child: ScriptText('编辑', style: TextStyle(color: pal.deep)),
           ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('关闭', style: TextStyle(color: pal.muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: ScriptText('关闭', style: TextStyle(color: pal.muted))),
         ],
       ),
     );
@@ -677,9 +656,9 @@ class _TreeholePageState extends State<TreeholePage> {
           children: [
             const Emo('evergreen-tree', size: 56),
             const SizedBox(height: 12),
-            Text('给树洞加一把锁', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: pal.deep)),
+            ScriptText('给树洞加一把锁', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: pal.deep)),
             const SizedBox(height: 10),
-            Text(
+            ScriptText(
               '设置密码后，树洞里每片叶子的标题仍然可见，但正文会加密保存。'
               '只有输入密码，才能打开正文。\n\n密码无法找回，请务必牢记。',
               textAlign: TextAlign.center,
@@ -720,7 +699,7 @@ class _TreeholePageState extends State<TreeholePage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Text(
+            child: ScriptText(
               unlocked ? '已解锁，点开叶子即可阅读正文。' : '标题公开可见；点开叶子需要输入树洞密码。',
               style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5),
             ),
@@ -733,7 +712,7 @@ class _TreeholePageState extends State<TreeholePage> {
                   Icon(unlocked ? Icons.lock_open_outlined : Icons.lock_outline, size: 20, color: pal.deep),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
+                    child: ScriptText(
                       l.title.isEmpty ? '（无标题）' : l.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -741,7 +720,7 @@ class _TreeholePageState extends State<TreeholePage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(cnDate(dayKey(DateTime.fromMillisecondsSinceEpoch(l.createdAt))), style: TextStyle(fontSize: 12, color: pal.muted)),
+                  ScriptText(cnDate(dayKey(DateTime.fromMillisecondsSinceEpoch(l.createdAt))), style: TextStyle(fontSize: 12, color: pal.muted)),
                 ],
               ),
             ),
@@ -761,6 +740,65 @@ class _TreeholePageState extends State<TreeholePage> {
             Expanded(child: body),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 每日一言：同一天固定一句；点按整张卡片复制，右侧可换一句
+class DailyQuoteCard extends StatefulWidget {
+  const DailyQuoteCard({super.key});
+
+  @override
+  State<DailyQuoteCard> createState() => _DailyQuoteCardState();
+}
+
+class _DailyQuoteCardState extends State<DailyQuoteCard> {
+  Quote? _quote;
+
+  @override
+  void initState() {
+    super.initState();
+    _quote = quoteOfDay(DateTime.now());
+  }
+
+  void _shuffle() {
+    setState(() => _quote = randomQuote(exclude: _quote));
+  }
+
+  void _copy() {
+    final q = _quote;
+    if (q == null) return;
+    Clipboard.setData(ClipboardData(text: '${q.text} ——${q.author}'));
+    toast(context, '已复制到剪贴板');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _quote;
+    if (q == null) return const SizedBox.shrink();
+    return cardBox(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+      onTap: _copy,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.format_quote_rounded, color: pal.primary, size: 22)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('每日一言 · 点按复制', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                const SizedBox(height: 6),
+                ScriptText(q.text, style: bodyStyle(size: 15, height: 1.6)),
+                const SizedBox(height: 8),
+                ScriptText('—— ${q.author}${q.source.isEmpty ? '' : ' · ${q.source}'}', style: TextStyle(fontSize: 12, color: pal.muted)),
+              ],
+            ),
+          ),
+          iconTap(Icons.refresh_rounded, _shuffle, size: 20, color: pal.muted),
+        ],
       ),
     );
   }

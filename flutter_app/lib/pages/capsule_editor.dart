@@ -82,7 +82,7 @@ class _CapsuleEditorPageState extends State<CapsuleEditorPage> {
                   onTap: _seal,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text('封存', style: TextStyle(color: pal.deep, fontSize: 15, fontWeight: FontWeight.w700)),
+                    child: ScriptText('封存', style: TextStyle(color: pal.deep, fontSize: 15, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],
@@ -112,8 +112,8 @@ class _CapsuleEditorPageState extends State<CapsuleEditorPage> {
                       children: [
                         Icon(Icons.event_outlined, color: pal.deep),
                         const SizedBox(width: 10),
-                        Expanded(child: Text('开启日期', style: TextStyle(fontSize: 15, color: pal.ink))),
-                        Text(cnDate(dayKey(unlock)), style: TextStyle(fontSize: 14, color: pal.deep, fontWeight: FontWeight.w700)),
+                        Expanded(child: ScriptText('开启日期', style: TextStyle(fontSize: 15, color: pal.ink))),
+                        ScriptText(cnDate(dayKey(unlock)), style: TextStyle(fontSize: 14, color: pal.deep, fontWeight: FontWeight.w700)),
                         Icon(Icons.chevron_right_rounded, color: pal.muted),
                       ],
                     ),
@@ -125,7 +125,7 @@ class _CapsuleEditorPageState extends State<CapsuleEditorPage> {
                       children: [
                         Row(
                           children: [
-                            Expanded(child: Text('照片', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: pal.ink))),
+                            Expanded(child: ScriptText('照片', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: pal.ink))),
                             filledButton('＋ 添加图片', _addImages, ghost: true),
                           ],
                         ),
@@ -158,7 +158,7 @@ class _CapsuleEditorPageState extends State<CapsuleEditorPage> {
                           ),
                         ],
                         const SizedBox(height: 10),
-                        Text('胶囊封存后，内容和照片都会隐藏，直到开启日期才能打开。', style: TextStyle(fontSize: 12, color: pal.muted, height: 1.5)),
+                        ScriptText('胶囊封存后，内容和照片都会隐藏，直到开启日期才能打开。', style: TextStyle(fontSize: 12, color: pal.muted, height: 1.5)),
                       ],
                     ),
                   ),

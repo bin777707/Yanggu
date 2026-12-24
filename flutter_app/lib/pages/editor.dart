@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../templates.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -59,6 +60,69 @@ class _EditorPageState extends State<EditorPage> {
     content.dispose();
     tags.dispose();
     super.dispose();
+  }
+
+  /// 选择模板：插入到正文末尾（正文为空则直接替换），之后可自由修改
+  Future<void> _pickTemplate() async {
+    final t = await showModalBottomSheet<DiaryTemplate>(
+      context: context,
+      backgroundColor: pal.card,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ScriptText('选择模板', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
+              const SizedBox(height: 4),
+              Text('套用后可以随意修改', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final tp in diaryTemplates)
+                      PressScale(
+                        onTap: () => Navigator.pop(ctx, tp),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              Emo(tp.icon, size: 26),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ScriptText(tp.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: pal.ink)),
+                                    const SizedBox(height: 2),
+                                    ScriptText(tp.hint, style: TextStyle(fontSize: 12, color: pal.muted)),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded, color: pal.muted),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (t == null || !mounted) return;
+    final current = content.text.trimRight();
+    final next = current.isEmpty ? t.body : '$current' + '\n\n' + t.body;
+    setState(() {
+      content.text = next;
+      content.selection = TextSelection.collapsed(offset: next.length);
+    });
   }
 
   Future<void> _pickPhotos() async {
@@ -137,7 +201,7 @@ class _EditorPageState extends State<EditorPage> {
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(children: [Icon(Icons.check_rounded, color: pal.deep, size: 20), const SizedBox(width: 4), Text('保存', style: TextStyle(color: pal.deep, fontSize: 15, fontWeight: FontWeight.w700))]),
+                  child: Row(children: [Icon(Icons.check_rounded, color: pal.deep, size: 20), const SizedBox(width: 4), ScriptText('保存', style: TextStyle(color: pal.deep, fontSize: 15, fontWeight: FontWeight.w700))]),
                 ),
               ),
             ],
@@ -155,9 +219,9 @@ class _EditorPageState extends State<EditorPage> {
                         children: [
                           Icon(Icons.event_outlined, size: 16, color: pal.muted),
                           const SizedBox(width: 6),
-                          Text(cnDate(date), style: TextStyle(fontSize: 13.5, color: pal.ink)),
+                          ScriptText(cnDate(date), style: TextStyle(fontSize: 13.5, color: pal.ink)),
                           const Spacer(),
-                          Text(time, style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                          ScriptText(time, style: TextStyle(fontSize: 12.5, color: pal.muted)),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -181,8 +245,10 @@ class _EditorPageState extends State<EditorPage> {
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Text('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                          ScriptText('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
                           const Spacer(),
+                          filledButton('模板', _pickTemplate, ghost: true),
+                          const SizedBox(width: 8),
                           filledButton('＋ 添加图片', _pickPhotos, ghost: true),
                         ],
                       ),
@@ -255,7 +321,7 @@ class _EditorPageState extends State<EditorPage> {
                           children: [
                             AnimatedSwitcher(duration: kFast, transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c), child: Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, key: ValueKey(favorite), size: 22, color: const Color(0xFFF1A80B))),
                             const SizedBox(width: 8),
-                            Expanded(child: Text('收藏这篇日记', style: TextStyle(fontSize: 14.5, color: pal.ink))),
+                            Expanded(child: ScriptText('收藏这篇日记', style: TextStyle(fontSize: 14.5, color: pal.ink))),
                             Switch(
                               value: favorite,
                               activeColor: Colors.white,
@@ -280,7 +346,7 @@ class _EditorPageState extends State<EditorPage> {
 
   Widget _title(String s) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Text(s, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)),
+        child: ScriptText(s, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)),
       );
 }
 
@@ -349,11 +415,11 @@ class _DetailPageState extends State<DetailPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(cnDate(d.date), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink)),
+                        ScriptText(cnDate(d.date), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink)),
                         const SizedBox(height: 10),
-                        Row(children: [moodBadge(d.mood), const SizedBox(width: 8), weatherTag(d.weather), const SizedBox(width: 8), softPill(d.category), const SizedBox(width: 8), Text(m.label, style: TextStyle(fontSize: 12, color: pal.muted))]),
+                        Row(children: [moodBadge(d.mood), const SizedBox(width: 8), weatherTag(d.weather), const SizedBox(width: 8), softPill(d.category), const SizedBox(width: 8), ScriptText(m.label, style: TextStyle(fontSize: 12, color: pal.muted))]),
                         const SizedBox(height: 16),
-                        Text(d.content, style: bodyStyle(size: 16, height: 1.75)),
+                        ScriptText(d.content, style: bodyStyle(size: 16, height: 1.75)),
                         for (final img in d.images) ...[
                           const SizedBox(height: 14),
                           diaryImage(img, height: 240, radius: 16),
@@ -365,7 +431,7 @@ class _DetailPageState extends State<DetailPage> {
                         const SizedBox(height: 16),
                         Divider(color: pal.soft, height: 1),
                         const SizedBox(height: 10),
-                        Text('记于 ${d.time.isEmpty ? '' : d.time} · 约 ${d.charCount} 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                        ScriptText('记于 ${d.time.isEmpty ? '' : d.time} · 约 ${d.charCount} 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
                       ],
                     ),
                   ),

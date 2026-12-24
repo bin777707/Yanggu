@@ -41,7 +41,7 @@ class _TimelinePageState extends State<TimelinePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
+              ScriptText('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
               const SizedBox(height: 12),
               for (final p in palettes.values)
                 PressScale(
@@ -58,7 +58,7 @@ class _TimelinePageState extends State<TimelinePage> {
                         const SizedBox(width: 8),
                         Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
+                        Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
                         if (widget.store.data.settings.theme == p.id) Icon(Icons.check_rounded, color: pal.deep),
                       ],
                     ),
@@ -137,7 +137,7 @@ class _TimelinePageState extends State<TimelinePage> {
                 const SizedBox(height: 4),
                 segmented(const ['时光足迹', '日记卡片'], mode, (i) => setState(() => mode = i)),
                 const SizedBox(height: 14),
-                fadeSlideSwitcher(
+                fadeSwitcher(
                   key: '$mode-${moodFilter ?? ''}-${list.length}',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,10 +165,10 @@ class _TimelinePageState extends State<TimelinePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${d.day}', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: pal.deep, height: 1.1)),
-                  Text('${d.month}月', style: TextStyle(fontSize: 12.5, color: pal.deep)),
+                  ScriptText('${d.day}', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: pal.deep, height: 1.1)),
+                  ScriptText('${d.month}月', style: TextStyle(fontSize: 12.5, color: pal.deep)),
                   if (items.isNotEmpty && items.first.time.isNotEmpty)
-                    Text(items.first.time, style: TextStyle(fontSize: 10.5, color: pal.muted)),
+                    ScriptText(items.first.time, style: TextStyle(fontSize: 10.5, color: pal.muted)),
                 ],
               ),
             ),
@@ -231,7 +231,7 @@ class _TimelinePageState extends State<TimelinePage> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('${parseDay(d.date).month}月${parseDay(d.date).day}日', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.deep))),
+              Expanded(child: ScriptText('${parseDay(d.date).month}月${parseDay(d.date).day}日', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.deep))),
               moodBadge(d.mood),
             ],
           ),
@@ -289,7 +289,7 @@ class _TimelinePageState extends State<TimelinePage> {
   Widget _sheetItem(IconData icon, String label, VoidCallback onTap) {
     return ListTile(
       leading: Icon(icon, color: pal.deep),
-      title: Text(label, style: TextStyle(color: pal.ink, fontSize: 15)),
+      title: ScriptText(label, style: TextStyle(color: pal.ink, fontSize: 15)),
       onTap: onTap,
     );
   }
@@ -366,7 +366,7 @@ class _SearchPageState extends State<SearchPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(cnDate(d.date), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.deep)),
+                          ScriptText(cnDate(d.date), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.deep)),
                           const SizedBox(height: 8),
                           Preview(text: d.content, lines: 2),
                         ],
@@ -375,7 +375,7 @@ class _SearchPageState extends State<SearchPage> {
                     const SizedBox(height: 10),
                   ],
                   if (q.trim().isNotEmpty && results.isEmpty)
-                    Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text('没有找到相关日记', style: TextStyle(color: pal.muted)))),
+                    Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: ScriptText('没有找到相关日记', style: TextStyle(color: pal.muted)))),
                 ],
               ),
             ),

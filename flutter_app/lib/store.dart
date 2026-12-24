@@ -34,7 +34,7 @@ class Store {
       data = AppData.demo();
       await save();
     }
-    await loadCustomFont();
+    await loadFonts();
   }
 
   Future<void> save() async {
@@ -57,45 +57,61 @@ class Store {
 
   // ---------- 字体 ----------
 
-  /// 注册字体：每次导入使用唯一族名，避免 Flutter 缓存旧字体
-  Future<void> _registerFont(String family, File f) async {
+  /// 注册字体：每个字体使用独立族名，避免引擎缓存混淆
+  Future<void> _registerFont(String fontId, File f) async {
+    final family = customFamilyName(fontId);
     final bytes = await f.readAsBytes();
     final loader = FontLoader(family)..addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
     await loader.load();
+    loadedFontFamilies.add(family);
   }
 
-  /// 启动时恢复已导入的自定义字体
-  Future<void> loadCustomFont() async {
+  /// 启动时注册全部已导入字体；文件丢失的字体从列表中移除
+  Future<void> loadFonts() async {
     final s = data.settings;
-    final family = s.customFontFamily;
-    if (family == null || s.customFontPath.isEmpty) return;
-    final f = File(s.customFontPath);
-    if (!await f.exists()) return;
-    try {
-      await _registerFont(family, f);
-    } catch (_) {
-      s.customFontFamily = null; // 字体文件损坏时回退到系统字体
+    final keep = <FontEntry>[];
+    for (final f in s.fonts) {
+      final file = File(f.path);
+      if (!await file.exists()) continue;
+      try {
+        await _registerFont(f.id, file);
+        keep.add(f);
+      } catch (_) {
+        // 字体文件损坏：跳过注册，保留列表项以便用户删除
+        keep.add(f);
+      }
     }
+    s.fonts = keep;
   }
 
-  /// 导入字体文件（ttf/otf），复制到应用私有目录并注册
-  Future<void> importFont(String srcPath, String label) async {
+  /// 导入字体文件（ttf/otf），复制到应用私有目录并注册，返回新字体
+  Future<FontEntry> importFont(String srcPath, String label) async {
     final fontsDir = Directory('${dir.path}/fonts');
     if (!await fontsDir.exists()) await fontsDir.create(recursive: true);
+    final id = DateTime.now().millisecondsSinceEpoch.toString();
     final ext = srcPath.toLowerCase().endsWith('.otf') ? 'otf' : 'ttf';
-    final family = 'UserFont${DateTime.now().millisecondsSinceEpoch}';
-    final target = File('${fontsDir.path}/$family.$ext');
+    final target = File('${fontsDir.path}/font-$id.$ext');
     await File(srcPath).copy(target.path);
-    await _registerFont(family, target);
-    final old = data.settings.customFontPath;
-    if (old.isNotEmpty && old != target.path) {
-      final of = File(old);
-      if (await of.exists()) await of.delete();
+    await _registerFont(id, target);
+    final entry = FontEntry(id: id, label: label, path: target.path);
+    data.settings.fonts.add(entry);
+    return entry;
+  }
+
+  /// 删除字体：文件与列表项一并删除；正在使用的槽位回退到系统默认或跟随
+  Future<void> removeFont(String id) async {
+    final s = data.settings;
+    final entry = s.fonts.where((f) => f.id == id).toList();
+    for (final f in entry) {
+      final file = File(f.path);
+      if (await file.exists()) await file.delete();
     }
-    data.settings
-      ..customFontFamily = family
-      ..customFontPath = target.path
-      ..customFontLabel = label;
+    s.fonts.removeWhere((f) => f.id == id);
+    loadedFontFamilies.remove(customFamilyName(id));
+    final key = 'custom:$id';
+    if (s.font == key) s.font = 'system';
+    if (s.latinFont == key) s.latinFont = '';
+    if (s.digitFont == key) s.digitFont = '';
   }
 
   // ---------- 备份：导出 ----------
@@ -262,7 +278,11 @@ class Store {
       s.font = '${rs['font'] ?? s.font}';
       s.lastCategory = '${rs['lastCategory'] ?? s.lastCategory}';
       // 字体文件不跨设备，保留本机已导入的字体
-      if (s.font == 'custom' && s.customFontFamily == null) s.font = 'system';
+      // 字体文件不跨设备：本机没有的导入字体回退到默认
+      bool local(String id) => id.isEmpty || !id.startsWith('custom:') || s.fonts.any((f) => 'custom:${f.id}' == id);
+      if (!local(s.font)) s.font = 'system';
+      if (!local(s.latinFont)) s.latinFont = '';
+      if (!local(s.digitFont)) s.digitFont = '';
       // 树洞密码体系：本机未设置时才采用备份中的盐与校验串
       final rv = '${rs['treeholeVerifier'] ?? ''}';
       if (s.treeholeVerifier.isEmpty && rv.isNotEmpty) {
