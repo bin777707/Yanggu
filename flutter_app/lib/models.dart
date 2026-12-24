@@ -180,6 +180,8 @@ class Settings {
     List<FontEntry>? fonts,
     this.treeholeSalt = '',
     this.treeholeVerifier = '',
+    this.iconFollowSystem = true,
+    this.iconLocked = false,
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -193,6 +195,8 @@ class Settings {
   List<FontEntry> fonts; // 已导入的字体
   String treeholeSalt; // 树洞密码的盐（base64），空表示未设置
   String treeholeVerifier; // 用于校验树洞密码的密文
+  bool iconFollowSystem; // 桌面图标背景跟随系统明暗（白/黑）
+  bool iconLocked; // 锁定桌面图标：不再随主题与系统变化
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -206,6 +210,8 @@ class Settings {
         'fonts': fonts.map((f) => f.toJson()).toList(),
         'treeholeSalt': treeholeSalt,
         'treeholeVerifier': treeholeVerifier,
+        'iconFollowSystem': iconFollowSystem,
+        'iconLocked': iconLocked,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -229,6 +235,8 @@ class Settings {
       fonts: fonts,
       treeholeSalt: '${j['treeholeSalt'] ?? ''}',
       treeholeVerifier: '${j['treeholeVerifier'] ?? ''}',
+      iconFollowSystem: j['iconFollowSystem'] as bool? ?? true,
+      iconLocked: j['iconLocked'] as bool? ?? false,
     );
   }
 }

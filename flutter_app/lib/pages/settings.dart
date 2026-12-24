@@ -297,6 +297,34 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                _section('应用图标'),
+                cardBox(
+                  child: Column(
+                    children: [
+                      _row(
+                        '背景跟随系统',
+                        s.iconFollowSystem ? '系统深色时图标背景为黑，浅色时为白' : '图标背景始终为白色',
+                        () {
+                          s.iconFollowSystem = !s.iconFollowSystem;
+                          widget.changed();
+                        },
+                      ),
+                      _row(
+                        s.iconLocked ? '图标已锁定（点击解锁）' : '锁定图标',
+                        s.iconLocked ? '图标保持当前样式，不随主题或系统变化' : '锁定后图标保持当前样式，不随主题或系统变化',
+                        () {
+                          s.iconLocked = !s.iconLocked;
+                          widget.changed();
+                        },
+                      ),
+                      ScriptText(
+                        '新芽图标颜色跟随主题强调色。更改后，退出应用时生效，桌面刷新可能需要数秒。',
+                        style: TextStyle(fontSize: 12, color: pal.muted, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
                 _section('字体'),
                 cardBox(
                   child: Column(

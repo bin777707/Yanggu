@@ -6,6 +6,7 @@ import 'pages/calendar.dart';
 import 'pages/editor.dart';
 import 'pages/settings.dart';
 import 'pages/timeline.dart';
+import 'launcher_icon.dart';
 import 'quotes.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -23,7 +24,7 @@ class ShuyiApp extends StatefulWidget {
   State<ShuyiApp> createState() => _ShuyiAppState();
 }
 
-class _ShuyiAppState extends State<ShuyiApp> {
+class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
   final Store store = Store();
   bool ready = false;
   int tab = 0;
@@ -31,10 +32,32 @@ class _ShuyiAppState extends State<ShuyiApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.wait([store.load(), loadQuotes()]).then((_) {
       _applySettings();
+      _syncIcon();
       if (mounted) setState(() => ready = true);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _syncIcon();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncIcon();
+  }
+
+  /// 同步桌面图标意图（真正切换在退出应用时由原生层完成）
+  void _syncIcon() {
+    if (!ready) return;
+    LauncherIcon.sync(store.data.settings, WidgetsBinding.instance.platformDispatcher.platformBrightness);
   }
 
   void _applySettings() {
@@ -46,6 +69,7 @@ class _ShuyiAppState extends State<ShuyiApp> {
   /// 数据变更后刷新界面并保存
   void changed() {
     _applySettings();
+    _syncIcon();
     setState(() {});
     store.save();
   }

@@ -116,6 +116,13 @@ jobs:
           flutter create --org app.shuyi --project-name journal --platforms android build/flutter_proj
           cp -r flutter_app/lib flutter_app/assets flutter_app/pubspec.yaml build/flutter_proj/
           cp -r flutter_app/launcher/mipmap-* build/flutter_proj/android/app/src/main/res/
+          # 桌面图标：纯色新芽自适应图标 + 24 个 activity-alias（配色 × 明暗），退出应用后切换
+          cp -r flutter_app/launcher/android/res/. build/flutter_proj/android/app/src/main/res/
+          MA=$(find build/flutter_proj/android/app/src/main -name MainActivity.kt -print -quit)
+          PKG=$(dirname "${MA#build/flutter_proj/android/app/src/main/kotlin/}" | tr / .)
+          test "$PKG" = "app.shuyi.journal"
+          sed "s/^package .*/package $PKG/" flutter_app/launcher/android/MainActivity.kt > "$MA"
+          python3 flutter_app/tools/patch_launcher.py build/flutter_proj/android/app/src/main/AndroidManifest.xml flutter_app/launcher/android/variants.txt
           rm -rf build/flutter_proj/test
           cd build/flutter_proj
           sed -i 's/android:label="[^"]*"/android:label="书忆"/' android/app/src/main/AndroidManifest.xml
