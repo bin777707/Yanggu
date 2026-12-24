@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/office_document.dart';
+import '../services/crash_logger.dart';
 import '../services/document_repository.dart';
 import '../services/engine_bridge.dart';
 import '../services/intent_bridge.dart';
@@ -13,6 +14,7 @@ import '../widgets/doc_type_icon.dart';
 import '../widgets/document_tile.dart';
 import '../widgets/new_document_sheet.dart';
 import 'tools/audit_info_screen.dart';
+import 'tools/crash_log_screen.dart';
 import 'tools/doc_info_screen.dart';
 
 /// Clean 4-tab Material Design 2 launcher shell (ZERO crippled built-in editors):
