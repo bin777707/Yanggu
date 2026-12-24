@@ -522,7 +522,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
-                      Text('Flutter 界面重构 · v1.0.0'),
+                      const Text('Flutter 界面重构 · v1.0.0'),
                     ],
                   ),
                 ),
