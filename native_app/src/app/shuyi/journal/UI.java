@@ -134,7 +134,8 @@ final class UI {
         v.setLayoutParams(p);
         if (radiusDp > 0) v.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View view, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(radiusDp));
+                try { o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(radiusDp)); }
+                catch (Throwable ignored) { o.setEmpty(); }
             }
         });
         Bitmap b = bitmap(c, src);

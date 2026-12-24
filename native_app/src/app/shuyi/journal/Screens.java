@@ -144,7 +144,8 @@ final class Screens {
             setLayoutParams(new LinearLayout.LayoutParams(0, UI.dp(hDp), 1));
             setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override public void getOutline(View v, android.graphics.Outline o) {
-                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
+                    try { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius); }
+                    catch (Throwable ignored) { o.setEmpty(); }
                 }
             });
             setClipToOutline(true);
@@ -434,7 +435,8 @@ final class Screens {
             super(c); b = UI.bitmap(c, src); text = t; this.sel = sel; this.accent = accent;
             setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override public void getOutline(View v, android.graphics.Outline o) {
-                    o.setOval(0, 0, v.getWidth(), v.getHeight());
+                    try { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+                    catch (Throwable ignored) { o.setEmpty(); }
                 }
             });
             setClipToOutline(true);

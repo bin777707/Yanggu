@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.shuyi.journal"
-    android:versionCode="31"
-    android:versionName="3.0.1">
+    android:versionCode="32"
+    android:versionName="3.0.2">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -25,6 +25,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".CrashReport"
+            android:exported="false"
+            android:theme="@style/AppTheme" />
         <provider
             android:name=".FileProvider"
             android:authorities="app.shuyi.journal.fileprovider"

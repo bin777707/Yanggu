@@ -62,19 +62,115 @@ final class Main extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        UI.init(this);
-        store = new Data.Store(this);
-        applyTheme();
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(p.bg);
-        content = new FrameLayout(this);
-        content.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        root.addView(content);
-        root.addView(bottomNav());
-        setContentView(root);
-        render();
-        autoSyncTask.run();
+        installCrashHandler(this);
+        try {
+            UI.init(this);
+            store = new Data.Store(this);
+            applyTheme();
+            root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(p.bg);
+            content = new FrameLayout(this);
+            content.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            root.addView(content);
+            root.addView(bottomNav());
+            setContentView(root);
+            render();
+            autoSyncTask.run();
+        } catch (Throwable e) {
+            showFatal(e);
+        }
+    }
+
+    static void installCrashHandler(final Main me) {
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            String trace = CrashReport.traceOf(e);
+            try { Data.Store.writeText(new File(me.getFilesDir(), "shuyi-crash.txt"), trace); } catch (Throwable ignored) {}
+            try {
+                Intent i = new Intent(me, CrashReport.class);
+                i.putExtra(CrashReport.EXTRA, trace);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                me.startActivity(i);
+            } catch (Throwable ignored) {}
+            try { android.os.Process.killProcess(android.os.Process.myPid()); } catch (Throwable ignored) {}
+            System.exit(10);
+        });
+    }
+
+    void showFatal(Throwable e) {
+        final String trace = CrashReport.traceOf(e);
+        try { Data.Store.writeText(new File(getFilesDir(), "shuyi-crash.txt"), trace); } catch (Throwable ignored) {}
+        try {
+            UI.init(this);
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackgroundColor(Color.parseColor("#FBF9F5"));
+            UI.pad(box, 18, 28, 18, 24);
+            TextView title = new TextView(this);
+            title.setText("书忆遇到了一点问题 🍃");
+            title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20);
+            title.setTextColor(Color.parseColor("#2B3A29"));
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            box.addView(title);
+            TextView desc = new TextView(this);
+            desc.setText("请把下面的错误信息截图或分享给开发者，我会立刻修复。");
+            desc.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+            desc.setTextColor(Color.parseColor("#8A908A"));
+            UI.pad(desc, 0, 8, 0, 14);
+            box.addView(desc);
+            TextView body = new TextView(this);
+            body.setText(trace);
+            body.setTextIsSelectable(true);
+            body.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11);
+            body.setTextColor(Color.parseColor("#333333"));
+            body.setTypeface(Typeface.MONOSPACE);
+            body.setBackgroundColor(Color.WHITE);
+            UI.pad(body, 12, 12, 12, 12);
+            ScrollView sv = new ScrollView(this);
+            sv.addView(body);
+            sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            box.addView(sv);
+            TextView share = new TextView(this);
+            share.setText("分享错误日志");
+            share.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            share.setTextColor(Color.WHITE);
+            share.setGravity(Gravity.CENTER);
+            try { share.setBackground(UI.round(Color.parseColor("#7A9A72"), 14, null, 0)); } catch (Throwable ignored) {}
+            UI.pad(share, 16, 11, 16, 11);
+            UI.lp(share, 0, 14, 0, 0);
+            share.setOnClickListener(v -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, trace);
+                    startActivity(Intent.createChooser(i, "分享错误日志"));
+                } catch (Throwable ignored) {}
+            });
+            box.addView(share);
+            TextView retry = new TextView(this);
+            retry.setText("重新打开书忆");
+            retry.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+            retry.setTextColor(Color.parseColor("#5D7A68"));
+            retry.setGravity(Gravity.CENTER);
+            UI.pad(retry, 16, 10, 16, 10);
+            retry.setOnClickListener(v -> {
+                try {
+                    Intent i = new Intent(this, CrashReport.class);
+                    i.putExtra(CrashReport.EXTRA, trace);
+                    startActivity(i);
+                    finish();
+                } catch (Throwable ignored) {}
+            });
+            box.addView(retry);
+            setContentView(box);
+        } catch (Throwable ignored) {
+            try {
+                Intent i = new Intent(this, CrashReport.class);
+                i.putExtra(CrashReport.EXTRA, trace);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Throwable ignored2) {}
+        }
     }
     @Override protected void onDestroy() {
         autoHandler.removeCallbacks(autoSyncTask);
@@ -184,30 +280,34 @@ final class Main extends Activity {
     void close() { overlay = null; render(); }
 
     void render() {
-        applyTheme();
-        root.setBackgroundColor(p.bg);
-        content.removeAllViews();
-        View v;
-        if (overlay != null) {
-            if (overlay.startsWith("detail:")) v = Screens2.detail(this, overlay.substring(7));
-            else if (overlay.startsWith("editor:")) v = Screens2.editor(this, overlay.substring(7));
-            else if (overlay.equals("stats")) v = Screens2.stats(this);
-            else if (overlay.equals("capsules")) v = Screens2.capsules(this);
-            else if (overlay.equals("wishes")) v = Screens2.wishes(this);
-            else if (overlay.equals("treehole")) v = Screens2.treehole(this);
-            else if (overlay.startsWith("share:")) v = Screens2.share(this, overlay.substring(6));
-            else v = Screens.timeline(this);
-        } else {
-            switch (tab) {
-                case 0: v = Screens.timeline(this); break;
-                case 1: v = Screens.calendar(this); break;
-                case 2: v = Screens.backpack(this); break;
-                default: v = Screens2.settings(this); break;
+        try {
+            applyTheme();
+            root.setBackgroundColor(p.bg);
+            content.removeAllViews();
+            View v;
+            if (overlay != null) {
+                if (overlay.startsWith("detail:")) v = Screens2.detail(this, overlay.substring(7));
+                else if (overlay.startsWith("editor:")) v = Screens2.editor(this, overlay.substring(7));
+                else if (overlay.equals("stats")) v = Screens2.stats(this);
+                else if (overlay.equals("capsules")) v = Screens2.capsules(this);
+                else if (overlay.equals("wishes")) v = Screens2.wishes(this);
+                else if (overlay.equals("treehole")) v = Screens2.treehole(this);
+                else if (overlay.startsWith("share:")) v = Screens2.share(this, overlay.substring(6));
+                else v = Screens.timeline(this);
+            } else {
+                switch (tab) {
+                    case 0: v = Screens.timeline(this); break;
+                    case 1: v = Screens.calendar(this); break;
+                    case 2: v = Screens.backpack(this); break;
+                    default: v = Screens2.settings(this); break;
+                }
             }
+            content.addView(v);
+            root.removeViewAt(1);
+            root.addView(bottomNav());
+        } catch (Throwable e) {
+            showFatal(e);
         }
-        content.addView(v);
-        root.removeViewAt(1);
-        root.addView(bottomNav());
     }
 
     void sheet(View body) {

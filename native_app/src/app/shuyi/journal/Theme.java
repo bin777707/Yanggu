@@ -133,7 +133,7 @@ final class Theme {
         String f = fontFile(id);
         if (f.isEmpty()) return "song".equals(id) ? Typeface.SERIF : Typeface.DEFAULT;
         try { return Typeface.createFromAsset(c.getAssets(), f); }
-        catch (Exception e) { return Typeface.DEFAULT; }
+        catch (Throwable e) { return Typeface.DEFAULT; }
     }
     static int charCount(String s) {
         int n = 0;

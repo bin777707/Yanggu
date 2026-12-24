@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / 'native_app'
 DIST = ROOT / 'dist'
 TC = Path(os.environ.get('SHUYI_TOOLCHAIN', ROOT / '.cache' / 'toolchain'))
-VERSION = '3.0.1'
-CODE = '31'
+VERSION = '3.0.2'
+CODE = '32'
 APK_NAME = f'书忆-原生版-v{VERSION}.apk'
 
 def run(cmd, **kw):

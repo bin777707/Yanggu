@@ -92,7 +92,7 @@ final class Charts {
             for (int i = 0; i < xs.length; i++) {
                 cv.drawCircle(xs[i], ys2[i], UI.dp(5.5f), dot);
                 cv.drawCircle(xs[i], ys2[i], UI.dp(5.5f), ring);
-                if (i % step == 0 || i == xs.length - 1)
+                if ((i % step == 0 || i == xs.length - 1) && i < labels.size())
                     cv.drawText(labels.get(i), xs[i] - lab.measureText(labels.get(i)) / 2, h - UI.dp(7), lab);
             }
         }
