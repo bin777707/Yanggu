@@ -114,7 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
         id: 'import-${now.microsecondsSinceEpoch}',
         name: picked.name,
         kind: OfficeFileKindX.fromPath(picked.name),
-        sizeBytes: picked.size ?? 0,
+        sizeBytes: picked.size,
         modifiedAt: now,
       );
       setState(() => _files.insert(0, file));
@@ -544,11 +544,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Card(
+        const Card(
           child: ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('关于'),
-            subtitle: const Text('基于老版 Office 需求重新构建的轻量界面'),
+            leading: Icon(Icons.info_outline),
+            title: Text('关于'),
+            subtitle: Text('基于老版 Office 需求重新构建的轻量界面'),
           ),
         ),
       ],
