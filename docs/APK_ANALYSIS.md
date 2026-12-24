@@ -90,3 +90,26 @@ flutter run
 # 构建发布 APK:
 flutter build apk --release
 ```
+
+---
+
+## 6. v18.25.2 新版引擎对比（`office-oth.zip` + `officeA-res+lib.zip`）
+
+用户追加上传的两个压缩包为 **WPS Office 国际版 `cn.wps.moffice_eng` v18.25.2** 的完整解包二进制产物（无 `.java`/`.kt`/`.gradle` 源码）：
+
+| 维度 | `Office_Pro_11.4.1.12.apk` (`com.kingsoft.moffice_pro`) | 新版解包 `v18.25.2` (`cn.wps.moffice_eng`) |
+| --- | --- | --- |
+| ABI 架构 | 仅 32 位 `armeabi-v7a`（18 个 `.so`） | **64 位 `arm64-v8a` + `armeabi-v7a`**（46 个 `.so`） |
+| DEX 规模 | 18 DEX / 49,239 类型 | 16 DEX / **208,438 类型引用**（`obf` 112,856） |
+| 核心模块类数 | 表格 1,182 / 文档 742 / 演示 385 / PDF 301 | 表格 **2,741** / 文档 **2,015** / 演示 **1,266** / PDF **1,565** |
+| 新增核心资源 | 基础扫描与 PDF | `chatpdf` (1.46 MB)、`streamingTranslation` (0.59 MB)、`AiToolsWebview`、`rect_detect_v3.zip` (2.19 MB)、`model.tnn` (2.17 MB)、`numfmt` (203 XML / 20 语言) |
+| 仍含有的广告/冗余 | 推送、积分墙、猎豹配置、付费商城 | `audience_network.dex` (3.14 MB)、`libapminsight*.so`、`libnms.so`、`premium_center/`、`ad/` |
+
+### 已落地复用方案（MD2 UI 壳 + 双引擎桥接）
+- **核心文档**：`PreStartActivity2` + `OpenMode`/`SavePath`/`SendSaveBroad`/`SendCloseBroad`/`ThirdPackage`/`ClearBuffer`/`ClearTrace`/`EnterReviseMode` 及 `cn.wps.moffice.file.save` 广播均已在 v18.25.2 DEX 验证存在；`MainActivity.kt` 默认优先拉起 64 位 `cn.wps.moffice_eng`，未安装时自动回退 `com.kingsoft.moffice_pro` 或内置 MD2 轻编辑。
+- **v18.25.2 导出工具入口**（已核实 `android:exported="true"`）：
+  - 智能扫描：`cn.wps.moffice.scan.common.home.NewScanActivity` / `ScanMainActivity`
+  - PDF 编辑与转换：`cn.wps.pdf_edit_activity` / `cn.wps.moffice.service.lite.work.exportpdf.ConvertPdfMainActivity`
+  - 文档转 PDF / 图片 / 长图：`cn.wps.doc2pdf_activity`、`cn.wps.doc2pic_activity`、`cn.wps.doc2longpic_activity`
+  - AI 校对与图片提取：`cn.wps.doc_ai_spellcheck_activity`、`cn.wps.img_ai_extract_activity`
+
