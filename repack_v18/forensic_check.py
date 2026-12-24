@@ -15,9 +15,12 @@ import patch_axml as PA
 import slim_official_v18 as S
 
 
-def run(cmd: list[str], timeout: int = 120) -> tuple[int, str]:
-    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout)
-    return p.returncode, p.stdout
+def run(cmd: list[str], timeout: int = 45) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
+        return p.returncode, p.stdout
+    except Exception as e:
+        return -99, f"EXC: {e!r}"
 
 
 def dex_class_info(dex_bytes: bytes, target_desc: str) -> list[str]:
@@ -108,14 +111,15 @@ def main() -> int:
             log("  " + l)
 
     log("\n=== 2. aapt2 dump resources (SLIM APK full validation!) ===")
-    rc, out = run([aapt2, "dump", "resources", str(slim_apk)], timeout=120)
-    log(f"aapt2 dump resources rc={rc}, output_bytes={len(out)}, lines={out.count(chr(10))}")
-    err_lines = [l for l in out.splitlines() if any(w in l.lower() for w in ("error", "warn", "fail", "corrupt", "invalid", "bad"))]
-    log(f"  error/warn lines: {len(err_lines)}")
-    for l in err_lines[:40]:
-        log("  " + l)
-    if rc != 0:
-        log("  TAIL:\n" + "\n".join(out.splitlines()[-30:]))
+    try:
+        p = subprocess.run([aapt2, "dump", "resources", str(slim_apk)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        stderr_txt = p.stderr.decode("utf-8", "replace")
+        stdout_bytes = len(p.stdout)
+        log(f"aapt2 dump resources rc={p.returncode}, stdout_bytes={stdout_bytes}, stderr_bytes={len(stderr_txt)}")
+        if stderr_txt.strip():
+            log("  STDERR:\n" + "\n".join(stderr_txt.splitlines()[:40]))
+    except Exception as e:
+        log(f"aapt2 dump resources EXC: {e!r}")
 
     log("\n=== 3. aapt2 dump xmltree AndroidManifest.xml (ORIG vs SLIM <application> + launchers) ===")
     for label, apk in (("ORIG", orig_apk), ("SLIM", slim_apk)):
