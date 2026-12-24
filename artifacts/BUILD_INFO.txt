@@ -1,6 +1,0 @@
-name=Office-Pure-Offline-v18.25.2-arm64.apk
-size=175923408
-sha256=75f6a3bb8f7b2711e0b666d3863db2780f6b708863280e4506c75db4b1181c05
-run_id=51533026313
-commit=30cb1753a962d021762e09240936d12d9515648b
-release_url=https://github.com/bin777707/Yanggu/releases/download/route-b-v18.25.2-arm64/Office-Pure-Offline-v18.25.2-arm64.apk
