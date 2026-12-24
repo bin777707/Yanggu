@@ -1,2 +1,0 @@
-55873de04e58b41a840effe89ebfe411e7b590caa5f14a63958a3c31cdd1da4d  Office-TestC-PureReSignOnly.apk
-9d701a5340946ed4bde5e50bc36e3d1a68c5c3d15a23da0f2db0957bb0ffc5bc  Office-TestD-NoExtractLibs.apk
