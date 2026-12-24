@@ -132,7 +132,20 @@ class _TimelinePageState extends State<TimelinePage> {
             ],
           ),
           Expanded(
-            child: ListView(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              // 左右滑动切换：左滑进入日记卡片，右滑回到时光足迹（与日历翻页方向一致）
+              onHorizontalDragEnd: (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() < 300) return;
+                final next = v < 0 ? 1 : 0;
+                if (next == mode) return;
+                setState(() {
+                  _dir = next > mode ? 1 : -1;
+                  mode = next;
+                });
+              },
+              child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               children: [
                 const SizedBox(height: 4),
@@ -150,6 +163,7 @@ class _TimelinePageState extends State<TimelinePage> {
                   ),
                 ),
               ],
+              ),
             ),
           ),
         ],

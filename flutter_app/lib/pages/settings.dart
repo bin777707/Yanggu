@@ -53,19 +53,27 @@ class _SettingsPageState extends State<SettingsPage> {
 
   // ---------- 字体 ----------
 
+  /// 支持一次导入多个字体；导入后中文槽位自动使用最后一个成功导入的字体
   Future<void> _importFont() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['ttf', 'otf']);
-    final path = result?.files.single.path;
-    if (path == null) return;
-    final name = result!.files.single.name;
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['ttf', 'otf'], allowMultiple: true);
+    final files = (result?.files ?? []).where((f) => f.path != null).toList();
+    if (files.isEmpty) return;
     setState(() => busy = true);
+    var ok = 0;
+    String? lastId;
     try {
-      final entry = await widget.store.importFont(path, name);
-      widget.store.data.settings.font = 'custom:${entry.id}';
+      for (final f in files) {
+        try {
+          final entry = await widget.store.importFont(f.path!, f.name);
+          lastId = entry.id;
+          ok++;
+        } catch (_) {}
+      }
+      if (lastId != null) widget.store.data.settings.font = 'custom:$lastId';
       widget.changed();
-      if (mounted) toast(context, '已导入字体：$name');
-    } catch (e) {
-      if (mounted) toast(context, '字体导入失败，请选择有效的 ttf/otf 文件');
+      if (mounted) {
+        toast(context, ok == files.length ? '已导入 $ok 个字体' : '已导入 $ok 个，${files.length - ok} 个无效（请选择 ttf/otf 文件）');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -371,7 +379,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(14)),
-                          child: Text('导入字体文件（ttf / otf）', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: pal.deep)),
+                          child: Text('导入字体（可多选 ttf / otf）', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: pal.deep)),
                         ),
                       ),
                       if (s.fonts.isNotEmpty) ...[

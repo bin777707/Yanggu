@@ -122,6 +122,7 @@ jobs:
           rm -f build/flutter_proj/android/app/src/main/res/mipmap-*/launch_image.png
           cp flutter_app/launcher/android/res/drawable/launch_background.xml build/flutter_proj/android/app/src/main/res/drawable/launch_background.xml
           cp flutter_app/launcher/android/res/drawable-v21/launch_background.xml build/flutter_proj/android/app/src/main/res/drawable-v21/launch_background.xml
+          for d in drawable-night drawable-night-v21; do mkdir -p build/flutter_proj/android/app/src/main/res/$d && cp flutter_app/launcher/android/res/$d/launch_background.xml build/flutter_proj/android/app/src/main/res/$d/launch_background.xml; done
           MA=$(find build/flutter_proj/android/app/src/main -name MainActivity.kt -print -quit)
           PKG=$(dirname "${MA#build/flutter_proj/android/app/src/main/kotlin/}" | tr / .)
           test "$PKG" = "app.shuyi.journal"

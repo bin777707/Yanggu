@@ -90,6 +90,8 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: '书忆',
+      // 滚动到边界：去掉安卓原生光晕，改为应用内回弹反馈
+      scrollBehavior: const ShuyiScrollBehavior(),
       // 根级默认文字样式：无下划线。Flutter 在缺少 DefaultTextStyle 时会给文字加黄色双下划线（写日记页曾出现）
       builder: (context, child) => DefaultTextStyle(
         style: const TextStyle(decoration: TextDecoration.none),
@@ -152,6 +154,17 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// 应用内滚动反馈：无原生光晕，到边界时内容回弹
+class ShuyiScrollBehavior extends MaterialScrollBehavior {
+  const ShuyiScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 }
 
 /// 底部导航：四个标签 + 中间浮起的写日记按钮（带笔形图标与文字）

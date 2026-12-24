@@ -66,6 +66,7 @@ colors = ['<?xml version="1.0" encoding="utf-8"?>', '<resources>']
 for mode, bg in BG.items():
     colors.append(f'    <color name="launcher_bg_{mode}">#FF{bg}</color>')
 colors.append('    <color name="splash_bg">#FFFBF9F5</color>')
+colors.append('    <color name="splash_bg_dark">#FF121A26</color>')
 colors.append('</resources>')
 open(os.path.join(ROOT, 'res', 'values', 'launcher_colors.xml'), 'w', encoding='utf-8').write('\n'.join(colors) + '\n')
 

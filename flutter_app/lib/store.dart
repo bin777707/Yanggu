@@ -192,7 +192,7 @@ class Store {
   Future<FontEntry> importFont(String srcPath, String label) async {
     final fontsDir = Directory('${dir.path}/fonts');
     if (!await fontsDir.exists()) await fontsDir.create(recursive: true);
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
     final ext = srcPath.toLowerCase().endsWith('.otf') ? 'otf' : 'ttf';
     final target = File('${fontsDir.path}/font-$id.$ext');
     await File(srcPath).copy(target.path);

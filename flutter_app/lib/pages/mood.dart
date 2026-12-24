@@ -210,16 +210,16 @@ class _MoodPageState extends State<MoodPage> {
 
   Widget _recharge(MoodReport r, List<Diary> shown) {
     final chips = <Widget>[
-      choiceChip('开心的事', filter == 'positive', () => setState(() => filter = 'positive'), iconData: Icons.wb_sunny_outlined),
+      choiceChip('积极情绪', filter == 'positive', () => setState(() => filter = 'positive'), iconData: Icons.wb_sunny_outlined),
       choiceChip('全部', filter == 'all', () => setState(() => filter = 'all'), iconData: Icons.all_inclusive),
       for (final m in moods)
         choiceChip(m.label, filter == m.id, () => setState(() => filter = m.id), icon: m.icon),
     ];
     final emptyText = filter == 'positive'
-        ? '${range.label}还没有开心的记录。从今天写下一件小确幸开始吧。'
+        ? '${range.label}还没有积极情绪的记录。从今天写下一件小确幸开始吧。'
         : '${range.label}这一类情绪还没有记录。';
     return _card(
-      '回血小屋 · 只看${filter == 'positive' ? '开心的事' : (filter == 'all' ? '全部' : moodOf(filter).label)}',
+      '回血小屋 · 只看${filter == 'positive' ? '积极情绪' : (filter == 'all' ? '全部' : moodOf(filter).label)}',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
