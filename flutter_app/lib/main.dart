@@ -104,7 +104,17 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
       ),
       home: ready
           ? _shell()
-          : Scaffold(backgroundColor: pal.bg, body: const Center(child: Emo('seedling', size: 48))),
+          : _startupPlaceholder(),
+    );
+  }
+
+  /// 启动占位：与原生启动页同色同图（新芽，不带图标底框），按系统明暗选底色，避免闪过不同的画面
+  Widget _startupPlaceholder() {
+    final dark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    const green = Color(0xFF7A9A72);
+    return ColoredBox(
+      color: dark ? const Color(0xFF121A26) : const Color(0xFFFBF9F5),
+      child: const Center(child: AppMark(size: 96, tile: false, color: green)),
     );
   }
 

@@ -495,31 +495,38 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
 
 /// 软件标记：与当前桌面图标同款的新芽，颜色随主题强调色变化
 class AppMark extends StatelessWidget {
-  const AppMark({super.key, this.size = 24});
+  const AppMark({super.key, this.size = 24, this.tile = true, this.color, this.bg});
 
   final double size;
+  /// 是否绘制圆角底（顶栏使用；启动占位只画新芽）
+  final bool tile;
+  final Color? color;
+  final Color? bg;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(painter: _SproutPainter(pal.primary, pal.soft)),
+      child: CustomPaint(painter: _SproutPainter(color ?? pal.primary, bg ?? pal.soft, tile)),
     );
   }
 }
 
 class _SproutPainter extends CustomPainter {
-  _SproutPainter(this.color, this.bg);
+  _SproutPainter(this.color, this.bg, this.tile);
 
   final Color color;
   final Color bg;
+  final bool tile;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
     // 圆角底（与图标一致的浅色底）
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 24, 24), const Radius.circular(7)), Paint()..color = bg);
+    if (tile) {
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 24, 24), const Radius.circular(7)), Paint()..color = bg);
+    }
     // 新芽：居中缩小到约 78%
     canvas.translate(12, 12);
     canvas.scale(0.78);
@@ -548,5 +555,5 @@ class _SproutPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SproutPainter old) => old.color != color || old.bg != bg;
+  bool shouldRepaint(_SproutPainter old) => old.color != color || old.bg != bg || old.tile != tile;
 }
