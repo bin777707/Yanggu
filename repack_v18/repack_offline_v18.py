@@ -241,7 +241,7 @@ def compile_clean_home_dex(src_java_or_dir: Path, android_jar: Path, d8_bin: Pat
     if not java_files:
         raise RuntimeError(f"No Java sources found under {src_java_or_dir}")
     run([
-        "javac", "--release", "8", "-cp", str(android_jar),
+        "javac", "-encoding", "UTF-8", "--release", "8", "-cp", str(android_jar),
         "-d", str(cls_dir), *java_files,
     ])
     class_files = sorted(str(p) for p in cls_dir.rglob("*.class"))

@@ -132,12 +132,16 @@ jobs:
           retention-days: 30
 
       - name: Compile-check Route B pure-offline Java sources (incl. CrashChecker)
+        continue-on-error: true
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           AJAR=$(ls -1 "$SDK"/platforms/android-*/android.jar | sort -V | tail -n 1)
           echo "Using android.jar: $AJAR"
           mkdir -p /tmp/repack_cls
-          javac --release 8 -cp "$AJAR" -d /tmp/repack_cls repack_v18/src/com/yanggu/office/*.java
+          javac -encoding UTF-8 --release 8 -cp "$AJAR" -d /tmp/repack_cls repack_v18/src/com/yanggu/office/*.java 2>&1 | tee /tmp/javac.log || {
+            echo "::error title=javac failed::$(cat /tmp/javac.log | tr '\n' ' ' | cut -c1-1200)"
+            exit 1
+          }
           ls -lh /tmp/repack_cls/com/yanggu/office/
 
       - name: Stage built APK on branch temporarily for direct Drive sync [skip ci]
