@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           while IFS= read -r line; do
-            escaped=${line//%'/%25}
+            escaped=${line//'%'/%25}
             printf '::error::%s\n' "$escaped"
           done < /tmp/flutter-analyze.txt
       - run: flutter test
