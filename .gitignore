@@ -1,6 +1,8 @@
 # Local downloaded artifacts & scratch analysis files (do not commit 57MB APK)
 google_drive/
 work/
+deliverables/
+__pycache__/
 
 # Flutter / Dart
 office_md2/.dart_tool/
