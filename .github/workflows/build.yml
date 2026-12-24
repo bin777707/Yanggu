@@ -53,11 +53,21 @@ jobs:
       - name: 准备 Capacitor 工程
         run: |
           npm init -y
-          npm i @capacitor/core@6.2.4 @capacitor/cli@6.2.4 @capacitor/android@6.2.4
-          mkdir -p www
+          npm i @capacitor/core@6.2.4 @capacitor/cli@6.2.4 @capacitor/android@6.2.4 @capacitor/assets@4.0.0
+          mkdir -p www assets
           cp -r src/* www/
-          npx cap init "半夏日记" "cn.banxia.diary.open" --web-dir=www
+          cp src/assets/app-icon.png assets/icon.png
+          cp src/assets/app-icon.png assets/splash.png
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "cn.banxia.diary.open",
+            "appName": "半夏日记",
+            "webDir": "www",
+            "android": { "backgroundColor": "#FAF9F5" }
+          }
+          EOF
           npx cap add android
+          npx capacitor-assets generate --android
       - name: 构建 Debug APK
         run: |
           cd android
