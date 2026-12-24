@@ -1,11 +1,11 @@
 /* 离线缓存 Service Worker — 日记本体与示例美术资源离线可用 */
-const CACHE = 'banxia-diary-v1';
+const CACHE = 'shuyi-journal-v2';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './js/data.js', './js/icons.js', './js/store.js', './js/ui.js', './js/app.js',
   './js/views/timeline.js', './js/views/detail.js', './js/views/editor.js', './js/views/calendar.js',
   './js/views/stats.js', './js/views/backpack.js', './js/views/capsule.js', './js/views/wish.js',
-  './js/views/tree.js', './js/views/settings.js', './js/views/share.js',
+  './js/views/tree.js', './js/views/settings.js', './js/views/share.js', './js/sync.js',
   './assets/app-icon.png', './assets/demo-sunset.jpg', './assets/demo-drink.jpg', './assets/demo-rain.jpg'
 ];
 self.addEventListener('install', e => {

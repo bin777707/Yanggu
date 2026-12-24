@@ -1,10 +1,11 @@
-/* 设定：外观、字体、分类、应用锁、云账户、备份导出、关于 */
+/* 設定：外观、字体、分类、应用锁、备份恢复、WebDAV / 局域网同步、关于 */
 (function (global) {
   'use strict';
   const BX = global.BX || (global.BX = {});
   BX.views = BX.views || {};
   BX.views.settings = BX.views.settings || {};
   const { escapeHtml: esc } = BX.util;
+  const VERSION = '2.0.0';
 
   function applyTheme() {
     const s = BX.store.settings();
@@ -34,8 +35,8 @@
     document.body.style.setProperty('--ui-font', f.css);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', colors.bg);
-    // Update handwriting font variable if user chose a specific body font override
-    root.setProperty('--hand', ['banxia', 'yuan', 'grass', 'xiao'].includes(s.font) ? f.css : "'Ma Shan Zheng','Long Cang','STKaiti','KaiTi',cursive");
+    root.setProperty('--hand', ['shuyi', 'hand', 'yuan', 'grass', 'xiao'].includes(s.font)
+      ? f.css : "'Ma Shan Zheng','Long Cang','STKaiti','KaiTi',cursive");
   }
   BX.applyTheme = applyTheme;
 
@@ -45,7 +46,7 @@
     const f = BX.util.fontById(s.font);
     const section = params && params.section;
 
-    let html = BX.topbar({ title: '设定', plain: true, sprout: false, actions: [{ act: 'beta', label: '关于', icon: BX.icon('info'), green: true }] });
+    let html = BX.topbar({ title: '設定', plain: true, sprout: false, actions: [{ act: 'beta', label: '关于', icon: BX.icon('info'), green: true }] });
     html += '<div class="subpage">';
 
     if (section === 'categories') {
@@ -96,25 +97,22 @@
       <div class="list-row clickable" data-act="restore"><span class="row-title">从本地备份恢复</span><span class="row-val">${BX.icon('upload')}</span></div>
     </div>`;
 
+    const wd = BX.sync ? BX.sync.cfg() : {};
     html += `<div class="card">
-      <div style="font-weight:600;font-size:16px;margin-bottom:6px">云端账户（可选）</div>
-      <div class="list-row">
-        <span class="row-title">一  键  备  份  同  步</span>
-        <button class="switch ${s.autoSync ? 'on' : ''}" data-act="autoSync" aria-label="自动同步"></button>
-      </div>
-      <div class="text-xs muted" style="padding:0 2px">默认纯本地离线运行，数据只保存在本机。云端账户仅供高级同步使用。</div>
-      <div class="list-row clickable" data-act="cloud" style="margin-top:6px"><span class="row-title">${s.cloudUser ? '☁ 已连接：' + esc(s.cloudUser) : '登录半夏账户'}</span><span class="row-val">${BX.icon('next', '')}</span></div>
+      <div style="font-weight:600;font-size:16px;margin-bottom:6px">🔄 同步与转移</div>
+      <div class="list-row clickable" data-act="webdav"><span class="row-title">WebDAV 同步</span><span class="row-val">${wd.url ? '已配置' : '未配置'} ${BX.icon('next', '')}</span></div>
+      <div class="list-row clickable" data-act="lan"><span class="row-title">局域网直连互传</span><span class="row-val">点对点 ${BX.icon('next', '')}</span></div>
+      <div class="text-xs muted">${wd.lastSync ? '上次同步：' + esc(wd.lastSync.replace('T', ' ').slice(0, 16)) : '默认纯本地离线运行，仅在主动配置后才会连接你指定的 WebDAV 或局域网设备'}</div>
     </div>`;
 
     html += `<div class="card">
-      <div style="font-weight:600;font-size:16px;margin-bottom:6px">关于半夏日记</div>
+      <div style="font-weight:600;font-size:16px;margin-bottom:6px">关于書憶</div>
       <div class="list-row clickable" data-act="agreement"><span class="row-title">《用户协议》</span><span class="row-val">${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="privacy"><span class="row-title">《隐私政策》</span><span class="row-val">${BX.icon('next', '')}</span></div>
-      <div class="list-row clickable" data-act="about"><span class="row-title">关于开源版</span><span class="row-val">v1.0.1 ${BX.icon('next', '')}</span></div>
-      <div class="list-row clickable" data-act="checkUpdate"><span class="row-title">检查更新</span><span class="row-val">已是最新版本 ${BX.icon('next', '')}</span></div>
+      <div class="list-row clickable" data-act="about"><span class="row-title">关于書憶</span><span class="row-val">v${VERSION} ${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="reset" style="color:var(--danger)"><span class="row-title">恢复示例数据</span><span class="row-val">${BX.icon('next', '')}</span></div>
     </div>`;
-    html += `<div class="center muted text-xs" style="padding:18px 0 6px">🌸 提笔时光，温存常在<br>开源免费复刻 · 数据属于你自己</div>`;
+    html += `<div class="center muted text-xs" style="padding:18px 0 6px">🌸 提笔时光，温存常在<br>書憶 · 数据属于你自己</div>`;
     html += '</div>';
     container.innerHTML = html;
   }
@@ -131,7 +129,7 @@
       <div id="customColorBox" style="${s.theme === 'custom' ? '' : 'display:none'}">
         <div class="divider"></div>
         <div class="row-between mb-8"><span class="text-sm">自定义颜色</span></div>
-        <div style="display:flex;gap:12px;align-items:center">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
           <label class="text-xs muted">背景<input type="color" class="color-input" id="ccBg" value="${esc(s.customColors.bg)}" /></label>
           <label class="text-xs muted">主色<input type="color" class="color-input" id="ccPrimary" value="${esc(s.customColors.primary)}" /></label>
           <label class="text-xs muted">文字<input type="color" class="color-input" id="ccInk" value="${esc(s.customColors.ink)}" /></label>
@@ -164,7 +162,7 @@
     BX.overlay(`
       <h3>选择日记字体</h3>
       ${BX.const.FONTS.map(f => `<div class="theme-option ${s.font === f.id ? 'active' : ''}" data-font="${f.id}">
-        <div class="t-info"><div class="t-name" style="font-family:${f.css}">${esc(f.name)} · 半夏日记</div><div class="t-desc">${esc(f.desc)}</div></div>
+        <div class="t-info"><div class="t-name" style="font-family:${f.css}">${esc(f.name)}</div><div class="t-desc">${esc(f.desc)}</div></div>
         ${s.font === f.id ? BX.icon('check') : ''}
       </div>`).join('')}
     `).addEventListener('click', e => {
@@ -190,7 +188,7 @@
   function exportSheet() {
     BX.overlay(`
       <h3>导出日记</h3>
-      <p style="text-align:center;font-size:12.5px">日期、图片、正文、标签、品牌\n所有数据可离线保存，随时找回</p>
+      <p style="text-align:center;font-size:12.5px">所有数据可离线保存，随时找回</p>
       <div class="list-row clickable" data-exp="backup"><span class="row-title">💾 创建本地备份</span><span class="row-val">${BX.icon('download')}</span></div>
       <div class="list-row clickable" data-exp="txt"><span class="row-title">📄 导出 TXT 文本</span><span class="row-val">${BX.icon('download')}</span></div>
       <div class="list-row clickable" data-exp="json"><span class="row-title">🗂 完整备份 JSON</span><span class="row-val">${BX.icon('download')}</span></div>
@@ -201,12 +199,12 @@
       BX.closeOverlay();
       const day = BX.util.nowKey();
       if (k === 'backup') { BX.toast(BX.store.backup() ? '备份已完成 💾' : '备份失败：存储空间不足'); BX.app.render(); }
-      else if (k === 'txt') { BX.downloadFile(`半夏日记-${day}.txt`, BX.store.exportTXT()); BX.toast('TXT 已导出'); }
-      else if (k === 'json') { BX.downloadFile(`半夏日记-备份-${day}.json`, BX.store.exportJSON(), 'application/json'); BX.toast('完整备份已导出'); }
+      else if (k === 'txt') { BX.downloadFile(`書憶-${day}.txt`, BX.store.exportTXT()); BX.toast('TXT 已导出'); }
+      else if (k === 'json') { BX.downloadFile(`書憶-备份-${day}.json`, BX.store.exportJSON(), 'application/json'); BX.toast('完整备份已导出'); }
       else if (k === 'print') {
         const w = window.open('', '_blank');
         if (w) {
-          w.document.write(`<meta charset="utf-8"><title>半夏日记</title><style>body{font-family:serif;max-width:720px;margin:36px auto;line-height:1.9;color:#2B3A29}h1{font-size:22px}article{border-bottom:1px solid #eee;padding:16px 0}.m{color:#7A9A71;font-size:13px}img{max-width:100%}</style><h1>🌿 半夏日记</h1>` +
+          w.document.write(`<meta charset="utf-8"><title>書憶</title><style>body{font-family:serif;max-width:720px;margin:36px auto;line-height:1.9;color:#2B3A29}h1{font-size:22px}article{border-bottom:1px solid #eee;padding:16px 0}.m{color:#7A9A71;font-size:13px}img{max-width:100%}</style><h1>🌿 書憶</h1>` +
             BX.store.allDiaries().map(d => `<article><div class="m">${esc(BX.util.formatDateCN(d.date, true))} ${esc(d.time)} · ${BX.util.moodById(d.mood).label} · ${BX.util.weatherById(d.weather).label}</div><p>${esc(d.content).replace(/\n/g, '<br>')}</p>${(d.images || []).map(s => `<img src="${esc(s)}"/>`).join('')}</article>`).join('') + '</body>');
           w.document.close(); setTimeout(() => w.print(), 300);
         } else BX.toast('请允许弹窗以打印 PDF');
@@ -235,7 +233,7 @@
           catch (err) { BX.toast('没有可用备份'); }
         }, { okText: '恢复' });
       } else if (k === 'file') {
-        BX.downloadFile(`半夏日记-备份-${BX.util.nowKey()}.json`, BX.store.exportJSON(), 'application/json');
+        BX.downloadFile(`書憶-备份-${BX.util.nowKey()}.json`, BX.store.exportJSON(), 'application/json');
         BX.toast('备份文件已导出');
       } else if (k === 'import') onAction('import');
     });
@@ -263,10 +261,10 @@
 
   function infoSheet(kind) {
     const map = {
-      agreement: ['《用户协议》', '欢迎使用半夏日记开源复刻版。\n\n1. 本软件为社区独立复刻实现，所有日记数据默认存储在您的设备本地。\n2. 您对自己的日记内容负全部责任，请妥善备份。\n3. 开源软件按「现状」提供，不附带任何明示或暗示担保。\n4. 如选择连接云端账户，请自行了解对应服务条款。'],
-      privacy: ['《隐私政策》', '我们重视你的私密时光。\n\n1. 日记数据默认仅保存在浏览器/设备本地存储，不上传任何服务器。\n2. 图片在你选择后于本地压缩，不会离开设备。\n3. 「AI 润色」默认在本地执行，不发送正文到网络。\n4. 云端同步为可选功能，仅在主动开启后才会联网。\n5. 你可以随时导出全部数据或清空本地存储。'],
-      about: ['关于开源版', '🌿 半夏日记 · 提笔留念\n\n本版本为干净重写的开源复刻，参考公开界面视觉与功能结构独立实现，不含原应用任何专有代码或二进制。\n\n愿每个人都能轻松、免费地记录生活。'],
-      beta: ['🌱 半夏日记', '🌸 提笔时光，温存常在\n\n开源免费复刻版 v1.0.1\n\n一切数据，皆属于你。']
+      agreement: ['《用户协议》', '欢迎使用書憶。\n\n1. 所有日记默认保存在您的设备本地。\n2. 您对自己的日记内容负全部责任，请妥善备份。\n3. 若主动配置 WebDAV 或局域网同步，请自行确保目标服务与网络环境可信。\n4. 本软件按「现状」提供，不附带任何明示或暗示担保。'],
+      privacy: ['《隐私政策》', '我们重视你的私密时光。\n\n1. 日记与图片默认仅保存在浏览器/设备本地存储，不上传任何服务器。\n2. 图片在你选择后于本地压缩，不会离开设备。\n3. 「AI 润色」在本地执行，不发送正文到网络。\n4. 只有当你主动填写 WebDAV 地址或发起局域网直连时，数据才会发送到你指定的目标。\n5. 你可以随时导出全部数据或清空本地存储。'],
+      about: ['关于書憶', `🌿 書憶 · 提筆留念\n\n版本 v${VERSION}\n\n愿每个人都能轻松、免费地记录生活。`],
+      beta: ['🌱 書憶', `🌸 提笔时光，温存常在\n\nv${VERSION}\n\n一切数据，皆属于你。`]
     };
     const [title, body] = map[kind] || map.about;
     BX.overlay(`<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="dialog-actions"><button class="btn" data-a="ok">我知道了</button></div>`, { center: true })
@@ -276,39 +274,116 @@
   function welcomeDialog() {
     BX.overlay(`
       <div class="center" style="font-size:40px">🌿</div>
-      <h3 style="font-family:var(--hand);font-size:28px;margin:6px 0">欢迎使用半夏日记</h3>
-      <p style="text-align:center">🌱 种下半夏，开始属于您的高保真离线手账之旅<br><br>在使用前，请您知悉：\n1. 日记数据默认存储在您的设备本地。\n2. 云端同步为可选功能，需自行开启。\n3. 我们不会收集您的隐私信息。\n\n完整条款请阅读设定中的《隐私政策》和《用户协议》。</p>
+      <h3 style="font-family:var(--hand);font-size:28px;margin:6px 0">欢迎使用書憶</h3>
+      <p style="text-align:center">拿起笔，记下属于你的日常<br><br>日记默认只保存在本机；如需多设备转移，可在設定中自行配置 WebDAV 或局域网直连。</p>
       <button class="btn block hand" data-a="start">同意并继续</button>
     `, { center: true }).addEventListener('click', e => {
       if (e.target.closest('[data-a="start"]')) { BX.store.updateSettings({ onboarded: true }); BX.closeOverlay(); }
     });
   }
 
-  function cloudSheet() {
-    const s = BX.store.settings();
+  /* ---------- 同步与转移 ---------- */
+  function syncHubSheet() {
     BX.overlay(`
-      <h3>☁ 云端账户（可选）</h3>
-      <p style="text-align:center;font-size:12.5px">默认纯离线使用。如需多端同步，可在此连接自建的半夏兼容服务端 API。</p>
-      <div class="field-group"><label>服务端地址</label><input class="input" id="apiBase" value="${esc(s.apiBase || BX.const.API_BASE)}" /></div>
-      <div class="field-group"><label>用户名 / 邮箱</label><input class="input" id="cloudUser" value="${esc(s.cloudUser || '')}" /></div>
-      <div class="field-group"><label>密码</label><input class="input" id="cloudPass" type="password" /></div>
-      <div class="dialog-actions"><button class="btn ghost" data-a="cancel">取消</button><button class="btn" data-a="connect">${s.cloudUser ? '退出登录' : '连接'}</button></div>
+      <h3>🔄 同步与转移</h3>
+      <p style="text-align:center;font-size:12.5px">两种方式都由你自己掌控，默认离线运行</p>
+      <div class="list-row clickable" data-s="webdav"><span class="row-title">☁ WebDAV 同步</span><span class="row-val">自建网盘 / 局域网服务 ${BX.icon('next', '')}</span></div>
+      <div class="list-row clickable" data-s="lan"><span class="row-title">📡 局域网直连互传</span><span class="row-val">两台设备点对点 ${BX.icon('next', '')}</span></div>
+    `).addEventListener('click', e => {
+      const k = e.target.closest('[data-s]')?.dataset.s;
+      if (!k) return;
+      BX.closeOverlay();
+      if (k === 'webdav') webdavSheet(); else lanSheet();
+    });
+  }
+  BX.views.settings.syncHubSheet = syncHubSheet;
+
+  function saveWebdavForm() {
+    const c = BX.sync.cfg();
+    const next = {
+      url: document.getElementById('wdUrl').value.trim(),
+      user: document.getElementById('wdUser').value.trim(),
+      pass: document.getElementById('wdPass').value,
+      file: document.getElementById('wdFile').value.trim() || BX.sync.DEFAULT_FILE,
+      auto: document.getElementById('wdAuto').classList.contains('on'),
+      lastSync: c.lastSync || ''
+    };
+    BX.store.updateSettings({ webdav: next });
+    return next;
+  }
+
+  function webdavSheet() {
+    const c = BX.sync.cfg();
+    BX.overlay(`
+      <h3>☁ WebDAV 同步</h3>
+      <p style="text-align:center;font-size:12.5px">填写你自己的 WebDAV 地址（如 NasCab、群晖、 Nextcloud，或电脑上运行 tools/lan_sync.py 得到的局域网地址）。同步采用覆盖式合并：同一篇日记较新的一方胜出。</p>
+      <div class="field-group"><label>WebDAV 地址</label><input class="input" id="wdUrl" placeholder="http://192.168.1.8:8765/" value="${esc(c.url)}" /></div>
+      <div class="field-group"><label>用户名（可留空）</label><input class="input" id="wdUser" value="${esc(c.user)}" /></div>
+      <div class="field-group"><label>密码（可留空）</label><input class="input" id="wdPass" type="password" value="${esc(c.pass)}" /></div>
+      <div class="field-group"><label>远端文件名</label><input class="input" id="wdFile" value="${esc(c.file || BX.sync.DEFAULT_FILE)}" /></div>
+      <div class="list-row"><span class="row-title">修改后自动同步（延迟 10 秒）</span><button class="switch ${c.auto ? 'on' : ''}" id="wdAuto" aria-label="自动同步"></button></div>
+      <div id="wdStatus" class="sync-status">${c.lastSync ? '上次同步：' + esc(c.lastSync.replace('T', ' ').slice(0, 16)) : '尚未同步'}</div>
+      <div class="dialog-actions"><button class="btn ghost" data-w="test">测试连接</button><button class="btn ghost" data-w="upload">上传</button><button class="btn" data-w="download">拉取合并</button></div>
+      <p class="sync-tip">提示：浏览器直连 WebDAV 需要服务端允许跨域（CORS）；随附的 tools/lan_sync.py 已开启跨域，可直接用于同一 Wi-Fi 下的电脑与手机互传。</p>
     `).addEventListener('click', async e => {
-      const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'cancel') BX.closeOverlay();
-      if (a === 'connect') {
-        if (s.cloudUser) { BX.store.updateSettings({ cloudUser: '', autoSync: false }); BX.closeOverlay(); BX.toast('已退出云端账户，仍可离线使用'); BX.app.render(); return; }
-        const base = document.getElementById('apiBase').value.trim().replace(/\/$/, '');
-        const user = document.getElementById('cloudUser').value.trim();
-        const pass = document.getElementById('cloudPass').value;
-        if (!user || !pass) { BX.toast('请填写账户与密码'); return; }
-        BX.closeOverlay();
-        BX.toast('云端连接需可用服务端，当前保持本地离线');
-        BX.store.updateSettings({ apiBase: base, cloudUser: '' });
-        BX.app.render();
+      if (e.target.closest('#wdAuto')) { document.getElementById('wdAuto').classList.toggle('on'); return; }
+      const k = e.target.closest('[data-w]')?.dataset.w;
+      if (!k) return;
+      const status = document.getElementById('wdStatus');
+      try {
+        saveWebdavForm();
+        status.textContent = '正在连接…';
+        if (k === 'test') { const r = await BX.sync.test(); status.textContent = r.ok && r.status === 200 ? '连接成功，远端已有备份文件' : '连接成功，远端暂无备份文件（可先上传）'; }
+        else if (k === 'upload') { const r = await BX.sync.upload(); status.textContent = `上传成功：${(r.bytes / 1024).toFixed(1)} KB`; }
+        else if (k === 'download') { const r = await BX.sync.download(); status.textContent = `合并完成：新增 ${r.added} · 更新 ${r.updated} 篇`; BX.app.render(); }
+      } catch (err) {
+        status.textContent = '失败：' + err.message;
+        BX.toast(err.message);
       }
     });
   }
+  BX.views.settings.webdavSheet = webdavSheet;
+
+  function lanSheet() {
+    BX.sync.resetLan();
+    BX.sync.setStatus(t => { const el = document.getElementById('lanStatus'); if (el) el.textContent = t; });
+    BX.overlay(`
+      <h3>📡 局域网直连互传</h3>
+      <p style="text-align:center;font-size:12.5px">两台设备连同一 Wi-Fi，通过交换转移码直接建立点对点通道，不经过任何服务器或外网。</p>
+      <div class="sync-status" id="lanStatus">${esc(BX.sync.lanStatus())}</div>
+      <div class="field-group"><label>① 发起方：生成邀请码</label>
+        <textarea class="sync-code" id="lanOffer" readonly placeholder="点击按钮生成邀请码…"></textarea>
+        <div class="dialog-actions" style="margin-top:8px"><button class="btn ghost" data-l="offer">生成邀请码</button><button class="btn ghost" data-l="copyOffer">复制</button></div>
+      </div>
+      <div class="field-group"><label>② 接收方：粘贴邀请码，生成应答码</label>
+        <textarea class="sync-code" id="lanIn" placeholder="粘贴对方发来的邀请码…"></textarea>
+        <div class="dialog-actions" style="margin-top:8px"><button class="btn ghost" data-l="answer">生成应答码</button></div>
+        <textarea class="sync-code" id="lanAnswer" readonly placeholder="应答码会显示在这里，发给发起方…" style="margin-top:8px"></textarea>
+        <div class="dialog-actions" style="margin-top:8px"><button class="btn ghost" data-l="copyAnswer">复制应答码</button></div>
+      </div>
+      <div class="field-group"><label>③ 发起方：粘贴应答码完成连接</label>
+        <textarea class="sync-code" id="lanAnswerIn" placeholder="粘贴对方回传的应答码…"></textarea>
+        <div class="dialog-actions" style="margin-top:8px"><button class="btn" data-l="connect">连接并传输</button></div>
+      </div>
+      <p class="sync-tip">连接成功后会自动互传并按较新一方合并日记；转移码仅含本次直连所需的连接信息。</p>
+    `).addEventListener('click', async e => {
+      const k = e.target.closest('[data-l]')?.dataset.l;
+      if (!k) return;
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      const status = document.getElementById('lanStatus');
+      try {
+        if (k === 'offer') { set('lanOffer', await BX.sync.createOffer()); }
+        else if (k === 'copyOffer') { const v = document.getElementById('lanOffer').value.trim(); if (!v) return BX.toast('请先生成邀请码'); navigator.clipboard?.writeText(v); BX.toast('邀请码已复制'); }
+        else if (k === 'answer') { set('lanAnswer', await BX.sync.acceptOffer(document.getElementById('lanIn').value.trim())); }
+        else if (k === 'copyAnswer') { const v = document.getElementById('lanAnswer').value.trim(); if (!v) return BX.toast('请先生成应答码'); navigator.clipboard?.writeText(v); BX.toast('应答码已复制'); }
+        else if (k === 'connect') { await BX.sync.acceptAnswer(document.getElementById('lanAnswerIn').value.trim()); status.textContent = BX.sync.lanStatus(); }
+      } catch (err) {
+        status.textContent = '失败：' + err.message;
+        BX.toast(err.message);
+      }
+    });
+  }
+  BX.views.settings.lanSheet = lanSheet;
 
   function onAction(act, el) {
     if (act === 'themes') themeSheet();
@@ -337,11 +412,11 @@
       };
       inp.click();
     }
-    else if (act === 'autoSync') { BX.store.updateSettings({ autoSync: !BX.store.settings().autoSync }); BX.toast('本地优先：自动同步暂未连接云端'); BX.app.render(); }
-    else if (act === 'cloud') cloudSheet();
+    else if (act === 'webdav') webdavSheet();
+    else if (act === 'lan') lanSheet();
+    else if (act === 'sync') syncHubSheet();
     else if (act === 'agreement' || act === 'privacy' || act === 'about' || act === 'beta') infoSheet(act === 'beta' ? 'beta' : act);
     else if (act === 'palette') themeSheet();
-    else if (act === 'checkUpdate') BX.toast('已是最新版本');
     else if (act === 'reset') BX.confirm('恢复示例数据', '将清空当前所有日记并恢复示例内容，确定继续吗？', () => { BX.store.resetDemo(); applyTheme(); BX.toast('已恢复示例数据'); BX.app.render(); }, { danger: true, okText: '重置' });
   }
   BX.views.settings = Object.assign(BX.views.settings, { render, onAction, welcomeDialog, infoSheet });

@@ -58,9 +58,9 @@
       ${E.tags.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${E.tags.map((t, i) => `<span class="tag-chip pointer" data-rmtag="${i}">#${esc(t)} ×</span>`).join('')}</div>` : ''}
       <div class="field-label"><span>位置</span></div>
       <input class="input" id="edLocation" placeholder="选择位置 / 记录地点（选填）" value="${esc(E.location)}" />
-      <div style="display:flex;gap:10px;margin-top:24px">
-        <button class="btn ghost" style="flex:1" data-act="ai">${BX.icon('sparkle')} AI 润色</button>
-        <button class="btn" style="flex:2" data-act="save">保存日记</button>
+      <div class="editor-actions">
+        <button class="btn ghost" data-act="ai">${BX.icon('sparkle')} AI 润色</button>
+        <button class="btn primary-action" data-act="save">保存日记</button>
       </div>
     </div>`;
     container.innerHTML = html;

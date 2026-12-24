@@ -120,7 +120,7 @@
     } else if (act === 'download') {
       BX.toast('正在生成卡片...');
       renderToCanvas(d, SH.tpl).then(cv => {
-        cv.toBlob(blob => { BX.downloadFile(`半夏日记-${d.date}.png`, blob, 'image/png'); BX.toast('分享卡片已保存 ✨'); });
+        cv.toBlob(blob => { BX.downloadFile(`書憶-${d.date}.png`, blob, 'image/png'); BX.toast('分享卡片已保存 ✨'); });
       });
     }
   }

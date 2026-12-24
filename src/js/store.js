@@ -2,14 +2,24 @@
 (function (global) {
   'use strict';
   const BX = global.BX || (global.BX = {});
-  const KEY = 'banxia_diary_open_v1';
-  const BACKUP_KEY = 'banxia_diary_backup_v1';
+  const KEY = 'shuyi_journal_v1';
+  const BACKUP_KEY = 'shuyi_journal_backup_v1';
   const { uid, toDateKey, shiftDays, countChars, moodById, nowKey } = BX.util;
 
   let state = null;
   let lastAutoBackup = 0;
   const listeners = [];
 
+  function sanitizeSettings(raw) {
+    const src = raw || {};
+    const base = BX.buildSeed().settings;
+    const s = {};
+    ['theme', 'font', 'fontSize', 'customColors', 'appLockPin', 'autoBackup', 'onboarded', 'cardMode'].forEach(k => {
+      s[k] = src[k] === undefined ? base[k] : src[k];
+    });
+    s.webdav = Object.assign({}, base.webdav, src.webdav || {});
+    return s;
+  }
   function load() {
     if (state) return state;
     try {
@@ -17,7 +27,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         state = Object.assign(BX.buildSeed(), parsed);
-        state.settings = Object.assign(BX.buildSeed().settings, parsed.settings || {});
+        state.settings = sanitizeSettings(parsed.settings);
       } else {
         state = BX.buildSeed();
         save();
@@ -32,6 +42,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
       autoBackup();
+      if (BX.sync && BX.sync.scheduleAuto) BX.sync.scheduleAuto();
     } catch (e) { BX.toast && BX.toast('本地存储空间不足，请压缩图片或导出备份'); }
   }
   function snapshot() {
@@ -64,7 +75,7 @@
     ['diaries', 'capsules', 'wishes', 'leaves', 'categories'].forEach(k => {
       if (Array.isArray(b[k])) state[k] = b[k];
     });
-    if (b.settings) state.settings = Object.assign(BX.buildSeed().settings, b.settings);
+    if (b.settings) state.settings = sanitizeSettings(b.settings);
     save(); emit();
     return b.diaries.length;
   }
@@ -258,6 +269,30 @@
     save(); emit();
     return obj.diaries.filter(d => !ids.has(d.id)).length;
   }
+  /* 合并远端快照：按 id 去重，同 id 取 updatedAt / createdAt 较新的一方；本地外观设置不被覆盖 */
+  function applyRemote(remote) {
+    if (!remote || !Array.isArray(remote.diaries)) throw new Error('远端数据格式不正确');
+    const s = get();
+    const stat = {};
+    const stamp = x => Date.parse(x.updatedAt || x.createdAt || '') || 0;
+    ['diaries', 'capsules', 'wishes', 'leaves', 'categories'].forEach(k => {
+      const remoteList = Array.isArray(remote[k]) ? remote[k] : [];
+      if (!Array.isArray(s[k])) s[k] = [];
+      const map = new Map();
+      s[k].forEach(x => { if (x && x.id) map.set(x.id, x); });
+      let added = 0, updated = 0;
+      remoteList.forEach(x => {
+        if (!x || !x.id) return;
+        const cur = map.get(x.id);
+        if (!cur) { map.set(x.id, x); added++; }
+        else if (stamp(x) > stamp(cur)) { map.set(x.id, x); updated++; }
+      });
+      s[k] = [...map.values()];
+      stat[k] = { added, updated };
+    });
+    save(); emit();
+    return { added: (stat.diaries || {}).added, updated: (stat.diaries || {}).updated, stat };
+  }
   function resetDemo() { state = BX.buildSeed(); save(); emit(); }
 
   BX.store = {
@@ -268,6 +303,6 @@
     allLeaves, saveLeaf, respondLeaf, deleteLeaf,
     allCategories, addCategory, removeCategory,
     settings, updateSettings, streakDays, monthStats, dueCapsules,
-    compressImage, exportJSON, exportTXT, importJSON, resetDemo
+    compressImage, exportJSON, exportTXT, importJSON, applyRemote, resetDemo
   };
 })(window);

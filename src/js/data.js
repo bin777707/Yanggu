@@ -1,4 +1,4 @@
-/* 半夏日记 · 常量、配置与示例数据 (clean-room) */
+/* 書憶 · 常量、配置与示例数据 */
 (function (global) {
   'use strict';
   const BX = global.BX || (global.BX = {});
@@ -23,15 +23,15 @@
     { id: 'windy', label: '有风', emoji: '🍃', color: '#7A9A71' }
   ];
   const THEMES = [
-    { id: 'banxia', name: '清新半夏', desc: '草木香气，温和治愈 (推荐)', bg: '#FAF9F5', card: '#FFFFFF', primary: '#7A9A71', primaryDeep: '#5C7D55', soft: '#EAF0E6', dot: '#4CB050', ink: '#2B3A29' },
+    { id: 'shuyi', name: '青纸墨绿', desc: '素纸墨绿，温和治愈 (推荐)', bg: '#FAF9F5', card: '#FFFFFF', primary: '#7A9A71', primaryDeep: '#5C7D55', soft: '#EAF0E6', dot: '#4CB050', ink: '#2B3A29' },
     { id: 'morning', name: '晨光暖纸', desc: '柔和暖阳，翻开旧时光', bg: '#FCF7EF', card: '#FFFFFF', primary: '#C08A5B', primaryDeep: '#9A6940', soft: '#F7EBDD', dot: '#E39B57', ink: '#3D3026' },
     { id: 'mist', name: '雨后青雾', desc: '安静清透，适合慢慢写', bg: '#F4F8F7', card: '#FFFFFF', primary: '#6E9A96', primaryDeep: '#4E7874', soft: '#E3F0EE', dot: '#4CB09C', ink: '#263A38' },
     { id: 'night', name: '静谧夜读', desc: '深色护眼，深夜心事', bg: '#252A26', card: '#313732', primary: '#9BB890', primaryDeep: '#B4CFA9', soft: '#3B453B', dot: '#7CC47C', ink: '#EAEDE7', dark: true },
-    { id: 'custom', name: '自定义配色', desc: '调出属于你的半夏色彩', bg: '#FAF9F5', card: '#FFFFFF', primary: '#7A9A71', primaryDeep: '#5C7D55', soft: '#EAF0E6', dot: '#4CB050', ink: '#2B3A29' }
+    { id: 'custom', name: '自定义配色', desc: '调出属于你的書憶色彩', bg: '#FAF9F5', card: '#FFFFFF', primary: '#7A9A71', primaryDeep: '#5C7D55', soft: '#EAF0E6', dot: '#4CB050', ink: '#2B3A29' }
   ];
   const FONTS = [
     { id: 'system', name: '系统默认', desc: '清晰易读，适合长文', css: 'var(--body)' },
-    { id: 'banxia', name: '清新半夏', desc: '温柔手写，提笔留念', css: "'Ma Shan Zheng','STKaiti','KaiTi',cursive" },
+    { id: 'hand', name: '温柔手札', desc: '温柔手写，提笔留念', css: "'Ma Shan Zheng','STKaiti','KaiTi',cursive" },
     { id: 'yuan', name: '清新圆体', desc: '圆润可爱，活泼手账', css: "'ZCOOL KuaiLe','PingFang SC',sans-serif" },
     { id: 'grass', name: '草书', desc: '挥洒写意，随性记录', css: "'Long Cang','STKaiti',cursive" },
     { id: 'xiao', name: '小薇手札', desc: '轻盈清雅，信纸风格', css: "'ZCOOL XiaoWei','STKaiti',serif" }
@@ -45,7 +45,7 @@
   const WISH_TEMPLATES = [
     { id: 'travel', name: '旅行清单', emoji: '🧳', items: ['去三个没去过的地方', '去大理发呆', '看一次海边日出', '拍一组城市漫步照片'] },
     { id: 'skill', name: '技能学习清单', emoji: '🌱', items: ['学会一项新技能', '学一门编程语言', '每周跑 3 次步', '读完 20 本书'] },
-    { id: 'movie', name: '经典电影片单', emoji: '🎬', items: ['这个杀手不太冷', '进击的巨人', '午后 filtering', '海街日记'] },
+    { id: 'movie', name: '经典电影片单', emoji: '🎬', items: ['这个杀手不太冷', '千与千寻', '重庆森林', '海街日记'] },
     { id: 'life', name: '🎯 生活目标', emoji: '🎯', items: ['5 公里跑进 30 分', '10 公里跑进 60 分', '完成一次半马', '学做 10 道菜'] },
     { id: 'year', name: '年度目标', emoji: '📆', items: ['写完 100 篇日记', '存下一笔旅行基金', '早睡早起 30 天', '学会摄影'] },
     { id: 'blank', name: '自己写', emoji: '✍️', items: [] }
@@ -64,9 +64,8 @@
     '登录后才可以挂上叶子 🌿'
   ];
   const TREE_RESPONSES = ['默默路过', '抱抱你 🌿', '会好起来的', '今天也辛苦了', '愿意听你说', '一起慢慢来'];
-  const BRAND = '半夏日记';
-  const SLOGAN = '🌿 半夏日记 · 提笔留念';
-  const API_BASE = 'https://banxiariji.cn/api';
+  const BRAND = '書憶';
+  const SLOGAN = '🌿 書憶 · 提筆留念';
 
   /* ---------- Date helpers ---------- */
   const pad = n => String(n).padStart(2, '0');
@@ -201,15 +200,16 @@
       ],
       categories: CATEGORIES.map(c => ({ ...c })),
       settings: {
-        theme: 'banxia', font: 'banxia', fontSize: 1, customColors: { bg: '#FAF9F5', primary: '#7A9A71', ink: '#2B3A29' },
-        appLockPin: '', autoBackup: true, autoSync: false, apiBase: API_BASE, lastSync: '', onboarded: false, cardMode: 'timeline'
+        theme: 'shuyi', font: 'hand', fontSize: 1, customColors: { bg: '#FAF9F5', primary: '#7A9A71', ink: '#2B3A29' },
+        appLockPin: '', autoBackup: true, onboarded: false, cardMode: 'timeline',
+        webdav: { url: '', user: '', pass: '', file: 'shuyi-journal.json', auto: false, lastSync: '' }
       }
     };
   }
 
   BX.const = {
     MOODS, WEATHERS, THEMES, FONTS, SHARE_TEMPLATES, WISH_TEMPLATES, CATEGORIES,
-    TREE_QUOTES, TREE_RESPONSES, BRAND, SLOGAN, API_BASE,
+    TREE_QUOTES, TREE_RESPONSES, BRAND, SLOGAN,
     WEEKDAYS, WEEKDAYS_LONG, MONTH_CN
   };
   BX.util = {

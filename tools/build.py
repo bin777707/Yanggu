@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 DIST = ROOT / 'dist'
-VERSION = '1.0.1'
+VERSION = '2.0.0'
 DIST.mkdir(exist_ok=True)
 
 
@@ -42,7 +42,7 @@ def build_single_html():
             page = page.replace(f'assets/{asset.name}', uri)
     # Manifest/service worker not applicable to a single file
     page = page.replace('<link rel="manifest" href="manifest.webmanifest" />', '')
-    out = DIST / f'半夏日记-单文件版-v{VERSION}.html'
+    out = DIST / f'書憶-单文件版-v{VERSION}.html'
     out.write_text(page, encoding='utf-8')
     return out
 
@@ -61,13 +61,14 @@ def main():
 
     src_files = [(p, p.relative_to(ROOT).as_posix()) for p in sorted(SRC.rglob('*')) if p.is_file()]
     extra = [ROOT / 'README.md', ROOT / '.gitignore', ROOT / 'package.json',
-             ROOT / '.github/workflows/build.yml', ROOT / 'docs/REVERSE_ENGINEERING_NOTES.md']
+             ROOT / '.github/workflows/build.yml', ROOT / 'tools/lan_sync.py',
+             ROOT / 'docs/DESIGN_NOTES.md']
     extra = [(p, p.relative_to(ROOT).as_posix()) for p in extra if p.exists()]
-    zip_src = build_zip(f'半夏日记-源码包-v{VERSION}.zip', src_files + extra + [(single, single.name)])
+    zip_src = build_zip(f'書憶-源码包-v{VERSION}.zip', src_files + extra + [(single, single.name)])
     print('source zip:', zip_src.name, f'{zip_src.stat().st_size / 1024:.0f} KB')
 
     art_files = [(p, 'assets/' + p.name) for p in sorted((SRC / 'assets').iterdir()) if p.is_file()]
-    zip_art = build_zip(f'半夏日记-美术资源-v{VERSION}.zip', art_files)
+    zip_art = build_zip(f'書憶-美术资源-v{VERSION}.zip', art_files)
     print('art zip:', zip_art.name, f'{zip_art.stat().st_size / 1024:.0f} KB')
 
 

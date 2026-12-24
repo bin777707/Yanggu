@@ -8,6 +8,7 @@ dist/
 .DS_Store
 
 # 单文件成品（寄存 Drive 日记/产物，仓库不重复存二进制成品）
-半夏日记-单文件版-*.html
+書憶-单文件版-*.html
 
 artifacts/
+data/

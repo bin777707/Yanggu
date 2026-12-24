@@ -72,6 +72,7 @@
         <div class="row-between" style="margin-bottom:6px"><div style="font-weight:600;font-size:15px">更多小工具</div></div>
         <div class="list-row clickable" data-go="categories"><span class="row-title">🏷 分类管理</span><span class="row-val">${BX.store.allCategories().length} 个分类 ${BX.icon('next', '')}</span></div>
         <div class="list-row clickable" data-go="backup"><span class="row-title">💾 备份与恢复</span><span class="row-val">${BX.icon('next', '')}</span></div>
+        <div class="list-row clickable" data-go="sync"><span class="row-title">🔄 同步与转移</span><span class="row-val">WebDAV · 局域网 ${BX.icon('next', '')}</span></div>
         <div class="list-row clickable" data-act="export"><span class="row-title">📤 导出日记</span><span class="row-val">TXT / JSON ${BX.icon('next', '')}</span></div>
         <div class="list-row clickable" data-go="settings"><span class="row-title">⚙ 设定与外观</span><span class="row-val">${BX.icon('next', '')}</span></div>
       </div>
@@ -88,6 +89,7 @@
       const g = el.dataset.go;
       if (g === 'categories') BX.app.go('settings', { section: 'categories' });
       else if (g === 'backup') BX.views.settings.backupSheet();
+      else if (g === 'sync') BX.views.settings.syncHubSheet();
       else BX.app.go(g);
     }
   }
