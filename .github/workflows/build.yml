@@ -133,10 +133,14 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="书忆"/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           flutter analyze --no-fatal-infos || true
-          # 正式版（无示例内容）
+          # 正式版：不打包示例图片（去掉 pubspec 中 assets/demo 条目与文件）
+          sed -i '/assets\/demo\//d' pubspec.yaml
+          rm -rf assets/demo
           flutter build apk --release --build-name=3.3.0 --build-number=38
           cp build/app/outputs/flutter-apk/app-release.apk ../unsigned-formal.apk
-          # 演示版（写入示例日记、胶囊、心愿与配图）
+          # 演示版：恢复示例图片，写入示例日记、胶囊、心愿与配图
+          cp ../../flutter_app/pubspec.yaml pubspec.yaml
+          mkdir -p assets && cp -r ../../flutter_app/assets/demo assets/
           flutter build apk --release --build-name=3.3.0 --build-number=38 --dart-define=SHUYI_DEMO=true
           cp build/app/outputs/flutter-apk/app-release.apk ../unsigned-demo.apk
       - name: 临时寄存 Flutter 构建日志到当前分支（失败排查用）

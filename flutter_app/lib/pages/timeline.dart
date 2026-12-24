@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import 'editor.dart';
 
@@ -31,11 +32,7 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   void _palette() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
+    showShuyiSheet<void>(context, (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
           child: Column(
@@ -146,7 +143,7 @@ class _TimelinePageState extends State<TimelinePage> {
                 });
               },
               child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              padding: barSpace(context),
               children: [
                 const SizedBox(height: 4),
                 segmented(const ['时光足迹', '日记卡片'], mode, (i) => setState(() {
@@ -274,11 +271,7 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   void _menu(Diary d) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
+    showShuyiSheet<void>(context, (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -306,11 +299,7 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   Widget _sheetItem(IconData icon, String label, VoidCallback onTap) {
-    return ListTile(
-      leading: Icon(icon, color: pal.deep),
-      title: ScriptText(label, style: TextStyle(color: pal.ink, fontSize: 15)),
-      onTap: onTap,
-    );
+    return ShuyiSheetItem(icon: icon, label: label, onTap: onTap);
   }
 }
 

@@ -79,7 +79,7 @@ class _CalendarPageState extends State<CalendarPage> {
           topBar(title: '日历'),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+              padding: barSpace(context),
               children: [
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,

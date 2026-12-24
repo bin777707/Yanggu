@@ -5,6 +5,7 @@ import '../models.dart';
 import '../store.dart';
 import '../templates.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 
 void openEditor(BuildContext context, Store store, VoidCallback changed, {Diary? diary}) {
@@ -64,12 +65,7 @@ class _EditorPageState extends State<EditorPage> {
 
   /// 选择模板：插入到正文末尾（正文为空则直接替换），之后可自由修改
   Future<void> _pickTemplate() async {
-    final t = await showModalBottomSheet<DiaryTemplate>(
-      context: context,
-      backgroundColor: pal.card,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
+    final t = await showShuyiSheet<DiaryTemplate>(context, (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
           child: Column(
@@ -326,14 +322,7 @@ class _EditorPageState extends State<EditorPage> {
                             AnimatedSwitcher(duration: kFast, transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c), child: Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, key: ValueKey(favorite), size: 22, color: const Color(0xFFF1A80B))),
                             const SizedBox(width: 8),
                             Expanded(child: ScriptText('收藏这篇日记', style: TextStyle(fontSize: 14.5, color: pal.ink))),
-                            Switch(
-                              value: favorite,
-                              activeColor: Colors.white,
-                              activeTrackColor: pal.primary,
-                              inactiveThumbColor: Colors.white,
-                              inactiveTrackColor: pal.muted.withOpacity(0.35),
-                              onChanged: (v) => setState(() => favorite = v),
-                            ),
+                            ShuyiSwitch(value: favorite, onChanged: (v) => setState(() => favorite = v)),
                           ],
                         ),
                       ),
@@ -434,7 +423,7 @@ class _DetailPageState extends State<DetailPage> {
                           Wrap(spacing: 6, runSpacing: 6, children: [for (final t in d.tags) softPill('#$t')]),
                         ],
                         const SizedBox(height: 16),
-                        Divider(color: pal.soft, height: 1),
+                        Container(height: 1, color: pal.soft),
                         const SizedBox(height: 10),
                         ScriptText('记于 ${d.time.isEmpty ? '' : d.time} · 约 ${d.charCount} 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
                       ],

@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'script_text.dart';
 import 'theme.dart';
+import 'ui.dart';
 
 export 'script_text.dart';
 
@@ -83,11 +84,7 @@ Route<T> slideRoute<T>(Widget page) {
 
 /// 方向感知的翻页切换（与日历翻月一致）：dir 为 1 时新内容从右侧进入，-1 时从左侧进入；高度平滑过渡
 Widget slideSwitcher({required Object key, required int dir, required Widget child}) {
-  return AnimatedSize(
-    duration: kMid,
-    curve: Curves.easeOutCubic,
-    alignment: Alignment.topCenter,
-    child: AnimatedSwitcher(
+  return AnimatedSwitcher(
       duration: kMid,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
@@ -104,17 +101,12 @@ Widget slideSwitcher({required Object key, required int dir, required Widget chi
         );
       },
       child: KeyedSubtree(key: ValueKey(key), child: child),
-    ),
   );
 }
 
 /// 视图切换（时光足迹 / 日记卡片）：只做淡入淡出，高度平滑过渡，避免内容横向或纵向跳动
 Widget fadeSwitcher({required Object key, required Widget child}) {
-  return AnimatedSize(
-    duration: kMid,
-    curve: Curves.easeOutCubic,
-    alignment: Alignment.topCenter,
-    child: AnimatedSwitcher(
+  return AnimatedSwitcher(
       duration: kMid,
       switchInCurve: Curves.easeOut,
       switchOutCurve: Curves.easeIn,
@@ -124,7 +116,6 @@ Widget fadeSwitcher({required Object key, required Widget child}) {
       ),
       transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
       child: KeyedSubtree(key: ValueKey(key), child: child),
-    ),
   );
 }
 
@@ -464,9 +455,13 @@ class _ImageViewerPage extends StatelessWidget {
           Positioned(
             top: MediaQuery.of(context).padding.top + 4,
             left: 4,
-            child: IconButton(
-              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
-              onPressed: () => Navigator.of(context).pop(),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Icons.close_rounded, color: Colors.white, size: 26),
+              ),
             ),
           ),
         ],
@@ -477,51 +472,36 @@ class _ImageViewerPage extends StatelessWidget {
 
 Widget _broken() => Container(color: pal.soft, alignment: Alignment.center, child: Icon(Icons.image_outlined, color: pal.muted));
 
-Future<bool> confirmDialog(BuildContext context, String title, String message) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: pal.card,
-      title: ScriptText(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
-      content: ScriptText(message, style: TextStyle(color: pal.ink)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: ScriptText('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
-      ],
-    ),
-  );
-  return ok == true;
-}
+Future<bool> confirmDialog(BuildContext context, String title, String message) => shuyiConfirm(context, title, message);
 
-void toast(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: ScriptText(msg), duration: const Duration(seconds: 2)));
-}
+void toast(BuildContext context, String msg) => shuyiToast(context, msg);
 
 /// 密码输入框：confirm 时需二次确认，并要求至少 6 位。取消返回 null。
 Future<String?> askPassword(BuildContext context, String title, {bool confirm = false, String? hint}) async {
   final c1 = TextEditingController();
   final c2 = TextEditingController();
   String? err;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, refresh) => AlertDialog(
-        backgroundColor: pal.card,
-        title: ScriptText(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+  final ok = await showShuyiDialog<bool>(
+    context,
+    (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => ShuyiDialog(
+        title: title,
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: ScriptText(hint, style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5))),
-            TextField(controller: c1, obscureText: true, autofocus: true, decoration: const InputDecoration(hintText: '密码')),
-            if (confirm) TextField(controller: c2, obscureText: true, decoration: const InputDecoration(hintText: '再次输入')),
+            shuyiField(controller: c1, hint: '密码', obscure: true, autofocus: true),
+            if (confirm) ...[const SizedBox(height: 8), shuyiField(controller: c2, hint: '再次输入', obscure: true)],
             if (err != null) Padding(padding: const EdgeInsets.only(top: 8), child: ScriptText(err!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE25454)))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
-          TextButton(
-            onPressed: () {
+          ShuyiDialogAction(label: '取消', onTap: () => Navigator.pop(ctx, false)),
+          ShuyiDialogAction(
+            label: '确定',
+            primary: true,
+            onTap: () {
               if (c1.text.isEmpty) {
                 refresh(() => err = '请输入密码');
               } else if (confirm && c1.text.length < 6) {
@@ -532,7 +512,6 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
                 Navigator.pop(ctx, true);
               }
             },
-            child: ScriptText('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -541,6 +520,9 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
   // 不手动 dispose：对话框退场动画期间输入框仍可能引用控制器
   return ok == true ? c1.text : null;
 }
+
+/// 根级列表底部留白：保证最后一项能滚到悬浮底栏之上（内容可从底栏下方穿过）
+EdgeInsets barSpace(BuildContext context) => EdgeInsets.fromLTRB(16, 0, 16, 96 + MediaQuery.of(context).padding.bottom + 12);
 
 /// 软件标记：与当前桌面图标同款的新芽，颜色随主题强调色变化
 class AppMark extends StatelessWidget {
