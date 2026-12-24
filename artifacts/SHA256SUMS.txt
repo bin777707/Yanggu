@@ -1,0 +1,2 @@
+11161564b91d26bb258d92501b8351c1a2a21accea7ad28c71ed860cd7daeeb1  Office-MD2-1.0.0-c14c413-source.zip
+7e8da1e9ffa3b181444e8b73d742b634bf5e20735ec4e27bbedca38e60cd3752  Office-MD2-1.0.0-c14c413.apk
