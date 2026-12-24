@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""書憶 · 零依赖局域网 WebDAV 同步服务（Python 3 标准库）。
+"""书忆 · 零依赖局域网 WebDAV 同步服务（Python 3 标准库）。
 
 在电脑或 NAS 上运行，手机连同一 Wi-Fi 后，在「设定 → 同步与转移 → WebDAV」
 填入终端打印的地址（如 http://192.168.1.8:8765/）即可上传 / 拉取 / 合并日记。
@@ -94,13 +94,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(401, {'error': 'unauthorized'})
         path = unquote(urlparse(self.path).path)
         if path in ('/', '/health'):
-            return self._json(200, {'app': '書憶 LAN WebDAV', 'file': '/' + FILE_NAME,
+            return self._json(200, {'app': '书忆 LAN WebDAV', 'file': '/' + FILE_NAME,
                                     'time': datetime.now(timezone.utc).isoformat()})
         if not path.endswith('/' + FILE_NAME):
             return self._json(404, {'error': 'not found'})
         f = self._file()
         if not f.exists():
-            return self._json(404, {'error': '尚无同步文件，请从書憶点击「上传到 WebDAV」'})
+            return self._json(404, {'error': '尚无同步文件，请从书忆点击「上传到 WebDAV」'})
         data = f.read_bytes()
         self._send(200, data, 'application/json; charset=utf-8', {
             'ETag': '"' + hex(len(data))[2:] + '"',
@@ -128,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(obj, dict) or not isinstance(obj.get('diaries'), list):
                 raise ValueError('invalid')
         except Exception:
-            return self._json(400, {'error': 'not a valid 書憶 backup JSON'})
+            return self._json(400, {'error': 'not a valid 书忆 backup JSON'})
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         tmp = self._file().with_suffix('.tmp')
         tmp.write_bytes(body)
@@ -170,16 +170,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='書憶 局域网 WebDAV 同步服务')
+    ap = argparse.ArgumentParser(description='书忆 局域网 WebDAV 同步服务')
     ap.add_argument('--port', type=int, default=8765)
     ap.add_argument('--token', default='', help='可选同步密码（Basic 密码或 Bearer token）')
     args = ap.parse_args()
     Handler.token = args.token
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     srv = ThreadingHTTPServer(('0.0.0.0', args.port), Handler)
-    print('📚 書憶 局域网同步服务已启动')
+    print('📚 书忆 局域网同步服务已启动')
     for ip in lan_ips():
-        print(f'   在手机書憶「设定 → 同步与转移 → WebDAV」填写： http://{ip}:{args.port}/')
+        print(f'   在手机书忆「设定 → 同步与转移 → WebDAV」填写： http://{ip}:{args.port}/')
     if args.token:
         print(f'   用户名可留空，密码填写： {args.token}')
     print(f'   同步文件： {DATA_DIR / FILE_NAME}')

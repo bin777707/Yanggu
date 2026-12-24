@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       build_apk:
-        description: '同时构建 Android APK'
+        description: '同时构建原生 Android APK'
         type: boolean
         default: false
 
@@ -33,61 +33,22 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  android-apk:
+  android-native-apk:
     needs: package
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: shuyi-packages
-          path: dist
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: 准备 Capacitor 工程
-        run: |
-          npm init -y
-          npm i @capacitor/core@6.2.4 @capacitor/cli@6.2.4 @capacitor/android@6.2.4 @capacitor/assets@4.0.0
-          mkdir -p www assets
-          cp -r src/* www/
-          cp src/assets/app-icon.png assets/icon.png
-          cp src/assets/app-icon.png assets/splash.png
-          cat > capacitor.config.json <<'EOF'
-          {
-            "appId": "cn.shuyi.journal",
-            "appName": "書憶",
-            "webDir": "www",
-            "android": { "backgroundColor": "#FAF9F5" }
-          }
-          EOF
-          npx cap add android
-          npx capacitor-assets generate --android
-      - name: 构建 Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+      - uses: android-actions/setup-android@v3
+      - name: 安装 Android SDK 34 与 build-tools
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      - name: 构建原生 APK（javac + d8 + aapt2 + apksigner，无 WebView）
+        run: python3 tools/build_native.py
       - uses: actions/upload-artifact@v4
         with:
-          name: shuyi-android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-      - name: 将 APK 临时寄存到当前分支（便于同步到 Drive）
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$GITHUB_REF_NAME"
-          git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
-          mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/書憶-v2.1.0-debug.apk"
-          git add -f artifacts/
-          git commit -m "chore: 临时寄存 v2.1.0 Android APK 产物" || true
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          name: shuyi-native-apk
+          path: dist/书忆-原生版-*.apk

@@ -1,0 +1,227 @@
+package app.shuyi.journal;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.widget.TextView;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
+final class Main extends Activity {
+    Data.Store store;
+    Theme.Palette p;
+    int tab = 0;
+    String overlay = null;
+    Sync.LanServer lanServer;
+    String lanUrl = "";
+    FrameLayout content;
+    LinearLayout root;
+
+    interface Callback<T> { void call(T v); }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        UI.init(this);
+        store = new Data.Store(this);
+        applyTheme();
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(p.bg);
+        content = new FrameLayout(this);
+        content.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(content);
+        root.addView(bottomNav());
+        setContentView(root);
+        render();
+    }
+
+    void applyTheme() {
+        p = Theme.palette(store.data.settings.theme, store.data.settings.customColors);
+        try {
+            android.view.Window w = getWindow();
+            w.setStatusBarColor(p.bg);
+            w.setNavigationBarColor(p.bg);
+            View decor = w.getDecorView();
+            int flags = p.dark ? 0 : android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(flags);
+        } catch (Exception ignored) {}
+    }
+    void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    View topBar(String title, boolean back, java.util.List<View> actions) {
+        LinearLayout bar = UI.row(this, 16, 10, 10, 10, 0);
+        bar.setBackgroundColor(p.bg);
+        bar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(64)));
+        if (back) {
+            View b = UI.icon(this, UI.I_BACK, p.ink, 24);
+            b.setOnClickListener(v -> close());
+            bar.addView(b);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            TextView t = UI.txt(this, title, 20, p.ink, Typeface.BOLD);
+            t.setGravity(Gravity.CENTER);
+            t.setLayoutParams(tp);
+            bar.addView(t);
+        } else {
+            if (!"书忆".equals(title)) {
+                TextView t = UI.txt(this, title, 21, p.ink, Typeface.BOLD);
+                t.setGravity(Gravity.CENTER);
+                t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                bar.addView(t);
+            } else {
+                TextView t = UI.txt(this, "🌿  书忆", 21, p.ink, Typeface.BOLD);
+                t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                bar.addView(t);
+            }
+        }
+        if (actions != null) for (View a : actions) bar.addView(a);
+        if (actions == null || actions.isEmpty()) bar.addView(UI.spacer(1));
+        return bar;
+    }
+
+    View iconBtn(int kind, int color, View.OnClickListener l) {
+        View v = UI.icon(this, kind, color, 23);
+        v.setPadding(UI.dp(7), UI.dp(7), UI.dp(7), UI.dp(7));
+        v.setOnClickListener(l);
+        return v;
+    }
+
+    View bottomNav() {
+        String[] labels = {"日记", "日历", "书包", "设定"};
+        int[] icons = {UI.I_BOOK, UI.I_CAL, UI.I_BAG, UI.I_GEAR};
+        FrameLayout bar = new FrameLayout(this);
+        bar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(84)));
+        LinearLayout pill = UI.row(this, 6, 4, 6, 4, 0);
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(64), Gravity.BOTTOM);
+        pp.setMargins(UI.dp(14), 0, UI.dp(14), UI.dp(14));
+        pill.setLayoutParams(pp);
+        pill.setBackground(UI.round(p.card, 999, p.soft, 1));
+        pill.setElevation(UI.dp(8));
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            boolean active = tab == i;
+            LinearLayout cell = UI.col(this, 0, 4, 0, 4, 2);
+            cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setBackground(UI.round(active ? p.soft : Color.TRANSPARENT, 999, null, 0));
+            cell.addView(UI.icon(this, icons[i], active ? p.primaryDeep : p.muted, 22));
+            cell.addView(UI.txt(this, labels[i], 10.5f, active ? p.primaryDeep : p.muted, active ? Typeface.BOLD : Typeface.NORMAL));
+            cell.setOnClickListener(v -> { if (!overlayMustStay()) { tab = idx; overlay = null; render(); } });
+            pill.addView(cell);
+            if (i == 1) {
+                View sp = new View(this);
+                sp.setLayoutParams(new LinearLayout.LayoutParams(UI.dp(58), 1));
+                pill.addView(sp);
+            }
+        }
+        bar.addView(pill);
+        View write = new View(this);
+        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(UI.dp(58), UI.dp(58), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        wp.setMargins(0, 0, 0, 0);
+        write.setLayoutParams(wp);
+        write.setBackground(UI.round(p.primary, 999, null, 0));
+        write.setElevation(UI.dp(10));
+        write.setOnClickListener(v -> { overlay = "editor:new"; render(); });
+        bar.addView(write);
+        View pen = UI.icon(this, UI.I_EDIT, Color.WHITE, 28);
+        FrameLayout.LayoutParams pn = new FrameLayout.LayoutParams(UI.dp(28), UI.dp(28), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        pn.topMargin = UI.dp(15);
+        pen.setLayoutParams(pn);
+        bar.addView(pen);
+        return bar;
+    }
+    boolean overlayMustStay() { return false; }
+
+    void setTab(int i) { tab = i; overlay = null; render(); }
+    void open(String o) { overlay = o; render(); }
+    void close() {
+        if (overlay != null && overlay.startsWith("editor:") && !saveEditorDraft) { /* handled by editor */ }
+        overlay = null; saveEditorDraft = true; render();
+    }
+    boolean saveEditorDraft = true;
+
+    void render() {
+        applyTheme();
+        root.setBackgroundColor(p.bg);
+        content.removeAllViews();
+        View v;
+        if (overlay != null) {
+            if (overlay.startsWith("detail:")) v = Screens2.detail(this, overlay.substring(7));
+            else if (overlay.startsWith("editor:")) v = Screens2.editor(this, overlay.substring(7));
+            else if (overlay.equals("stats")) v = Screens2.stats(this);
+            else if (overlay.equals("capsules")) v = Screens2.capsules(this);
+            else if (overlay.equals("wishes")) v = Screens2.wishes(this);
+            else if (overlay.equals("treehole")) v = Screens2.treehole(this);
+            else if (overlay.startsWith("share:")) v = Screens2.share(this, overlay.substring(6));
+            else v = Screens.timeline(this);
+        } else {
+            switch (tab) {
+                case 0: v = Screens.timeline(this); break;
+                case 1: v = Screens.calendar(this); break;
+                case 2: v = Screens.backpack(this); break;
+                default: v = Screens2.settings(this); break;
+            }
+        }
+        content.addView(v);
+        root.removeViewAt(1);
+        root.addView(bottomNav());
+    }
+
+    void sheet(View body) {
+        LinearLayout wrap = UI.col(this, 18, 12, 18, 22, 0, body);
+        AlertDialog d = new AlertDialog.Builder(this)
+            .setView(new ScrollView(this) {{ addView(wrap); }})
+            .create();
+        d.getWindow().setGravity(Gravity.BOTTOM);
+        d.getWindow().setBackgroundDrawable(UI.round(p.card, 26, null, 0));
+        d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        d.show();
+    }
+    void confirm(String title, String msg, Runnable yes) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定", (d, w) -> yes.run()).show();
+    }
+    void input(String title, String label, String initial, String hint, Callback<String> cb) {
+        EditText et = new EditText(this);
+        et.setText(initial); et.setHint(hint);
+        et.setTextColor(p.ink); et.setHintTextColor(p.muted);
+        et.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        et.setBackground(UI.round(p.soft, 12, null, 0));
+        et.setPadding(UI.dp(12), UI.dp(10), UI.dp(12), UI.dp(10));
+        LinearLayout box = UI.col(this, 18, 14, 18, 6, 0,
+            UI.txt(this, label, 12.5f, p.muted, Typeface.NORMAL), et);
+        new AlertDialog.Builder(this).setTitle(title).setView(box)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定", (d, w) -> cb.call(et.getText().toString().trim())).show();
+    }
+    void picker(String title, String[] items, Callback<Integer> cb) {
+        new AlertDialog.Builder(this).setTitle(title).setItems(items, (d, i) -> cb.call(i)).show();
+    }
+    void shareFile(File f, String text) {
+        try {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("image/png");
+            i.putExtra(Intent.EXTRA_TEXT, text);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Uri uri = Uri.parse("content://" + getPackageName() + ".fileprovider/" + f.getAbsolutePath());
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            startActivity(Intent.createChooser(i, "分享到"));
+        } catch (Exception e) { toast("无法分享：" + e.getMessage()); }
+    }
+}

@@ -1,4 +1,4 @@
-/* 書憶 · 常量、配置与示例数据 */
+/* 书忆 · 常量、配置与示例数据 */
 (function (global) {
   'use strict';
   const BX = global.BX || (global.BX = {});
@@ -74,8 +74,8 @@
     '登录后才可以挂上叶子 🌿'
   ];
   const TREE_RESPONSES = ['默默路过', '抱抱你 🌿', '会好起来的', '今天也辛苦了', '愿意听你说', '一起慢慢来'];
-  const BRAND = '書憶';
-  const SLOGAN = '🌿 書憶 · 提筆留念';
+  const BRAND = '书忆';
+  const SLOGAN = '🌿 书忆 · 提笔留念';
 
   /* ---------- Date helpers ---------- */
   const pad = n => String(n).padStart(2, '0');

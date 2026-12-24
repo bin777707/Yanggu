@@ -50,7 +50,7 @@
 
     if (!list.length) {
       html += BX.empty('🌿', V.keyword || hasFilter ? '没有符合条件的日记' : '开始写日记吧',
-        V.keyword || hasFilter ? '换个关键词或清除筛选试试' : '書憶，提筆留念。\n点击下方毛笔开启今天的心情日记吧',
+        V.keyword || hasFilter ? '换个关键词或清除筛选试试' : '书忆，提笔留念。\n点击下方毛笔开启今天的心情日记吧',
         (V.keyword || hasFilter)
           ? '<button class="btn ghost" data-act="clearFilter">显示全部</button>'
           : '<button class="btn hand" data-nav="new">开始写日记</button>');
@@ -67,7 +67,7 @@
           <div style="font-size:13px;margin:6px 0 0">${m.emoji} ${m.label} · ${w.emoji} ${w.label}</div></div>
           <div class="sc-body" style="${tpl.id === 'letter' ? 'font-family:var(--hand);font-size:19px' : ''}">${esc(d.content)}</div>
           ${d.images && d.images.length && tpl.id !== 'minimal' ? `<img class="sc-img" src="${esc(d.images[0])}" alt="" />` : ''}
-          <div class="sc-footer"><span>${(d.tags || []).map(t => '#' + esc(t)).join(' ') || '#書憶'}</span><span>${BX.const.SLOGAN}</span></div>
+          <div class="sc-footer"><span>${(d.tags || []).map(t => '#' + esc(t)).join(' ') || '#书忆'}</span><span>${BX.const.SLOGAN}</span></div>
         </div>`;
       }).join('')}</div>`;
     } else {

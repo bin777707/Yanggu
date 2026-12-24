@@ -1,6 +1,6 @@
 {
-  "name": "書憶 · 私密日记本",
-  "short_name": "書憶",
+  "name": "书忆 · 私密日记本",
+  "short_name": "书忆",
   "description": "治愈私密日记本，记录日常心情、生活碎片。离线优先，数据属于你自己。",
   "start_url": "./index.html",
   "scope": "./",

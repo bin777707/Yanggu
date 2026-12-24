@@ -1,4 +1,4 @@
-/* 書憶 · WebDAV 与局域网直连同步（无第三方依赖，纯本地/自建服务） */
+/* 书忆 · WebDAV 与局域网直连同步（无第三方依赖，纯本地/自建服务） */
 (function (global) {
   'use strict';
   const BX = global.BX || (global.BX = {});

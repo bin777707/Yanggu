@@ -106,13 +106,13 @@
     </div>`;
 
     html += `<div class="card">
-      <div style="font-weight:600;font-size:16px;margin-bottom:6px">关于書憶</div>
+      <div style="font-weight:600;font-size:16px;margin-bottom:6px">关于书忆</div>
       <div class="list-row clickable" data-act="agreement"><span class="row-title">《用户协议》</span><span class="row-val">${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="privacy"><span class="row-title">《隐私政策》</span><span class="row-val">${BX.icon('next', '')}</span></div>
-      <div class="list-row clickable" data-act="about"><span class="row-title">关于書憶</span><span class="row-val">v${VERSION} ${BX.icon('next', '')}</span></div>
+      <div class="list-row clickable" data-act="about"><span class="row-title">关于书忆</span><span class="row-val">v${VERSION} ${BX.icon('next', '')}</span></div>
       <div class="list-row clickable" data-act="reset" style="color:var(--danger)"><span class="row-title">恢复示例数据</span><span class="row-val">${BX.icon('next', '')}</span></div>
     </div>`;
-    html += `<div class="center muted text-xs" style="padding:18px 0 6px">🌸 提笔时光，温存常在<br>書憶 · 数据属于你自己</div>`;
+    html += `<div class="center muted text-xs" style="padding:18px 0 6px">🌸 提笔时光，温存常在<br>书忆 · 数据属于你自己</div>`;
     html += '</div>';
     container.innerHTML = html;
   }
@@ -237,12 +237,12 @@
           const imgs = withImg && d.images ? d.images.map((src, i) => `\n![图片${i + 1}](${src})`).join('') : '';
           return `【${BX.util.formatDateCN(d.date, true)} ${d.time}】 [${m} · ${w}]${d.location ? ' @' + d.location : ''}\n${d.content}\n${(d.tags || []).map(t => '#' + t).join(' ')}${imgs}`;
         }).join('\n\n────────────────────\n\n');
-        BX.downloadFile(`書憶-${day}.txt`, text);
+        BX.downloadFile(`书忆-${day}.txt`, text);
         BX.toast(`已导出 ${list.length} 篇 TXT`);
       } else if (EX.fmt === 'json') {
         const snap = BX.store.snapshot ? BX.store.snapshot() : JSON.parse(BX.store.exportJSON());
         snap.diaries = withImg ? list : list.map(d => ({ ...d, images: [] }));
-        BX.downloadFile(`書憶-备份-${day}.json`, JSON.stringify(snap, null, 2), 'application/json');
+        BX.downloadFile(`书忆-备份-${day}.json`, JSON.stringify(snap, null, 2), 'application/json');
         BX.toast(`已导出 ${list.length} 篇 JSON`);
       } else {
         const w = window.open('', '_blank');
@@ -254,7 +254,7 @@
           const imgs = withImg ? (d.images || []).map(s => `<img src="${esc(s)}"/>`).join('') : '';
           return `${brk}<article><div class="m">${esc(BX.util.formatDateCN(d.date, true))} ${esc(d.time)} · ${BX.util.moodById(d.mood).label} · ${BX.util.weatherById(d.weather).label}${d.location ? ' · ' + esc(d.location) : ''}</div><p>${esc(d.content).replace(/\n/g, '<br>')}</p>${imgs}</article>`;
         }).join('');
-        w.document.write(`<meta charset="utf-8"><title>書憶</title><style>@page{margin:18mm}body{font-family:serif;max-width:720px;margin:36px auto;line-height:1.9;color:#2B3A29}h1{font-size:22px}article{border-bottom:1px solid #eee;padding:16px 0}.m{color:#7A9A72;font-size:13px}img{max-width:100%}</style><h1>🌿 書憶</h1>` + body + '</body>');
+        w.document.write(`<meta charset="utf-8"><title>书忆</title><style>@page{margin:18mm}body{font-family:serif;max-width:720px;margin:36px auto;line-height:1.9;color:#2B3A29}h1{font-size:22px}article{border-bottom:1px solid #eee;padding:16px 0}.m{color:#7A9A72;font-size:13px}img{max-width:100%}</style><h1>🌿 书忆</h1>` + body + '</body>');
         w.document.close(); setTimeout(() => w.print(), 300);
       }
     };
@@ -318,7 +318,7 @@
           catch (err) { BX.toast('没有可用备份'); }
         }, { okText: '恢复' });
       } else if (k === 'file') {
-        BX.downloadFile(`書憶-备份-${BX.util.nowKey()}.json`, BX.store.exportJSON(), 'application/json');
+        BX.downloadFile(`书忆-备份-${BX.util.nowKey()}.json`, BX.store.exportJSON(), 'application/json');
         BX.toast('备份文件已导出');
       } else if (k === 'import') onAction('import');
     });
@@ -346,10 +346,10 @@
 
   function infoSheet(kind) {
     const map = {
-      agreement: ['《用户协议》', '欢迎使用書憶。\n\n1. 所有日记默认保存在您的设备本地。\n2. 您对自己的日记内容负全部责任，请妥善备份。\n3. 若主动配置 WebDAV 或局域网同步，请自行确保目标服务与网络环境可信。\n4. 本软件按「现状」提供，不附带任何明示或暗示担保。'],
+      agreement: ['《用户协议》', '欢迎使用书忆。\n\n1. 所有日记默认保存在您的设备本地。\n2. 您对自己的日记内容负全部责任，请妥善备份。\n3. 若主动配置 WebDAV 或局域网同步，请自行确保目标服务与网络环境可信。\n4. 本软件按「现状」提供，不附带任何明示或暗示担保。'],
       privacy: ['《隐私政策》', '我们重视你的私密时光。\n\n1. 日记与图片默认仅保存在浏览器/设备本地存储，不上传任何服务器。\n2. 图片在你选择后于本地压缩，不会离开设备。\n3. 「AI 润色」在本地执行，不发送正文到网络。\n4. 只有当你主动填写 WebDAV 地址或发起局域网直连时，数据才会发送到你指定的目标。\n5. 你可以随时导出全部数据或清空本地存储。'],
-      about: ['关于書憶', `🌿 書憶 · 提筆留念\n\n版本 v${VERSION}\n\n开源许可：MIT\n联系：本项目仓库 Issues\n\n愿每个人都能轻松、免费地记录生活。`],
-      beta: ['🌱 書憶', `🌸 提笔时光，温存常在\n\nv${VERSION}\n\n一切数据，皆属于你。`]
+      about: ['关于书忆', `🌿 书忆 · 提笔留念\n\n版本 v${VERSION}\n\n开源许可：MIT\n联系：本项目仓库 Issues\n\n愿每个人都能轻松、免费地记录生活。`],
+      beta: ['🌱 书忆', `🌸 提笔时光，温存常在\n\nv${VERSION}\n\n一切数据，皆属于你。`]
     };
     const [title, body] = map[kind] || map.about;
     BX.overlay(`<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="dialog-actions"><button class="btn" data-a="ok">我知道了</button></div>`, { center: true })
@@ -359,7 +359,7 @@
   function welcomeDialog() {
     BX.overlay(`
       <div class="center" style="font-size:40px">🌿</div>
-      <h3 style="font-family:var(--hand);font-size:28px;margin:6px 0">欢迎使用書憶</h3>
+      <h3 style="font-family:var(--hand);font-size:28px;margin:6px 0">欢迎使用书忆</h3>
       <p style="text-align:center">拿起笔，记下属于你的日常<br><br>日记默认只保存在本机；如需多设备转移，可在設定中自行配置 WebDAV 或局域网直连。</p>
       <button class="btn block hand" data-a="start">同意并继续</button>
     `, { center: true }).addEventListener('click', e => {

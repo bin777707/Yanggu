@@ -1,8 +1,8 @@
 {
   "name": "shuyi-journal",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "書憶 · 治愈私密日记本（纯静态 PWA，本地优先，支持 WebDAV 与局域网直连同步）",
+  "description": "书忆 · 治愈私密日记本（原生 Android Java 应用 + 离线 PWA，本地优先，支持 WebDAV 与局域网直连）",
   "scripts": {
     "serve": "python3 -m http.server 8000 --directory src --bind 0.0.0.0",
     "lan-sync": "python3 tools/lan_sync.py",
