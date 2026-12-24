@@ -289,7 +289,7 @@
     var panel = $('tFabPanel');
     if (!panel) return;
     panel.hidden = (typeof open === 'boolean') ? !open : !panel.hidden;
-    if (!panel.hidden) { renderQueryTypes(); renderQueryValues(); }
+    if (!panel.hidden) { panel.scrollTop = 0; renderQueryTypes(); renderQueryValues(); }
   }
 
   function renderTiles() {
