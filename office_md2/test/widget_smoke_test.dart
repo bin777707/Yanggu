@@ -22,7 +22,8 @@ void main() {
 
     await tester.tap(find.text('工具'));
     await tester.pumpAndSettle();
-    expect(find.text('PDF 与格式转换（v18.25.2 导出入口）'), findsOneWidget);
+    expect(find.text('原版新建'), findsOneWidget);
+    expect(find.text('智能扫描 v3'), findsOneWidget);
 
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
