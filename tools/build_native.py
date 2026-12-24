@@ -57,6 +57,7 @@ def main():
 
     # 5. 对齐与签名
     keystore = TC / 'shuyi-release.jks'
+    keystore.parent.mkdir(parents=True, exist_ok=True)
     if not keystore.exists():
         run([java / 'bin' / 'keytool', '-genkeypair', '-keystore', keystore,
              '-storepass', 'shuyi2026', '-keypass', 'shuyi2026', '-alias', 'shuyi',

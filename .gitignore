@@ -15,3 +15,5 @@ data/
 build_native.log
 
 .cache/
+
+ci-build-native-*.log
