@@ -1,0 +1,23 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+.pub
+.pub-cache/
+.pub-timing/
+build/
+coverage/
+
+# IDE
+.idea/
+*.iml
+
+# Android local configuration
+android/local.properties
+android/.gradle/
+android/app/debug-keystore.properties
+android/key.properties
+
+# Generated APKs and logs
+*.apk
+*.aab
+*.log
