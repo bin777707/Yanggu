@@ -1,6 +1,9 @@
 import 'theme.dart';
 
 /// 日记
+/// 演示版构建开关：flutter build apk --dart-define=SHUYI_DEMO=true
+const bool kDemoMode = bool.fromEnvironment('SHUYI_DEMO');
+
 class Diary {
   Diary({
     required this.id,
@@ -305,7 +308,10 @@ class AppData {
     }
   }
 
-  /// 首次启动的示例数据（与原版截图一致的文案与配图）
+  /// 首次启动的初始数据：正式版为空白；演示版（--dart-define=SHUYI_DEMO=true）写入示例内容
+  factory AppData.initial() => kDemoMode ? AppData.demo() : AppData();
+
+  /// 首次启动的示例数据（仅演示版使用，与原版截图一致的文案与配图）
   factory AppData.demo() {
     final now = DateTime.now();
     final t = now.millisecondsSinceEpoch;

@@ -793,7 +793,7 @@ class _DailyQuoteCardState extends State<DailyQuoteCard> {
                 const SizedBox(height: 6),
                 ScriptText(q.text, style: bodyStyle(size: 15, height: 1.6)),
                 const SizedBox(height: 8),
-                ScriptText('—— ${q.author}${q.source.isEmpty ? '' : ' · ${q.source}'}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                ScriptText('—— ${q.source.isEmpty ? q.author : q.source}', style: TextStyle(fontSize: 12, color: pal.muted)),
               ],
             ),
           ),

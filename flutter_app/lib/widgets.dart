@@ -415,15 +415,64 @@ Widget filledButton(String label, VoidCallback onTap, {bool ghost = false, bool 
   );
 }
 
-/// 图片：示例图使用 asset:，用户照片为本地文件
-Widget diaryImage(String src, {double? height, BoxFit fit = BoxFit.cover, double radius = 12}) {
-  Widget img;
+/// 图片：示例图使用 asset:，用户照片为本地文件。默认点按可放大查看全貌（viewable）
+Widget diaryImage(String src, {double? height, BoxFit fit = BoxFit.cover, double radius = 12, bool viewable = true}) {
+  final body = ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
+    child: SizedBox(height: height, width: double.infinity, child: _rawImage(src, fit, height)),
+  );
+  if (!viewable) return body;
+  return Builder(builder: (ctx) => GestureDetector(onTap: () => openImageViewer(ctx, src), child: body));
+}
+
+Widget _rawImage(String src, BoxFit fit, double? height) {
   if (src.startsWith('asset:')) {
-    img = Image.asset('assets/demo/${src.substring(6)}', fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
-  } else {
-    img = Image.file(File(src), fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
+    return Image.asset('assets/demo/${src.substring(6)}', fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
   }
-  return ClipRRect(borderRadius: BorderRadius.circular(radius), child: SizedBox(height: height, width: double.infinity, child: img));
+  return Image.file(File(src), fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
+}
+
+/// 点按图片：全屏查看完整图片，双指缩放、拖动，点左上角关闭
+void openImageViewer(BuildContext context, String src) {
+  Navigator.of(context).push(PageRouteBuilder<void>(
+    opaque: false,
+    barrierColor: Colors.black,
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (_, __, ___) => _ImageViewerPage(src: src),
+    transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+  ));
+}
+
+class _ImageViewerPage extends StatelessWidget {
+  const _ImageViewerPage({required this.src});
+
+  final String src;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: Center(child: _rawImage(src, BoxFit.contain, null)),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 4,
+            left: 4,
+            child: IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Widget _broken() => Container(color: pal.soft, alignment: Alignment.center, child: Icon(Icons.image_outlined, color: pal.muted));
