@@ -57,15 +57,58 @@ jobs:
 
       - name: Analyze Dart code
         working-directory: office_md2
-        run: flutter analyze
+        run: |
+          set -o pipefail
+          flutter analyze 2>&1 | tee /tmp/analyze.log || {
+            tail -n 60 /tmp/analyze.log
+            exit 1
+          }
 
       - name: Run unit and widget tests
         working-directory: office_md2
-        run: flutter test --reporter expanded
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded 2>&1 | tee /tmp/test.log || {
+            tail -n 80 /tmp/test.log
+            exit 1
+          }
 
       - name: Build release APK
         working-directory: office_md2
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee /tmp/build.log || {
+            tail -n 100 /tmp/build.log
+            exit 1
+          }
+
+      - name: Record CI diagnostics in GitHub Release
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: office-md2-flutter
+        run: |
+          set -euo pipefail
+          {
+            echo "# Office MD2 CI diagnostics"
+            echo
+            echo "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+            for log in analyze test build; do
+              if [ -f "/tmp/${log}.log" ]; then
+                echo
+                echo "## ${log} log tail"
+                tail -n 250 "/tmp/${log}.log"
+              fi
+            done
+          } > /tmp/ci-diagnostics.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --notes-file /tmp/ci-diagnostics.md
+          else
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
+              --title "Office MD2 Flutter refactor" \
+              --notes-file /tmp/ci-diagnostics.md
+          fi
 
       - name: Package APK and checksum
         run: |
