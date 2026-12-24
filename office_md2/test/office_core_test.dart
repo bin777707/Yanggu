@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:office_md2/models/office_document.dart';
 import 'package:office_md2/models/slide_deck.dart';
 import 'package:office_md2/models/spreadsheet_data.dart';
+import 'package:office_md2/services/engine_bridge.dart';
 import 'package:office_md2/services/ooxml_parser.dart';
 
 void main() {
@@ -79,6 +80,31 @@ Cnt,,,=COUNT(D2:D3)
       expect(restored.slides.length, 1);
       expect(restored.slides.first.title, 'Intro');
       expect(restored.slides.first.notes, 'Say hi');
+    });
+  });
+
+  group('EngineBridge', () {
+    test('maps Excel/Word/PPT/PDF extensions to exact MIME types and supports delegation', () {
+      expect(
+        EngineBridge.mimeTypeForExtension('xlsx'),
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      expect(EngineBridge.mimeTypeForExtension('.xls'), 'application/vnd.ms-excel');
+      expect(
+        EngineBridge.mimeTypeForExtension('docx'),
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      );
+      expect(
+        EngineBridge.mimeTypeForExtension('pptx'),
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      );
+      expect(EngineBridge.mimeTypeForExtension('pdf'), 'application/pdf');
+      expect(EngineBridge.supportsOriginalEngine(OfficeDocType.spreadsheet), isTrue);
+      expect(EngineBridge.supportsOriginalEngine(OfficeDocType.writer), isTrue);
+      expect(EngineBridge.supportsOriginalEngine(OfficeDocType.presentation), isTrue);
+      expect(EngineBridge.supportsOriginalEngine(OfficeDocType.pdf), isTrue);
+      expect(EngineBridge.supportsOriginalEngine(OfficeDocType.note), isFalse);
+      expect(EngineBridge.supportsOriginalEngine(OfficeDocType.text), isFalse);
     });
   });
 }

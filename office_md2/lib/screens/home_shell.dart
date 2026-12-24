@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/office_document.dart';
 import '../services/document_repository.dart';
+import '../services/engine_bridge.dart';
 import '../services/intent_bridge.dart';
 import '../services/ooxml_parser.dart';
 import '../theme/app_theme.dart';
@@ -41,11 +42,28 @@ class _HomeShellState extends State<HomeShell> {
   OfficeDocType? _typeFilter;
   String? _activeFolder;
   bool _starredOnly = false;
+  EngineStatus _engineStatus = EngineStatus.notInstalled;
 
   @override
   void initState() {
     super.initState();
     _initIntentBridge();
+    _initEngineBridge();
+  }
+
+  Future<void> _initEngineBridge() async {
+    EngineBridge.listenEngineEvents(
+      onSaved: (path) async {
+        await widget.repository.syncSavedFileFromEngine(path);
+      },
+      onClosed: (path) async {
+        await widget.repository.syncSavedFileFromEngine(path);
+      },
+    );
+    final status = await EngineBridge.getStatus();
+    if (mounted) {
+      setState(() => _engineStatus = status);
+    }
   }
 
   Future<void> _initIntentBridge() async {
@@ -71,7 +89,7 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
-  void _openDocument(OfficeDocument doc) {
+  void _openBuiltInEditor(OfficeDocument doc) {
     Widget page;
     switch (doc.type) {
       case OfficeDocType.spreadsheet:
@@ -90,6 +108,86 @@ class _HomeShellState extends State<HomeShell> {
         break;
     }
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  Future<void> _openWithOriginalEngine(OfficeDocument doc) async {
+    final path = await widget.repository.ensureLocalFilePath(doc);
+    final res = await EngineBridge.openWithOriginalEngine(
+      path: path,
+      extension: doc.extension,
+      readOnly: doc.type == OfficeDocType.pdf,
+    );
+    if (!mounted) return;
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('原版引擎打开失败，已回退到内置 MD2 编辑器${res.error != null ? '（${res.error}）' : ''}')),
+      );
+      _openBuiltInEditor(doc);
+    }
+  }
+
+  Future<void> _openWithSystemChooser(OfficeDocument doc) async {
+    final path = await widget.repository.ensureLocalFilePath(doc);
+    final res = await EngineBridge.openSystemChooser(path: path, extension: doc.extension);
+    if (!mounted) return;
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('无法唤起系统打开方式${res.error != null ? '（${res.error}）' : ''}')),
+      );
+    }
+  }
+
+  Future<void> _openDocument(OfficeDocument doc) async {
+    final canUseOriginal = _engineStatus.installed && EngineBridge.supportsOriginalEngine(doc.type);
+    if (canUseOriginal) {
+      switch (widget.repository.engineOpenMode) {
+        case EngineOpenMode.preferOriginal:
+          await _openWithOriginalEngine(doc);
+          return;
+        case EngineOpenMode.askEveryTime:
+          final choice = await showModalBottomSheet<String>(
+            context: context,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+            ),
+            builder: (ctx) => SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    leading: DocTypeIcon(type: doc.type, size: 36),
+                    title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: const Text('选择文档打开引擎'),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.verified_outlined, color: AppColors.brandPrimary),
+                    title: const Text('原版 Office 引擎（推荐）'),
+                    subtitle: const Text('完整复用 Excel / Word / PPT 原版编辑、公式与渲染逻辑'),
+                    onTap: () => Navigator.pop(ctx, 'original'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.edit_note_outlined),
+                    title: const Text('内置 MD2 轻编辑'),
+                    subtitle: const Text('极简快速预览与轻量修改'),
+                    onTap: () => Navigator.pop(ctx, 'builtin'),
+                  ),
+                ],
+              ),
+            ),
+          );
+          if (!mounted || choice == null) return;
+          if (choice == 'original') {
+            await _openWithOriginalEngine(doc);
+          } else {
+            _openBuiltInEditor(doc);
+          }
+          return;
+        case EngineOpenMode.builtInOnly:
+          break;
+      }
+    }
+    _openBuiltInEditor(doc);
   }
 
   Future<void> _createNew(OfficeDocType type) async {
@@ -131,7 +229,7 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _importLocalFile() async {
     final res = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['docx', 'xlsx', 'pptx', 'pdf', 'csv', 'txt', 'md', 'json', 'xml', 'log'],
+      allowedExtensions: ['docx', 'doc', 'xlsx', 'xls', 'xlsm', 'pptx', 'ppt', 'pdf', 'csv', 'txt', 'md', 'json', 'xml', 'log'],
       withData: true,
     );
     if (res == null || res.files.isEmpty) return;
@@ -183,6 +281,33 @@ class _HomeShellState extends State<HomeShell> {
               leading: DocTypeIcon(type: doc.type, size: 36),
               title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${doc.extension.toUpperCase()} · ${doc.displaySize} · ${doc.folder}'),
+            ),
+            const Divider(height: 1),
+            if (_engineStatus.installed && EngineBridge.supportsOriginalEngine(doc.type))
+              ListTile(
+                leading: const Icon(Icons.verified_outlined, color: AppColors.brandPrimary),
+                title: const Text('用原版 Office 引擎打开'),
+                subtitle: const Text('完整 Excel / Word / PPT 原版操作'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openWithOriginalEngine(doc);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.edit_note_outlined),
+              title: const Text('用内置 MD2 轻编辑打开'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openBuiltInEditor(doc);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.open_in_new_outlined),
+              title: const Text('用其他应用打开'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openWithSystemChooser(doc);
+              },
             ),
             const Divider(height: 1),
             ListTile(
@@ -729,6 +854,47 @@ class _HomeShellState extends State<HomeShell> {
                   onChanged: widget.repository.setEditorFontSize,
                 ),
                 trailing: Text('${widget.repository.editorFontSize.toStringAsFixed(0)}'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                leading: Icon(
+                  _engineStatus.installed ? Icons.verified_outlined : Icons.extension_outlined,
+                  color: _engineStatus.installed ? AppColors.sheetGreen : AppColors.textGrey,
+                ),
+                title: const Text('文档处理引擎'),
+                subtitle: Text(
+                  _engineStatus.installed
+                      ? '已连接原版引擎 ${_engineStatus.packageName}${_engineStatus.versionName != null ? ' v${_engineStatus.versionName}' : ''}（保存后自动回传同步）'
+                      : '未检测到原版引擎 ${_engineStatus.packageName}；安装原版 APK 后可一键复用完整 Excel / Word / PPT 引擎，当前使用内置 MD2 轻编辑',
+                ),
+                trailing: IconButton(
+                  tooltip: '重新检测',
+                  icon: const Icon(Icons.refresh, size: 20),
+                  onPressed: () async {
+                    final s = await EngineBridge.getStatus();
+                    if (mounted) setState(() => _engineStatus = s);
+                  },
+                ),
+              ),
+              const Divider(height: 1),
+              ...EngineOpenMode.values.map(
+                (m) => RadioListTile<EngineOpenMode>(
+                  value: m,
+                  groupValue: widget.repository.engineOpenMode,
+                  activeColor: AppColors.brandPrimary,
+                  title: Text(m.label, style: const TextStyle(fontSize: 14.5)),
+                  subtitle: Text(m.description, style: const TextStyle(fontSize: 12)),
+                  onChanged: (v) {
+                    if (v != null) widget.repository.setEngineOpenMode(v);
+                  },
+                ),
               ),
             ],
           ),

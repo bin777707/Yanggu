@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/office_document.dart';
 import '../models/slide_deck.dart';
+import 'engine_bridge.dart';
 import 'ooxml_parser.dart';
 
 /// Local-first document store.
@@ -19,6 +20,7 @@ class DocumentRepository extends ChangeNotifier {
   static const _viewModeKey = 'office_md2_grid_view';
   static const _sortModeKey = 'office_md2_sort_mode';
   static const _fontSizeKey = 'office_md2_editor_font_size';
+  static const _engineModeKey = 'office_md2_engine_open_mode';
 
   final _uuid = const Uuid();
   SharedPreferences? _prefs;
@@ -29,6 +31,7 @@ class DocumentRepository extends ChangeNotifier {
   bool isGridView = false;
   DocSortMode sortMode = DocSortMode.recentDesc;
   double editorFontSize = 15.5;
+  EngineOpenMode engineOpenMode = EngineOpenMode.preferOriginal;
 
   bool get initialized => _initialized;
   List<OfficeDocument> get documents => List.unmodifiable(_docs);
@@ -51,6 +54,8 @@ class DocumentRepository extends ChangeNotifier {
     final sortIdx = _prefs?.getInt(_sortModeKey) ?? 0;
     sortMode = DocSortMode.values[sortIdx.clamp(0, DocSortMode.values.length - 1)];
     editorFontSize = _prefs?.getDouble(_fontSizeKey) ?? 15.5;
+    final engIdx = _prefs?.getInt(_engineModeKey) ?? 0;
+    engineOpenMode = EngineOpenMode.values[engIdx.clamp(0, EngineOpenMode.values.length - 1)];
 
     final raw = _prefs?.getString(_storageKey);
     if (raw != null && raw.isNotEmpty) {
@@ -394,6 +399,63 @@ class DocumentRepository extends ChangeNotifier {
     editorFontSize = value;
     await _prefs?.setDouble(_fontSizeKey, value);
     notifyListeners();
+  }
+
+  Future<void> setEngineOpenMode(EngineOpenMode mode) async {
+    engineOpenMode = mode;
+    await _prefs?.setInt(_engineModeKey, mode.index);
+    notifyListeners();
+  }
+
+  /// Ensures the document has a real writable file on disk so it can be handed off
+  /// verbatim to the original Office Pro (`com.kingsoft.moffice_pro`) engine.
+  /// Imported files (`.xlsx`, `.xls`, `.docx`, `.doc`, `.pptx`, `.ppt`, `.pdf`) keep
+  /// their original raw bytes completely untouched.
+  Future<String> ensureLocalFilePath(OfficeDocument doc) async {
+    if (doc.localPath != null && doc.localPath!.isNotEmpty) {
+      final existing = File(doc.localPath!);
+      if (await existing.exists()) {
+        return existing.path;
+      }
+    }
+    final dir = await getApplicationDocumentsDirectory();
+    final safeExt = doc.extension.isEmpty ? doc.type.defaultExtension : doc.extension;
+    final target = File('${dir.path}/${doc.id}.$safeExt');
+    await target.writeAsBytes(utf8.encode(doc.content));
+
+    final idx = _docs.indexWhere((d) => d.id == doc.id);
+    if (idx != -1) {
+      _docs[idx] = _docs[idx].copyWith(localPath: target.path);
+      await _persistDocs();
+      notifyListeners();
+    }
+    return target.path;
+  }
+
+  /// Refreshes document metadata and preview text when the original engine broadcasts
+  /// `cn.wps.moffice.file.save` after saving edits.
+  Future<void> syncSavedFileFromEngine(String? savedPath) async {
+    if (savedPath == null || savedPath.isEmpty) return;
+    final idx = _docs.indexWhere((d) => d.localPath == savedPath);
+    if (idx == -1) return;
+    final file = File(savedPath);
+    if (!await file.exists()) return;
+    try {
+      final bytes = await file.readAsBytes();
+      final current = _docs[idx];
+      final refreshed = current.type == OfficeDocType.pdf
+          ? current.content
+          : OoxmlParser.extractContent(bytes, current.extension);
+      _docs[idx] = current.copyWith(
+        content: refreshed.isNotEmpty ? refreshed : current.content,
+        sizeBytes: bytes.length,
+        updatedAt: DateTime.now(),
+      );
+      await _persistDocs();
+      notifyListeners();
+    } catch (_) {
+      // Ignore transient read errors during save flush
+    }
   }
 
   Future<void> _persistDocs() async {
