@@ -1,0 +1,380 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../models.dart';
+import '../store.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+void openEditor(BuildContext context, Store store, VoidCallback changed, {Diary? diary}) {
+  Navigator.push(context, MaterialPageRoute(builder: (_) => EditorPage(store: store, changed: changed, diary: diary)));
+}
+
+void openDetail(BuildContext context, Store store, VoidCallback changed, String id) {
+  Navigator.push(context, MaterialPageRoute(builder: (_) => DetailPage(store: store, changed: changed, id: id)));
+}
+
+/// 写日记 / 编辑日记
+class EditorPage extends StatefulWidget {
+  const EditorPage({super.key, required this.store, required this.changed, this.diary});
+
+  final Store store;
+  final VoidCallback changed;
+  final Diary? diary;
+
+  @override
+  State<EditorPage> createState() => _EditorPageState();
+}
+
+class _EditorPageState extends State<EditorPage> {
+  late final TextEditingController content;
+  late final TextEditingController tags;
+  late String mood;
+  late String weather;
+  late String category;
+  late bool favorite;
+  late List<String> images;
+  late String date;
+  late String time;
+
+  bool get isNew => widget.diary == null;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = widget.diary;
+    content = TextEditingController(text: d?.content ?? '');
+    tags = TextEditingController(text: d == null ? '' : d.tags.join(' '));
+    mood = d?.mood ?? 'happy';
+    weather = d?.weather ?? 'sunny';
+    category = d?.category ?? widget.store.data.settings.lastCategory;
+    favorite = d?.favorite ?? false;
+    images = List<String>.from(d?.images ?? <String>[]);
+    date = d?.date ?? dayKey(DateTime.now());
+    time = d?.time ?? nowTime();
+  }
+
+  @override
+  void dispose() {
+    content.dispose();
+    tags.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhotos() async {
+    final picked = await ImagePicker().pickMultiImage(imageQuality: 88);
+    if (picked.isEmpty) return;
+    for (final x in picked) {
+      images.add(await widget.store.importImage(x.path));
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _save() {
+    final text = content.text.trim();
+    if (text.isEmpty && images.isEmpty) {
+      toast(context, '先写一点什么吧');
+      return;
+    }
+    final tagList = tags.text.split(RegExp(r'\s+')).map((t) => t.replaceFirst('#', '').trim()).where((t) => t.isNotEmpty).toList();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final store = widget.store;
+    if (isNew) {
+      store.data.diaries.insert(
+        0,
+        Diary(
+          id: now.toString(),
+          date: date,
+          time: time,
+          content: text,
+          mood: mood,
+          weather: weather,
+          category: category,
+          tags: tagList,
+          images: images,
+          favorite: favorite,
+          updatedAt: now,
+        ),
+      );
+    } else {
+      final d = widget.diary!;
+      d
+        ..content = text
+        ..mood = mood
+        ..weather = weather
+        ..category = category
+        ..tags = tagList
+        ..images = images
+        ..favorite = favorite
+        ..updatedAt = now;
+    }
+    store.data.settings.lastCategory = category;
+    widget.changed();
+    Navigator.pop(context);
+  }
+
+  Widget _choices(List<Widget> chips, int cols) => gridChips(chips, cols);
+
+  @override
+  Widget build(BuildContext context) {
+    final wordCount = content.text.replaceAll(RegExp(r'\s'), '').runes.length;
+    final boxDeco = BoxDecoration(
+      color: pal.primary.withOpacity(0.07),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: pal.primary.withOpacity(0.35), width: 1),
+    );
+    return Container(
+      color: pal.bg,
+      child: Column(
+        children: [
+          topBar(
+            title: isNew ? '写日记' : '编辑日记',
+            back: true,
+            onBack: () => Navigator.maybePop(context),
+            actions: [
+              GestureDetector(
+                onTap: _save,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(children: [Icon(Icons.check_rounded, color: pal.deep, size: 20), const SizedBox(width: 4), Text('保存', style: TextStyle(color: pal.deep, fontSize: 15, fontWeight: FontWeight.w700))]),
+                ),
+              ),
+            ],
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+              children: [
+                // 第一张卡：日期 + 正文 + 图片
+                cardBox(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.event_outlined, size: 16, color: pal.muted),
+                          const SizedBox(width: 6),
+                          Text(cnDate(date), style: TextStyle(fontSize: 13.5, color: pal.ink)),
+                          const Spacer(),
+                          Text(time, style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        decoration: boxDeco,
+                        padding: const EdgeInsets.all(12),
+                        child: TextField(
+                          controller: content,
+                          minLines: 7,
+                          maxLines: null,
+                          onChanged: (_) => setState(() {}),
+                          style: bodyStyle(size: 16.5),
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: '今天有什么想记下来的？\n一句心情、一段散步、一点温柔…',
+                            hintStyle: TextStyle(color: pal.muted, fontSize: 15, height: 1.6),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Text('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                          const Spacer(),
+                          filledButton('＋ 添加图片', _pickPhotos, ghost: true),
+                        ],
+                      ),
+                      if (images.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (var i = 0; i < images.length; i++)
+                              Stack(
+                                children: [
+                                  SizedBox(width: 96, height: 96, child: diaryImage(images[i], height: 96, radius: 12)),
+                                  Positioned(
+                                    right: 2,
+                                    top: 2,
+                                    child: GestureDetector(
+                                      onTap: () => setState(() => images.removeAt(i)),
+                                      child: Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                                        child: const Icon(Icons.close, size: 14, color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                // 第二张卡：心情 / 天气 / 分类 / 标签 / 收藏
+                cardBox(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _title('此刻心情'),
+                      _choices([for (final m in moods) choiceChip('${m.emoji} ${m.label}', mood == m.id, () => setState(() => mood = m.id))], 3),
+                      const SizedBox(height: 18),
+                      _title('今日天气'),
+                      _choices([for (final w in weathers) choiceChip('${w.emoji} ${w.label}', weather == w.id, () => setState(() => weather = w.id))], 3),
+                      const SizedBox(height: 18),
+                      _title('分类与标签'),
+                      _choices([for (final c in widget.store.data.categories) choiceChip(c, category == c, () => setState(() => category = c))], 4),
+                      const SizedBox(height: 12),
+                      Container(
+                        decoration: boxDeco,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                        child: TextField(
+                          controller: tags,
+                          style: TextStyle(fontSize: 14, color: pal.ink),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: '标签，用空格分开（如：散步 晚风）',
+                            hintStyle: TextStyle(fontSize: 14, color: pal.muted),
+                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => favorite = !favorite),
+                        child: Row(
+                          children: [
+                            Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, size: 22, color: const Color(0xFFF1A80B)),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('收藏这篇日记', style: TextStyle(fontSize: 14.5, color: pal.ink))),
+                            Switch(
+                              value: favorite,
+                              activeColor: Colors.white,
+                              activeTrackColor: pal.primary,
+                              inactiveThumbColor: Colors.white,
+                              inactiveTrackColor: pal.muted.withOpacity(0.35),
+                              onChanged: (v) => setState(() => favorite = v),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _title(String s) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(s, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)),
+      );
+}
+
+/// 日记详情：完整正文、配图、信息底栏
+class DetailPage extends StatefulWidget {
+  const DetailPage({super.key, required this.store, required this.changed, required this.id});
+
+  final Store store;
+  final VoidCallback changed;
+  final String id;
+
+  @override
+  State<DetailPage> createState() => _DetailPageState();
+}
+
+class _DetailPageState extends State<DetailPage> {
+  Diary? get _d {
+    for (final d in widget.store.data.diaries) {
+      if (d.id == widget.id) return d;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d;
+    if (d == null) {
+      return Scaffold(backgroundColor: pal.bg, body: SafeArea(child: Column(children: [topBar(title: '日记', back: true, onBack: () => Navigator.pop(context)), Expanded(child: emptyState('🍂', '这篇日记已不在了', '也许它已经被删除'))])));
+    }
+    final m = moodOf(d.mood);
+    return Scaffold(
+      backgroundColor: pal.bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            topBar(
+              title: '日记详情',
+              back: true,
+              onBack: () => Navigator.pop(context),
+              actions: [
+                iconTap(d.favorite ? Icons.star_rounded : Icons.star_outline_rounded, () {
+                  d.favorite = !d.favorite;
+                  d.updatedAt = DateTime.now().millisecondsSinceEpoch;
+                  widget.changed();
+                  setState(() {});
+                }, color: const Color(0xFFF1A80B)),
+                iconTap(Icons.edit_outlined, () async {
+                  await Navigator.push(context, MaterialPageRoute(builder: (_) => EditorPage(store: widget.store, changed: widget.changed, diary: d)));
+                  if (mounted) setState(() {});
+                }),
+                iconTap(Icons.delete_outline, () async {
+                  final ok = await confirmDialog(context, '撕下这页？', '删除后往日的回忆将彻底消散，确定吗？');
+                  if (!ok) return;
+                  widget.store.data.diaries.removeWhere((x) => x.id == d.id);
+                  widget.changed();
+                  if (mounted) Navigator.pop(context);
+                }),
+              ],
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                children: [
+                  cardBox(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(cnDate(d.date), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink)),
+                        const SizedBox(height: 10),
+                        Row(children: [moodBadge(d.mood), const SizedBox(width: 8), weatherTag(d.weather), const SizedBox(width: 8), softPill(d.category), const SizedBox(width: 8), Text(m.label, style: TextStyle(fontSize: 12, color: pal.muted))]),
+                        const SizedBox(height: 16),
+                        Text(d.content, style: bodyStyle(size: 16, height: 1.75)),
+                        for (final img in d.images) ...[
+                          const SizedBox(height: 14),
+                          diaryImage(img, height: 240, radius: 16),
+                        ],
+                        if (d.tags.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Wrap(spacing: 6, runSpacing: 6, children: [for (final t in d.tags) softPill('#$t')]),
+                        ],
+                        const SizedBox(height: 16),
+                        Divider(color: pal.soft, height: 1),
+                        const SizedBox(height: 10),
+                        Text('记于 ${d.time.isEmpty ? '' : d.time} · 约 ${d.charCount} 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

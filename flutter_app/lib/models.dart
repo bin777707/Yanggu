@@ -1,0 +1,276 @@
+import 'theme.dart';
+
+/// 日记
+class Diary {
+  Diary({
+    required this.id,
+    required this.date,
+    this.time = '',
+    this.content = '',
+    this.mood = 'happy',
+    this.weather = 'sunny',
+    this.category = '日常',
+    List<String>? tags,
+    List<String>? images,
+    this.favorite = false,
+    this.location = '',
+    int? updatedAt,
+  })  : tags = tags ?? <String>[],
+        images = images ?? <String>[],
+        updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  String id;
+  String date; // yyyy-MM-dd
+  String time; // HH:mm
+  String content;
+  String mood;
+  String weather;
+  String category;
+  List<String> tags;
+  List<String> images; // 本地文件路径，或 asset:文件名（示例数据）
+  bool favorite;
+  String location;
+  int updatedAt;
+
+  int get charCount => content.replaceAll(RegExp(r'\s'), '').runes.length;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date,
+        'time': time,
+        'content': content,
+        'mood': mood,
+        'weather': weather,
+        'category': category,
+        'tags': tags,
+        'images': images,
+        'favorite': favorite,
+        'location': location,
+        'updatedAt': updatedAt,
+      };
+
+  factory Diary.fromJson(Map<String, dynamic> j) => Diary(
+        id: '${j['id'] ?? ''}',
+        date: '${j['date'] ?? dayKey(DateTime.now())}',
+        time: '${j['time'] ?? ''}',
+        content: '${j['content'] ?? ''}',
+        mood: '${j['mood'] ?? 'happy'}',
+        weather: '${j['weather'] ?? 'sunny'}',
+        category: '${j['category'] ?? '日常'}',
+        tags: List<String>.from((j['tags'] ?? []) as List),
+        images: List<String>.from((j['images'] ?? []) as List),
+        favorite: j['favorite'] == true,
+        location: '${j['location'] ?? ''}',
+        updatedAt: (j['updatedAt'] as num?)?.toInt(),
+      );
+}
+
+/// 时光胶囊
+class Capsule {
+  Capsule({required this.id, required this.content, required this.createdAt, required this.unlockAt, this.opened = false});
+  String id;
+  String content;
+  int createdAt;
+  String unlockAt; // yyyy-MM-dd
+  bool opened;
+
+  bool get locked => parseDay(unlockAt).isAfter(DateTime.now());
+
+  Map<String, dynamic> toJson() => {'id': id, 'content': content, 'createdAt': createdAt, 'unlockAt': unlockAt, 'opened': opened};
+
+  factory Capsule.fromJson(Map<String, dynamic> j) => Capsule(
+        id: '${j['id'] ?? ''}',
+        content: '${j['content'] ?? ''}',
+        createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
+        unlockAt: '${j['unlockAt'] ?? dayKey(DateTime.now())}',
+        opened: j['opened'] == true,
+      );
+}
+
+/// 心愿
+class WishItem {
+  WishItem({required this.text, this.done = false});
+  String text;
+  bool done;
+  Map<String, dynamic> toJson() => {'text': text, 'done': done};
+  factory WishItem.fromJson(Map<String, dynamic> j) => WishItem(text: '${j['text'] ?? ''}', done: j['done'] == true);
+}
+
+class Wish {
+  Wish({required this.id, required this.title, List<WishItem>? items}) : items = items ?? <WishItem>[];
+  String id;
+  String title;
+  List<WishItem> items;
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'items': items.map((e) => e.toJson()).toList()};
+  factory Wish.fromJson(Map<String, dynamic> j) => Wish(
+        id: '${j['id'] ?? ''}',
+        title: '${j['title'] ?? ''}',
+        items: ((j['items'] ?? []) as List).map((e) => WishItem.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+      );
+}
+
+/// 树洞
+class Leaf {
+  Leaf({required this.id, required this.text, required this.createdAt, List<String>? responses}) : responses = responses ?? <String>[];
+  String id;
+  String text;
+  int createdAt;
+  List<String> responses;
+
+  Map<String, dynamic> toJson() => {'id': id, 'text': text, 'createdAt': createdAt, 'responses': responses};
+  factory Leaf.fromJson(Map<String, dynamic> j) => Leaf(
+        id: '${j['id'] ?? ''}',
+        text: '${j['text'] ?? ''}',
+        createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
+        responses: List<String>.from((j['responses'] ?? []) as List),
+      );
+}
+
+class Settings {
+  Settings({this.theme = 'shuyi', this.font = 'system', this.webdavUrl = '', this.webdavUser = '', this.webdavPass = '', this.lastCategory = '日常'});
+  String theme;
+  String font;
+  String webdavUrl;
+  String webdavUser;
+  String webdavPass;
+  String lastCategory;
+
+  Map<String, dynamic> toJson() => {
+        'theme': theme,
+        'font': font,
+        'webdavUrl': webdavUrl,
+        'webdavUser': webdavUser,
+        'webdavPass': webdavPass,
+        'lastCategory': lastCategory,
+      };
+
+  factory Settings.fromJson(Map<String, dynamic> j) => Settings(
+        theme: '${j['theme'] ?? 'shuyi'}',
+        font: '${j['font'] ?? 'system'}',
+        webdavUrl: '${j['webdavUrl'] ?? ''}',
+        webdavUser: '${j['webdavUser'] ?? ''}',
+        webdavPass: '${j['webdavPass'] ?? ''}',
+        lastCategory: '${j['lastCategory'] ?? '日常'}',
+      );
+}
+
+const List<String> defaultCategories = ['日常', '生活', '旅行', '工作', '学习', '心情', '随笔'];
+
+class AppData {
+  AppData({List<Diary>? diaries, List<Capsule>? capsules, List<Wish>? wishes, List<Leaf>? leaves, List<String>? categories, Settings? settings})
+      : diaries = diaries ?? <Diary>[],
+        capsules = capsules ?? <Capsule>[],
+        wishes = wishes ?? <Wish>[],
+        leaves = leaves ?? <Leaf>[],
+        categories = categories ?? List<String>.from(defaultCategories),
+        settings = settings ?? Settings();
+
+  List<Diary> diaries;
+  List<Capsule> capsules;
+  List<Wish> wishes;
+  List<Leaf> leaves;
+  List<String> categories;
+  Settings settings;
+
+  Map<String, dynamic> toJson() => {
+        'app': '书忆',
+        'version': '3.1.0',
+        'exportedAt': DateTime.now().millisecondsSinceEpoch,
+        'diaries': diaries.map((e) => e.toJson()).toList(),
+        'capsules': capsules.map((e) => e.toJson()).toList(),
+        'wishes': wishes.map((e) => e.toJson()).toList(),
+        'leaves': leaves.map((e) => e.toJson()).toList(),
+        'categories': categories,
+        'settings': settings.toJson(),
+      };
+
+  factory AppData.fromJson(Map<String, dynamic> j) => AppData(
+        diaries: ((j['diaries'] ?? []) as List).map((e) => Diary.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+        capsules: ((j['capsules'] ?? []) as List).map((e) => Capsule.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+        wishes: ((j['wishes'] ?? []) as List).map((e) => Wish.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+        leaves: ((j['leaves'] ?? []) as List).map((e) => Leaf.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+        categories: List<String>.from((j['categories'] ?? defaultCategories) as List),
+        settings: j['settings'] == null ? Settings() : Settings.fromJson(Map<String, dynamic>.from(j['settings'] as Map)),
+      );
+
+  /// 按 id 合并远端数据：同 id 的日记以较新的 updatedAt 为准，其余按 id 补齐。
+  void mergeFrom(AppData remote) {
+    for (final r in remote.diaries) {
+      final i = diaries.indexWhere((d) => d.id == r.id);
+      if (i < 0) {
+        diaries.add(r);
+      } else if (r.updatedAt > diaries[i].updatedAt) {
+        diaries[i] = r;
+      }
+    }
+    for (final r in remote.capsules) {
+      if (!capsules.any((c) => c.id == r.id)) capsules.add(r);
+    }
+    for (final r in remote.wishes) {
+      if (!wishes.any((w) => w.id == r.id)) wishes.add(r);
+    }
+    for (final r in remote.leaves) {
+      if (!leaves.any((l) => l.id == r.id)) leaves.add(r);
+    }
+    for (final c in remote.categories) {
+      if (!categories.contains(c)) categories.add(c);
+    }
+  }
+
+  /// 首次启动的示例数据（与原版截图一致的文案与配图）
+  factory AppData.demo() {
+    final now = DateTime.now();
+    final t = now.millisecondsSinceEpoch;
+    return AppData(
+      diaries: [
+        Diary(
+          id: 'demo-1',
+          date: dayKey(now),
+          time: '21:05',
+          content: '买到喜欢的冷饮，耳机里循环喜欢的歌。\n生活的幸福感，从来都是这些不起眼的小事拼凑起来的。',
+          mood: 'happy',
+          weather: 'cloudy',
+          category: '日常',
+          tags: ['冷饮', '音乐'],
+          images: ['asset:demo-drink.jpg'],
+          favorite: true,
+          updatedAt: t,
+        ),
+        Diary(
+          id: 'demo-2',
+          date: dayKey(now.subtract(const Duration(days: 1))),
+          time: '19:40',
+          content: '傍晚吹着晚风散步，路边的树影子软软的。\n没有繁杂琐事的一天，安安静静属于自己。\n把落日和影子都收进今天的小口袋里，慢慢走回家。',
+          mood: 'happy',
+          weather: 'sunny',
+          category: '生活',
+          tags: ['散步', '晚风'],
+          images: ['asset:demo-sunset.jpg'],
+          updatedAt: t,
+        ),
+        Diary(
+          id: 'demo-3',
+          date: dayKey(now.subtract(const Duration(days: 4))),
+          time: '16:12',
+          content: '窗外下起细细的雨，泡了一杯热茶，翻几页旧书。\n不赶时间，也不急着成为谁，只是安静地待着。',
+          mood: 'calm',
+          weather: 'rainy',
+          category: '日常',
+          tags: ['雨天', '读书'],
+          images: ['asset:demo-rain.jpg'],
+          updatedAt: t,
+        ),
+      ],
+      capsules: [
+        Capsule(id: 'cap-1', content: '给一年后的自己：记得保持这份温柔。', createdAt: t, unlockAt: '2027-06-01'),
+      ],
+      wishes: [
+        Wish(id: 'wish-1', title: '今年的小愿望', items: [WishItem(text: '去海边看一次日出', done: true), WishItem(text: '学会做一道新菜'), WishItem(text: '读完三本旧书')]),
+      ],
+      leaves: [
+        Leaf(id: 'leaf-1', text: '有些话，想悄悄放进树洞里。', createdAt: t),
+      ],
+    );
+  }
+}
