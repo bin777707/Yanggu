@@ -36,14 +36,7 @@ public class CrashReport extends Activity {
 
     static String traceOf(Throwable e) {
         StringBuilder sb = new StringBuilder();
-        sb.append("书忆 3.0.2 · 启动/运行异常\n");
-        sb.append(e == null ? "未知错误" : e.toString()).append('\n');
-        if (e != null) {
-            java.io.StringWriter sw = new java.io.StringWriter();
-            e.printStackTrace(new java.io.PrintWriter(sw));
-            sb.append(sw.toString());
-        }
-        return sb.toString();
+        return ShuyiApp.traceOf(e);
     }
 
     @Override protected void onCreate(Bundle b) {
@@ -52,6 +45,9 @@ public class CrashReport extends Activity {
         try { trace = getIntent().getStringExtra(EXTRA); } catch (Throwable ignored) {}
         if (trace == null || trace.isEmpty()) {
             try { trace = read(new File(getFilesDir(), "shuyi-crash.txt")); } catch (Throwable ignored) {}
+            if (trace == null || trace.isEmpty()) {
+                try { trace = "上次启动未完成，最后检查点：\n" + read(new File(getFilesDir(), "shuyi-boot.log")); } catch (Throwable ignored) {}
+            }
         }
         if (trace == null || trace.isEmpty()) trace = "未知错误：请重新打开书忆";
         final String report = trace;

@@ -61,11 +61,15 @@ final class Main extends Activity {
     interface Callback<T> { void call(T v); }
 
     @Override protected void onCreate(Bundle b) {
+        ShuyiApp.mark(this, "Main.onCreate before super");
         super.onCreate(b);
+        ShuyiApp.mark(this, "Main.onCreate after super");
         installCrashHandler(this);
         try {
             UI.init(this);
+            ShuyiApp.mark(this, "UI.init");
             store = new Data.Store(this);
+            ShuyiApp.mark(this, "Data.Store");
             applyTheme();
             root = new LinearLayout(this);
             root.setOrientation(LinearLayout.VERTICAL);
@@ -74,9 +78,13 @@ final class Main extends Activity {
             content.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
             root.addView(content);
             root.addView(bottomNav());
+            ShuyiApp.mark(this, "bottomNav");
             setContentView(root);
+            ShuyiApp.mark(this, "setContentView");
             render();
+            ShuyiApp.mark(this, "render");
             autoSyncTask.run();
+            ShuyiApp.ready(this);
         } catch (Throwable e) {
             showFatal(e);
         }
@@ -84,7 +92,7 @@ final class Main extends Activity {
 
     static void installCrashHandler(final Main me) {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
-            String trace = CrashReport.traceOf(e);
+            String trace = CrashReport.traceOf(e) + "\n启动检查点：\n" + ShuyiApp.read(me, ShuyiApp.BOOT);
             try { Data.Store.writeText(new File(me.getFilesDir(), "shuyi-crash.txt"), trace); } catch (Throwable ignored) {}
             try {
                 Intent i = new Intent(me, CrashReport.class);
@@ -98,7 +106,7 @@ final class Main extends Activity {
     }
 
     void showFatal(Throwable e) {
-        final String trace = CrashReport.traceOf(e);
+        final String trace = CrashReport.traceOf(e) + "\n启动检查点：\n" + ShuyiApp.read(this, ShuyiApp.BOOT);
         try { Data.Store.writeText(new File(getFilesDir(), "shuyi-crash.txt"), trace); } catch (Throwable ignored) {}
         try {
             UI.init(this);

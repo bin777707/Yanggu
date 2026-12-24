@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / 'native_app'
 DIST = ROOT / 'dist'
 TC = Path(os.environ.get('SHUYI_TOOLCHAIN', ROOT / '.cache' / 'toolchain'))
-VERSION = '3.0.2'
-CODE = '32'
+VERSION = '3.0.3'
+CODE = '33'
 APK_NAME = f'书忆-原生版-v{VERSION}.apk'
 
 def run(cmd, **kw):
@@ -56,7 +56,8 @@ def main():
         z.write(out / 'classes.dex', 'classes.dex')
 
     # 5. 对齐与签名
-    keystore = TC / 'shuyi-release.jks'
+    stable = ROOT / 'tools' / 'shuyi-release.jks'
+    keystore = stable if stable.exists() else (TC / 'shuyi-release.jks')
     keystore.parent.mkdir(parents=True, exist_ok=True)
     if not keystore.exists():
         run([java / 'bin' / 'keytool', '-genkeypair', '-keystore', keystore,
