@@ -1,0 +1,2 @@
+fa2a7656524e8b5c6d6ba396fd8918837db55fa0639d3694368c58de6caa2aa2  Office-Lite-TestA-Safe.apk
+55267ca1fc7ebd789050c6b34657f9063ded58bee8b10a7c8e90f151fc111d88  Office-Lite-TestB-SlimARSC.apk
