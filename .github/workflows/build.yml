@@ -53,7 +53,7 @@ jobs:
       - name: 准备 Capacitor 工程
         run: |
           npm init -y
-          npm i @capacitor/core @capacitor/cli @capacitor/android
+          npm i @capacitor/core@6.2.4 @capacitor/cli@6.2.4 @capacitor/android@6.2.4
           mkdir -p www
           cp -r src/* www/
           npx cap init "半夏日记" "cn.banxia.diary.open" --web-dir=www
