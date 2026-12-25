@@ -451,7 +451,15 @@
         </div>
         <p class="sync-desc">登录后应用会自动获取你的<strong>头像、昵称、手机号、订阅状态与对话列表</strong>并替换当前显示。数据只保存在本机，不上传到任何服务器。</p>
         <div class="svc-box">
-          <div class="svc-head"><b>本地服务（推荐 · 直连网页版）</b><span class="acc-badge" id="svc-badge">未检测</span></div>
+          <div class="svc-head"><b>应用内浏览器登录（推荐）</b><span class="acc-badge" id="native-login-badge">未登录</span></div>
+          <p>点下面按钮在应用内浏览器打开豆包官网，在页内完成登录（短信或扫码均可）。登录完成后返回这里，Cookie 会自动导入，并同步头像、昵称与对话列表；发送和历史也将直连网页版账号数据。数据只保存在本机。</p>
+          <div class="ss-row">
+            <button class="btn-primary" id="native-login-btn">在浏览器中登录豆包</button>
+            <button class="btn-ghost" id="native-import-btn">导入浏览器 Cookie</button>
+          </div>
+        </div>
+        <div class="svc-box">
+          <div class="svc-head"><b>本地服务（电脑端直连网页版）</b><span class="acc-badge" id="svc-badge">未检测</span></div>
           <p>本地服务直接抓取网页版数据接口，并把发送/查看历史/删除对接到原网页。打包版点下面按钮尝试自动启动（需本机装有 Node.js ≥ 18）；手动方式：<code>node service/server.js</code>。</p>
           <div class="svc-status" id="svc-status">正在检测本地服务…</div>
           <div class="ss-row">

@@ -1081,7 +1081,15 @@ kbd{background:#3a3a3e;padding:1px 6px;border-radius:5px;font-size:11px}
         </div>
         <p class="sync-desc">登录后应用会自动获取你的<strong>头像、昵称、手机号、订阅状态与对话列表</strong>并替换当前显示。数据只保存在本机，不上传到任何服务器。</p>
         <div class="svc-box">
-          <div class="svc-head"><b>本地服务（推荐 · 直连网页版）</b><span class="acc-badge" id="svc-badge">未检测</span></div>
+          <div class="svc-head"><b>应用内浏览器登录（推荐）</b><span class="acc-badge" id="native-login-badge">未登录</span></div>
+          <p>点下面按钮在应用内浏览器打开豆包官网，在页内完成登录（短信或扫码均可）。登录完成后返回这里，Cookie 会自动导入，并同步头像、昵称与对话列表；发送和历史也将直连网页版账号数据。数据只保存在本机。</p>
+          <div class="ss-row">
+            <button class="btn-primary" id="native-login-btn">在浏览器中登录豆包</button>
+            <button class="btn-ghost" id="native-import-btn">导入浏览器 Cookie</button>
+          </div>
+        </div>
+        <div class="svc-box">
+          <div class="svc-head"><b>本地服务（电脑端直连网页版）</b><span class="acc-badge" id="svc-badge">未检测</span></div>
           <p>本地服务直接抓取网页版数据接口，并把发送/查看历史/删除对接到原网页。打包版点下面按钮尝试自动启动（需本机装有 Node.js ≥ 18）；手动方式：<code>node service/server.js</code>。</p>
           <div class="svc-status" id="svc-status">正在检测本地服务…</div>
           <div class="ss-row">
@@ -1767,6 +1775,7 @@ function sendMsg() {
   box.appendChild(typing); scrollMsgs();
 
   if (svc.ready) { sendViaService(c, text, typing); return; }
+  if (hasDirectCookie()) { sendDirect(c, text, typing); return; }
   const reply = brain(text, atts);
   setTimeout(() => {
     typing.remove();
@@ -3407,7 +3416,7 @@ function bindSetPageOnce() {
     else if (a === 'default-mode') { state.settings.defaultMode = state.settings.defaultMode === '工作' ? '对话' : '工作'; saveSettings(); renderSetPage(); }
     else if (a === 'clean') { const freed = cleanCacheData(); toast(freed > 0.005 ? '已清理 ' + fmtMB(freed) + ' 缓存' : '没有可清理的缓存'); renderSetPage(); }
     else if (a === 'update') toast('已是最新版本 1.0.0 (mini)');
-    else if (a === 'sync-open') openSync();
+    else if (a === 'sync-open') { if (window.MiniBridge && window.MiniBridge.postMessage) nativeOpenLogin(); else openSync(); }
     else if (a === 'newtopic-go') newChat();
     else if (a === 'sub-menu') { const m = $('#sub-pop'); if (m) m.classList.toggle('hidden'); }
     else if (a === 'sub-about') { const m = $('#sub-pop'); if (m) m.classList.add('hidden'); openSetPage('h5-model'); }
@@ -3602,6 +3611,758 @@ function setSyncStatus(txt, isErr) {
   el.textContent = txt || '';
   el.classList.toggle('err', !!isErr);
 }
+/* ---------------- 应用内直连（原生桥 + 浏览器登录 Cookie） ----------------
+   登录在内嵌浏览器完成，Cookie 经原生层导入到 state.settings.cookie；
+   接口请求由原生代理携带 Cookie 直发 doubao.com（协议与本地服务同一套）。 */
+const DBX_UP = 'https://www.doubao.com';
+const DBX_CFG = {
+  deviceId: '854749611058841', webId: '7696568307852379690', teaUuid: '',
+  pcVersion: '2.32.5', chromiumVersion: '147.0.7727.149', imPcVersion: '3.22.1',
+  botId: '7338286299411103781',
+};
+const DBX_REQUIRED = ['sessionid', 'sessionid_ss', 'sid_tt', 'sid_guard', 'uid_tt', 'uid_tt_ss', 'ttwid', 'passport_csrf_token'];
+function dbxUuid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; const v = c === 'x' ? r : (r & 0x3 | 0x8); return v.toString(16); });
+}
+const dbxTabId = dbxUuid();
+function dbxUA() {
+  return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + DBX_CFG.chromiumVersion + ' Safari/537.36 SamanthaDoubao/' + DBX_CFG.pcVersion;
+}
+function dbxBrowserUA() {
+  return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + DBX_CFG.chromiumVersion + ' Safari/537.36';
+}
+function dbxFp() { return 'verify_' + DBX_CFG.deviceId; }
+function dbxParseCookies(raw) {
+  const out = {};
+  String(raw || '').split(';').forEach(part => {
+    const i = part.indexOf('=');
+    if (i <= 0) return;
+    const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
+    if (k && v) out[k] = v;
+  });
+  return out;
+}
+function hasDirectCookie() {
+  const m = dbxParseCookies((state.settings && state.settings.cookie) || '');
+  return !!m.sessionid;
+}
+function dbxMissingCookies() {
+  const m = dbxParseCookies((state.settings && state.settings.cookie) || '');
+  return DBX_REQUIRED.filter(k => !m[k]);
+}
+function dbxDesktopQuery() {
+  const c = DBX_CFG;
+  const pairs = [
+    ['aid', '582478'], ['real_aid', '582478'], ['channel', 'win'],
+    ['chromium_version', c.chromiumVersion], ['client_platform', 'pc_client'],
+    ['device_id', c.deviceId], ['device_platform', 'web'],
+    ['doubao_device_platform', 'desktop'], ['doubao_pc_version', c.pcVersion],
+    ['fp', dbxFp()], ['language', 'zh'], ['pc_version', c.pcVersion],
+    ['pkg_type', 'release_version'], ['region', 'CN'], ['runtime', 'web'],
+    ['runtime_version', '3.41.2'], ['samantha_web', '1'], ['sys_region', 'CN'],
+    ['tea_uuid', c.teaUuid || c.deviceId], ['tz_name', 'Asia/Shanghai'],
+    ['use-olympus-account', '1'], ['version_code', '20800'], ['web_id', c.webId],
+    ['web_platform', 'desktop'], ['web_tab_id', dbxTabId],
+  ];
+  const sp = new URLSearchParams();
+  pairs.forEach(([k, v]) => sp.append(k, v));
+  return sp.toString();
+}
+function dbxImQuery() {
+  const c = DBX_CFG;
+  const sp = new URLSearchParams({
+    version_code: '20800', language: 'zh', device_platform: 'web',
+    aid: '497858', real_aid: '497858', pkg_type: 'release_version',
+    device_id: c.deviceId, pc_version: c.imPcVersion,
+    web_id: c.webId, tea_uuid: c.teaUuid || c.deviceId,
+    region: 'CN', sys_region: 'CN', samantha_web: '1', web_platform: 'browser',
+    'use-olympus-account': '1', web_tab_id: dbxTabId,
+  });
+  return sp.toString();
+}
+function dbxImHeaders(extra) {
+  return Object.assign({
+    'User-Agent': dbxUA(),
+    'Accept': 'application/json, text/plain, */*',
+    'Content-Type': 'application/json; encoding=utf-8',
+    'Origin': DBX_UP,
+    'Referer': DBX_UP + '/chat/',
+    'agw-js-conv': 'str',
+  }, extra || {});
+}
+
+/* 原生请求代理：Cookie 由原生层从浏览器 CookieManager 注入 */
+let __apiSeq = 0;
+const __apiPending = new Map(), __apiStreams = new Map();
+window.__apiResult = (id, status, body) => { const p = __apiPending.get(id); if (!p) return; __apiPending.delete(id); p({ status, body }); };
+window.__apiChunk = (id, chunk, done, status) => {
+  const smp = __apiStreams.get(id); if (!smp) return;
+  if (chunk) smp.onChunk(chunk);
+  if (done) { __apiStreams.delete(id); smp.onDone(status); }
+};
+function nativeApi(url, { method = 'GET', headers = {}, body = null, stream = false, onChunk = null } = {}) {
+  return new Promise(resolve => {
+    if (!(window.MiniBridge && window.MiniBridge.postMessage)) { resolve({ status: 0, body: '' }); return; }
+    const id = 'a' + (++__apiSeq) + '_' + Date.now().toString(36);
+    if (stream) {
+      __apiStreams.set(id, { onChunk: onChunk || (() => {}), onDone: st => resolve({ status: st, body: '' }) });
+    } else {
+      __apiPending.set(id, resolve);
+      setTimeout(() => { if (__apiPending.delete(id)) resolve({ status: 0, body: '' }); }, 45000);
+    }
+    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'api', id, url, method, headers, body, stream })); }
+    catch { resolve({ status: 0, body: '' }); }
+  });
+}
+async function dbxPostIm(pathname, body) {
+  if (!hasDirectCookie()) throw new Error('尚未登录，请先在浏览器中登录豆包');
+  const url = DBX_UP + pathname + '?' + dbxImQuery();
+  const r = await nativeApi(url, { method: 'POST', headers: dbxImHeaders(), body: JSON.stringify(body) });
+  if (!r.status) throw new Error('连接豆包接口失败（网络不可达）');
+  let payload;
+  try { payload = JSON.parse(r.body); } catch { throw new Error(pathname + ' 返回非 JSON'); }
+  if (payload.status_code !== undefined && payload.status_code !== 0)
+    throw new Error(pathname + ' status_code=' + payload.status_code + ' ' + (payload.status_desc || ''));
+  return payload;
+}
+function dbxParseRecent(payload) {
+  const rc = (((payload || {}).downlink_body || {}).pull_recent_conv_chain_downlink_body) || {};
+  const out = [], seen = new Set();
+  for (const cell of rc.cells || []) {
+    const conv = (cell && cell.conversation) || {};
+    const id = String(conv.conversation_id || '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      title: String(conv.name || '未命名对话'),
+      url: DBX_UP + '/chat/' + id,
+      updatedAt: Number(conv.update_time || 0) || 0,
+      createdAt: Number(conv.create_time || 0) || 0,
+      messageCount: Array.isArray(conv.messages) ? conv.messages.length : 0,
+      botType: conv.bot_type || 0,
+    });
+  }
+  return out;
+}
+async function dbxRecentConversations(limit = 40) {
+  const body = await dbxPostIm('/im/chain/recent_conv', {
+    cmd: 3200,
+    uplink_body: {
+      pull_recent_conv_chain_uplink_body: {
+        limit: Math.min(Math.max(limit | 0, 1), 100),
+        message_count_per_conv: 10, api_version: 1, conv_version: 0, direction: 3,
+        option: { not_need_message: true, need_complete_conversation: true, need_coco_conversation: true, need_coco_bot: true },
+      },
+    },
+    sequence_id: dbxUuid(), channel: 2, version: '1',
+  });
+  return dbxParseRecent(body);
+}
+async function dbxConversationInfo(conversationId) {
+  const body = await dbxPostIm('/im/conversation/info', {
+    cmd: 1110,
+    uplink_body: { get_conv_info_uplink_body: { conversation_id: String(conversationId), ext: {}, bot_id: '', conversation_type: 3, option: { need_bot_info: true } } },
+    sequence_id: dbxUuid(), channel: 2, version: '1',
+  });
+  const ci = (((body || {}).downlink_body || {}).get_conv_info_downlink_body) || {};
+  const info = ci.conversation_info || {};
+  return {
+    id: String(info.conversation_id || conversationId),
+    title: String(info.name || ''),
+    botType: info.bot_type || 0,
+    botInfo: ci.bot_info || null,
+  };
+}
+function dbxParseImMessage(msg) {
+  if (!msg || typeof msg !== 'object') return null;
+  const contentType = msg.content_type || 0;
+  const rawContent = msg.content === undefined ? '' : msg.content;
+  const blocks = Array.isArray(msg.content_block) ? msg.content_block : [];
+  const result = {
+    messageId: String(msg.message_id || ''),
+    role: Number(msg.user_type) === 1 ? 'user' : 'assistant',
+    text: '', images: [], ts: Number(msg.create_time || 0) || 0,
+  };
+  if (contentType === 9999 && blocks.length) {
+    const texts = [];
+    let thinking = '';
+    for (const block of blocks) {
+      if (!block || typeof block !== 'object') continue;
+      const bc = block.content || {};
+      if (block.block_type === 10000) {
+        const t = ((bc.text_block || {}).text || '');
+        if (t) texts.push(t);
+      } else if (block.block_type === 10040) {
+        const tb = bc.thinking_block || {};
+        if (Number(tb.status) === 2 && tb.thinking_content) thinking = tb.thinking_content;
+      } else if (block.block_type === 10052) {
+        for (const att of ((bc.attachment_block || {}).attachments || [])) {
+          if (att.type === 1) {
+            const u = ((((att.image || {}).image_ori || {}).url) || '');
+            if (u) result.images.push(u);
+          } else if (att.type === 3) {
+            const fname = (((att.file || {}).name) || '');
+            if (fname) texts.push('📎 附件: ' + fname);
+          }
+        }
+      } else if (block.block_type === 2074) {
+        const cb = bc.creation_block || bc;
+        for (const creation of (cb.creations || [])) {
+          const u = ((((creation.image_raw || {}).url)) || ((((creation.image || {}).image_raw || {}).url)) || '');
+          if (u) result.images.push(u);
+        }
+      }
+    }
+    result.text = (thinking ? '💭 思考过程:\n' + thinking + '\n\n---\n' : '') + texts.join('\n');
+    return (result.text || result.images.length) ? result : null;
+  }
+  let parsed = null;
+  if (typeof rawContent === 'string' && rawContent) {
+    try { parsed = JSON.parse(rawContent); } catch { result.text = rawContent; return result.text ? result : null; }
+  } else if (rawContent && typeof rawContent === 'object') parsed = rawContent;
+  if (!parsed) return null;
+  if (contentType === 1 || contentType === 10000 || contentType === 2001) {
+    result.text = String(parsed.text || '');
+    for (const img of (parsed.images || []))
+      if (img && typeof img === 'object') { const u = img.url || ((img.image_ori || {}).url) || ''; if (u) result.images.push(u); }
+      else if (typeof img === 'string') result.images.push(img);
+  } else {
+    result.text = String(parsed.text || parsed.title || '');
+    for (const img of (parsed.images || []))
+      if (img && typeof img === 'object') { const u = img.url || ((img.image_ori || {}).url) || ''; if (u) result.images.push(u); }
+  }
+  return (result.text || result.images.length) ? result : null;
+}
+async function dbxConversationMessages(conversationId, limit = 50) {
+  const collected = [];
+  const seen = new Set();
+  let anchor = 9007199254740991;
+  for (let page = 0; page < 3; page++) {
+    const body = await dbxPostIm('/im/chain/single', {
+      cmd: 3100,
+      uplink_body: {
+        pull_singe_chain_uplink_body: {
+          conversation_id: String(conversationId), anchor_index: anchor,
+          conversation_type: 3, direction: 1, limit: Math.min(Math.max(limit | 0, 1), 100),
+          ext: {}, filter: { index_list: [] },
+        },
+      },
+      sequence_id: dbxUuid(), channel: 2, version: '1',
+    });
+    const sc = (((body || {}).downlink_body || {}).pull_singe_chain_downlink_body) || {};
+    const rawMessages = sc.messages || [];
+    if (!rawMessages.length) break;
+    const indexes = [];
+    let added = 0;
+    for (const msg of rawMessages) {
+      const mid = String((msg && msg.message_id) || '');
+      if (mid && seen.has(mid)) continue;
+      if (mid) seen.add(mid);
+      const parsed = dbxParseImMessage(msg);
+      if (parsed) { collected.push(parsed); added++; }
+      const ix = Number(msg && msg.index_in_conv);
+      if (Number.isFinite(ix)) indexes.push(ix);
+    }
+    if (!sc.has_more || !indexes.length || added === 0) break;
+    const next = Math.min(...indexes) - 1;
+    if (next < 0 || next >= anchor) break;
+    anchor = next;
+  }
+  collected.sort((a, b) => a.ts - b.ts);
+  return collected;
+}
+async function dbxDeleteConversation(conversationId) {
+  return dbxPostIm('/im/conversation/batch_del_user_conv', {
+    cmd: 4171,
+    uplink_body: { batch_delete_user_conversation_uplink_body: { conversation_id: [String(conversationId)], delete_all: false, conversation_type: 3 } },
+    sequence_id: dbxUuid(), channel: 2, version: '1',
+  });
+}
+function dbxDeepPick(obj, keys, depth) {
+  depth = depth || 0;
+  if (!obj || typeof obj !== 'object' || depth > 6) return '';
+  if (Array.isArray(obj)) { for (const v of obj) { const r = dbxDeepPick(v, keys, depth + 1); if (r) return r; } return ''; }
+  for (const k of keys) { const v = obj[k]; if ((typeof v === 'string' && v) || (typeof v === 'number' && v)) return String(v); }
+  for (const v of Object.values(obj)) { const r = dbxDeepPick(v, keys, depth + 1); if (r) return r; }
+  return '';
+}
+function dbxExtractProfile(j) {
+  const name = dbxDeepPick(j, ['nickname', 'nick_name', 'user_name', 'display_name', 'name']);
+  if (!name) return null;
+  const avatarUrl = dbxDeepPick(j, ['avatar_url', 'avatarUrl', 'avatar', 'head_img', 'headImg', 'profile_image_url']);
+  const phone = dbxDeepPick(j, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
+  const userId = dbxDeepPick(j, ['user_id', 'uid', 'doubao_id', 'doubaoId']);
+  const bio = dbxDeepPick(j, ['bio', 'description', 'signature', 'intro']);
+  let plan = dbxDeepPick(j, ['plan_name', 'plan', 'subscription_type', 'sub_name', 'vip_type', 'member_type']);
+  if (!plan) { const blob = JSON.stringify(j).slice(0, 8000); if (/专业版|pro版/i.test(blob)) plan = '专业版'; else if (/免费版/.test(blob)) plan = '免费版'; }
+  if (/专业|pro/i.test(plan) && !/免费/.test(plan)) plan = '专业版'; else if (/免费/.test(plan)) plan = '免费版';
+  const out = { name };
+  if (/^https?:\/\//.test(avatarUrl || '') || /^data:image\//.test(avatarUrl || '')) out.avatarUrl = avatarUrl;
+  if (phone) out.phone = phone;
+  if (userId) out.doubaoId = String(userId);
+  if (bio) out.bio = bio;
+  if (plan) out.plan = plan;
+  return out;
+}
+async function dbxGetProfile() {
+  try {
+    const pref = await dbxPostIm('/samantha/user/preference/get', {});
+    const p1 = dbxExtractProfile(pref);
+    if (p1) return p1;
+  } catch {}
+  const candidates = [
+    DBX_UP + '/api/user/info?aid=497858',
+    DBX_UP + '/samantha/user/info?aid=497858',
+    DBX_UP + '/api/user/profile?aid=497858',
+  ];
+  for (const url of candidates) {
+    try {
+      const r = await nativeApi(url, { method: 'GET', headers: dbxImHeaders() });
+      if (r.status < 200 || r.status >= 300) continue;
+      const j = JSON.parse(r.body);
+      const p = j && dbxExtractProfile(j);
+      if (p) return p;
+    } catch {}
+  }
+  return null;
+}
+function dbxCollectPools(node, pools, seen, depth) {
+  depth = depth || 0;
+  if (!node || typeof node !== 'object' || depth > 8) return;
+  if (Array.isArray(node)) { node.forEach(n => dbxCollectPools(n, pools, seen, depth + 1)); return; }
+  if (node.used_percent !== undefined && node.used_percent !== null) {
+    const name = String(node.name || node.title || node.pool_name || node.quota_name || node.package_name || '额度池');
+    const key = name + '|' + node.used_percent + '|' + (node.end_time || '');
+    if (!seen.has(key)) {
+      seen.add(key);
+      pools.push({ name, usedPercent: Number(node.used_percent) || 0, endTime: node.end_time ? Number(node.end_time) : 0 });
+    }
+  }
+  Object.values(node).forEach(v => dbxCollectPools(v, pools, seen, depth + 1));
+}
+function dbxParseQuota(payload) {
+  const pools = [];
+  dbxCollectPools(payload, pools, new Set());
+  return pools.slice(0, 20);
+}
+async function dbxGetQuota() {
+  const headers = dbxImHeaders();
+  const m = dbxParseCookies((state.settings && state.settings.cookie) || '');
+  const csrf = m.passport_csrf_token || m.passport_csrf_token_default;
+  if (csrf) headers['x-tt-passport-csrf-token'] = csrf;
+  const out = { pools: [], summary: null, overview: null };
+  for (const pth of ['/alice/commerce/sale/subscription/quota/summary/', '/alice/commerce/sale/subscription/overview/']) {
+    try {
+      const r = await nativeApi(DBX_UP + pth + '?' + dbxImQuery(), { method: 'POST', headers, body: '{}' });
+      if (r.status < 200 || r.status >= 300) continue;
+      const j = JSON.parse(r.body);
+      if (pth.includes('summary')) out.summary = j; else out.overview = j;
+      for (const pl of dbxParseQuota(j))
+        if (!out.pools.some(x => x.name === pl.name && x.usedPercent === pl.usedPercent)) out.pools.push(pl);
+    } catch {}
+  }
+  if (!out.summary && !out.overview && !out.pools.length) return null;
+  return out;
+}
+const DBX_MODES = {
+  'doubao-fast': { modelItemKey: '0', modeId: '1', conversationMode: 1, agentMode: 2, reasoningEffort: 3 },
+  'doubao-expert': { modelItemKey: '3', modeId: '1', conversationMode: 1, agentMode: 2, reasoningEffort: 3 },
+  'doubao-auto': { modelItemKey: '9', modeId: '3', conversationMode: 3, agentMode: 2, reasoningEffort: 3 },
+};
+function dbxResolveMode(name) {
+  const key = String(name || 'doubao-fast').toLowerCase().trim();
+  if (DBX_MODES[key]) return { name: key, ...DBX_MODES[key] };
+  const byKey = Object.entries(DBX_MODES).find(([, m]) => m.modelItemKey === key);
+  if (byKey) return { name: byKey[0], ...byKey[1] };
+  return { name: 'doubao-fast', ...DBX_MODES['doubao-fast'] };
+}
+function dbxBuildEnvelope(text, mode, conversationID) {
+  const localConvID = 'local_' + Date.now() * 1000;
+  const nowMs = Date.now();
+  const mk = mode.modelItemKey;
+  return {
+    client_meta: {
+      local_conversation_id: localConvID,
+      conversation_id: conversationID || '',
+      bot_id: DBX_CFG.botId,
+      last_section_id: '', last_message_index: null,
+      local_permissions: [
+        { permission_name: 'ACCESS_COARSE_LOCATION', status: 1 },
+        { permission_name: 'ACCESS_FINE_LOCATION', status: 1 },
+        { permission_name: 'ACCESS_BACKGROUND_LOCATION', status: 1 },
+      ],
+    },
+    messages: [{
+      local_message_id: dbxUuid(),
+      content_block: [{
+        block_type: 10000,
+        content: { text_block: { text: String(text || ''), icon_url: '', icon_url_dark: '', summary: '' }, pc_event_block: '' },
+        block_id: dbxUuid(), parent_id: '', meta_info: [], extra_info: {}, append_fields: [],
+      }],
+      message_status: 0,
+    }],
+    option: {
+      send_message_scene: '', create_time_ms: nowMs, collect_id: '', is_audio: false,
+      answer_with_suggest: false, agent_mode: mode.agentMode, tts_switch: false,
+      need_deep_think: 0, click_clear_context: false, from_suggest: false,
+      is_regen: false, is_replace: false, is_from_click_option: false, is_from_click_softlink: false,
+      disable_sse_cache: false, select_text_action: '', is_select_text: false,
+      resend_for_regen: false, scene_type: 0, unique_key: dbxUuid(), start_seq: 0,
+      need_create_conversation: !conversationID,
+      conversation_init_option: { need_ack_conversation: true },
+      conversation_init_ext: { model_item_key: mk, reasoning_effort: String(mode.reasoningEffort), mode_id: mode.modeId },
+      regen_query_id: [], edit_query_id: [], regen_instruction: '', no_replace_for_regen: false,
+      message_from: 0, shared_app_name: '', shared_app_id: '',
+      sse_recv_event_options: { support_chunk_delta: true }, support_lazy_fetch_stream: true,
+      is_ai_playground: false, is_old_user: true,
+      general_task_param: { server_do_compare: true },
+      recovery_option: { is_recovery: false, req_create_time_sec: Math.floor(nowMs / 1000), append_sse_event_scene: 0 },
+      message_storage_type: 0, related_deleted_message_ids: {}, connector_info_list: [],
+      model_config: { model_item_key: mk, model_extra_params: {}, reasoning_effort: mode.reasoningEffort },
+      aggregate_params: {
+        mention_skill_list: '[]', mention_plugin_list: '[]', mention_ext: '[{}]',
+        conversation_mode: String(mode.conversationMode), mode_id: mode.modeId, model_item_key: mk,
+        agent_mode: String(mode.agentMode), reasoning_effort: String(mode.reasoningEffort), provider_id: '',
+      },
+      conversation_mode: mode.conversationMode,
+    },
+    user_context: [],
+    ext: {
+      agent_mode: String(mode.agentMode), use_deep_think: '0', sub_conv_firstmet_type: '1',
+      general_task_param: JSON.stringify({ server_do_compare: true }),
+      collection_id: '', is_finish: '1',
+      conversation_init_option: JSON.stringify({ need_ack_conversation: true }),
+      commerce_credit_config_enable: '0',
+    },
+  };
+}
+class DbxFrameParser {
+  constructor() { this.event = ''; this.data = ''; }
+  push(line) {
+    const s = String(line || '').replace(/\r$/, '');
+    if (s === '') {
+      const ev = this.event, data = this.data;
+      this.event = ''; this.data = '';
+      if (!ev) return null;
+      let obj = {};
+      if (data) { try { obj = JSON.parse(data); } catch { obj = { _raw: data }; } }
+      return { event: ev, data: obj };
+    }
+    if (s.startsWith('event:')) this.event = s.slice(6).trim();
+    else if (s.startsWith('data:')) this.data += s.slice(5).trim();
+    return null;
+  }
+}
+function dbxNewStreamState() {
+  return { conversationId: '', sectionId: '', questionId: '', answerMessageId: '', parts: [], suggestions: [] };
+}
+function dbxTextBlocks(content) {
+  const out = [];
+  for (const blk of ((content && content.content_block) || [])) {
+    const t = ((((blk || {}).content || {}).text_block || {}).text || '');
+    if (typeof t === 'string' && t) out.push(t);
+  }
+  return out;
+}
+function dbxProcessEvent(ev, data, st) {
+  const out = [];
+  const push = t => { if (t) { st.parts.push(t); out.push({ type: 'delta', text: t }); } };
+  switch (ev) {
+    case 'SSE_ACK': {
+      const ack = data.ack_client_meta || {};
+      if (ack.conversation_id) st.conversationId = String(ack.conversation_id);
+      if (ack.section_id) st.sectionId = String(ack.section_id);
+      if (Array.isArray(data.query_list) && data.query_list[0] && data.query_list[0].question_id) st.questionId = String(data.query_list[0].question_id);
+      out.push({ type: 'meta', conversationId: st.conversationId, sectionId: st.sectionId, questionId: st.questionId });
+      break;
+    }
+    case 'STREAM_MSG_NOTIFY': {
+      const meta = data.meta || {};
+      if (meta.message_id) st.answerMessageId = String(meta.message_id);
+      dbxTextBlocks(data.content).forEach(push);
+      break;
+    }
+    case 'CHUNK_DELTA': push(data.text ? String(data.text) : ''); break;
+    case 'STREAM_CHUNK': {
+      for (const op of (data.patch_op || [])) {
+        const objType = Number(op.patch_object);
+        const val = op.patch_value || {};
+        if (objType === 1) dbxTextBlocks(val).forEach(push);
+        else if (objType === 50) {
+          const ext = val.ext || {};
+          if (ext.sp_v2) {
+            try {
+              const arr = JSON.parse(ext.sp_v2);
+              if (Array.isArray(arr)) st.suggestions = arr.map(x => String((x && x.content) || '').trim()).filter(Boolean);
+            } catch {}
+          }
+        }
+      }
+      break;
+    }
+    case 'SSE_REPLY_END': {
+      const endType = Number(data.end_type);
+      if (endType === 1) out.push({ type: 'body_end', text: st.parts.join('') });
+      else if (endType === 3) out.push({
+        type: 'done', text: st.parts.join(''), conversationId: st.conversationId,
+        questionId: st.questionId, answerMessageId: st.answerMessageId, suggestions: st.suggestions,
+      });
+      break;
+    }
+    default: break;
+  }
+  return out;
+}
+async function dbxStreamDesktop({ text, conversationId = '', mode = 'doubao-fast', onEvent }) {
+  const missing = dbxMissingCookies();
+  if (missing.length) throw new Error('Cookie 缺少必需项: ' + missing.join(', '));
+  const m = dbxResolveMode(mode);
+  const envelope = dbxBuildEnvelope(text, m, conversationId ? String(conversationId) : '');
+  const url = DBX_UP + '/chat/completion?' + dbxDesktopQuery();
+  const headers = {
+    'content-type': 'application/json',
+    'agw-js-conv': 'str',
+    'user-agent': dbxUA(),
+    'accept': '*/*',
+    'accept-encoding': 'identity',
+    'accept-language': 'zh-CN,zh;q=0.9',
+    'origin': DBX_UP,
+    'referer': DBX_UP + '/',
+    'priority': 'u=1, i',
+  };
+  const st = dbxNewStreamState();
+  const parser = new DbxFrameParser();
+  let buf = '', sawDone = false;
+  const handleFrame = frame => {
+    for (const ev of dbxProcessEvent(frame.event, frame.data, st)) {
+      onEvent(ev);
+      if (ev.type === 'done') sawDone = true;
+    }
+  };
+  const r = await nativeApi(url, {
+    method: 'POST', headers, body: JSON.stringify(envelope), stream: true,
+    onChunk: chunk => {
+      if (sawDone) return;
+      buf += chunk;
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+        const frame = parser.push(line);
+        if (frame) handleFrame(frame);
+        if (sawDone) break;
+      }
+    },
+  });
+  if (!r.status) throw new Error('连接豆包上游失败（网络不可达）');
+  if (r.status >= 400) throw new Error('豆包上游 HTTP ' + r.status);
+  if (!sawDone) {
+    const tail = parser.push('');
+    if (tail) handleFrame(tail);
+  }
+  if (!sawDone) onEvent({ type: 'done', text: st.parts.join(''), conversationId: st.conversationId, questionId: st.questionId, answerMessageId: st.answerMessageId, suggestions: st.suggestions });
+  return st;
+}
+function dbxRandomDigits(n) {
+  let out = '';
+  for (let i = 0; i < n; i++) out += String(Math.floor(Math.random() * 10));
+  return out;
+}
+function dbxBuildSamanthaBody(text, conversationId) {
+  const needCreate = !conversationId;
+  return {
+    bot_id: DBX_CFG.botId,
+    completion_option: { is_regen: false, with_suggest: false, need_create_conversation: needCreate, launch_stage: 1, use_auto_cot: false, use_deep_think: false },
+    conversation_id: conversationId ? String(conversationId) : '0',
+    local_conversation_id: 'local_' + (Date.now() * 1000),
+    local_message_id: dbxUuid(),
+    messages: [{ content: JSON.stringify({ text: String(text || '') }), content_type: 2001, attachments: [], references: [] }],
+    ext: { fp: dbxFp() },
+  };
+}
+function dbxSamanthaQuery() {
+  const deviceId = '7' + dbxRandomDigits(18);
+  const webId = '7' + dbxRandomDigits(18);
+  return new URLSearchParams({
+    aid: '497858', device_id: deviceId, device_platform: 'web', language: 'zh',
+    pc_version: DBX_CFG.imPcVersion, pkg_type: 'release_version', real_aid: '497858',
+    region: 'CN', samantha_web: '1', sys_region: 'CN', tea_uuid: webId,
+    'use-olympus-account': '1', version_code: '20800', web_id: webId, web_tab_id: dbxUuid(),
+  }).toString();
+}
+function dbxFindConvId(obj, depth) {
+  depth = depth || 0;
+  if (!obj || typeof obj !== 'object' || depth > 5) return '';
+  if (typeof obj.conversation_id === 'string' && obj.conversation_id && obj.conversation_id !== '0') return obj.conversation_id;
+  if (typeof obj.conversation_id === 'number' && obj.conversation_id) return String(obj.conversation_id);
+  for (const v of Object.values(obj)) { const r = dbxFindConvId(v, depth + 1); if (r) return r; }
+  return '';
+}
+function dbxProcessSamantha(parsed, st) {
+  const out = [];
+  if (!parsed) return out;
+  const cid = dbxFindConvId(parsed.data || {}) || dbxFindConvId(parsed.raw || {});
+  if (cid && !st.conversationId) { st.conversationId = cid; out.push({ type: 'meta', conversationId: cid }); }
+  if (parsed.event_type === 2001) {
+    const msg = (parsed.data || {}).message || {};
+    const ct = msg.content_type;
+    if ([10000, 2001, 2008, 2071].includes(ct)) {
+      let text = '', thinking = '';
+      const rc = msg.content;
+      if (typeof rc === 'string' && rc) {
+        try { const cj = JSON.parse(rc); text = cj.text || ''; thinking = cj.thinking || cj.reasoning_content || ''; if (ct === 2008 && !thinking) { thinking = text; text = ''; } }
+        catch { text = rc; }
+      } else if (rc && typeof rc === 'object') { text = rc.text || ''; thinking = rc.thinking || rc.reasoning_content || ''; }
+      if (thinking && !st.thinkingSent) { st.thinkingSent = true; out.push({ type: 'thinking', text: thinking }); }
+      if (text) { st.parts.push(text); out.push({ type: 'delta', text }); }
+    }
+  }
+  return out;
+}
+async function dbxStreamSamantha({ text, conversationId = '', onEvent }) {
+  const body = dbxBuildSamanthaBody(text, conversationId || '');
+  const headers = {
+    'content-type': 'application/json',
+    'accept': 'text/event-stream',
+    'agw-js-conv': 'str',
+    'user-agent': dbxBrowserUA(),
+    'origin': DBX_UP,
+    'referer': DBX_UP + '/chat/',
+    'x-flow-trace': JSON.stringify({ trace_id: dbxUuid().replace(/-/g, ''), span_id: dbxUuid().replace(/-/g, '') }),
+  };
+  const m = dbxParseCookies((state.settings && state.settings.cookie) || '');
+  const csrf = m.passport_csrf_token || m.passport_csrf_token_default;
+  if (csrf) headers['x-tt-passport-csrf-token'] = csrf;
+  const st = { conversationId: '', parts: [], thinkingSent: false };
+  let buf = '';
+  const r = await nativeApi(DBX_UP + '/samantha/chat/completion?' + dbxSamanthaQuery(), {
+    method: 'POST', headers, body: JSON.stringify(body), stream: true,
+    onChunk: chunk => {
+      buf += chunk;
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+        if (!line.startsWith('data:')) continue;
+        const raw = line.slice(5).trim();
+        if (!raw || raw === '[DONE]') continue;
+        let outer; try { outer = JSON.parse(raw); } catch { continue; }
+        let inner = outer.event_data;
+        if (typeof inner === 'string' && inner) { try { inner = JSON.parse(inner); } catch { inner = {}; } }
+        for (const ev of dbxProcessSamantha({ event_type: outer.event_type, data: inner || {}, raw: outer }, st)) onEvent(ev);
+      }
+    },
+  });
+  if (!r.status) throw new Error('连接豆包上游失败（网络不可达）');
+  if (r.status >= 400) throw new Error('Samantha 上游 HTTP ' + r.status);
+  onEvent({ type: 'done', text: st.parts.join(''), conversationId: st.conversationId, via: 'samantha' });
+  return st;
+}
+async function dbxStreamChat(args) {
+  let progressed = false;
+  const wrap = ev => { if (ev.type === 'delta' || ev.type === 'meta') progressed = true; args.onEvent(ev); };
+  try {
+    await dbxStreamDesktop({ ...args, onEvent: wrap });
+  } catch (e) {
+    if (progressed) throw e;
+    await dbxStreamSamantha(args);
+  }
+}
+async function sendDirect(c, text, typingEl) {
+  typingEl.remove();
+  const rm = { role: 'bot', text: '' };
+  c.msgs.push(rm);
+  const box = $('#msgs');
+  const el = msgEl(rm);
+  const target = el.querySelector('.m-text');
+  box.appendChild(el); scrollMsgs();
+  let full = '', convId = c.serviceId ? String(c.serviceId) : '';
+  try {
+    const st = await dbxStreamChat({
+      text, conversationId: convId,
+      mode: state.mode === 'work' ? 'doubao-auto' : 'doubao-fast',
+      onEvent: ev => {
+        if (ev.type === 'delta') { full += ev.text || ''; target.textContent = full; scrollMsgs(); }
+        else if (ev.type === 'meta' && ev.conversationId) { convId = String(ev.conversationId); }
+        else if (ev.type === 'done') { if (ev.conversationId) convId = String(ev.conversationId); if (ev.text) full = ev.text; }
+      },
+    });
+    if (!convId && st && st.conversationId) convId = String(st.conversationId);
+    if (!full && st && st.parts) full = st.parts.join('');
+    if (!full) full = '（网页版未返回内容，可打开网页版对话查看。）';
+    rm.text = full;
+    target.innerHTML = md(full);
+    if (convId) {
+      c.serviceId = convId;
+      if (!state.syncedChats.some(x => String(x.id) === String(convId))) {
+        state.syncedChats.unshift({ id: convId, title: c.title, url: DBX_UP + '/chat/' + convId });
+        store.set('syncedChats', state.syncedChats);
+      }
+    }
+    saveChats(); renderChatList($('#sb-search-input').value); scrollMsgs();
+  } catch (e) {
+    const note = '（直连网页版失败：' + e.message + '。可检查登录是否过期，或点侧栏在浏览器中查看。）';
+    rm.text = full ? (full + '\n\n' + note) : note;
+    target.innerHTML = md(rm.text);
+    saveChats();
+    toast('直连网页版失败：' + e.message);
+  }
+}
+async function dbxOpenConversation(id) {
+  const [msgs, info] = await Promise.all([
+    dbxConversationMessages(id, 50).catch(() => []),
+    dbxConversationInfo(id).catch(() => null),
+  ]);
+  return { messages: msgs, conversation: { title: info && info.title ? info.title : '' } };
+}
+async function syncDirect() {
+  if (!hasDirectCookie()) return false;
+  try {
+    const prof = await dbxGetProfile().catch(() => null);
+    if (prof && prof.name) applySyncData({ profile: prof }, '浏览器登录');
+    const convs = await dbxRecentConversations(40).catch(() => null);
+    if (convs && convs.length) {
+      applySyncData({ conversations: convs }, '浏览器登录');
+      toast('已同步网页版对话 ' + convs.length + ' 条');
+    }
+    const quota = await dbxGetQuota().catch(() => null);
+    if (quota && quota.pools && quota.pools.length) {
+      state.quota = quota;
+      if (state.view === 'settings') renderSetPage();
+    }
+    return !!(prof || convs);
+  } catch { return false; }
+}
+function updateNativeLoginUI() {
+  const badge = $('#native-login-badge');
+  if (!badge) return;
+  const logged = hasDirectCookie();
+  badge.textContent = logged ? '已登录' : '未登录';
+  badge.classList.toggle('ok', logged);
+}
+window.__nativeLogin = payload => {
+  if (!payload || !payload.cookie) {
+    updateNativeLoginUI();
+    if (payload === null) toast('未检测到浏览器登录，请先点「在浏览器中登录豆包」完成登录');
+    return;
+  }
+  const c = String(payload.cookie);
+  const changed = (state.settings.cookie || '') !== c;
+  state.settings.cookie = c;
+  saveSettings();
+  updateNativeLoginUI();
+  toast('浏览器登录成功，Cookie 已导入，正在同步账户数据…');
+  if (changed) syncDirect();
+};
+function nativeOpenLogin() {
+  if (window.MiniBridge && window.MiniBridge.postMessage) {
+    window.MiniBridge.postMessage(JSON.stringify({ action: 'openLogin', url: 'https://www.doubao.com/chat/' }));
+    toast('已在应用内浏览器打开豆包，登录后返回将自动导入');
+  } else {
+    toast('应用内登录仅在 App 内可用，桌面版请使用下方本地服务');
+  }
+}
+
 function applySyncData(raw, sourceLabel) {
   const data = unwrapSync(raw);
   const profIn = (data.profile && typeof data.profile === 'object') ? data.profile : {};
@@ -3661,6 +4422,7 @@ function clearSyncData() {
 function openSync() {
   $('#ov-sync').classList.remove('hidden');
   probeService();
+  updateNativeLoginUI();
   const p = curProfile();
   setSyncStatus(p.demo
     ? '尚未同步，当前显示演示账户 HongBin2。登录网页版后运行脚本即可自动替换为你的账户。'
@@ -3792,7 +4554,7 @@ async function openServiceChat(c) {
   loading.innerHTML = '<div class="m-av"><svg class="ico16" style="color:#fff"><use href="#i-logo"/></svg></div><div class="m-body"><div class="m-name">豆包</div><div class="m-bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>';
   box.appendChild(loading); scrollMsgs();
   try {
-    const data = await svcFetch('/v1/conversations/' + encodeURIComponent(c.id));
+    const data = hasDirectCookie() && !svc.ready ? await dbxOpenConversation(c.id) : await svcFetch('/v1/conversations/' + encodeURIComponent(c.id));
     loading.remove();
     const msgs = (data.messages || []).map(m => ({
       role: m.role === 'user' ? 'me' : 'bot',
@@ -3814,6 +4576,10 @@ async function openServiceChat(c) {
 function deleteSyncedChat(c) {
   if (svc.ready) {
     svcFetch('/v1/conversations/' + encodeURIComponent(c.id), { method: 'DELETE' })
+      .then(() => toast('已在网页版删除该对话'))
+      .catch(e => toast('网页版删除失败，仅本地移除：' + e.message));
+  } else if (hasDirectCookie()) {
+    dbxDeleteConversation(c.id)
       .then(() => toast('已在网页版删除该对话'))
       .catch(e => toast('网页版删除失败，仅本地移除：' + e.message));
   }
@@ -4172,6 +4938,11 @@ function wire() {
 
   // 账户同步弹窗
   $('#sync-close').onclick = closeSync;
+  const nlb = $('#native-login-btn'); if (nlb) nlb.onclick = nativeOpenLogin;
+  const nib = $('#native-import-btn'); if (nib) nib.onclick = () => {
+    if (window.MiniBridge && window.MiniBridge.postMessage) window.MiniBridge.postMessage(JSON.stringify({ action: 'importCookie' }));
+    else toast('应用内导入仅在 App 内可用');
+  };
   $('#sync-open').onclick = () => {
     setSyncStatus('已打开网页版（新标签页）。登录后在该页面运行脚本，数据会自动回传到本页。');
     if (isNative()) openExternal('https://www.doubao.com/chat');

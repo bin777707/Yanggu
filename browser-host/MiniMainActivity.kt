@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
@@ -29,6 +30,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * 豆包 mini 主入口：全屏 WebView 承载界面（assets/demo.html，经 WebViewAssetLoader 以标准 HTTPS 来源加载）。
@@ -41,6 +44,7 @@ class MiniMainActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var lastLoginHash = 0
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -63,6 +67,13 @@ class MiniMainActivity : ComponentActivity() {
                 val obj = JSONObject(message)
                 if (obj.optString("action") == "mediaPerms") {
                     runOnUiThread { requestMediaPermissions() }
+                } else if (obj.optString("action") == "openLogin") {
+                    val target = obj.optString("url").ifEmpty { "https://www.doubao.com/chat/" }
+                    runOnUiThread { openBrowser(target) }
+                } else if (obj.optString("action") == "importCookie") {
+                    runOnUiThread { deliverLogin(true) }
+                } else if (obj.optString("action") == "api") {
+                    handleApi(obj)
                 } else if (obj.optString("action") == "openBrowser") {
                     val url = obj.optString("url")
                     runOnUiThread { openBrowser(url) }
@@ -221,6 +232,102 @@ class MiniMainActivity : ComponentActivity() {
         }
     }
 
+    private fun deliverLogin(force: Boolean) {
+        if (!::webView.isInitialized) return
+        val cookie = try {
+            CookieManager.getInstance().getCookie("https://www.doubao.com/chat/")
+                ?: CookieManager.getInstance().getCookie("https://www.doubao.com")
+                ?: ""
+        } catch (t: Throwable) { "" }
+        val hasSession = cookie.split(';').any { it.trim().startsWith("sessionid=") }
+        if (!hasSession) {
+            if (force) {
+                webView.evaluateJavascript("window.__nativeLogin&&window.__nativeLogin(null)", null)
+            }
+            return
+        }
+        val h = cookie.hashCode()
+        if (!force && h == lastLoginHash) return
+        lastLoginHash = h
+        val payload = JSONObject().put("cookie", cookie).put("session", true).toString()
+        webView.evaluateJavascript("window.__nativeLogin&&window.__nativeLogin($payload)", null)
+    }
+
+    private fun handleApi(obj: JSONObject) {
+        val id = obj.optString("id")
+        if (id.isEmpty()) return
+        val urlStr = obj.optString("url")
+        val method = obj.optString("method", "GET").uppercase()
+        val stream = obj.optBoolean("stream", false)
+        val bodyStr = if (obj.has("body") && !obj.isNull("body")) obj.optString("body") else null
+        val hdrs = obj.optJSONObject("headers")
+        Thread {
+            var status = 0
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = method
+                    connectTimeout = 15000
+                    readTimeout = if (stream) 120000 else 30000
+                    instanceFollowRedirects = true
+                }
+                val ck = try { CookieManager.getInstance().getCookie(urlStr) ?: "" } catch (t: Throwable) { "" }
+                if (ck.isNotEmpty()) conn.setRequestProperty("Cookie", ck)
+                conn.setRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(this@MiniMainActivity))
+                var hasAcceptEnc = false
+                if (hdrs != null) {
+                    val keys = hdrs.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        if (k.equals("Cookie", ignoreCase = true)) continue
+                        if (k.equals("Accept-Encoding", ignoreCase = true)) hasAcceptEnc = true
+                        conn.setRequestProperty(k, hdrs.optString(k))
+                    }
+                }
+                if (!hasAcceptEnc) conn.setRequestProperty("Accept-Encoding", "identity")
+                if (bodyStr != null) {
+                    conn.doOutput = true
+                    conn.outputStream.use { it.write(bodyStr.toByteArray(Charsets.UTF_8)) }
+                }
+                status = conn.responseCode
+                val input = try { conn.inputStream } catch (e: Exception) { conn.errorStream }
+                if (stream) {
+                    val reader = input?.bufferedReader(Charsets.UTF_8)
+                    if (reader != null) {
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            val chunk = line + "\n"
+                            this@MiniMainActivity.runOnUiThread { deliverChunk(id, chunk, false, status) }
+                        }
+                    }
+                    this@MiniMainActivity.runOnUiThread { deliverChunk(id, "", true, status) }
+                } else {
+                    val text = input?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
+                    this@MiniMainActivity.runOnUiThread { deliverResult(id, status, text) }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "api request failed: $urlStr", t)
+                this@MiniMainActivity.runOnUiThread {
+                    if (stream) deliverChunk(id, "", true, status) else deliverResult(id, status, "")
+                }
+            } finally {
+                conn?.disconnect()
+            }
+        }.start()
+    }
+
+    private fun deliverResult(id: String, status: Int, body: String) {
+        if (!::webView.isInitialized) return
+        val js = "window.__apiResult&&window.__apiResult(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(body) + ")"
+        webView.evaluateJavascript(js, null)
+    }
+
+    private fun deliverChunk(id: String, chunk: String, done: Boolean, status: Int) {
+        if (!::webView.isInitialized) return
+        val js = "window.__apiChunk&&window.__apiChunk(" + JSONObject.quote(id) + "," + JSONObject.quote(chunk) + "," + done + "," + status + ")"
+        webView.evaluateJavascript(js, null)
+    }
+
     private fun openBrowser(rawUrl: String) {
         var url = rawUrl.trim()
         if (url.isEmpty()) url = "https://www.doubao.com/"
@@ -250,6 +357,7 @@ class MiniMainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::webView.isInitialized) webView.onResume()
+        try { deliverLogin(false) } catch (t: Throwable) { }
     }
 
     override fun onPause() {
