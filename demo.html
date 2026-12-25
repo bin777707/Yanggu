@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>网页资源抓取 · 演示页</title>
+<style>
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;max-width:860px;margin:40px auto;padding:0 20px;color:#1f2937;line-height:1.7}
+  h1{font-size:26px} .card{background:#f3f4f6;border-radius:12px;padding:16px 20px;margin:16px 0}
+  code{background:#e5e7eb;padding:2px 6px;border-radius:4px;font-size:13px}
+  a.btn{display:inline-block;background:#2563eb;color:#fff;padding:10px 22px;border-radius:8px;text-decoration:none;font-weight:600;margin:8px 8px 8px 0}
+  img{max-width:100%;border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:14px} td,th{border:1px solid #d1d5db;padding:6px 10px;text-align:left}
+</style>
+</head>
+<body>
+<h1>🧲 网页资源抓取油猴脚本 · 演示页</h1>
+<p>这个页面用来演示脚本能抓到哪些资源。安装脚本后打开本页，点右下角面板的 <b>「▶ 开始监听」</b>，再点下面的按钮触发网络请求，最后点 <b>「📦 导出 ZIP」</b> 即可打包下载。</p>
+<p>
+  <a class="btn" href="./web-resource-capture.user.js" download>⬇ 下载油猴脚本 (.user.js)</a>
+  <a class="btn" style="background:#059669" href="./README-网页资源抓取.md">📖 使用说明</a>
+</p>
+
+<div class="card">
+  <h3>🖼 图片资源（img / CSS 背景）</h3>
+  <img src="https://picsum.photos/seed/yanggu/800/300" alt="示例图片">
+  <p><a href="https://picsum.photos/seed/yanggu/800/300">图片直链</a> · <a href="https://example.com/page2">示例链接</a></p>
+</div>
+
+<div class="card">
+  <h3>🌐 网络请求演示（fetch / XHR）</h3>
+  <button onclick="demoFetch()">发起 fetch 请求</button>
+  <button onclick="demoXHR()">发起 XHR 请求</button>
+  <pre id="out" style="background:#111827;color:#a6e3a1;padding:12px;border-radius:8px;overflow:auto;max-height:200px">结果会显示在这里…</pre>
+</div>
+
+<div class="card">
+  <h3>📋 脚本能记录的数据</h3>
+  <table>
+    <tr><th>类别</th><th>内容</th></tr>
+    <tr><td>页面资源</td><td>图片 / 视频 / 音频 / 脚本 / 样式 / 字体 / 文档 / iframe / CSS 背景图</td></tr>
+    <tr><td>网络请求</td><td>fetch / XHR / WebSocket / SSE / sendBeacon（方法、URL、状态、耗时、响应体）</td></tr>
+    <tr><td>页面源码</td><td>渲染后完整 HTML + 内联 script/style</td></tr>
+    <tr><td>网址</td><td>全部 a 链接、meta、canonical、表单 action</td></tr>
+    <tr><td>其他</td><td>cookies、localStorage、sessionStorage、页面信息</td></tr>
+  </table>
+</div>
+
+<script>
+  async function demoFetch(){
+    const r = await fetch('https://jsonplaceholder.typicode.com/posts/1');
+    const j = await r.json();
+    document.getElementById('out').textContent = 'fetch: ' + JSON.stringify(j).slice(0,300);
+  }
+  function demoXHR(){
+    const x = new XMLHttpRequest();
+    x.open('GET','https://jsonplaceholder.typicode.com/users/1');
+    x.onload = ()=>{ document.getElementById('out').textContent = 'XHR: ' + x.responseText.slice(0,300); };
+    x.send();
+  }
+  // 演示用内联脚本（会被脚本提取到 inline/script-*.js）
+  console.log('demo inline script');
+</script>
+<style>/* 演示用内联样式（会被提取到 inline/style-*.css） */ .card{border-left:4px solid #2563eb}</style>
+</body>
+</html>
