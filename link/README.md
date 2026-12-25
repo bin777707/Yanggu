@@ -128,8 +128,9 @@ Windows 注意：首次运行会弹出防火墙提示，请允许专用网络访
 
 - 语法：所有 `.dart` 文件已用 tree-sitter Dart 语法检查通过（无解析错误）。
 - 新增 `test/history_test.dart`（历史存储的往返、条数上限、保留策略、清空），与既有测试一起由 CI 运行。
-- **未编译、未运行**：当前开发环境无法访问 Flutter SDK 与 pub.dev，因此没有做类型检查、单测运行或真机联调。
-  首次构建时可能需要修复少量类型或 API 版本问题（例如 `CardThemeData`、`Color.withValues` 需要较新的 Flutter）。
+- **编译与单测已通过（GitHub Actions）**：本机没有 Flutter SDK，无法直接编译；但工作流 `Link Android release` 在 GitHub 的 runner 上完成了 `flutter analyze --no-fatal-infos`、`flutter test` 与 `flutter build apk --release`，全部通过（运行记录：run 51813107238）。
+  本地开发需要自己安装 Flutter 才能运行。
+- **未做真机联调**：没有在两台以上设备上实际收发消息或文件。
 - 尚未做的实测：A 与 LocalSend 无法互通（设计如此）；B 与真实 LanChat 设备的互通；跨 AP 隔离网络的表现；大文件（GB 级）传输稳定性。
 
 ## 连接可能性：已做与规划
