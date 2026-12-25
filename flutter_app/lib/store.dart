@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'compress.dart';
 import 'crypto.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -45,9 +46,10 @@ class Store {
     await _file.writeAsString(jsonEncode(data.toJson()), flush: true);
   }
 
-  /// 将选中的照片复制到应用私有目录（不依赖原始路径）
+  /// 将选中的照片压缩后复制到应用私有目录（不依赖原始路径，Android/Windows 统一压缩）
   Future<String> importImage(String srcPath) async {
-    final bytes = await File(srcPath).readAsBytes();
+    final raw = await File(srcPath).readAsBytes();
+    final bytes = await compressPhoto(raw);
     return _writeMedia(bytes, 'jpg');
   }
 
