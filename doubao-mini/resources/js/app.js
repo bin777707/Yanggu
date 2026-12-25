@@ -2094,6 +2094,36 @@ function exitSettings() {
   setStack = ['home'];
   switchView(navPrevView && navPrevView !== 'settings' ? navPrevView : 'home');
 }
+
+/* 安卓实体返回键（Flutter WebView 壳调用）：处理一层逻辑返回，返回 true 表示已消费 */
+window.__miniBack = () => {
+  const vis = s => { const el = $(s); return el && !el.classList.contains('hidden'); };
+  if (vis('#ov-callend')) { $('#ov-callend').classList.add('hidden'); return true; }
+  if (vis('#ov-confirm')) { $('#ov-confirm').classList.add('hidden'); return true; }
+  if (vis('#ov-call')) { closeCall(); return true; }
+  if (vis('#ov-sync')) { closeSync(); return true; }
+  if (vis('#ov-camera')) { closeCamera(); return true; }
+  if (vis('#ov-account')) { closeAccountSheet(); return true; }
+  const sbEl = $('#sidebar');
+  if (sbEl && sbEl.classList.contains('dr-searching')) {
+    const inp = $('#sb-search-input'); if (inp) inp.value = '';
+    sbEl.classList.remove('dr-searching');
+    $('#dr-searchrow')?.classList.add('hidden');
+    renderChatList('');
+    return true;
+  }
+  if (window.innerWidth < 980 && $('#app')?.classList.contains('sb-open')) {
+    $('#app').classList.remove('sb-open');
+    $('#dr-scrim')?.classList.add('hidden');
+    return true;
+  }
+  if (state.view === 'settings') {
+    if (setStack.length > 1) setBack(); else exitSettings();
+    return true;
+  }
+  if (state.view && state.view !== 'home') { switchView(backTarget()); return true; }
+  return false;
+};
 function renderFindResults(q) {
   const box = $('#find-results');
   if (!box) return;

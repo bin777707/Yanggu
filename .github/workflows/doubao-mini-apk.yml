@@ -1,0 +1,89 @@
+name: doubao-mini apk (Flutter)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/64cc6890-yanggu]
+    paths:
+      - 'flutter-app/**'
+      - 'doubao-mini/resources/**'
+      - '.github/workflows/doubao-mini-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Stamp release tag
+        run: echo "TAG=apk-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
+
+      - name: Scaffold Flutter project
+        run: |
+          flutter --version
+          flutter create --project-name doubao_mini --org com.yanggu /tmp/fapp
+          cp -r flutter-app/lib/. /tmp/fapp/lib/
+          cp flutter-app/pubspec.yaml /tmp/fapp/pubspec.yaml
+          mkdir -p /tmp/fapp/assets
+
+      - name: Generate single-file demo asset
+        run: |
+          python3 - <<'PYEOF'
+          html = open('doubao-mini/resources/index.html', encoding='utf-8').read()
+          css = open('doubao-mini/resources/css/app.css', encoding='utf-8').read()
+          js = open('doubao-mini/resources/js/app.js', encoding='utf-8').read()
+          assert '</script>' not in js and '</style>' not in css
+          out = html.replace('<title>豆包</title>', '<title>豆包 mini \u00b7 UI \u6f14\u793a\uff08\u5355\u6587\u4ef6\uff09</title>')
+          out = out.replace('<link rel="icon" type="image/svg+xml" href="icon.svg">', '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>\u8c46</text></svg>">')
+          out = out.replace('<link rel="stylesheet" href="css/app.css">', '<style>\n' + css + '\n</style>')
+          out = out.replace('<script src="js/neutralino.js" onerror="window.__NEU_MISSING=1"></script>\n', '')
+          out = out.replace('<script src="js/app.js"></script>', '<script>\n' + js + '\n</script>')
+          open('/tmp/fapp/assets/demo.html', 'w', encoding='utf-8').write(out)
+          print('demo.html bytes:', len(out.encode('utf-8')))
+          PYEOF
+
+      - name: Build release APKs
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="\u8c46\u5305 mini"/' /tmp/fapp/android/app/src/main/AndroidManifest.xml
+          cd /tmp/fapp
+          flutter pub get
+          flutter build apk --release --split-per-abi
+          ls -la build/app/outputs/flutter-apk/
+          mkdir -p /tmp/apkout
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk /tmp/apkout/doubao-mini-arm64-v8a.apk || true
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk /tmp/apkout/doubao-mini-armeabi-v7a.apk || true
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk /tmp/apkout/doubao-mini-x86_64.apk || true
+          ls -la /tmp/apkout
+
+      - name: Publish GitHub Release (APK)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/notes.md <<EOF
+          # 豆包 mini APK (${TAG})
+
+          Flutter 原生壳（全屏 WebView 承载高仿界面，实体返回键逐层回退应用内页面）。
+
+          - **doubao-mini-arm64-v8a.apk**：主流手机（推荐）
+          - **doubao-mini-armeabi-v7a.apk**：老旧 32 位机型
+          - **doubao-mini-x86_64.apk**：模拟器
+
+          直接下载安装即可（允许安装未知来源应用）。附件 demo.html 为同一界面的单文件演示版，浏览器打开即用。
+
+          构建信息：Flutter stable / webview_flutter，commit ${{ github.sha }}
+          EOF
+          gh release create "$TAG" \
+            /tmp/apkout/*.apk \
+            /tmp/fapp/assets/demo.html \
+            --title "豆包 mini APK $TAG" \
+            --notes-file /tmp/notes.md \
+            --prerelease
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"

@@ -6,7 +6,6 @@
 <title>豆包 mini · UI 演示（单文件）</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>豆</text></svg>">
 <style>
-/* 豆包 mini UI 演示 — 单文件内联样式 */
 /* ================================================================
    豆包 mini — 高仿豆包 App（手机单栏 UI，桌面窗口内居中列）
    依据录屏：纯黑底 / 深灰卡片 / 衬线大标题 / 底部输入坞 / 抽屉菜单
@@ -1185,7 +1184,6 @@ kbd{background:#3a3a3e;padding:1px 6px;border-radius:5px;font-size:11px}
 <input type="file" id="file-doc" hidden>
 
 <script>
-/* 豆包 mini UI 演示 — 单文件内联脚本（无 Neutralino/本地服务时自动进入演示模式） */
 /* ================================================================
    豆包 mini — app.js  (vanilla JS, 无构建依赖)
    ================================================================ */
@@ -3282,6 +3280,36 @@ function exitSettings() {
   setStack = ['home'];
   switchView(navPrevView && navPrevView !== 'settings' ? navPrevView : 'home');
 }
+
+/* 安卓实体返回键（Flutter WebView 壳调用）：处理一层逻辑返回，返回 true 表示已消费 */
+window.__miniBack = () => {
+  const vis = s => { const el = $(s); return el && !el.classList.contains('hidden'); };
+  if (vis('#ov-callend')) { $('#ov-callend').classList.add('hidden'); return true; }
+  if (vis('#ov-confirm')) { $('#ov-confirm').classList.add('hidden'); return true; }
+  if (vis('#ov-call')) { closeCall(); return true; }
+  if (vis('#ov-sync')) { closeSync(); return true; }
+  if (vis('#ov-camera')) { closeCamera(); return true; }
+  if (vis('#ov-account')) { closeAccountSheet(); return true; }
+  const sbEl = $('#sidebar');
+  if (sbEl && sbEl.classList.contains('dr-searching')) {
+    const inp = $('#sb-search-input'); if (inp) inp.value = '';
+    sbEl.classList.remove('dr-searching');
+    $('#dr-searchrow')?.classList.add('hidden');
+    renderChatList('');
+    return true;
+  }
+  if (window.innerWidth < 980 && $('#app')?.classList.contains('sb-open')) {
+    $('#app').classList.remove('sb-open');
+    $('#dr-scrim')?.classList.add('hidden');
+    return true;
+  }
+  if (state.view === 'settings') {
+    if (setStack.length > 1) setBack(); else exitSettings();
+    return true;
+  }
+  if (state.view && state.view !== 'home') { switchView(backTarget()); return true; }
+  return false;
+};
 function renderFindResults(q) {
   const box = $('#find-results');
   if (!box) return;
