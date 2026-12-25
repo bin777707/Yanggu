@@ -144,7 +144,11 @@ class _TimelinePageState extends State<TimelinePage> {
                 child: ListView(
                   key: ValueKey('mode-$mode'),
                   padding: barSpace(context),
-                  children: _content(list, mode),
+                  children: [
+                    ..._content(list, mode),
+                    // 列表末尾的空白：与悬浮栏同高（96）加系统导航栏，最后一条可以完整滑到栏的上方
+                    SizedBox(height: 96 + MediaQuery.viewPaddingOf(context).bottom + 24),
+                  ],
                 ),
               ),
             ),
