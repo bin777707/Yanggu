@@ -186,9 +186,6 @@ class Settings {
     this.iconBackground = 'system',
     this.iconLocked = false,
     this.pureBlack = false,
-    this.followSystem = false,
-    this.lightTheme = 'pure',
-    this.darkTheme = 'night',
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -205,12 +202,6 @@ class Settings {
   String iconBackground; // 桌面图标背景：system 跟随系统 / white 白 / black 黑
   bool iconLocked; // 锁定桌面图标：不再随主题与系统变化
   bool pureBlack; // 纯黑模式（独立于配色）：深色配色的背景改为纯黑，AMOLED 省电
-  bool followSystem; // 跟随系统深浅色：系统深色用 darkTheme，浅色用 lightTheme
-  String lightTheme; // 跟随系统时的浅色配色
-  String darkTheme; // 跟随系统时的深色配色
-
-  /// 当前应使用的配色 id。systemDark 为系统是否处于深色模式。
-  String themeFor(bool systemDark) => followSystem ? (systemDark ? darkTheme : lightTheme) : theme;
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -227,16 +218,7 @@ class Settings {
         'iconBackground': iconBackground,
         'iconLocked': iconLocked,
         'pureBlack': pureBlack,
-        'followSystem': followSystem,
-        'lightTheme': lightTheme,
-        'darkTheme': darkTheme,
       };
-
-  /// 跟随系统时的配色必须是存在且明暗匹配的配色，否则回退（避免旧版本保存的无效 id 导致界面回落到默认绿色）
-  static String _validTheme(String id, {required bool dark, required String fallback}) {
-    final p = palettes[id];
-    return (p != null && p.dark == dark) ? id : fallback;
-  }
 
   factory Settings.fromJson(Map<String, dynamic> j) {
     final fonts = ((j['fonts'] ?? []) as List).map((e) => FontEntry.fromJson(Map<String, dynamic>.from(e as Map))).toList();
@@ -262,9 +244,6 @@ class Settings {
       iconBackground: '${j['iconBackground'] ?? 'system'}',
       iconLocked: j['iconLocked'] as bool? ?? false,
       pureBlack: j['pureBlack'] as bool? ?? false,
-      followSystem: j['followSystem'] as bool? ?? false,
-      lightTheme: _validTheme('${j['lightTheme'] ?? 'pure'}', dark: false, fallback: 'pure'),
-      darkTheme: _validTheme('${j['darkTheme'] ?? 'night'}', dark: true, fallback: 'night'),
     );
   }
 }

@@ -27,8 +27,7 @@ Future<void> main() async {
 
 /// 按已保存的设置应用配色与字体（启动时与设置变更时共用）
 void applyStoreSettings(Settings s) {
-  final systemDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
-  final base = palettes[s.themeFor(systemDark)] ?? palShuyi;
+  final base = palettes[s.theme] ?? palShuyi;
   pal = s.pureBlack ? pureBlackOf(base) : base;
   applyFonts(font: s.font, latin: s.latinFont, digit: s.digitFont);
 }
@@ -64,14 +63,7 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangePlatformBrightness() {
-    // 系统深浅色变化：跟随系统时立即切换配色
-    if (store.data.settings.followSystem) {
-      _applySettings();
-      setState(() {});
-    }
-    _syncIcon();
-  }
+  void didChangePlatformBrightness() => _syncIcon();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {

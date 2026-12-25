@@ -782,27 +782,31 @@ class _DailyQuoteCardState extends State<DailyQuoteCard> {
   Widget build(BuildContext context) {
     final q = _quote;
     if (q == null) return const SizedBox.shrink();
+    // 卡片颜色跟随当前配色：主色为底，文字按明暗取对比色
+    final fg = pal.dark ? pal.bg : Colors.white;
+    final sub = fg.withOpacity(0.72);
     return cardBox(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       onTap: _copy,
+      color: pal.primary,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.format_quote_rounded, color: pal.primary, size: 22)),
+          Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.format_quote_rounded, color: fg, size: 22)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('每日一言 · 点按复制', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                Text('每日一言 · 点按复制', style: TextStyle(fontSize: 11.5, color: sub)),
                 const SizedBox(height: 6),
-                ScriptText(q.text, style: bodyStyle(size: 15, height: 1.6)),
+                ScriptText(q.text, style: bodyStyle(size: 15, height: 1.6).copyWith(color: fg)),
                 const SizedBox(height: 8),
-                ScriptText('—— ${q.source.isEmpty ? q.author : q.source}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                ScriptText('—— ${q.source.isEmpty ? q.author : q.source}', style: TextStyle(fontSize: 12, color: sub)),
               ],
             ),
           ),
-          iconTap(Icons.refresh_rounded, _shuffle, size: 20, color: pal.muted),
+          iconTap(Icons.refresh_rounded, _shuffle, size: 20, color: sub),
         ],
       ),
     );

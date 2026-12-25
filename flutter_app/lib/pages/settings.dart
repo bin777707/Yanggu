@@ -318,40 +318,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 cardBox(
                   child: Column(
                     children: [
-                      PressScale(
-                        onTap: () => _setIcon(() => s.followSystem = !s.followSystem),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    ScriptText('跟随系统深浅色', style: TextStyle(fontSize: 15, color: pal.ink)),
-                                    const SizedBox(height: 2),
-                                    ScriptText('系统深色时使用深色配色，浅色时使用浅色配色。选择配色时会分别记住浅色与深色的选择',
-                                        style: TextStyle(fontSize: 12, color: pal.muted, height: 1.4)),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ShuyiSwitch(value: s.followSystem, onChanged: (v) => _setIcon(() => s.followSystem = v)),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
                       PaletteCollapsible(
-                        selected: s.themeFor(MediaQuery.platformBrightnessOf(context) == Brightness.dark),
+                        selected: s.theme,
                         onPick: (p) {
-                          if (!s.followSystem) {
-                            s.theme = p.id;
-                          } else if (p.dark) {
-                            s.darkTheme = p.id;
-                          } else {
-                            s.lightTheme = p.id;
-                          }
+                          s.theme = p.id;
                           widget.changed();
                         },
                       ),

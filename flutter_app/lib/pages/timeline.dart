@@ -42,16 +42,9 @@ class _TimelinePageState extends State<TimelinePage> {
               ScriptText('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
               const SizedBox(height: 12),
               PaletteCollapsible(
-                selected: widget.store.data.settings.themeFor(MediaQuery.platformBrightnessOf(context) == Brightness.dark),
+                selected: widget.store.data.settings.theme,
                 onPick: (p) {
-                  final st = widget.store.data.settings;
-                  if (!st.followSystem) {
-                    st.theme = p.id;
-                  } else if (p.dark) {
-                    st.darkTheme = p.id;
-                  } else {
-                    st.lightTheme = p.id;
-                  }
+                  widget.store.data.settings.theme = p.id;
                   Navigator.pop(ctx);
                   widget.changed();
                 },
@@ -147,7 +140,7 @@ class _TimelinePageState extends State<TimelinePage> {
                   children: [
                     ..._content(list, mode),
                     // 列表末尾的空白：与悬浮栏同高（96）加系统导航栏，最后一条可以完整滑到栏的上方
-                    SizedBox(height: 96 + MediaQuery.viewPaddingOf(context).bottom + 24),
+                    SizedBox(height: 96 + MediaQuery.viewPaddingOf(context).bottom + 64),
                   ],
                 ),
               ),
