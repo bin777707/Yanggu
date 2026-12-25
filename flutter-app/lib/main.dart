@@ -143,6 +143,7 @@ class _Tab {
   String url = '';
   String title = '';
   bool desktopUa = false;
+  bool uaBusy = false;
   int progress = 100;
 }
 
@@ -249,6 +250,7 @@ class _MiniBrowserPageState extends State<MiniBrowserPage> {
           onPageStarted: (url) {
             tab.url = url;
             tab.progress = 0;
+            tab.uaBusy = false;
             if (mounted && _tabs.indexOf(tab) == _cur) {
               _addr.text = _displayUrl(url);
               setState(() {});
@@ -271,10 +273,18 @@ class _MiniBrowserPageState extends State<MiniBrowserPage> {
           onNavigationRequest: (req) {
             final u = Uri.tryParse(req.url);
             final scheme = u?.scheme ?? '';
-            if (scheme == 'http' || scheme == 'https' || scheme == 'about') {
-              return NavigationDecision.navigate;
+            if (scheme != 'http' && scheme != 'https' && scheme != 'about') {
+              return NavigationDecision.prevent;
             }
-            return NavigationDecision.prevent;
+            if (tab.desktopUa && !tab.uaBusy && scheme != 'about') {
+              tab.uaBusy = true;
+              tab.controller.loadRequest(
+                Uri.parse(req.url),
+                headers: const {'User-Agent': _desktopUa},
+              );
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
           },
           onWebResourceError: (e) {},
         ),
@@ -652,8 +662,12 @@ class _MiniBrowserPageState extends State<MiniBrowserPage> {
                   onChanged: (v) {
                     setSheet(() {});
                     tab.desktopUa = v;
-                    tab.controller.setUserAgentString(v ? _desktopUa : _mobileUa);
-                    tab.controller.reload();
+                    tab.uaBusy = true;
+                    final cur = tab.url.isEmpty ? 'https://www.bing.com' : tab.url;
+                    tab.controller.loadRequest(
+                      Uri.parse(cur),
+                      headers: {'User-Agent': v ? _desktopUa : _mobileUa},
+                    );
                   },
                 ),
                 ListTile(
