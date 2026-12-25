@@ -1,0 +1,7 @@
+node_modules/
+doubao-mini/dist/
+doubao-mini/resources.neu
+doubao-mini/.tmp/
+.scratch/
+google_drive/
+*.log
