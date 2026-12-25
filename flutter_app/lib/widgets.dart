@@ -504,8 +504,6 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
             onTap: () {
               if (c1.text.isEmpty) {
                 refresh(() => err = '请输入密码');
-              } else if (confirm && c1.text.length < 6) {
-                refresh(() => err = '密码至少 6 位');
               } else if (confirm && c1.text != c2.text) {
                 refresh(() => err = '两次输入不一致');
               } else {

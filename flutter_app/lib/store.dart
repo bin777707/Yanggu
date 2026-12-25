@@ -240,34 +240,74 @@ class Store {
   }
 
   /// 加密压缩包（.syb）：内含 shuyi.json 与 media/ 照片，整体以密码加密
-  Future<Uint8List> buildEncryptedZip(String password) async {
+  /// onProgress 回报 0~1 的进度与当前阶段文字，供界面显示进度条
+  Future<Uint8List> buildEncryptedZip(String password, {void Function(double p, String label)? onProgress}) async {
+    onProgress?.call(0.02, '整理数据…');
     final archive = Archive();
     final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(_snapshot(portable: true)));
     archive.addFile(ArchiveFile('shuyi.json', jsonBytes.length, jsonBytes));
     final seen = <String>{};
-    for (final p in _allImagePaths()) {
-      if (p.startsWith('asset:') || !seen.add(p)) continue;
-      final f = File(p);
-      if (!await f.exists()) continue;
-      final b = await f.readAsBytes();
-      archive.addFile(ArchiveFile('media/${p.split('/').last}', b.length, b));
+    final paths = [for (final p in _allImagePaths()) if (!p.startsWith('asset:') && seen.add(p)) p];
+    for (var i = 0; i < paths.length; i++) {
+      final f = File(paths[i]);
+      if (await f.exists()) {
+        final b = await f.readAsBytes();
+        archive.addFile(ArchiveFile('media/${paths[i].split('/').last}', b.length, b));
+      }
+      onProgress?.call(0.02 + 0.6 * (i + 1) / paths.length, '打包照片 ${i + 1}/${paths.length}');
     }
+    onProgress?.call(0.66, '压缩中…');
     final zip = ZipEncoder().encode(archive) ?? <int>[];
-    return sealPackage(Uint8List.fromList(zip), password, kind: 1);
+    onProgress?.call(0.8, '加密中…');
+    final out = await sealPackage(Uint8List.fromList(zip), password, kind: 1);
+    onProgress?.call(1, '准备保存…');
+    return out;
+  }
+
+  /// 各类数据的占用（字节）：照片、字体、数据文件、缓存
+  Future<Map<String, int>> storageUsage() async {
+    Future<int> sizeOf(Directory d) async {
+      if (!await d.exists()) return 0;
+      var total = 0;
+      await for (final e in d.list(recursive: true)) {
+        if (e is File) total += await e.length();
+      }
+      return total;
+    }
+    final media = await sizeOf(Directory('${dir.path}/media'));
+    final fonts = await sizeOf(Directory('${dir.path}/fonts'));
+    final data = await _file.exists() ? await _file.length() : 0;
+    var temp = 0;
+    try {
+      temp = await sizeOf(await getTemporaryDirectory());
+    } catch (_) {
+      // 缓存目录不可用时按 0 计
+    }
+    return {'media': media, 'fonts': fonts, 'data': data, 'temp': temp};
   }
 
   /// JSON 备份：照片以 base64 内嵌；可选密码加密
-  Future<Uint8List> buildJsonBytes({String? password}) async {
+  Future<Uint8List> buildJsonBytes({String? password, void Function(double p, String label)? onProgress}) async {
+    onProgress?.call(0.02, '整理数据…');
     final j = _snapshot(portable: false);
     final embedded = <String, String>{};
-    for (final p in _allImagePaths()) {
-      if (p.startsWith('asset:') || embedded.containsKey(p)) continue;
-      final f = File(p);
-      if (await f.exists()) embedded[p] = base64Encode(await f.readAsBytes());
+    final paths = [for (final p in _allImagePaths()) if (!p.startsWith('asset:') && !embedded.containsKey(p)) p];
+    for (var i = 0; i < paths.length; i++) {
+      final f = File(paths[i]);
+      if (await f.exists()) embedded[paths[i]] = base64Encode(await f.readAsBytes());
+      onProgress?.call(0.02 + 0.7 * (i + 1) / paths.length, '编码照片 ${i + 1}/${paths.length}');
     }
     j['embeddedImages'] = embedded;
+    onProgress?.call(0.75, '生成文件…');
     final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(j)));
-    return password == null ? bytes : sealPackage(bytes, password, kind: 2);
+    if (password == null) {
+      onProgress?.call(1, '准备保存…');
+      return bytes;
+    }
+    onProgress?.call(0.85, '加密中…');
+    final out = await sealPackage(bytes, password, kind: 2);
+    onProgress?.call(1, '准备保存…');
+    return out;
   }
 
   /// Markdown：按年月分段，每篇带日期标题、元信息行与段落正文

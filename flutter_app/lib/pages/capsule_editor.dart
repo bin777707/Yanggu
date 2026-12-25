@@ -35,7 +35,7 @@ class _CapsuleEditorPageState extends State<CapsuleEditorPage> {
   }
 
   Future<void> _addImages() async {
-    final picked = await ImagePicker().pickMultiImage(imageQuality: 85, maxWidth: 1600, maxHeight: 1600);
+    final picked = await ImagePicker().pickMultiImage(imageQuality: 80, maxWidth: 1280, maxHeight: 1280);
     if (picked.isEmpty) return;
     for (final x in picked) {
       images.add(await widget.store.importImage(x.path));

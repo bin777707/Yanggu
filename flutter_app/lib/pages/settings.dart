@@ -29,6 +29,15 @@ class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController user;
   late final TextEditingController pass;
   bool busy = false;
+  double? _progress; // null 为不确定进度
+  String _progressLabel = '';
+
+  void _report(double p, String label) {
+    if (mounted) setState(() {
+      _progress = p;
+      _progressLabel = label;
+    });
+  }
 
   @override
   void initState() {
@@ -120,17 +129,41 @@ class _SettingsPageState extends State<SettingsPage> {
   /// 统一执行：忙碌状态 + 错误提示（FormatException 直接显示其中文说明）
   Future<void> _run(Future<void> Function() task) async {
     if (busy) return;
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      _progress = null;
+      _progressLabel = '准备中…';
+    });
     try {
       await task();
     } catch (e) {
       if (mounted) toast(context, e is FormatException ? e.message : '操作失败：$e');
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) setState(() {
+        busy = false;
+        _progress = null;
+        _progressLabel = '';
+      });
     }
   }
 
+  /// 存储占用：查看各类占用，确认后整理（合并重复照片、删除无引用照片、清缓存）
+  Future<void> _storage() async {
+    final u = await widget.store.storageUsage();
+    String mb(int b) => '${(b / 1048576).toStringAsFixed(1)} MB';
+    if (!mounted) return;
+    final ok = await confirmDialog(
+      context,
+      '存储占用',
+      '照片 ${mb(u['media']!)}\n字体 ${mb(u['fonts']!)}\n数据文件 ${mb(u['data']!)}\n缓存 ${mb(u['temp']!)}\n\n确定后会合并重复照片、删除没有被日记或胶囊引用的照片，并清空缓存。',
+    );
+    if (!ok) return;
+    final freed = await widget.store.cleanupStorage();
+    if (mounted) toast(context, '已整理，释放 ${mb(freed)}');
+  }
+
   Future<void> _saveBytes(String fileName, List<String> exts, Uint8List bytes, String done) async {
+    _report(1, '请选择保存位置');
     final path = await FilePicker.platform.saveFile(
       dialogTitle: '选择保存位置',
       fileName: fileName,
@@ -147,7 +180,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final pw = await askPassword(context, '设置备份密码', confirm: true, hint: '备份包含照片，将整体加密为一个压缩包。密码无法找回，请牢记。');
     if (pw == null) return;
     await _run(() async {
-      final bytes = await widget.store.buildEncryptedZip(pw);
+      final bytes = await widget.store.buildEncryptedZip(pw, onProgress: _report);
       await _saveBytes('shuyi-backup-${_stamp()}.syb', ['syb'], bytes, '已保存加密压缩包');
     });
   }
@@ -157,7 +190,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final pw = await askPassword(context, '设置备份密码', confirm: true, hint: '导出的 JSON 会整体加密，无法直接阅读。密码无法找回，请牢记。');
     if (pw == null) return;
     await _run(() async {
-      final bytes = await widget.store.buildJsonBytes(password: pw);
+      final bytes = await widget.store.buildJsonBytes(password: pw, onProgress: _report);
       await _saveBytes('shuyi-json-encrypted-${_stamp()}.syb', ['syb'], bytes, '已保存加密 JSON');
     });
   }
@@ -167,7 +200,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await confirmDialog(context, '导出明文 JSON', '明文文件任何人打开都能读到你的日记内容。确定导出吗？');
     if (!ok) return;
     await _run(() async {
-      final bytes = await widget.store.buildJsonBytes();
+      final bytes = await widget.store.buildJsonBytes(onProgress: _report);
       await _saveBytes('shuyi-backup-${_stamp()}.json', ['json'], bytes, '已保存明文 JSON');
     });
   }
@@ -445,6 +478,22 @@ class _SettingsPageState extends State<SettingsPage> {
                 cardBox(
                   child: Column(
                     children: [
+                      if (busy)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ScriptText(_progressLabel, style: TextStyle(fontSize: 12, color: pal.muted)),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(value: _progress, minHeight: 6, color: pal.primary, backgroundColor: pal.soft),
+                              ),
+                            ],
+                          ),
+                        ),
+                      _row('存储占用', '查看照片、字体、数据与缓存各占多少，并可整理重复或无用的文件', busy ? null : _storage),
                       _row('加密压缩包（推荐）', '日记、胶囊、树洞、心愿与全部照片，整体加密为一个 .syb 文件', busy ? null : _exportZip),
                       _row('加密 JSON', '数据结构完整，但整体加密，无法直接阅读', busy ? null : _exportJsonEncrypted),
                       _row('明文 JSON', '不加密，任何人打开都能读到内容，请谨慎保存', busy ? null : _exportJsonPlain),
