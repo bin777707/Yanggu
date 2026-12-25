@@ -126,11 +126,14 @@ jobs:
 
           功能：高仿豆包界面、内置隐蔽浏览器（无痕/历史/书签）、扫码登录与账户同步、对话同步与直连发送均需本机 Node 服务：包内 \`service/\` 目录运行 \`node service/server.js\` 后在同步弹窗扫码。服务未启动时自动回落演示 + 页面桥接模式。
 
+          UI 演示：附件 \`demo.html\` 为单文件演示（样式与脚本内联），下载后直接双击用浏览器打开即可体验界面与导航，无需安装。
+
           构建信息：Neutralino 6.11.0（系统 WebView，体积 mini）、资源内嵌单文件、commit ${{ github.sha }}
           EOF
           gh release create "$TAG" \
             doubao-mini/dist/pkg/*.zip \
             doubao-mini/dist/doubao-mini-release.zip \
+            doubao-mini/dist/demo.html \
             --title "豆包 mini 测试版 $TAG" \
             --notes-file /tmp/notes.md \
             --prerelease
