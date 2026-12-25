@@ -207,7 +207,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.27.4'
           channel: stable
       - name: 生成 Windows 工程并构建（复用 Flutter 源码与资源）
         shell: bash
