@@ -123,7 +123,11 @@ function toast(msg) {
 
 /* ---------------- 视图切换 ---------------- */
 const TITLES = { home: '豆包', chat: '对话', plugins: '插件·技能', aicreate: 'AI 创作', tasks: '定时任务', library: '资料库', projects: '项目', settings: '设置', via: '浏览器' };
+let navPrevView = null;
+function backTarget() { return (navPrevView && navPrevView !== 'via') ? navPrevView : 'home'; }
 function switchView(v, opts = {}) {
+  const fromView = state.view;
+  if (fromView && fromView !== v && fromView !== 'via') navPrevView = fromView;
   state.view = v;
   $$('.view').forEach(el => el.classList.add('hidden'));
   const vel = $('#view-' + v);
@@ -161,7 +165,7 @@ function switchView(v, opts = {}) {
   if (v === 'projects') renderProjects();
   if (v === 'settings') {
     if (opts.setting) openSetPage(opts.setting, true);
-    else renderSetPage();
+    else { if (fromView !== 'via') setStack = ['home']; renderSetPage(); }
   }
   // 移动宽度下关抽屉
   if (window.innerWidth < 980) {
@@ -2070,20 +2074,25 @@ function toggleDrawer() {
 function renderSetPage() {
   const host = $('#set-pages');
   if (!host) return;
+  if (!setStack.length) setStack = ['home'];
   const id = setStack[setStack.length - 1] || 'home';
   host.innerHTML = SET_PAGES[id] ? SET_PAGES[id]() : SET_PAGES.home();
   host.scrollTop = 0;
   applyFontScale();
 }
 function openSetPage(id, reset) {
-  if (reset || id === 'home') setStack = id === 'home' ? [] : [id];
-  else setStack.push(id);
+  if (!setStack.length || setStack[0] !== 'home') setStack = ['home'];
+  if (reset || id === 'home') setStack = id === 'home' ? ['home'] : ['home', id];
+  else if (setStack[setStack.length - 1] !== id) setStack.push(id);
   renderSetPage();
 }
 function setBack() {
-  if (setStack.length <= 1) setStack = [];
-  else setStack.pop();
+  if (setStack.length > 1) setStack.pop();
   renderSetPage();
+}
+function exitSettings() {
+  setStack = ['home'];
+  switchView(navPrevView && navPrevView !== 'settings' ? navPrevView : 'home');
 }
 function renderFindResults(q) {
   const box = $('#find-results');
@@ -2111,7 +2120,7 @@ function bindSetPageOnce() {
     }
     const back = e.target.closest('[data-setback]');
     if (back) {
-      if (setStack.length <= 1) { setStack = []; switchView('home'); }
+      if (setStack.length <= 1) exitSettings();
       else setBack();
       return;
     }
@@ -2150,7 +2159,7 @@ function bindSetPageOnce() {
     const actEl = e.target.closest('[data-act]');
     if (!actEl) return;
     const a = actEl.dataset.act;
-    if (a === 'sethome') { setStack = []; switchView('home'); }
+    if (a === 'sethome') exitSettings();
     else if (a === 'set-more') showPopMenu(actEl, [
       { icon: 'i-trash', label: '删除聊天记录', danger: true, fn: () => showConfirm('删除聊天记录', '确定删除全部聊天记录吗？此操作不可恢复。', '删除', true, () => { state.chats = state.chats.filter(c => c.id === 'main'); state.chats.forEach(c => { c.msgs = []; }); state.syncedChats = []; state.activeId = 'main'; saveChats(); renderChatList(''); renderMsgs(); toast('聊天记录已删除'); }) },
       { icon: 'i-warn', label: '举报', fn: () => toast('已提交举报（演示）') },
@@ -2770,6 +2779,7 @@ function wire() {
   $('#dr-bell').onclick = e => { e.stopPropagation(); closeMobileDrawer(); switchView('settings', { setting: 'notify' }); };
   $('#dr-gear').onclick = e => { e.stopPropagation(); closeMobileDrawer(); switchView('settings'); };
   $('#btn-sync').onclick = openSync;
+  $$('[data-back]').forEach(b => b.onclick = () => switchView(backTarget()));
 
   // 顶栏
   $('#btn-call').onclick = () => openCall(false);
