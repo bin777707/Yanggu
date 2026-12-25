@@ -57,6 +57,8 @@ jobs:
           mkdir -p lightning-src/app/src/main/assets
           cp /tmp/demo.html lightning-src/app/src/main/assets/demo.html
           cp browser-host/MiniMainActivity.kt lightning-src/app/src/main/java/acr/browser/lightning/MiniMainActivity.kt
+          cp -r browser-host/icon/res/* lightning-src/app/src/main/res/
+          ls lightning-src/app/src/main/res/mipmap-xxxhdpi-v4/ic_launcher_doubao.png lightning-src/app/src/main/res/mipmap-xxxhdpi-v4/ic_launcher_doubao_foreground.png lightning-src/app/src/main/res/mipmap-anydpi-v26/ic_launcher_doubao.xml
           ls -la lightning-src/app/src/main/assets/demo.html lightning-src/app/src/main/java/acr/browser/lightning/MiniMainActivity.kt
           python3 - <<'PYEOF'
           import re
@@ -70,6 +72,8 @@ jobs:
                       android:name=".MiniMainActivity"
                       android:exported="true"
                       android:label="''' + label + '''"
+                      android:icon="@mipmap/ic_launcher_doubao"
+                      android:roundIcon="@mipmap/ic_launcher_doubao"
                       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
                       android:windowSoftInputMode="adjustResize"
                       android:theme="@android:style/Theme.Material.NoActionBar">
@@ -83,12 +87,16 @@ jobs:
           s = s.replace('</application>', act + '    </application>', 1)
           assert s.count('android:label="@string/app_name"') == 1
           s = s.replace('android:label="@string/app_name"', 'android:label="' + label + '"', 1)
+          assert s.count('@mipmap/ic_launcher_orange') == 2
+          s = s.replace('@mipmap/ic_launcher_orange', '@mipmap/ic_launcher_doubao')
           open(main_p, 'w', encoding='utf-8').write(s)
           plus_p = 'lightning-src/app/src/LightningPlus/AndroidManifest.xml'
           t = open(plus_p, encoding='utf-8').read()
           pat = re.compile(r'(android:name="acr\.browser\.lightning\.DefaultBrowserActivityOrange"[^>]*?android:enabled=")true(")', re.S)
           t2, n = pat.subn(r'\1false\2', t)
           assert n == 1, n
+          assert t2.count('@mipmap/ic_launcher_orange') == 3
+          t2 = t2.replace('@mipmap/ic_launcher_orange', '@mipmap/ic_launcher_doubao')
           open(plus_p, 'w', encoding='utf-8').write(t2)
           print('manifests patched: mini launcher on, lightning alias off, app label set')
           PYEOF
