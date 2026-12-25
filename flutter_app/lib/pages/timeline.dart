@@ -31,31 +31,6 @@ class _TimelinePageState extends State<TimelinePage> {
     return list;
   }
 
-  void _palette() {
-    showShuyiSheet<void>(context, (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ScriptText('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
-              const SizedBox(height: 12),
-              PaletteCollapsible(
-                selected: widget.store.data.settings.theme,
-                onPick: (p) {
-                  widget.store.data.settings.theme = p.id;
-                  Navigator.pop(ctx);
-                  widget.changed();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 当前显示的内容（view：0 时光足迹，1 日记卡片）
   List<Widget> _content(List<Diary> list, int view) {
     final out = <Widget>[];
@@ -113,7 +88,6 @@ class _TimelinePageState extends State<TimelinePage> {
             brand: true,
             actions: [
               iconTap(Icons.search, () => Navigator.push(context, slideRoute(SearchPage(store: widget.store, changed: widget.changed)))),
-              iconTap(Icons.palette_outlined, _palette),
             ],
           ),
           const SizedBox(height: 4),
