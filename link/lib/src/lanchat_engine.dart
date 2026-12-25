@@ -337,13 +337,28 @@ class LanChatEngine extends LinkEngine {
   // ---------------------------------------------------------------- 文件
 
   @override
+  @override
+  void cancelTransfer(TransferRecord r) {
+    super.cancelTransfer(r);
+    // 等待对方确认时：直接结束等待，不必等满 2 分钟。
+    _pendingAccept.remove(r.id)?.complete(false);
+  }
+
+  @override
   Future<void> sendFiles(Device to, List<TransferRecord> records) async {
     final host = _host;
     if (host == null) return;
     final me = host.identity;
     for (final r in records) {
+      if (r.cancelRequested) {
+        r.state = TransferState.failed;
+        r.error = '已取消';
+        host.onTransferChanged(r);
+        continue;
+      }
       final completer = Completer<bool>();
       _pendingAccept[r.id] = completer;
+      if (r.cancelRequested) completer.complete(false); // 注册前已取消
       try {
         await _writeOnce(
           to.ip,
@@ -365,8 +380,13 @@ class LanChatEngine extends LinkEngine {
           },
         );
         if (!accepted) {
-          r.state = TransferState.rejected;
-          r.error = '对方拒绝或未在时限内确认';
+          if (r.cancelRequested) {
+            r.state = TransferState.failed;
+            r.error = '已取消';
+          } else {
+            r.state = TransferState.rejected;
+            r.error = '对方拒绝或未在时限内确认';
+          }
           host.onTransferChanged(r);
           continue;
         }
@@ -378,7 +398,7 @@ class LanChatEngine extends LinkEngine {
       } catch (e) {
         _pendingAccept.remove(r.id);
         r.state = TransferState.failed;
-        r.error = '$e';
+        r.error = r.cancelRequested ? '已取消' : '$e';
       }
       host.onTransferChanged(r);
     }
@@ -403,6 +423,7 @@ class LanChatEngine extends LinkEngine {
       socket.add(utf8.encode('${jsonEncode(header)}\n'));
       var sent = 0;
       await socket.addStream(file.openRead().map((chunk) {
+        if (r.cancelRequested) throw StateError('已取消');
         sent += chunk.length;
         r.doneBytes = sent;
         if (_throttle.allow()) host.onTransferChanged(r);

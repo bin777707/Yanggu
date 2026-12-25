@@ -5,7 +5,7 @@ import '../controller.dart';
 import '../model.dart';
 import 'widgets.dart';
 
-/// 传输模式（文件对接）：发送 / 接收两个视图，交互参考 LocalSend。
+/// 传输模式（文件对接）：接收状态、附近设备、传输记录合并在同一页，交互参考 LocalSend。
 class TransferPage extends StatefulWidget {
   const TransferPage({super.key, required this.controller});
 
@@ -16,7 +16,6 @@ class TransferPage extends StatefulWidget {
 }
 
 class _TransferPageState extends State<TransferPage> with SingleTickerProviderStateMixin {
-  int _tab = 0; // 0 = 发送, 1 = 接收
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 2),
@@ -56,156 +55,179 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) {
+        final now = DateTime.now();
+        final devices = _c.devices;
+        final records = _c.transfers.reversed.toList();
+        final hasFinished = records.any((r) => !r.active);
+        final scheme = Theme.of(context).colorScheme;
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
+            _receiveCard(context),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
-                  child: SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(value: 0, icon: Icon(Icons.north_east_rounded), label: Text('发送')),
-                      ButtonSegment(value: 1, icon: Icon(Icons.south_west_rounded), label: Text('接收')),
-                    ],
-                    selected: {_tab},
-                    onSelectionChanged: (s) => setState(() => _tab = s.first),
+                  child: Text(
+                    _c.scanStatus.isEmpty ? '附近设备' : '附近设备 · ${_c.scanStatus}',
+                    style: TextStyle(color: scheme.outline, fontSize: 13),
                   ),
+                ),
+                IconButton(
+                  tooltip: '重新探测',
+                  onPressed: _c.settings.scanEnabled ? () => _c.rescan() : null,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                IconButton(
+                  tooltip: '手动连接',
+                  onPressed: () => showManualConnectDialog(context, _c),
+                  icon: const Icon(Icons.add_link_rounded),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            if (_tab == 0) _sendView(context) else _receiveView(context),
+            if (devices.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Column(
+                  children: [
+                    Icon(Icons.radar_rounded, size: 56, color: scheme.outline),
+                    const SizedBox(height: 12),
+                    Text('正在搜索附近设备…', style: TextStyle(color: scheme.outline)),
+                    const SizedBox(height: 4),
+                    Text('找不到对方？试试右上角的“手动连接”',
+                        style: TextStyle(color: scheme.outline, fontSize: 12)),
+                  ],
+                ),
+              )
+            else
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final d in devices)
+                    _DeviceCard(
+                      device: d,
+                      online: d.isOnline(now),
+                      onTap: d.isOnline(now) ? () => _sendTo(d) : null,
+                    ),
+                ],
+              ),
+            Row(
+              children: [
+                const Expanded(child: SectionTitle('传输记录')),
+                if (hasFinished)
+                  TextButton(
+                    onPressed: _c.clearFinishedTransfers,
+                    child: const Text('清除已结束'),
+                  ),
+              ],
+            ),
+            if (records.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text('还没有传输记录', style: TextStyle(color: scheme.outline)),
+              )
+            else
+              for (final r in records)
+                TransferTile(
+                  record: r,
+                  onCancel: r.direction == TransferDirection.send
+                      ? () => _c.cancelTransfer(r.id)
+                      : null,
+                ),
           ],
         );
       },
     );
   }
 
-  Widget _sendView(BuildContext context) {
-    final devices = _c.devices;
-    final now = DateTime.now();
+  /// 接收状态：本机名称、保存位置与地址只显示一次。
+  Widget _receiveCard(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final sends = _c.transfers.where((t) => t.direction == TransferDirection.send).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                _c.scanStatus.isEmpty ? '附近设备' : '附近设备 · ${_c.scanStatus}',
-                style: TextStyle(color: scheme.outline, fontSize: 13),
-              ),
-            ),
-            IconButton(
-              tooltip: '重新探测',
-              onPressed: _c.settings.scanEnabled ? () => _c.rescan() : null,
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-            IconButton(
-              tooltip: '手动连接',
-              onPressed: () => showManualConnectDialog(context, _c),
-              icon: const Icon(Icons.add_link_rounded),
-            ),
-          ],
-        ),
-        if (devices.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Column(
-              children: [
-                Icon(Icons.radar_rounded, size: 56, color: scheme.outline),
-                const SizedBox(height: 12),
-                Text('正在搜索附近设备…', style: TextStyle(color: scheme.outline)),
-                const SizedBox(height: 4),
-                Text('找不到对方？试试右上角的“手动连接”', style: TextStyle(color: scheme.outline, fontSize: 12)),
-              ],
-            ),
-          )
-        else
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final d in devices)
-                _DeviceCard(
-                  device: d,
-                  online: d.isOnline(now),
-                  onTap: d.isOnline(now) ? () => _sendTo(d) : null,
-                ),
-            ],
-          ),
-        if (sends.isNotEmpty) ...[
-          const SectionTitle('发送记录'),
-          for (final r in sends)
-            TransferTile(record: r, onCancel: () => _c.cancelTransfer(r.id)),
-        ],
-      ],
-    );
-  }
-
-  Widget _receiveView(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final receives = _c.transfers.where((t) => t.direction == TransferDirection.receive).toList();
     final ips = _c.localIps;
     final addresses = ips.isEmpty
         ? '未检测到局域网地址'
         : ips.map((ip) => '$ip:$kLinkPort').join('  ·  ');
 
-    return Column(
-      children: [
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 220,
-          child: AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, _) {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  for (final phase in const [0.0, 0.5])
-                    Container(
-                      width: 120 + 120 * ((_pulse.value + phase) % 1),
-                      height: 120 + 120 * ((_pulse.value + phase) % 1),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: kBrand.withValues(alpha: 0.18 * (1 - (_pulse.value + phase) % 1)),
-                      ),
-                    ),
-                  Container(
-                    width: 110,
-                    height: 110,
-                    decoration: const BoxDecoration(color: kBrand, shape: BoxShape.circle),
-                    child: const Icon(Icons.wifi_tethering_rounded, color: Colors.white, size: 48),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: AnimatedBuilder(
+                    animation: _pulse,
+                    builder: (context, _) {
+                      final t = _pulse.value;
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 52 * (0.7 + 0.3 * t),
+                            height: 52 * (0.7 + 0.3 * t),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: kBrand.withValues(alpha: 0.18 * (1 - t)),
+                            ),
+                          ),
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: const BoxDecoration(color: kBrand, shape: BoxShape.circle),
+                            child: const Icon(Icons.wifi_tethering_rounded, color: Colors.white, size: 22),
+                          ),
+                        ],
+                      );
+                    },
                   ),
-                ],
-              );
-            },
-          ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_c.identity.alias,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text('可接收文件 · 等待附近设备发送',
+                          style: TextStyle(color: scheme.outline, fontSize: 13)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            _kvLine(context, Icons.lan_outlined, '本机地址', addresses),
+            const SizedBox(height: 6),
+            _kvLine(context, Icons.folder_outlined, '保存位置', _c.saveDir),
+          ],
         ),
-        Text(_c.identity.alias, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Text('等待附近设备发送文件', style: TextStyle(color: scheme.outline)),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.lan_outlined),
-            title: const Text('本机地址'),
-            subtitle: Text(addresses),
-          ),
+      ),
+    );
+  }
+
+  Widget _kvLine(BuildContext context, IconData icon, String label, String value) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: scheme.outline),
+        const SizedBox(width: 8),
+        Text('$label  ', style: TextStyle(fontSize: 12, color: scheme.outline)),
+        Expanded(
+          child: Text(value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12)),
         ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.folder_outlined),
-            title: const Text('保存位置'),
-            subtitle: Text(_c.saveDir, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-        ),
-        if (receives.isNotEmpty) ...[
-          const SectionTitle('接收记录'),
-          for (final r in receives) TransferTile(record: r),
-        ],
       ],
     );
   }
@@ -273,11 +295,6 @@ class _DeviceCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  device.ip,
-                  style: TextStyle(fontSize: 12, color: scheme.outline),
                 ),
                 const SizedBox(height: 6),
                 ProtocolChip(protocol: device.protocol),

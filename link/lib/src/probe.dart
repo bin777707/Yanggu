@@ -77,6 +77,31 @@ class ProbeTools {
     }
   }
 
+  /// 取一个 HTTP 接口的 JSON 响应；失败返回 null。用于自我识别等场景。
+  static Future<Map<String, dynamic>?> fetchJson(
+    String ip,
+    int port,
+    String path, {
+    Duration timeout = const Duration(milliseconds: 700),
+  }) async {
+    final client = HttpClient()..connectionTimeout = timeout;
+    client.badCertificateCallback = (cert, host, port) => true;
+    try {
+      final req = await client.getUrl(Uri.parse('http://$ip:$port$path')).timeout(timeout);
+      final resp = await req.close().timeout(timeout);
+      if (resp.statusCode != 200) {
+        await resp.drain<void>();
+        return null;
+      }
+      final body = jsonDecode(await utf8.decoder.bind(resp).join());
+      return body is Map<String, dynamic> ? body : null;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   /// LanChat 没有 HTTP 接口，只能确认 45679 端口开放；身份在对方发来消息后再补全。
   static Future<Device?> probeLanChat(String ip, {Duration timeout = const Duration(milliseconds: 700)}) async {
     try {

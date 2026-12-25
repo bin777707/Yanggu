@@ -42,4 +42,10 @@ abstract class LinkEngine {
 
   /// 发送一组文件（同一设备）。引擎需更新每个 record 的状态与进度。
   Future<void> sendFiles(Device to, List<TransferRecord> records);
+
+  /// 取消一条发送中的文件。默认只设置标记；引擎应覆盖此方法，
+  /// 立即中断正在等待对方确认或正在上传的请求。
+  void cancelTransfer(TransferRecord r) {
+    r.cancelRequested = true;
+  }
 }

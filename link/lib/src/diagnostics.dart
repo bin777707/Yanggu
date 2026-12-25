@@ -70,7 +70,7 @@ Future<List<DiagItem>> runDiagnostics({
 
   final prefixes = localIps.map(subnetPrefix).whereType<String>().toSet();
   items.add(DiagItem(
-    '子网探测（引擎 C）',
+    '子网扫描',
     scanEnabled,
     scanEnabled
         ? '将探测 ${prefixes.map((p) => '$p.0/24').join('、')}'

@@ -61,7 +61,9 @@ class LinkController extends ChangeNotifier implements LinkHost {
   bool _scanning = false;
 
   Timer? _tickTimer;
-  Timer? _scanTimer;
+
+  /// 经接口核实为本机的地址（例如 VPN 隧道地址）。探测与列表都会忽略它们。
+  final Set<String> _selfAddrs = {};
 
   List<String> get localIps => List.unmodifiable(_localIps);
 
@@ -90,7 +92,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     if (_settings.keepHistory) await _openHistory();
     await _applyEngines();
     _tickTimer = Timer.periodic(const Duration(seconds: 10), (_) => notifyListeners());
-    _scanTimer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(rescan()));
+    // 只在启动与手动刷新时探测，不做定时全网段扫描。
     unawaited(rescan());
     notifyListeners();
   }
@@ -139,7 +141,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
   @override
   void dispose() {
     _tickTimer?.cancel();
-    _scanTimer?.cancel();
     unawaited(_native.stop());
     unawaited(_lanchat.stop());
     unawaited(_localSend.stop());
@@ -246,11 +247,11 @@ class LinkController extends ChangeNotifier implements LinkHost {
     _scanning = true;
     notifyListeners();
     try {
-      final selfIps = _localIps.toSet();
+      final selfIps = {..._localIps, ..._selfAddrs};
       for (final prefix in prefixes) {
         scanStatus = '正在探测 $prefix.0/24 …';
         notifyListeners();
-        await ProbeTools.scanSubnet(prefix, selfIps: selfIps, onFound: onDeviceSeen);
+        await ProbeTools.scanSubnet(prefix, selfIps: selfIps, onFound: _onScanFound);
       }
       final t = DateTime.now();
       scanStatus = '上次探测 ${_two(t.hour)}:${_two(t.minute)}';
@@ -267,7 +268,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
     final parsed = parseHostPort(input);
     if (parsed == null) return '地址格式不正确，请输入 IP 或 IP:端口';
     final (ip, port) = parsed;
-    if (_localIps.contains(ip)) return '这是本机地址';
+    if (_localIps.contains(ip) || _selfAddrs.contains(ip)) return '这是本机地址';
+    if (await _isSelfAddress(ip)) return '这是本机地址';
     final device = await ProbeTools.probeAny(
       ip,
       linkPort: port ?? kLinkPort,
@@ -280,12 +282,36 @@ class LinkController extends ChangeNotifier implements LinkHost {
     return '已添加 ${device.alias}';
   }
 
+  /// 判断某个地址是不是本机：问它的 Link / LocalSend 接口返回的 ID 是否是我们自己。
+  /// 这能识别 VPN 隧道地址等不在本机接口列表里的地址。
+  Future<bool> _isSelfAddress(String ip) async {
+    if (_selfAddrs.contains(ip)) return true;
+    final link = await ProbeTools.fetchJson(ip, kLinkPort, '$kLinkApi/info');
+    final ls = link == null ? await ProbeTools.fetchJson(ip, kLocalSendPort, '$kLocalSendApi/info') : null;
+    final id = identity.id;
+    final self = link?['id'] == id || ls?['fingerprint'] == id;
+    if (self) _selfAddrs.add(ip);
+    return self;
+  }
+
+  /// 扫描发现的设备：占位设备（只知道 IP）先做自我识别，避免把自己当成别人。
+  void _onScanFound(Device device) {
+    if (!device.isPlaceholder) {
+      onDeviceSeen(device);
+      return;
+    }
+    unawaited(() async {
+      if (await _isSelfAddress(device.ip)) return;
+      onDeviceSeen(device);
+    }());
+  }
+
   // ---------------------------------------------------------------- LinkHost
 
   @override
   void onDeviceSeen(Device device) {
     if (device.id == identity.id) return;
-    if (_localIps.contains(device.ip)) return;
+    if (_localIps.contains(device.ip) || _selfAddrs.contains(device.ip)) return;
 
     final existing = _devices[device.key];
     if (existing != null) {
@@ -415,7 +441,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
   void cancelTransfer(String id) {
     final r = transferById(id);
     if (r == null || r.direction != TransferDirection.send || !r.active) return;
-    r.cancelRequested = true;
+    final protocol = _devices[r.peerKey]?.protocol ?? kProtoLanChat;
+    _engineFor(protocol).cancelTransfer(r);
+    notifyListeners();
+  }
+
+  /// 清除列表中已经结束（完成、失败、拒绝、取消）的记录。历史文件不受影响。
+  void clearFinishedTransfers() {
+    _transfers.removeWhere((r) => !r.active);
     notifyListeners();
   }
 
@@ -559,7 +592,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
   /// 在线设备优先，其次按名称排序。
   List<Device> get devices {
     final now = DateTime.now();
-    final list = _devices.values.toList();
+    // 未确认身份的占位设备（只有 IP）不显示，避免误发文件；手动添加的除外。
+    final list = _devices.values.where((d) => !d.isPlaceholder || d.pinned).toList();
     list.sort((a, b) {
       final oa = a.isOnline(now) ? 0 : 1;
       final ob = b.isOnline(now) ? 0 : 1;

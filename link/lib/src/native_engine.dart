@@ -413,10 +413,23 @@ class NativeEngine extends LinkEngine {
   }
 
   @override
+  /// 正在进行中的发送请求（按记录 id 索引），用于取消时立即中断。
+  final Map<String, HttpClient> _inflight = {};
+
+  @override
+  void cancelTransfer(TransferRecord r) {
+    super.cancelTransfer(r);
+    _inflight[r.id]?.close(force: true);
+  }
+
+  @override
   Future<void> sendFiles(Device to, List<TransferRecord> records) async {
     final host = _host;
     if (host == null) return;
     final client = _client();
+    for (final r in records) {
+      _inflight[r.id] = client;
+    }
     final base = 'http://${to.ip}:${to.port}$kLinkApi';
     try {
       final req = await client.postUrl(Uri.parse('$base/offer'));
@@ -460,8 +473,12 @@ class NativeEngine extends LinkEngine {
         } catch (_) {}
       }
     } catch (e) {
-      _finishWaiting(records, TransferState.failed, '$e', host);
+      final cancelled = records.any((r) => r.cancelRequested);
+      _finishWaiting(records, TransferState.failed, cancelled ? '已取消' : '$e', host);
     } finally {
+      for (final r in records) {
+        _inflight.remove(r.id);
+      }
       client.close(force: true);
     }
   }

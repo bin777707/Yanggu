@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../model.dart';
@@ -131,20 +133,69 @@ class ProtocolChip extends StatelessWidget {
 }
 
 /// 传输记录卡片（发送 / 接收共用）。
-class TransferTile extends StatelessWidget {
+/// 等待对方确认的最长时间（秒）。LanChat 为 120 秒，Link / LocalSend 为 90 秒。
+int acceptWaitSeconds(TransferRecord r) => r.peerKey.startsWith('lanchat') ? 120 : 90;
+
+class TransferTile extends StatefulWidget {
   const TransferTile({super.key, required this.record, this.onCancel});
 
   final TransferRecord record;
 
-  /// 非空时显示取消按钮（仅用于进行中的发送）。
+  /// 非空时显示取消按钮（仅用于进行中的发送，包括等待确认阶段）。
   final VoidCallback? onCancel;
 
   @override
+  State<TransferTile> createState() => _TransferTileState();
+}
+
+class _TransferTileState extends State<TransferTile> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant TransferTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncTicker();
+  }
+
+  /// 只有“等待确认”阶段需要每秒刷新倒计时。
+  void _syncTicker() {
+    final waiting = widget.record.state == TransferState.waiting;
+    if (waiting && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!waiting && _ticker != null) {
+      _ticker!.cancel();
+      _ticker = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final r = record;
+    final r = widget.record;
     final scheme = Theme.of(context).colorScheme;
     final isSend = r.direction == TransferDirection.send;
     final failed = r.state == TransferState.failed || r.state == TransferState.rejected;
+    final waiting = r.state == TransferState.waiting;
+    final total = acceptWaitSeconds(r);
+    final left = (total - DateTime.now().difference(r.startedAt).inSeconds).clamp(0, total);
+
+    final label = waiting
+        ? (isSend ? '等待对方确认 · 剩余 ${left}s' : '等待确认')
+        : transferStateLabel(r);
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
@@ -160,25 +211,29 @@ class TransferTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(r.fileName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  Text(r.fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text(
-                    '${isSend ? '发给' : '来自'} ${r.peerName} · ${formatBytes(r.totalBytes)} · ${transferStateLabel(r)}',
+                    '${isSend ? '发给' : '来自'} ${r.peerName} · ${formatBytes(r.totalBytes)} · $label',
                     style: TextStyle(fontSize: 12, color: failed ? scheme.error : scheme.outline),
                   ),
                   if (r.active) ...[
                     const SizedBox(height: 6),
-                    LinearProgressIndicator(value: r.state == TransferState.waiting ? null : r.progress),
+                    LinearProgressIndicator(
+                      value: waiting ? left / total : r.progress,
+                    ),
                   ],
                 ],
               ),
             ),
-            if (onCancel != null && r.active)
+            if (widget.onCancel != null && r.active)
               IconButton(
-                tooltip: '取消',
+                tooltip: waiting ? '取消发送' : '取消',
                 visualDensity: VisualDensity.compact,
-                onPressed: onCancel,
+                onPressed: widget.onCancel,
                 icon: const Icon(Icons.close_rounded),
               ),
           ],
