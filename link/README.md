@@ -93,6 +93,14 @@ link/
 
 发现报文：UDP `224.0.0.167:53320`（以及 `255.255.255.255:53320`）上的 `{"kind":"announce", ...}`，每 3 秒一次。
 
+## 下载（首个可用版 v0.1.0）
+
+- Android 安装包（release 构建，调试签名，安装时需允许“未知来源”）：
+  - 直链下载：https://drive.google.com/uc?export=download&id=1jQBOsdmcP2o9NqEplHH8dlI5bfEoSR2D&confirm=t
+  - 网页查看：https://drive.google.com/file/d/1jQBOsdmcP2o9NqEplHH8dlI5bfEoSR2D/view
+  - SHA-256：`77ddab1a89d1d8a42be54968a0b60715c698ef5c8afab76afc9c36f3b72d17fe`
+  - 大小：51,521,577 字节，包含 arm64-v8a、armeabi-v7a、x86_64 三种 ABI
+
 ## 构建与运行
 
 ### 在 GitHub Actions 上构建 Android（推荐）
