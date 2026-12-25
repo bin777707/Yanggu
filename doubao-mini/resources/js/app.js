@@ -2428,7 +2428,7 @@ function setSyncStatus(txt, isErr) {
 const DBX_UP = 'https://www.doubao.com';
 const DBX_CFG = {
   deviceId: '854749611058841', webId: '7696568307852379690', teaUuid: '',
-  pcVersion: '2.32.5', chromiumVersion: '147.0.7727.149', imPcVersion: '3.22.1',
+  pcVersion: '2.32.5', chromiumVersion: '147.0.7727.149', imPcVersion: '3.51.4',
   botId: '7338286299411103781',
 };
 const DBX_REQUIRED = ['sessionid', 'sessionid_ss', 'sid_tt', 'sid_guard', 'uid_tt', 'uid_tt_ss', 'ttwid', 'passport_csrf_token'];
@@ -2789,6 +2789,41 @@ function dbxResolveMode(name) {
   if (byKey) return { name: byKey[0], ...byKey[1] };
   return { name: 'doubao-fast', ...DBX_MODES['doubao-fast'] };
 }
+function dbxModelByName(name) {
+  const n = String(name || '').trim();
+  if (n === '自动') return dbxResolveMode('doubao-auto');
+  if (n === '快速') return dbxResolveMode('doubao-fast');
+  if (n === '专家') return dbxResolveMode('doubao-expert');
+  if (n === '豆包 2.1 Pro') return { name: n, modelItemKey: '5', modeId: '1', conversationMode: 1, agentMode: 2, reasoningEffort: 5 };
+  const P = {
+    '豆包 2.2 Turbo': 'seed-2-2-preview',
+    '豆包 2.1 Lite': 'seed-lite-7b',
+    'DeepSeek V4.1 Flash': 'person-deepseek-v4-1-flash-261017',
+    'Kimi K3.2 Flash': 'person-kimi-k3-2-flash',
+    'Kimi K3.1 Pro 高速': 'person-kimi-k3-1-pro-highspeed-261111',
+    'Kimi K3.1 Pro': 'person-kimi-k3-1-pro-261111',
+    'Qwen 4 Max': 'person-qwen4-max',
+    'GLM 5.4': 'person-glm-5-4',
+    'DeepSeek V4 Pro': 'person-deepseek-v4-pro-ga-260813',
+    'Kimi K3': 'person-kimi-k3-261111',
+    'GLM 5.3': 'person-glm-5-3-261111',
+    'GLM 5.3 Flash': 'person-glm-5-3-flash-261111',
+    'Qwen 3.8 Max': 'person-qwen3-8-max',
+    'Qwen 3.8 Flash': 'person-qwen3-8-flash',
+    'MiniMax M4': 'person-minimax-m4',
+    'MiniMax M4 高速': 'person-minimax-m4-highspeed',
+    'MiMo V2.6 Pro': 'person-mimo-v2-6-pro',
+    'MiMo V2.6 Flash': 'person-mimo-v2-6-flash',
+    'Step 5': 'person-step-5',
+  };
+  if (P[n]) return { name: n, modelItemKey: P[n], modeId: '3', conversationMode: 1, agentMode: 2, reasoningEffort: 5 };
+  return null;
+}
+function dbxResolveSendModel() {
+  const byName = dbxModelByName(state.settings && state.settings.defModelWork);
+  if (byName) return byName;
+  return dbxResolveMode(state.mode === 'work' ? 'doubao-auto' : 'doubao-fast');
+}
 function dbxBuildEnvelope(text, mode, conversationID) {
   const localConvID = 'local_' + Date.now() * 1000;
   const nowMs = Date.now();
@@ -2926,10 +2961,10 @@ function dbxProcessEvent(ev, data, st) {
   }
   return out;
 }
-async function dbxStreamDesktop({ text, conversationId = '', mode = 'doubao-fast', onEvent }) {
+async function dbxStreamDesktop({ text, conversationId = '', mode = 'doubao-fast', model = null, onEvent }) {
   const missing = dbxMissingCookies();
   if (missing.length) throw new Error('Cookie 缺少必需项: ' + missing.join(', '));
-  const m = dbxResolveMode(mode);
+  const m = model || dbxResolveMode(mode);
   const envelope = dbxBuildEnvelope(text, m, conversationId ? String(conversationId) : '');
   const url = DBX_UP + '/chat/completion?' + dbxDesktopQuery();
   const headers = {
@@ -2980,7 +3015,7 @@ function dbxRandomDigits(n) {
   for (let i = 0; i < n; i++) out += String(Math.floor(Math.random() * 10));
   return out;
 }
-function dbxBuildSamanthaBody(text, conversationId) {
+function dbxBuildSamanthaBody(text, conversationId, model) {
   const needCreate = !conversationId;
   return {
     bot_id: DBX_CFG.botId,
@@ -2989,7 +3024,7 @@ function dbxBuildSamanthaBody(text, conversationId) {
     local_conversation_id: 'local_' + (Date.now() * 1000),
     local_message_id: dbxUuid(),
     messages: [{ content: JSON.stringify({ text: String(text || '') }), content_type: 2001, attachments: [], references: [] }],
-    ext: { fp: dbxFp() },
+    ext: Object.assign({ fp: dbxFp() }, (model && model.modelItemKey) ? { model_item_key: String(model.modelItemKey), reasoning_effort: String(model.reasoningEffort) } : {}),
   };
 }
 function dbxSamanthaQuery() {
@@ -3031,8 +3066,8 @@ function dbxProcessSamantha(parsed, st) {
   }
   return out;
 }
-async function dbxStreamSamantha({ text, conversationId = '', onEvent }) {
-  const body = dbxBuildSamanthaBody(text, conversationId || '');
+async function dbxStreamSamantha({ text, conversationId = '', model = null, onEvent }) {
+  const body = dbxBuildSamanthaBody(text, conversationId || '', model);
   const headers = {
     'content-type': 'application/json',
     'accept': 'text/event-stream',
@@ -3092,6 +3127,7 @@ async function sendDirect(c, text, typingEl) {
     const st = await dbxStreamChat({
       text, conversationId: convId,
       mode: state.mode === 'work' ? 'doubao-auto' : 'doubao-fast',
+      model: dbxResolveSendModel(),
       onEvent: ev => {
         if (ev.type === 'delta') { full += ev.text || ''; target.textContent = full; scrollMsgs(); }
         else if (ev.type === 'meta' && ev.conversationId) { convId = String(ev.conversationId); }

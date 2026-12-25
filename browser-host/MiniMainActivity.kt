@@ -32,6 +32,7 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 /**
  * 豆包 mini 主入口：全屏 WebView 承载界面（assets/demo.html，经 WebViewAssetLoader 以标准 HTTPS 来源加载）。
@@ -45,6 +46,7 @@ class MiniMainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastLoginHash = 0
+    private var lastMsToken: String = ""
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -256,7 +258,11 @@ class MiniMainActivity : ComponentActivity() {
     private fun handleApi(obj: JSONObject) {
         val id = obj.optString("id")
         if (id.isEmpty()) return
-        val urlStr = obj.optString("url")
+        var urlStr = obj.optString("url")
+        val tk = lastMsToken
+        if (tk.isNotEmpty() && urlStr.contains("doubao.com") && !urlStr.contains("msToken=")) {
+            urlStr += (if (urlStr.contains("?")) "&" else "?") + "msToken=" + URLEncoder.encode(tk, "UTF-8")
+        }
         val method = obj.optString("method", "GET").uppercase()
         val stream = obj.optBoolean("stream", false)
         val bodyStr = if (obj.has("body") && !obj.isNull("body")) obj.optString("body") else null
@@ -290,6 +296,10 @@ class MiniMainActivity : ComponentActivity() {
                     conn.outputStream.use { it.write(bodyStr.toByteArray(Charsets.UTF_8)) }
                 }
                 status = conn.responseCode
+                try {
+                    val h = conn.getHeaderField("x-ms-token")
+                    if (!h.isNullOrEmpty()) lastMsToken = h
+                } catch (t: Throwable) { }
                 val input = try { conn.inputStream } catch (e: Exception) { conn.errorStream }
                 if (stream) {
                     val reader = input?.bufferedReader(Charsets.UTF_8)
