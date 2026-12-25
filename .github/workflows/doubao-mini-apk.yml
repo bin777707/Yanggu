@@ -42,7 +42,7 @@ jobs:
           js = open('doubao-mini/resources/js/app.js', encoding='utf-8').read()
           assert '</script>' not in js and '</style>' not in css
           doubao = chr(0x8c46) + chr(0x5305)
-          title = '<title>' + doubao + ' mini ' + chr(0x00b7) + ' UI ' + chr(0x6f14) + chr(0x793a) + chr(0xff08) + chr(0x5355) + chr(0x6587) + chr(0x4ef6) + chr(0xff09) + '</title>'
+          title = '<title>' + doubao + ' ' + chr(0x00b7) + ' UI ' + chr(0x6f14) + chr(0x793a) + chr(0xff08) + chr(0x5355) + chr(0x6587) + chr(0x4ef6) + chr(0xff09) + '</title>'
           out = html.replace('<title>' + doubao + '</title>', title)
           out = out.replace('<link rel="icon" type="image/svg+xml" href="icon.svg">', '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>' + chr(0x8c46) + '</text></svg>">')
           out = out.replace('<link rel="stylesheet" href="css/app.css">', '<style>\n' + css + '\n</style>')
@@ -63,7 +63,7 @@ jobs:
           python3 - <<'PYEOF'
           import re
           doubao = chr(0x8c46) + chr(0x5305)
-          label = doubao + ' mini'
+          label = doubao
           main_p = 'lightning-src/app/src/main/AndroidManifest.xml'
           s = open(main_p, encoding='utf-8').read()
           assert 'MiniMainActivity' not in s
@@ -103,8 +103,12 @@ jobs:
           pat_g = re.compile(r'(named\("release"\) \{)(\n\s*)(isMinifyEnabled)')
           g2, ng = pat_g.subn(lambda m: m.group(1) + m.group(2) + 'signingConfig = signingConfigs.getByName("debug")' + m.group(2) + m.group(3), g)
           assert ng == 1, ng
+          g2, nv = re.subn(r'versionName = "[^"]*"', 'versionName = "17.0.0"', g2)
+          assert nv == 1, nv
+          g2, nc = re.subn(r'val commonVersionCode = \d+', 'val commonVersionCode = 170000', g2)
+          assert nc == 1, nc
           open(gradle_p, 'w', encoding='utf-8').write(g2)
-          print('manifests patched: mini launcher on, lightning alias off, app label set, app icon doubao, release signing=debug')
+          print('manifests patched: mini launcher on, lightning alias off, app label set, app icon doubao, release signing=debug, versionName=17.0.0 versionCode=170000')
           PYEOF
 
       - name: Build single APK (Lightning source + embedded host)
@@ -122,7 +126,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > /tmp/notes.md <<EOF
-          # 豆包 mini APK (${TAG})
+          # 豆包 APK (${TAG})
 
           单体应用：界面就是入口，Lightning 开源浏览器源码已内嵌进同一个 APK。装上这一个文件就能用，不再需要另行安装浏览器。
 
@@ -135,7 +139,7 @@ jobs:
           gh release create "$TAG" \
             /tmp/apkout/doubao-mini.apk \
             /tmp/demo.html \
-            --title "豆包 mini APK $TAG" \
+            --title "豆包 APK $TAG" \
             --notes-file /tmp/notes.md \
             --prerelease
           echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"

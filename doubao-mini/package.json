@@ -1,7 +1,7 @@
 {
   "name": "doubao-mini",
-  "version": "1.0.0",
-  "description": "豆包 mini 客户端 — 网页套壳 + 高仿 UI + 隐蔽浏览器 (Neutralinojs)",
+  "version": "17.0.0",
+  "description": "豆包客户端 — 网页套壳 + 高仿 UI + 隐蔽浏览器 (Neutralinojs)",
   "scripts": {
     "dev": "neu run",
     "update": "neu update",

@@ -65,7 +65,7 @@ jobs:
               config_bytes = f.read()
 
           usage = (
-              "豆包 mini 使用说明\n"
+              "豆包 使用说明\n"
               "================\n"
               "1) 解压后运行程序: Windows 双击 doubao-mini-win_x64.exe; "
               "macOS 运行 doubao-mini-mac_* (首次提示已损坏/无法验证时执行: xattr -dr com.apple.quarantine .); "
@@ -109,7 +109,7 @@ jobs:
           css = open('doubao-mini/resources/css/app.css', encoding='utf-8').read()
           js = open('doubao-mini/resources/js/app.js', encoding='utf-8').read()
           assert '</script>' not in js and '</style>' not in css
-          out = html.replace('<title>豆包</title>', '<title>豆包 mini \u00b7 UI \u6f14\u793a\uff08\u5355\u6587\u4ef6\uff09</title>')
+          out = html.replace('<title>豆包</title>', '<title>豆包 \u00b7 UI \u6f14\u793a\uff08\u5355\u6587\u4ef6\uff09</title>')
           out = out.replace('<link rel="icon" type="image/svg+xml" href="icon.svg">', '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>\u8c46</text></svg>">')
           out = out.replace('<link rel="stylesheet" href="css/app.css">', '<style>\n' + css + '\n</style>')
           out = out.replace('<script src="js/neutralino.js" onerror="window.__NEU_MISSING=1"></script>\n', '')
@@ -124,7 +124,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > /tmp/notes.md <<EOF
-          # 豆包 mini 测试包 (${RELDATE})
+          # 豆包测试包 (${RELDATE})
 
           免安装绿色包，解压运行对应平台程序即可：
 
@@ -142,7 +142,7 @@ jobs:
             doubao-mini/dist/pkg/*.zip \
             doubao-mini/dist/doubao-mini-release.zip \
             doubao-mini/dist/demo.html \
-            --title "豆包 mini 测试版 $TAG" \
+            --title "豆包测试版 $TAG" \
             --notes-file /tmp/notes.md \
             --prerelease
           echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"

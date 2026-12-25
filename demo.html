@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>豆包 mini · UI 演示（单文件）</title>
+<title>豆包 · UI 演示（单文件）</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>豆</text></svg>">
 <style>
 /* ================================================================
@@ -1155,7 +1155,7 @@ html[data-theme="light"] .scrolldown-btn{background:#fff;color:#333}
 
 <script>
 /* ================================================================
-   豆包 mini — app.js  (vanilla JS, 无构建依赖)
+   豆包 — app.js  (vanilla JS, 无构建依赖)
    ================================================================ */
 'use strict';
 
@@ -1606,13 +1606,13 @@ function brain(text, atts) {
     return '文件已收到。在网页版豆包中我可以直接解析文档内容（PDF / Word / 表格都可以），本地演示模式暂不支持读取文件。';
   const t = text.toLowerCase();
   const has = (...k) => k.some(x => t.includes(x));
-  if (has('你好', '您好', 'hi', 'hello', '在吗')) return '你好呀！我是豆包 mini 的本地演示助手 👋\n\n当前是**离线演示模式**，回复由本地生成。在设置里点「同步登录账户」、用应用内浏览器登录豆包后，即可使用你自己账号的完整能力。';
+  if (has('你好', '您好', 'hi', 'hello', '在吗')) return '你好呀！我是豆包的本地演示助手 👋\n\n当前是**离线演示模式**，回复由本地生成。在设置里点「同步登录账户」、用应用内浏览器登录豆包后，即可使用你自己账号的完整能力。';
   if (has('周报', '工作总结')) return '好的，帮你拟一份周报框架：\n\n**本周进展**\n1. 完成 Doubao-enhance 客户端 UI 高仿还原\n2. 打通网页版嵌入与内核浏览器\n3. 语音通话、附件面板联调完成\n\n**下周计划**\n1. 打包发布 mini 安装包\n2. 补充浅色主题\n\n**风险与求助**\n- 需要确认应用商店上架材料';
   if (has('翻译', 'translate', '英文')) return 'Sure! Here is the translation:\n\n> 今天天气真不错\n\n**Today the weather is really nice.**\n\n需要更口语化或更正式的版本可以告诉我～';
   if (has('代码', 'python', '脚本', 'code')) return '这是一个批量重命名文件的 Python 示例：\n\n```python\nfrom pathlib import Path\n\nfor i, p in enumerate(sorted(Path(".").glob("*.jpg")), 1):\n    p.rename(p.with_name(f"img_{i:03d}{p.suffix}"))\n```\n\n把 `Path(".")` 换成你的目录即可运行。';
   if (has('画', '图像', '柴犬', '图片生成')) return '🎨 图像生成已就绪（演示）：\n\n「一只戴红色围巾的柴犬，吉卜力动画风格，冬日雪景」\n\n在网页版中点击输入框的 **✨ AI创作** 即可生成真实图片。';
   if (has('搜索', '新闻', '大事')) return '🔍 AI 搜索（演示）：本周行业热点摘要 —\n\n1. 多模态智能体正在从「对话」转向「干活」\n2. 端侧小模型 + 云端大模型混合架构成为主流\n3. 浏览器形态的 AI 客户端重新受到关注\n\n完整实时搜索请接入网页版。';
-  if (has('你是谁', '介绍', '能做什么')) return '我是 **豆包 mini** —— 一个网页套壳 + 高仿 UI 的轻量客户端：\n\n- 🎯 高仿豆包 App 界面（首页 / 对话 / 通话 / 设置）\n- 🌐 应用内浏览器登录后直连网页版账号\n- 🕶️ 「关于豆包」底部空白藏有内置浏览器，支持无痕浏览\n- 📦 独立打包，体积只有几 MB';
+  if (has('你是谁', '介绍', '能做什么')) return '我是 **豆包** —— 一个网页套壳 + 高仿 UI 的轻量客户端：\n\n- 🎯 高仿豆包 App 界面（首页 / 对话 / 通话 / 设置）\n- 🌐 应用内浏览器登录后直连网页版账号\n- 🕶️ 「关于豆包」底部空白藏有内置浏览器，支持无痕浏览\n- 📦 独立打包，体积只有几 MB';
   if (has('谢谢', '感谢', '3q')) return '不客气，随时找我～ 😄';
   if (has('再见', '拜拜', 'bye')) return '再见！保持联系 👋';
   return `我收到了你的消息：「${text.slice(0, 40)}${text.length > 40 ? '…' : ''}」\n\n这是**本地演示回复**。登录你的豆包账号后，这里会是真正的豆包在回答 —— 点侧栏头像或设置里的「同步登录账户」试试。`;
@@ -3094,7 +3094,7 @@ const SET_PAGES = {
       ${card(
         sRow({ icon: ri('chat', 'ri-pu'), label: '在线客服', val: '7×24 小时', act: 'help-service', plain: true }) +
         sRow({ icon: ri('edit', 'ri-gn'), label: '意见反馈', nav: 'feedback' }) +
-        sRow({ icon: ri('info', 'ri-b1'), label: '版本信息', val: '1.0.0 (mini)', act: 'update' })
+        sRow({ icon: ri('info', 'ri-b1'), label: '版本信息', val: '17.0.0', act: 'update' })
       )}
     </div>`;
   },
@@ -3127,7 +3127,7 @@ const SET_PAGES = {
         row('京B2-20241987', 'h5-b2') +
         row('检查更新', null, 'update')
       )}
-      <div class="set-foot">豆包 mini 1.0.0<br>客服热线：957126</div>
+      <div class="set-foot">豆包 17.0.0<br>客服热线：957126</div>
       <div class="about-blank-zone" data-about-blank title=""></div>
     </div>`;
   },
@@ -3389,7 +3389,7 @@ function bindSetPageOnce() {
     else if (a === 'official') openExternal('https://www.doubao.com/');
     else if (a === 'default-mode') { state.settings.defaultMode = state.settings.defaultMode === '工作' ? '对话' : '工作'; saveSettings(); renderSetPage(); }
     else if (a === 'clean') { const freed = cleanCacheData(); toast(freed > 0.005 ? '已清理 ' + fmtMB(freed) + ' 缓存' : '没有可清理的缓存'); renderSetPage(); }
-    else if (a === 'update') toast('已是最新版本 1.0.0 (mini)');
+    else if (a === 'update') toast('已是最新版本 17.0.0');
     else if (a === 'sync-open') { if (window.MiniBridge && window.MiniBridge.postMessage) nativeOpenLogin(); else openSync(); }
     else if (a === 'newtopic-go') newChat();
     else if (a === 'sub-menu') { const m = $('#sub-pop'); if (m) m.classList.toggle('hidden'); }
@@ -3546,7 +3546,7 @@ const SYNC_SNIPPET = `(async()=>{
   var payload=JSON.stringify(out,null,2);
   try{await navigator.clipboard.writeText(payload);}catch(e){}
   try{if(window.opener&&window.opener!==window)window.opener.postMessage({type:'doubao-mini-sync',data:out},'*');}catch(e){}
-  alert('豆包 mini 同步：账户「'+(out.profile.name||'未识别，请确认已登录')+'」，对话 '+out.conversations.length+' 条'+(out.currentConversation?('，当前对话 '+out.currentConversation.messages.length+' 条消息'):'')+'。\\n数据已复制到剪贴板，如未自动回传，请回到豆包 mini 粘贴应用。');
+  alert('豆包同步：账户「'+(out.profile.name||'未识别，请确认已登录')+'」，对话 '+out.conversations.length+' 条'+(out.currentConversation?('，当前对话 '+out.currentConversation.messages.length+' 条消息'):'')+'。\\n数据已复制到剪贴板，如未自动回传，请回到豆包粘贴应用。');
 })()`;
 
 function deepPick(obj, keys, depth = 0) {
