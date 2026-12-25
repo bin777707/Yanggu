@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../crypto.dart';
+import '../orientation.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -350,6 +351,12 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                       ),
                       const SizedBox(height: 4),
+                      _fontSlot('屏幕方向', '横屏、竖屏锁定；跟随则由设备传感器决定', [
+                        choiceChip('跟随', s.orientation == 'auto', () => _setIcon(() => s.orientation = 'auto')),
+                        choiceChip('横屏', s.orientation == 'landscape', () => _setIcon(() => s.orientation = 'landscape')),
+                        choiceChip('竖屏', s.orientation == 'portrait', () => _setIcon(() => s.orientation = 'portrait')),
+                      ]),
+                      const SizedBox(height: 12),
                       _fontSlot('横屏侧栏位置', '横屏时底栏竖排在左侧或右侧', [
                         choiceChip('左侧', !s.sideBarOnRight, () => _setIcon(() => s.sideBarOnRight = false)),
                         choiceChip('右侧', s.sideBarOnRight, () => _setIcon(() => s.sideBarOnRight = true)),

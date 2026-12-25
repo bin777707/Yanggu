@@ -10,6 +10,7 @@ import 'pages/editor.dart';
 import 'pages/settings.dart';
 import 'pages/timeline.dart';
 import 'launcher_icon.dart';
+import 'orientation.dart';
 import 'models.dart';
 import 'quotes.dart';
 import 'store.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
 
 /// 按已保存的设置应用配色与字体（启动时与设置变更时共用）
 void applyStoreSettings(Settings s) {
+  applyOrientationMode(s.orientation);
   final base = palettes[s.theme] ?? palShuyi;
   pal = s.pureBlack ? pureBlackOf(base) : base;
   applyFonts(font: s.font, latin: s.latinFont, digit: s.digitFont);
@@ -162,7 +164,9 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, c) {
-            final landscape = c.maxWidth > c.maxHeight;
+            // 横竖屏布局由软件内设置决定：横屏/竖屏强制，跟随时按当前窗口宽高判断
+            final mode = store.data.settings.orientation;
+            final landscape = mode == 'landscape' || (mode == 'auto' && c.maxWidth > c.maxHeight);
             final right = store.data.settings.sideBarOnRight;
             const sideW = SideBar.width;
             const h = BottomBar.height;
