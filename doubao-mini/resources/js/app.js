@@ -999,6 +999,7 @@ function normalizeUrl(raw) {
 function openExternal(url) {
   const u = url || (viaActiveTab() && viaActiveTab().url);
   if (!u) { toast('当前没有打开的页面'); return; }
+  if (window.MiniBridge && window.MiniBridge.postMessage) { window.MiniBridge.postMessage(JSON.stringify({ action: 'openBrowser', url: u })); return; }
   if (isNative()) {
     try { Neutralino.window.create(u, { width: 1120, height: 800, title: '豆包', enableInspector: false }); return; } catch {}
   }
@@ -1132,6 +1133,7 @@ function viaCloseTab(tab) {
   saveVia();
 }
 function openVia(url, returnView) {
+  if (window.MiniBridge && window.MiniBridge.postMessage) { window.MiniBridge.postMessage(JSON.stringify({ action: 'openBrowser', url: url || '' })); return; }
   if (state.view !== 'via') viaReturnView = returnView || state.view || 'settings';
   switchView('via');
   if (url) viaNavigate(url);
