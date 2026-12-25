@@ -84,7 +84,7 @@ class BackpackPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                const DailyQuoteCard(),
+                DailyQuoteCard(),
                 const SizedBox(height: 14),
                 // 情绪温度计
                 cardBox(
