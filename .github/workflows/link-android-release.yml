@@ -97,7 +97,29 @@ jobs:
           exit 0
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          set +e
+          flutter build apk --release > build.txt 2>&1
+          rc=$?
+          cat build.txt
+          {
+            echo "## flutter build apk（退出码 $rc）"
+            echo '```'
+            tail -n 200 build.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Dart 编译错误：lib/xxx.dart:行:列: Error: 消息
+          grep -E '^[^ ].*\.dart:[0-9]+:[0-9]+: Error' build.txt | while IFS= read -r line; do
+            loc=$(echo "$line" | sed -E 's/^(.*\.dart):([0-9]+):([0-9]+): Error: (.*)$/\1|\2|\3|\4/')
+            f=$(echo "$loc" | cut -d'|' -f1); l=$(echo "$loc" | cut -d'|' -f2)
+            c=$(echo "$loc" | cut -d'|' -f3); m=$(echo "$loc" | cut -d'|' -f4)
+            echo "::error file=${f},line=${l},col=${c}::${m}"
+          done
+          # Gradle / Kotlin 错误
+          grep -E '^(e: |FAILURE:|What went wrong|Execution failed)' build.txt | head -n 20 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+          exit $rc
 
       - name: Rename artifact
         run: |
