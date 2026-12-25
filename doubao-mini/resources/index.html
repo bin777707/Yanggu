@@ -74,10 +74,10 @@
       <button class="sb-nav-btn" data-view="settings"><svg class="ico18"><use href="#i-gear"/></svg><span>设置</span></button>
     </nav>
 
-    <button class="sb-account" id="sb-account">
-      <span class="avatar av-me">HB</span>
-      <span class="acc-meta"><b id="acc-name">HongBin2</b><i>免费版</i></span>
-      <svg class="ico14 acc-chev"><use href="#i-chev-r"/></svg>
+    <button class="sb-account" id="sb-account" title="账户设置">
+      <span class="avatar av-me" id="acc-avatar">…</span>
+      <span class="acc-meta"><b id="acc-name">未登录</b><i id="acc-plan">点击同步登录账户</i></span>
+      <span class="acc-badge" id="acc-badge">未同步</span>
     </button>
   </aside>
 
@@ -87,6 +87,7 @@
       <button class="icon-btn" id="btn-menu" title="侧边栏"><svg class="ico18" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <div class="topbar-title" id="topbar-title">豆包</div>
       <div class="topbar-actions">
+        <button class="icon-btn" id="btn-sync" title="同步网页版登录账户"><svg class="ico18"><use href="#i-user"/></svg></button>
         <button class="icon-btn" id="btn-call" title="语音通话"><svg class="ico18"><use href="#i-phone"/></svg></button>
         <div class="win-controls" id="win-controls">
           <button class="wc" data-act="min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></button>
@@ -261,7 +262,56 @@
       </div>
     </div>
 
-    <div class="toast" id="toast"></div>
+    
+    <!-- ============ 同步登录账户层 ============ -->
+    <div class="overlay hidden" id="ov-sync">
+      <div class="sync-card">
+        <div class="sync-head">
+          <h3>同步登录账户</h3>
+          <button class="icon-btn" id="sync-close" title="关闭"><svg class="ico18"><use href="#i-x"/></svg></button>
+        </div>
+        <p class="sync-desc">在网页版豆包登录后运行同步脚本，本应用会自动获取你的<strong>头像、昵称、手机号、订阅状态与对话列表</strong>并替换当前显示。同步数据只保存在本机 localStorage，不会上传到任何服务器。</p>
+        <div class="sync-steps">
+          <div class="sync-step">
+            <span class="ss-n">1</span>
+            <div class="ss-body">
+              <b>打开网页版并登录</b>
+              <div class="ss-row">
+                <button class="btn-primary" id="sync-open">打开 doubao.com 登录</button>
+                <button class="btn-ghost" id="sync-open-inapp">在应用内浏览器打开</button>
+              </div>
+            </div>
+          </div>
+          <div class="sync-step">
+            <span class="ss-n">2</span>
+            <div class="ss-body">
+              <b>在豆包页面运行同步脚本</b>
+              <p>方式 A：把下面按钮拖到浏览器书签栏，然后在豆包页面点一下它；方式 B：点复制脚本，粘到豆包页面按 <kbd>F12</kbd> 打开控制台运行。</p>
+              <div class="ss-row">
+                <a class="btn-ghost bmlet" id="sync-bookmarklet" href="#" title="拖到书签栏">🔗 豆包mini同步（拖到书签栏）</a>
+                <button class="btn-ghost" id="sync-copy">复制脚本</button>
+                <button class="btn-ghost" id="sync-auto">尝试一键自动获取</button>
+              </div>
+            </div>
+          </div>
+          <div class="sync-step">
+            <span class="ss-n">3</span>
+            <div class="ss-body">
+              <b>粘贴同步数据（自动回传失败时用）</b>
+              <textarea id="sync-paste" rows="4" placeholder="脚本运行后会把 JSON 复制到剪贴板，粘贴到这里后点应用…"></textarea>
+              <div class="ss-row">
+                <button class="btn-primary" id="sync-apply">应用同步数据</button>
+                <button class="btn-ghost" id="sync-clear">清除已同步账户</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sync-status" id="sync-status"></div>
+        <div class="sync-note">若通过本应用「打开 doubao.com」并以书签方式运行脚本，数据会经 postMessage 自动回传到本页。受浏览器同源策略限制，应用无法在后台静默读取豆包登录态——这一步绕不开，请按步骤操作。</div>
+      </div>
+    </div>
+
+<div class="toast" id="toast"></div>
   </main>
 </div>
 

@@ -21,8 +21,11 @@ let state = {
   activeId: null,
   atts: [],                           // {type:'img'|'grad'|'file', ...}
   ghost: store.get('ghost', false),
+  profile: store.get('profile', null),       // 同步到的网页版登录账户; null = 演示账户
+  syncedChats: store.get('syncedChats', []), // 同步到的网页版对话列表
+  activeSyncedId: null,
   settings: Object.assign({
-    theme: 'dark', voice: '默认', cleanMb: 232,
+    theme: 'dark', voice: '默认',
     sw: { enterSend: true, autoSave: true, minor: false, cam: true, mic: true, loc: false, startup: true },
   }, store.get('settings', {})),
   browser: { stack: [], idx: -1, url: '' },
@@ -37,6 +40,70 @@ function seedChats() {
 }
 const saveChats = () => store.set('chats', state.chats);
 const saveSettings = () => store.set('settings', state.settings);
+
+/* ---------------- 账户（跟随网页版登录账户同步，未同步时用演示账户） ---------------- */
+const DEMO_PROFILE = {
+  name: 'HongBin2', plan: '免费版', phone: '+86 131****0725',
+  doubaoId: 'db_mini_2026', bio: '这个人很懒，什么都没写', demo: true,
+};
+const curProfile = () => state.profile || DEMO_PROFILE;
+
+function escHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function validAvatarUrl(u) {
+  return typeof u === 'string' && (/^https?:\/\//.test(u) || /^data:image\//.test(u));
+}
+function accInitials(name) {
+  const n = String(name || '?').trim();
+  if (!n) return '?';
+  if (/^[\u4e00-\u9fa5]/.test(n)) return n.slice(0, 2);
+  const cap = n.match(/[A-Z]/g);
+  let r = n[0].toUpperCase();
+  if (cap && cap.length > 1) r += cap[1]; else if (n[1]) r += n[1];
+  return r.toUpperCase();
+}
+function avatarInner(p = curProfile()) {
+  if (p && validAvatarUrl(p.avatarUrl)) return `<img src="${escHtml(p.avatarUrl)}" alt="">`;
+  return escHtml(accInitials(p && p.name));
+}
+function formatPhone(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return '';
+  if (v.includes('*')) return v;
+  const d = v.replace(/\D/g, '');
+  const m = d.length === 13 && d.startsWith('86') ? d.slice(2) : d;
+  if (m.length === 11) return `+86 ${m.slice(0, 3)}****${m.slice(-4)}`;
+  return v;
+}
+function renderAccount() {
+  const p = curProfile();
+  const nameEl = $('#acc-name'), planEl = $('#acc-plan'), avEl = $('#acc-avatar'), badge = $('#acc-badge');
+  if (nameEl) nameEl.textContent = p.name || '未登录';
+  if (planEl) planEl.textContent = p.demo ? '演示账户 · 未同步' : `${p.plan || '已登录'} · 已同步`;
+  if (avEl) avEl.innerHTML = avatarInner(p);
+  if (badge) { badge.textContent = p.demo ? '未同步' : '已同步'; badge.classList.toggle('ok', !p.demo); }
+}
+
+/* 本地存储真实占用 (替代写死的缓存数字) */
+function storageSizeMB() {
+  let n = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('db_')) n += (k + (localStorage.getItem(k) || '')).length * 2;
+    }
+  } catch {}
+  return n / 1048576;
+}
+const fmtMB = mb => (mb < 0.01 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : mb.toFixed(2) + ' MB');
+function cleanCacheData() {
+  const before = storageSizeMB();
+  state.history = []; store.set('history', []);
+  state.chats.forEach(c => c.msgs.forEach(m => { if (m.atts) m.atts = m.atts.filter(a => a.type !== 'img'); }));
+  saveChats();
+  return Math.max(0, before - storageSizeMB());
+}
 
 /* ---------------- Toast ---------------- */
 let toastT;
@@ -74,12 +141,41 @@ function switchView(v, opts = {}) {
 /* ---------------- 侧栏：对话列表 ---------------- */
 const activeChat = () => state.chats.find(c => c.id === state.activeId);
 
+function openWebChat(c) {
+  state.activeSyncedId = c.id; state.activeId = null;
+  renderChatList($('#sb-search-input').value);
+  if (isNative()) { openExternal(c.url); toast('已在独立窗口打开网页版对话'); return; }
+  switchView('browser');
+  setTimeout(() => brNavigate(c.url), 60);
+}
+
 function renderChatList(filter = '') {
   const box = $('#chat-list');
-  const list = state.chats.filter(c => !filter || c.title.includes(filter));
+  const f = filter || '';
+  let any = false;
   box.innerHTML = '';
-  if (!list.length) { box.innerHTML = '<div style="padding:14px 8px;color:var(--tx-3);font-size:12.5px">没有匹配的对话</div>'; return; }
+  const mkLabel = t => { const d = document.createElement('div'); d.className = 'sb-label'; d.textContent = t; box.appendChild(d); };
+
+  // 已同步的网页版登录账户对话 (跟随账户)
+  const synced = state.syncedChats.filter(c => !f || c.title.includes(f));
+  if (state.syncedChats.length) {
+    mkLabel('网页版对话（已同步）');
+    for (const c of synced) {
+      any = true;
+      const el = document.createElement('button');
+      el.className = 'sb-item' + (c.id === state.activeSyncedId ? ' on' : '');
+      el.innerHTML = `<svg class="ico16" style="flex:none;opacity:.7"><use href="#i-chat"/></svg><span class="t"></span><span class="sb-tag">网页</span>`;
+      el.querySelector('.t').textContent = c.title;
+      el.onclick = () => openWebChat(c);
+      box.appendChild(el);
+    }
+  }
+
+  // 本地演示对话
+  const list = state.chats.filter(c => !f || c.title.includes(f));
+  if (state.syncedChats.length && list.length) mkLabel('本地对话（演示）');
   for (const c of list) {
+    any = true;
     const el = document.createElement('button');
     el.className = 'sb-item' + (c.id === state.activeId ? ' on' : '');
     el.innerHTML = `<svg class="ico16" style="flex:none;opacity:.7"><use href="#i-chat"/></svg>
@@ -91,10 +187,12 @@ function renderChatList(filter = '') {
         if (state.activeId === c.id) { state.activeId = null; switchView('home'); }
         saveChats(); renderChatList($('#sb-search-input').value); return;
       }
+      state.activeSyncedId = null;
       openChat(c.id);
     };
     box.appendChild(el);
   }
+  if (!any) box.innerHTML = '<div style="padding:14px 8px;color:var(--tx-3);font-size:12.5px">没有匹配的对话</div>';
 }
 
 function newChat() {
@@ -251,7 +349,7 @@ function attsHTML(atts = []) {
 function msgEl(m) {
   const el = document.createElement('div');
   el.className = 'msg ' + (m.role === 'me' ? 'me' : 'bot');
-  const av = m.role === 'me' ? '<div class="m-av avatar av-me" style="margin-top:2px">HB</div>'
+  const av = m.role === 'me' ? `<div class="m-av avatar av-me" style="margin-top:2px">${avatarInner()}</div>`
     : '<div class="m-av"><svg class="ico16" style="color:#fff"><use href="#i-logo"/></svg></div>';
   el.innerHTML = `${av}<div class="m-body">
     ${m.role === 'bot' ? '<div class="m-name">豆包</div>' : ''}
@@ -538,10 +636,10 @@ function renderHistory() {
 /* ---------------- 设置 ---------------- */
 const SET_ITEMS = [
   { g: '账号' },
-  ['sub', '👑', '#ff9f43', '订阅管理'],
+  ['sub', '👑', '#ff9f43', '订阅管理', () => curProfile().plan || ''],
   ['profile', '👤', '#4e6ef2', '个人资料'],
-  ['phone', '📱', '#2fbf71', '手机号', '+86 131****0725'],
-  ['devices', '💻', '#06b6d4', '登录设备管理', '2'],
+  ['phone', '📱', '#2fbf71', '手机号', () => curProfile().phone || '未同步'],
+  ['devices', '💻', '#06b6d4', '登录设备管理', () => String((curProfile().devices && curProfile().devices.length) || (curProfile().demo ? 2 : 1))],
   ['perm', '🔒', '#f43f5e', '权限管理', '1'],
   ['logout-acct', '🌀', '#64748b', '注销或登录账号'],
   ['logout', '⎋', '#ef4444', '退出登录', '', true],
@@ -550,7 +648,7 @@ const SET_ITEMS = [
   ['theme', '🎨', '#ec4899', '主题外观'],
   ['general', '⚙️', '#64748b', '通用设置'],
   ['minor', '🧒', '#3b82f6', '未成年人模式'],
-  ['cache', '🧹', '#f97316', '清理缓存', () => state.settings.cleanMb + ' MB'],
+  ['cache', '🧹', '#f97316', '清理缓存', () => fmtMB(storageSizeMB())],
   ['feedback', '💬', '#10b981', '问题反馈'],
   ['privacy', '📄', '#94a3b8', '隐私政策'],
   ['terms', '📑', '#94a3b8', '用户协议'],
@@ -587,34 +685,46 @@ const swRow = (k, label, sub) => `<div class="sd-row"><div class="k">${label}${s
 function renderSetDetail() {
   const d = $('#set-detail');
   const s = state.settings;
+  const p = curProfile();
+  const thisDevice = /Android/i.test(navigator.userAgent) ? '本机 · Android'
+    : /iPhone|iPad/i.test(navigator.userAgent) ? '本机 · iOS'
+    : /Windows/i.test(navigator.userAgent) ? '本机 · Windows'
+    : /Macintosh|Mac OS/i.test(navigator.userAgent) ? '本机 · Mac'
+    : '本机 · ' + (navigator.platform || '当前设备');
+  const extraDevices = (p.devices && p.devices.length) ? p.devices
+    : (p.demo ? [{ name: 'Android 手机', time: '2 小时前活跃（演示）' }] : []);
+  const deviceRows = `<div class="sd-row"><div class="k">${thisDevice}<small>刚刚活跃 · 当前设备</small></div><div class="v" style="color:var(--green)">当前设备</div></div>`
+    + extraDevices.map(dv => `<div class="sd-row"><div class="k">${escHtml(dv.name)}<small>${escHtml(dv.time || dv.lastActive || '已登录')}</small></div><div class="v">退出 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>`).join('');
   const P = {
-    profile: `<h3>个人资料</h3><div class="sd-sub">管理你的公开信息</div>
-      <div class="acct-hero"><span class="avatar av-me" style="width:64px;height:64px;font-size:22px">HB</span>
-        <div><div class="ah-name">${s.name || 'HongBin2'}</div><div class="ah-sub">豆包号：db_mini_2026 · 免费版</div></div></div>
+    profile: `<h3>个人资料</h3><div class="sd-sub">管理你的公开信息 · ${p.demo ? '当前为演示账户，同步后自动替换为登录账户信息' : '已跟随网页版登录账户同步'}</div>
+      <div class="acct-hero"><span class="avatar av-me" style="width:64px;height:64px;font-size:22px">${avatarInner(p)}</span>
+        <div><div class="ah-name">${escHtml(p.name)}</div><div class="ah-sub">豆包号：${escHtml(p.doubaoId || '未同步')} · ${escHtml(p.plan || '')}${p.demo ? '（演示）' : ''}</div></div></div>
       <div class="sd-card">
-        <div class="sd-row"><div class="k">昵称</div><div class="v">HongBin2 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-        <div class="sd-row"><div class="k">头像</div><div class="v">更换 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-        <div class="sd-row"><div class="k">简介</div><div class="v">这个人很懒，什么都没写</div></div>
+        <div class="sd-row"><div class="k">昵称</div><div class="v">${escHtml(p.name)} <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
+        <div class="sd-row"><div class="k">头像</div><div class="v">${validAvatarUrl(p.avatarUrl) ? '已同步网页版头像' : '未同步'} <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
+        <div class="sd-row"><div class="k">简介</div><div class="v">${escHtml(p.bio || '这个人很懒，什么都没写')}</div></div>
+        <div class="sd-row"><div class="k">登录状态<small>${p.demo ? '尚未同步网页版登录账户' : '来源：' + escHtml(p.source || '同步脚本') + ' · ' + escHtml(p.syncedAt ? new Date(p.syncedAt).toLocaleString('zh-CN') : '')}</small></div><div class="v">${p.demo ? '未同步' : '已同步'}</div></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn-primary" data-act="sync-open">同步登录账户</button>
+        <button class="btn-ghost" data-act="sync-web">打开网页版登录</button>
       </div>`,
-    sub: `<h3>订阅管理</h3><div class="sd-sub">当前：免费版 · 额度每日重置</div>
+    sub: `<h3>订阅管理</h3><div class="sd-sub">当前：${escHtml(p.plan || '免费版')} · 额度每日重置${p.demo ? '（演示账户）' : ''}</div>
       <div class="plan-grid">
         <div class="plan"><div class="p-name">免费版</div><div class="p-price">¥0<small>/月</small></div>
           <ul><li>每日基础对话次数</li><li>标准响应速度</li><li>网页版全功能</li></ul>
-          <button class="p-btn ghost" disabled style="opacity:.6">当前方案</button></div>
+          ${p.plan === '专业版' ? '<button class="p-btn ghost" data-act="upgrade">切换到免费版</button>' : '<button class="p-btn ghost" disabled style="opacity:.6">当前方案</button>'}</div>
         <div class="plan hot"><span class="p-tag">推荐</span><div class="p-name">专业版</div><div class="p-price">¥19.9<small>/月</small></div>
           <ul><li>80,000 深度思考点数</li><li>极速响应 · 优先体验新功能</li><li>图像生成加量</li></ul>
-          <button class="p-btn" data-act="upgrade">立即开通</button></div>
+          ${p.plan === '专业版' ? '<button class="p-btn ghost" disabled style="opacity:.6">当前方案</button>' : '<button class="p-btn" data-act="upgrade">立即开通</button>'}</div>
       </div>
       <div class="sd-card"><div class="sd-row"><div class="k">兑换码</div><div class="v">去兑换 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
       <div class="sd-row"><div class="k">订阅记录</div><div class="v">暂无 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
     phone: `<h3>手机号</h3><div class="sd-sub">用于登录与安全验证</div>
-      <div class="sd-card"><div class="sd-row"><div class="k">当前手机号</div><div class="v">+86 131****0725</div></div>
+      <div class="sd-card"><div class="sd-row"><div class="k">当前手机号</div><div class="v">${escHtml(p.phone || '未同步（同步后显示）')}</div></div>
       <div class="sd-row"><div class="k">更换手机号</div><div class="v"><svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
-    devices: `<h3>登录设备管理</h3><div class="sd-sub">当前登录 2 台设备</div>
-      <div class="sd-card">
-        <div class="sd-row"><div class="k">本机 · Windows<small>新加坡 · 刚刚活跃</small></div><div class="v" style="color:var(--green)">当前设备</div></div>
-        <div class="sd-row"><div class="k">Android 手机<small>2 小时前活跃</small></div><div class="v">退出 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-      </div>`,
+    devices: `<h3>登录设备管理</h3><div class="sd-sub">当前登录 ${1 + extraDevices.length} 台设备${p.demo ? '（含演示设备）' : ''}</div>
+      <div class="sd-card">${deviceRows}</div>`,
     perm: `<h3>权限管理</h3><div class="sd-sub">控制应用可以访问的系统能力</div>
       <div class="sd-card">${swRow('cam', '相机', '用于拍照识图与视频通话')}${swRow('mic', '麦克风', '用于语音输入与通话')}${swRow('loc', '位置', '用于本地化推荐')}</div>`,
     'logout-acct': `<h3>注销或登录账号</h3><div class="sd-sub">切换账号或注销后数据将被清除</div>
@@ -641,9 +751,9 @@ function renderSetDetail() {
       <div class="sd-row"><div class="k">快捷键</div><div class="v">Ctrl+Shift+B 浏览器 · Ctrl+N 新对话</div></div></div>`,
     minor: `<h3>未成年人模式</h3><div class="sd-sub">开启后将限制部分功能与内容</div>
       <div class="sd-card">${swRow('minor', '青少年模式', '22:00 - 06:00 禁用语音通话')}</div>`,
-    cache: `<h3>清理缓存</h3><div class="sd-sub">缓存会占用本机存储空间</div>
-      <div class="sd-card"><div class="sd-row"><div class="k">图片与语音缓存</div><div class="v" id="cache-size">${s.cleanMb} MB</div></div>
-      <div class="sd-row"><div class="k">浏览器内嵌缓存</div><div class="v">46 MB</div></div></div>
+    cache: `<h3>清理缓存</h3><div class="sd-sub">按实际本地数据占用计算（localStorage）</div>
+      <div class="sd-card"><div class="sd-row"><div class="k">本地数据（对话/设置/同步账户）<small>保存在本机浏览器存储中</small></div><div class="v" id="cache-size">${fmtMB(storageSizeMB())}</div></div>
+      <div class="sd-row"><div class="k">浏览器历史</div><div class="v">${state.history.length} 条</div></div></div>
       <button class="btn-primary" data-act="clean">立即清理</button>`,
     feedback: `<h3>问题反馈</h3><div class="sd-sub">遇到问题？告诉我们</div>
       <div class="sd-card"><div class="sd-row"><div class="k">在线客服</div><div class="v">7×24 小时 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
@@ -661,6 +771,7 @@ function renderSetDetail() {
         <div class="sd-row"><div class="k">版本号</div><div class="v">1.0.0 (mini)</div></div>
         <div class="sd-row"><div class="k">内核</div><div class="v">${navigator.userAgent.includes('Chrome') ? 'Chromium' : 'WebKit'} ${navigator.userAgent.match(/(Chrome|Firefox|Safari)\/[\d.]+/)?.[1] || ''}</div></div>
         <div class="sd-row"><div class="k">运行模式</div><div class="v">${isNative() ? '独立应用 (Neutralino)' : '浏览器预览'}</div></div>
+        <div class="sd-row"><div class="k">账户同步</div><div class="v">${p.demo ? '未同步（演示账户）' : '已同步「' + escHtml(p.name) + '」'}</div></div>
       </div>
       <button class="btn-primary" data-act="update">检查更新</button>`,
   };
@@ -682,7 +793,9 @@ function renderSetDetail() {
   });
   $$('[data-act]', d).forEach(b => b.onclick = () => {
     const a = b.dataset.act;
-    if (a === 'clean') { state.settings.cleanMb = 0; saveSettings(); renderSetDetail(); renderSettings(); toast('已清理 232 MB 缓存'); }
+    if (a === 'clean') { const freed = cleanCacheData(); renderSetDetail(); renderSettings(); toast(freed > 0.005 ? '已清理 ' + fmtMB(freed) + ' 缓存' : '没有可清理的缓存'); }
+    if (a === 'sync-open') openSync();
+    if (a === 'sync-web') { if (isNative()) openExternal('https://www.doubao.com/chat'); else window.open('https://www.doubao.com/chat', '_blank'); }
     if (a === 'upgrade') toast('演示环境暂不支持支付');
     if (a === 'logout') toast('已退出登录（演示）');
     if (a === 'update') toast('已是最新版本 1.0.0');
@@ -695,6 +808,186 @@ function applyTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 }
 
+/* ---------------- 登录账户同步（网页版登录态 → 本地账户数据） ---------------- */
+/* 同步脚本：在 doubao.com 页面域名内运行，提取账户与对话后回传/复制。切勿在脚本里写反引号或 ${} */
+const SYNC_SNIPPET = `(async()=>{
+  var out={source:'doubao-web',syncedAt:new Date().toISOString(),page:location.href,profile:{},conversations:[],devices:[]};
+  function pick(o,ks){
+    if(!o||typeof o!=='object')return '';
+    if(Array.isArray(o)){for(var i=0;i<o.length;i++){var r=pick(o[i],ks);if(r)return r;}return '';}
+    for(var j=0;j<ks.length;j++){if(typeof o[ks[j]]==='string'&&o[ks[j]])return o[ks[j]];}
+    var vs=Object.values(o);
+    for(var k=0;k<vs.length;k++){var r2=pick(vs[k],ks);if(r2)return r2;}
+    return '';
+  }
+  var apis=['/api/user/info?aid=497858','/samantha/user/info?aid=497858','/api/user/profile?aid=497858','/api/user/get_info?aid=497858'];
+  for(var a=0;a<apis.length;a++){
+    try{
+      var resp=await fetch(apis[a],{credentials:'include',headers:{accept:'application/json'}});
+      if(!resp.ok)continue;
+      var j=await resp.json();
+      var nm=pick(j,['nickname','nick_name','user_name','display_name','name']);
+      var av=pick(j,['avatar_url','avatarUrl','avatar','head_img','headImg']);
+      var ph=pick(j,['phone','mobile','phone_number','mobile_phone']);
+      var uid=pick(j,['user_id','uid','doubao_id']);
+      if(nm)out.profile.name=nm;
+      if(av)out.profile.avatarUrl=av;
+      if(ph)out.profile.phone=ph;
+      if(uid)out.profile.userId=String(uid);
+      if(nm||av)break;
+    }catch(e){}
+  }
+  if(!out.profile.name){
+    var nel=document.querySelector('[class*="nickname"],[class*="user-name"],[class*="userName"]');
+    if(nel)out.profile.name=(nel.textContent||'').trim();
+  }
+  if(!out.profile.avatarUrl){
+    var imgs=Array.prototype.slice.call(document.querySelectorAll('img'));
+    var im=null;
+    for(var m=0;m<imgs.length;m++){var cls=(imgs[m].className||'')+' '+(imgs[m].alt||'');if(/avatar|头像/i.test(cls)){im=imgs[m];break;}}
+    if(!im)im=document.querySelector('header img,[class*="avatar"] img,[class*="user"] img');
+    if(im&&im.src)out.profile.avatarUrl=im.src;
+  }
+  var txt0=(document.body&&document.body.innerText||'').slice(0,8000);
+  if(/专业版/.test(txt0))out.profile.plan='专业版';else if(/免费版/.test(txt0))out.profile.plan='免费版';
+  var seen={};
+  document.querySelectorAll('a[href*="/chat/"]').forEach(function(a){
+    var h=a.getAttribute('href')||'';
+    var t=(a.innerText||a.title||'').trim().replace(/\\s+/g,' ');
+    if(h&&t&&!seen[h]){seen[h]=1;out.conversations.push({title:t.slice(0,60),url:h.indexOf('http')===0?h:('https://www.doubao.com'+(h.charAt(0)==='/'?h:'/'+h))});}
+  });
+  out.conversations=out.conversations.slice(0,60);
+  var payload=JSON.stringify(out,null,2);
+  try{await navigator.clipboard.writeText(payload);}catch(e){}
+  try{if(window.opener&&window.opener!==window)window.opener.postMessage({type:'doubao-mini-sync',data:out},'*');}catch(e){}
+  alert('豆包 mini 同步：账户「'+(out.profile.name||'未识别，请确认已登录')+'」，对话 '+out.conversations.length+' 条。\\n数据已复制到剪贴板，如未自动回传，请回到豆包 mini 粘贴应用。');
+})()`;
+
+function deepPick(obj, keys, depth = 0) {
+  if (!obj || typeof obj !== 'object' || depth > 6) return '';
+  if (Array.isArray(obj)) { for (const v of obj) { const r = deepPick(v, keys, depth + 1); if (r) return r; } return ''; }
+  for (const k of keys) { const v = obj[k]; if ((typeof v === 'string' && v) || (typeof v === 'number' && v)) return String(v); }
+  for (const v of Object.values(obj)) { const r = deepPick(v, keys, depth + 1); if (r) return r; }
+  return '';
+}
+function unwrapSync(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  if (raw.profile && typeof raw.profile === 'object' && !Array.isArray(raw.profile)) return raw;
+  if (raw.data && typeof raw.data === 'object') return unwrapSync(raw.data);
+  if (raw.user && typeof raw.user === 'object') return { profile: raw.user, conversations: raw.conversations || raw.chats };
+  return raw;
+}
+function normalizeConversations(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [], seen = new Set();
+  for (const it of list) {
+    if (!it || typeof it !== 'object') continue;
+    const title = deepPick(it, ['title', 'name', 'chat_name', 'session_title', 'conversation_title']);
+    let url = deepPick(it, ['url', 'link', 'href']);
+    const id = deepPick(it, ['id', 'chat_id', 'session_id', 'conversation_id']);
+    if (url && !url.startsWith('http')) url = 'https://www.doubao.com' + (url.startsWith('/') ? url : '/' + url);
+    if (!url && id && /^[\w-]+$/.test(id)) url = 'https://www.doubao.com/chat/' + id;
+    if (!title || !url || seen.has(url)) continue;
+    seen.add(url);
+    out.push({ id: id || url, title: title.slice(0, 60), url });
+  }
+  return out.slice(0, 60);
+}
+function setSyncStatus(txt, isErr) {
+  const el = $('#sync-status');
+  if (!el) return;
+  el.textContent = txt || '';
+  el.classList.toggle('err', !!isErr);
+}
+function applySyncData(raw, sourceLabel) {
+  const data = unwrapSync(raw);
+  const profIn = (data.profile && typeof data.profile === 'object') ? data.profile : {};
+  const merged = { ...profIn, ...data };
+  const name = deepPick(profIn, ['nickname', 'nick_name', 'user_name', 'username', 'display_name', 'name'])
+    || deepPick(data, ['nickname', 'nick_name', 'user_name', 'display_name']);
+  const avatarUrl = deepPick(merged, ['avatar_url', 'avatarUrl', 'avatar', 'head_img', 'headImg', 'profile_image_url']);
+  const phone = deepPick(merged, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
+  const userId = deepPick(profIn, ['user_id', 'uid', 'doubao_id', 'doubaoId']) || deepPick(data, ['user_id', 'uid']);
+  const bio = deepPick(merged, ['bio', 'description', 'signature', 'intro']);
+  let plan = deepPick(merged, ['plan_name', 'plan', 'subscription_type', 'sub_name', 'vip_type', 'member_type']);
+  if (!plan) { const blob = JSON.stringify(data).slice(0, 8000); if (/专业版|pro版/i.test(blob)) plan = '专业版'; else if (/免费版/.test(blob)) plan = '免费版'; }
+  if (/专业|pro/i.test(plan) && !/免费/.test(plan)) plan = '专业版'; else if (/免费/.test(plan)) plan = '免费版'; else if (plan) plan = plan.slice(0, 20);
+  const prof = { ...(state.profile || { ...DEMO_PROFILE }), demo: false, source: sourceLabel || data.source || '同步脚本', syncedAt: data.syncedAt || new Date().toISOString() };
+  if (name) prof.name = name;
+  if (validAvatarUrl(avatarUrl)) prof.avatarUrl = avatarUrl;
+  if (phone) prof.phone = formatPhone(phone);
+  if (userId) prof.doubaoId = String(userId);
+  if (bio) prof.bio = bio;
+  if (plan) prof.plan = plan;
+  const devs = Array.isArray(data.devices) ? data.devices.map(dv => ({ name: String(dv.name || dv.device || '已登录设备'), time: String(dv.time || dv.lastActive || '已登录') })).filter(dv => dv.name) : null;
+  if (devs && devs.length) prof.devices = devs;
+  state.profile = prof; store.set('profile', prof);
+  const convs = normalizeConversations(data.conversations || data.chats || data.chatList || data.sessions || data.session_list);
+  if (convs.length) { state.syncedChats = convs; store.set('syncedChats', convs); state.activeSyncedId = null; }
+  renderAccount();
+  renderChatList($('#sb-search-input')?.value || '');
+  if (state.view === 'settings') renderSettings(curSet);
+  const msg = '已同步「' + (prof.name || '登录账户') + '」' + (convs.length ? ('，对话 ' + convs.length + ' 条') : '');
+  toast(msg); setSyncStatus(msg);
+  return prof;
+}
+function clearSyncData() {
+  state.profile = null; store.set('profile', null);
+  state.syncedChats = []; store.set('syncedChats', []);
+  state.activeSyncedId = null;
+  renderAccount(); renderChatList($('#sb-search-input')?.value || '');
+  if (state.view === 'settings') renderSettings(curSet);
+  setSyncStatus('已清除同步账户，恢复显示演示账户。');
+  toast('已清除同步账户');
+}
+function openSync() {
+  $('#ov-sync').classList.remove('hidden');
+  const p = curProfile();
+  setSyncStatus(p.demo
+    ? '尚未同步，当前显示演示账户 HongBin2。登录网页版后运行脚本即可自动替换为你的账户。'
+    : '当前账户：' + (p.name || '') + '（' + (p.plan || '') + '），同步于 ' + (p.syncedAt ? new Date(p.syncedAt).toLocaleString('zh-CN') : ''));
+}
+function closeSync() { $('#ov-sync').classList.add('hidden'); }
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = t; document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove(); return ok;
+}
+async function autoProbeSync() {
+  setSyncStatus('正在尝试从 doubao.com 直接获取登录信息…');
+  const urls = ['https://www.doubao.com/api/user/info?aid=497858', 'https://www.doubao.com/samantha/user/info?aid=497858', 'https://www.doubao.com/api/user/profile?aid=497858'];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { credentials: 'include', headers: { accept: 'application/json' } });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (deepPick(j, ['nickname', 'nick_name', 'user_name', 'display_name', 'name'])) { applySyncData(j, '一键自动获取'); return; }
+    } catch {}
+  }
+  setSyncStatus('自动获取未成功（同源/CORS 限制多半如此），请用第 2 步的同步脚本在豆包页面内获取。', true);
+  toast('自动获取失败，请运行同步脚本');
+}
+function applyPastedSync() {
+  const ta = $('#sync-paste');
+  const txt = (ta.value || '').trim();
+  if (!txt) { setSyncStatus('请先粘贴同步脚本复制出的数据。', true); return; }
+  let data;
+  try {
+    const sIdx = txt.indexOf('{'), eIdx = txt.lastIndexOf('}');
+    data = JSON.parse(sIdx >= 0 && eIdx > sIdx ? txt.slice(sIdx, eIdx + 1) : txt);
+  } catch (err) { setSyncStatus('数据解析失败，请确认粘贴了完整的同步数据：' + err.message, true); return; }
+  applySyncData(data, '粘贴同步数据');
+}
+/* 书签脚本自动回传 (仅接受 doubao.com 域名消息) */
+window.addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'doubao-mini-sync' || !e.data.data) return;
+  if (e.origin && e.origin !== 'https://www.doubao.com') return;
+  applySyncData(e.data.data, '书签脚本自动回传');
+  closeSync();
+});
+
 /* ---------------- 通话/相机按钮事件等 ---------------- */
 function wire() {
   // 侧栏
@@ -703,6 +996,7 @@ function wire() {
   $('#sb-search-input').oninput = e => renderChatList(e.target.value);
   $$('.sb-nav-btn').forEach(b => b.onclick = () => switchView(b.dataset.view));
   $('#sb-account').onclick = () => switchView('settings', { setting: 'profile' });
+  $('#btn-sync').onclick = openSync;
 
   // 顶栏
   $('#btn-call').onclick = openCall;
@@ -857,13 +1151,32 @@ function wire() {
   // 设置
   $('#set-close').onclick = () => switchView('home');
 
+  // 账户同步弹窗
+  $('#sync-close').onclick = closeSync;
+  $('#sync-open').onclick = () => {
+    setSyncStatus('已打开网页版（新标签页）。登录后在该页面运行脚本，数据会自动回传到本页。');
+    if (isNative()) openExternal('https://www.doubao.com/chat');
+    else window.open('https://www.doubao.com/chat', '_blank');
+  };
+  $('#sync-open-inapp').onclick = () => { closeSync(); switchView('browser'); setTimeout(() => brNavigate('https://www.doubao.com/chat'), 60); };
+  $('#sync-bookmarklet').href = 'javascript:' + encodeURIComponent(SYNC_SNIPPET);
+  $('#sync-bookmarklet').onclick = e => { e.preventDefault(); toast('把这个按钮拖到浏览器书签栏，在豆包页面点它运行'); };
+  $('#sync-copy').onclick = async () => {
+    const ok = await copyText(SYNC_SNIPPET);
+    toast(ok ? '同步脚本已复制，去豆包页面控制台粘贴运行' : '复制失败，请改用书签按钮方式');
+    setSyncStatus(ok ? '脚本已复制：去 doubao.com 页面按 F12，粘贴到控制台运行。' : '复制失败，可改用书签按钮拖拽方式。', !ok);
+  };
+  $('#sync-auto').onclick = autoProbeSync;
+  $('#sync-apply').onclick = applyPastedSync;
+  $('#sync-clear').onclick = clearSyncData;
+
   // 快捷键
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey) {
       if (e.shiftKey && e.key.toLowerCase() === 'b') { e.preventDefault(); switchView('browser'); }
       if (e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
     }
-    if (e.key === 'Escape') { closePops(); if ($('#ov-call').classList.contains('hidden') === false) closeCall(); if (!$('#ov-camera').classList.contains('hidden')) closeCamera(); }
+    if (e.key === 'Escape') { closePops(); closeSync(); if ($('#ov-call').classList.contains('hidden') === false) closeCall(); if (!$('#ov-camera').classList.contains('hidden')) closeCamera(); }
   });
 }
 
@@ -879,6 +1192,7 @@ function initNative() {
 /* ---------------- 启动 ---------------- */
 function boot() {
   applyTheme();
+  renderAccount();
   renderChatList();
   renderQuick();
   renderDiscover();
