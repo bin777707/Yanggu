@@ -1,11 +1,11 @@
-name: doubao-mini apk (Flutter)
+name: doubao-mini apk (embedded browser)
 
 on:
   workflow_dispatch:
   push:
     branches: [arena/64cc6890-yanggu]
     paths:
-      - 'flutter-app/**'
+      - 'browser-host/**'
       - 'doubao-mini/resources/**'
       - '.github/workflows/doubao-mini-apk.yml'
 
@@ -18,17 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Checkout Lightning Browser (embedded OSS browser)
+      - name: Checkout Lightning Browser (embedded OSS browser source)
         uses: actions/checkout@v4
         with:
           repository: anthonycr/Lightning-Browser
@@ -36,27 +31,8 @@ jobs:
           path: lightning-src
           fetch-depth: 1
 
-      - name: Build Lightning Browser APK (embedded)
-        run: |
-          cd lightning-src
-          chmod +x gradlew
-          ./gradlew :app:assembleLightningPlusDebug --no-daemon > /tmp/lightning.log 2>&1 || { grep -A8 "What went wrong" /tmp/lightning.log | head -25 | while IFS= read -r l; do echo "::error::$l"; done; grep -E "^e: |error:|Caused by" /tmp/lightning.log | head -12 | while IFS= read -r l; do echo "::error::$l"; done; tail -50 /tmp/lightning.log; exit 1; }
-          ls -la app/build/outputs/apk/lightningPlus/debug/
-          cp app/build/outputs/apk/lightningPlus/debug/*.apk /tmp/lightning.apk
-          ls -la /tmp/lightning.apk
-
       - name: Stamp release tag
         run: echo "TAG=apk-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
-
-      - name: Scaffold Flutter project
-        run: |
-          flutter --version
-          flutter create --project-name doubao_mini --org com.yanggu /tmp/fapp
-          cp -r flutter-app/lib/. /tmp/fapp/lib/
-          cp flutter-app/pubspec.yaml /tmp/fapp/pubspec.yaml
-          mkdir -p /tmp/fapp/assets
-          cp /tmp/lightning.apk /tmp/fapp/assets/browser.apk
-          ls -la /tmp/fapp/assets/
 
       - name: Generate single-file demo asset
         run: |
@@ -65,44 +41,67 @@ jobs:
           css = open('doubao-mini/resources/css/app.css', encoding='utf-8').read()
           js = open('doubao-mini/resources/js/app.js', encoding='utf-8').read()
           assert '</script>' not in js and '</style>' not in css
-          out = html.replace('<title>豆包</title>', '<title>豆包 mini \u00b7 UI \u6f14\u793a\uff08\u5355\u6587\u4ef6\uff09</title>')
-          out = out.replace('<link rel="icon" type="image/svg+xml" href="icon.svg">', '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>\u8c46</text></svg>">')
+          doubao = chr(0x8c46) + chr(0x5305)
+          title = '<title>' + doubao + ' mini ' + chr(0x00b7) + ' UI ' + chr(0x6f14) + chr(0x793a) + chr(0xff08) + chr(0x5355) + chr(0x6587) + chr(0x4ef6) + chr(0xff09) + '</title>'
+          out = html.replace('<title>' + doubao + '</title>', title)
+          out = out.replace('<link rel="icon" type="image/svg+xml" href="icon.svg">', '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>' + chr(0x8c46) + '</text></svg>">')
           out = out.replace('<link rel="stylesheet" href="css/app.css">', '<style>\n' + css + '\n</style>')
           out = out.replace('<script src="js/neutralino.js" onerror="window.__NEU_MISSING=1"></script>\n', '')
           out = out.replace('<script src="js/app.js"></script>', '<script>\n' + js + '\n</script>')
-          open('/tmp/fapp/assets/demo.html', 'w', encoding='utf-8').write(out)
+          open('/tmp/demo.html', 'w', encoding='utf-8').write(out)
           print('demo.html bytes:', len(out.encode('utf-8')))
           PYEOF
 
-      - name: Overlay Android customizations (embedded browser bridge)
+      - name: Overlay mini host into Lightning source (single-APK embed)
         run: |
-          cp flutter-app/android/MainActivity.kt /tmp/fapp/android/app/src/main/kotlin/com/yanggu/doubao_mini/MainActivity.kt
-          mkdir -p /tmp/fapp/android/app/src/main/res/xml
-          cp flutter-app/android/file_paths.xml /tmp/fapp/android/app/src/main/res/xml/file_paths.xml
+          mkdir -p lightning-src/app/src/main/assets
+          cp /tmp/demo.html lightning-src/app/src/main/assets/demo.html
+          cp browser-host/MiniMainActivity.kt lightning-src/app/src/main/java/acr/browser/lightning/MiniMainActivity.kt
+          ls -la lightning-src/app/src/main/assets/demo.html lightning-src/app/src/main/java/acr/browser/lightning/MiniMainActivity.kt
           python3 - <<'PYEOF'
-          p = '/tmp/fapp/android/app/src/main/AndroidManifest.xml'
-          s = open(p, encoding='utf-8').read()
-          if 'REQUEST_INSTALL_PACKAGES' not in s:
-              s = s.replace('<application', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <queries><package android:name="acr.browser.lightning"/></queries>\n    <application', 1)
-          provider = '<provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>'
-          if 'fileprovider' not in s:
-              s = s.replace('</application>', provider + '</application>', 1)
-          open(p, 'w', encoding='utf-8').write(s)
-          print('manifest patched')
+          import re
+          doubao = chr(0x8c46) + chr(0x5305)
+          label = doubao + ' mini'
+          main_p = 'lightning-src/app/src/main/AndroidManifest.xml'
+          s = open(main_p, encoding='utf-8').read()
+          assert 'MiniMainActivity' not in s
+          act = '''
+                  <activity
+                      android:name=".MiniMainActivity"
+                      android:exported="true"
+                      android:label="''' + label + '''"
+                      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+                      android:windowSoftInputMode="adjustResize"
+                      android:theme="@android:style/Theme.Material.NoActionBar">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  '''
+          assert s.count('</application>') == 1
+          s = s.replace('</application>', act + '    </application>', 1)
+          assert s.count('android:label="@string/app_name"') == 1
+          s = s.replace('android:label="@string/app_name"', 'android:label="' + label + '"', 1)
+          open(main_p, 'w', encoding='utf-8').write(s)
+          plus_p = 'lightning-src/app/src/LightningPlus/AndroidManifest.xml'
+          t = open(plus_p, encoding='utf-8').read()
+          pat = re.compile(r'(android:name="acr\.browser\.lightning\.DefaultBrowserActivityOrange"[^>]*?android:enabled=")true(")', re.S)
+          t2, n = pat.subn(r'\1false\2', t)
+          assert n == 1, n
+          open(plus_p, 'w', encoding='utf-8').write(t2)
+          print('manifests patched: mini launcher on, lightning alias off, app label set')
           PYEOF
 
-      - name: Build release APKs
+      - name: Build single APK (Lightning source + embedded host)
         run: |
-          sed -i 's/android:label="[^"]*"/android:label="豆包 mini"/' /tmp/fapp/android/app/src/main/AndroidManifest.xml
-          cd /tmp/fapp
-          flutter pub get > /tmp/pub.log 2>&1 || { grep -E "Error|error|failed|Because" /tmp/pub.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done; tail -30 /tmp/pub.log; exit 1; }
-          flutter build apk --release --split-per-abi > /tmp/build.log 2>&1 || { grep -E "Error:|error:|FAILED|Exception|^e: " /tmp/build.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done; echo ---build-tail---; tail -40 /tmp/build.log; exit 1; }
-          ls -la build/app/outputs/flutter-apk/
+          cd lightning-src
+          chmod +x gradlew
+          ./gradlew :app:assembleLightningPlusDebug --no-daemon > /tmp/lightning.log 2>&1 || { grep -A8 "What went wrong" /tmp/lightning.log | head -25 | while IFS= read -r l; do echo "::error::$l"; done; grep -E "^e: |error:|Caused by" /tmp/lightning.log | head -12 | while IFS= read -r l; do echo "::error::$l"; done; tail -50 /tmp/lightning.log; exit 1; }
+          ls -la app/build/outputs/apk/lightningPlus/debug/
           mkdir -p /tmp/apkout
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk /tmp/apkout/doubao-mini-arm64-v8a.apk || true
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk /tmp/apkout/doubao-mini-armeabi-v7a.apk || true
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk /tmp/apkout/doubao-mini-x86_64.apk || true
-          ls -la /tmp/apkout
+          cp app/build/outputs/apk/lightningPlus/debug/*.apk /tmp/apkout/doubao-mini.apk
+          ls -la /tmp/apkout/
 
       - name: Publish GitHub Release (APK)
         env:
@@ -111,19 +110,17 @@ jobs:
           cat > /tmp/notes.md <<EOF
           # 豆包 mini APK (${TAG})
 
-          Flutter 原生壳（全屏 WebView 承载高仿界面，实体返回键逐层回退应用内页面）。
+          单体应用：界面就是入口，Lightning 开源浏览器源码已内嵌进同一个 APK。装上这一个文件就能用，不再需要另行安装浏览器。
 
-          - **doubao-mini-arm64-v8a.apk**：主流手机（推荐）
-          - **doubao-mini-armeabi-v7a.apk**：老旧 32 位机型
-          - **doubao-mini-x86_64.apk**：模拟器
+          - **doubao-mini.apk**：直接安装（允许安装未知来源应用）
+          - 打开路径不变：设置 → 关于豆包 → 点列表下方空白区，即打开应用内的完整浏览器（多标签、无痕、历史、书签、桌面版切换齐全）
+          - 附件 demo.html 为同一界面的单文件演示版，浏览器里打开即用
 
-          直接下载安装即可（允许安装未知来源应用）。附件 demo.html 为同一界面的单文件演示版，浏览器打开即用。
-
-          构建信息：Flutter stable / webview_flutter，commit ${{ github.sha }}
+          构建信息：Lightning Browser（源码 pin 48b027b）整包编译 + 内置 MiniMainActivity 入口，commit ${{ github.sha }}
           EOF
           gh release create "$TAG" \
-            /tmp/apkout/*.apk \
-            /tmp/fapp/assets/demo.html \
+            /tmp/apkout/doubao-mini.apk \
+            /tmp/demo.html \
             --title "豆包 mini APK $TAG" \
             --notes-file /tmp/notes.md \
             --prerelease
