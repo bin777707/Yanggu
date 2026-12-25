@@ -70,15 +70,10 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" = "0" ]; then echo "::notice::flutter analyze 通过"; else echo "::error::flutter analyze 退出码 $rc"; fi
-          # 把分析结果转成注解（非终端输出用 " - " 作分隔，终端用 " • "）
-          python3 - <<'PY'
-          import re
-          for line in open('analyze.txt', encoding='utf-8', errors='replace'):
-              m = re.match(r'^\s*(error|warning) [•-] (.*?) [•-] (\S+?):(\d+):(\d+)', line)
-              if m:
-                  level, msg, f, ln, col = m.groups()
-                  print(f"::{level} file=link/{f},line={ln},col={col}::{msg}")
-          PY
+          # 诊断：把分析输出的前 60 行原样作为注解，便于在网页上直接看到
+          grep -v '^\s*$' analyze.txt | head -n 60 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
           exit 0
 
       - name: Unit tests
