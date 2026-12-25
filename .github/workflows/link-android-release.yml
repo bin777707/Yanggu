@@ -124,7 +124,11 @@ jobs:
       - name: Rename artifact
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/link-android-${GITHUB_REF_NAME:-manual}.apk"
+          # 分支名可能含 /，替换掉以免生成多级目录
+          name="${GITHUB_REF_NAME:-manual}"
+          name="${name//\//-}"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/link-android-${name}.apk"
+          ls -la dist
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
