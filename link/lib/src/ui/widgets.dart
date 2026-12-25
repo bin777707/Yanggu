@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+
+import '../model.dart';
+
+const Color kBrand = Color(0xFF0E9F9A);
+
+IconData deviceIcon(String type) {
+  switch (type) {
+    case 'phone':
+      return Icons.smartphone_rounded;
+    case 'tablet':
+      return Icons.tablet_mac_rounded;
+    default:
+      return Icons.computer_rounded;
+  }
+}
+
+String formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  var value = bytes / 1024;
+  var i = 0;
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+  return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[i]}';
+}
+
+String formatTime(DateTime t) {
+  final now = DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final hm = '${two(t.hour)}:${two(t.minute)}';
+  if (now.year == t.year && now.month == t.month && now.day == t.day) return hm;
+  return '${two(t.month)}/${two(t.day)} $hm';
+}
+
+String transferStateLabel(TransferRecord r) {
+  switch (r.state) {
+    case TransferState.waiting:
+      return r.direction == TransferDirection.send ? '等待对方确认' : '待确认或等待对方传输';
+    case TransferState.running:
+      final speed = r.speedBps > 0 ? ' · ${formatBytes(r.speedBps.round())}/s' : '';
+      return '传输中 ${(r.progress * 100).toStringAsFixed(0)}%$speed';
+    case TransferState.done:
+      return r.direction == TransferDirection.send ? '已发送' : '已接收';
+    case TransferState.failed:
+      return '失败：${r.error ?? '未知错误'}';
+    case TransferState.rejected:
+      return r.error ?? '已拒绝';
+  }
+}
+
+/// 设备头像：圆形底色 + 设备类型图标 + 在线小点。
+class DeviceAvatar extends StatelessWidget {
+  const DeviceAvatar({
+    super.key,
+    required this.type,
+    this.online = true,
+    this.size = 44,
+    this.icon,
+    this.color,
+  });
+
+  final String type;
+  final bool online;
+  final double size;
+  final IconData? icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final base = color ?? kBrand;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: online ? base.withValues(alpha: 0.14) : scheme.surfaceContainerHighest,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon ?? deviceIcon(type),
+            size: size * 0.5,
+            color: online ? base : scheme.outline,
+          ),
+        ),
+        if (online)
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              width: size * 0.26,
+              height: size * 0.26,
+              decoration: BoxDecoration(
+                color: const Color(0xFF22C55E),
+                shape: BoxShape.circle,
+                border: Border.all(color: scheme.surface, width: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class ProtocolChip extends StatelessWidget {
+  const ProtocolChip({super.key, required this.protocol});
+
+  final String protocol;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLink = protocol == kProtoLink;
+    final color = isLink ? kBrand : const Color(0xFF6366F1);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        isLink ? 'Link' : 'LanChat',
+        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+/// 传输记录卡片（发送 / 接收共用）。
+class TransferTile extends StatelessWidget {
+  const TransferTile({super.key, required this.record});
+
+  final TransferRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = record;
+    final scheme = Theme.of(context).colorScheme;
+    final isSend = r.direction == TransferDirection.send;
+    final failed = r.state == TransferState.failed || r.state == TransferState.rejected;
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(
+              isSend ? Icons.upload_rounded : Icons.download_rounded,
+              color: failed ? scheme.error : kBrand,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.fileName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${isSend ? '发给' : '来自'} ${r.peerName} · ${formatBytes(r.totalBytes)} · ${transferStateLabel(r)}',
+                    style: TextStyle(fontSize: 12, color: failed ? scheme.error : scheme.outline),
+                  ),
+                  if (r.active) ...[
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(value: r.state == TransferState.waiting ? null : r.progress),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}

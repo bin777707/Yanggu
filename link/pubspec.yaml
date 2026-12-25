@@ -1,0 +1,21 @@
+name: link
+description: "涟 Link：局域网点对点聊天与文件传输（Flutter），内置 Link 原生引擎、LanChat 兼容引擎与子网探测。"
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.7.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  file_picker: ^10.3.7
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

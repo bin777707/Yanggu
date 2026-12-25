@@ -1,0 +1,11 @@
+# Flutter / Dart 构建产物，不入库
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+*.iml
+.idea/
+.vscode/
+*.lock.bak

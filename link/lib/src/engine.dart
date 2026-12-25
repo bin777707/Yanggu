@@ -1,0 +1,45 @@
+import 'model.dart';
+
+/// 引擎回调给上层（控制器）的接口。
+abstract class LinkHost {
+  LinkIdentity get identity;
+
+  /// 接收文件的保存目录。
+  String get saveDir;
+
+  void onDeviceSeen(Device device);
+
+  void onDeviceGone(String protocol, String id);
+
+  void onChatMessage(ChatMessage message, Device from);
+
+  /// 收到文件发送请求时调用，返回用户是否接收。
+  Future<bool> askAccept(IncomingOffer offer);
+
+  void onTransferChanged(TransferRecord record);
+}
+
+/// 一个“联通引擎”：负责发现设备，并通过某种协议收发消息与文件。
+///
+/// 发现与传输都由引擎自己完成；控制器根据设备的 protocol 字段选择引擎发送。
+abstract class LinkEngine {
+  /// 对应的设备协议（kProtoLink / kProtoLanChat）。
+  String get protocol;
+
+  /// 面向用户的引擎名称。
+  String get label;
+
+  /// 运行状态与错误信息，用于诊断页。
+  List<String> get status;
+
+  bool get running;
+
+  Future<void> start(LinkHost host);
+
+  Future<void> stop();
+
+  Future<void> sendChat(Device to, ChatMessage message);
+
+  /// 发送一组文件（同一设备）。引擎需更新每个 record 的状态与进度。
+  Future<void> sendFiles(Device to, List<TransferRecord> records);
+}
