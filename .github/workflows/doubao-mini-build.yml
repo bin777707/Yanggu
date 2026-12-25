@@ -111,6 +111,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Build single-file HTML demo
+        run: |
+          python3 - <<'PYEOF'
+          html = open('doubao-mini/resources/index.html', encoding='utf-8').read()
+          css = open('doubao-mini/resources/css/app.css', encoding='utf-8').read()
+          js = open('doubao-mini/resources/js/app.js', encoding='utf-8').read()
+          assert '</script>' not in js and '</style>' not in css
+          out = html.replace('<title>豆包</title>', '<title>豆包 mini \u00b7 UI \u6f14\u793a\uff08\u5355\u6587\u4ef6\uff09</title>')
+          out = out.replace('<link rel="icon" type="image/svg+xml" href="icon.svg">', '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>\u8c46</text></svg>">')
+          out = out.replace('<link rel="stylesheet" href="css/app.css">', '<style>\n' + css + '\n</style>')
+          out = out.replace('<script src="js/neutralino.js" onerror="window.__NEU_MISSING=1"></script>\n', '')
+          out = out.replace('<script src="js/app.js"></script>', '<script>\n' + js + '\n</script>')
+          open('doubao-mini/dist/demo.html', 'w', encoding='utf-8').write(out)
+          print('demo.html bytes:', len(out.encode('utf-8')))
+          PYEOF
+          ls -la doubao-mini/dist/demo.html
+
       - name: Publish GitHub Release (download links)
         env:
           GH_TOKEN: ${{ github.token }}
