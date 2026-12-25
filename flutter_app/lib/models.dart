@@ -187,8 +187,8 @@ class Settings {
     this.iconLocked = false,
     this.pureBlack = false,
     this.followSystem = false,
-    this.lightTheme = 'white',
-    this.darkTheme = 'black',
+    this.lightTheme = 'pure',
+    this.darkTheme = 'night',
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -257,8 +257,8 @@ class Settings {
       iconLocked: j['iconLocked'] as bool? ?? false,
       pureBlack: j['pureBlack'] as bool? ?? false,
       followSystem: j['followSystem'] as bool? ?? false,
-      lightTheme: '${j['lightTheme'] ?? 'white'}',
-      darkTheme: '${j['darkTheme'] ?? 'black'}',
+      lightTheme: '${j['lightTheme'] ?? 'pure'}',
+      darkTheme: '${j['darkTheme'] ?? 'night'}',
     );
   }
 }

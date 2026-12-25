@@ -524,7 +524,7 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
 /// 根级列表底部留白：保证最后一项能滚到悬浮底栏之上（内容可从底栏下方穿过）
 /// 列表底部留白 = 悬浮底栏高度 + 导航栏高度。
 /// 注意：页面外层有 SafeArea，它会把 MediaQuery.padding 的底部清零，因此这里必须读 viewPadding。
-EdgeInsets barSpace(BuildContext context) => EdgeInsets.fromLTRB(16, 0, 16, 96 + MediaQuery.viewPaddingOf(context).bottom + 12);
+EdgeInsets barSpace(BuildContext context) => const EdgeInsets.fromLTRB(16, 0, 16, 16);
 
 /// 软件标记：与当前桌面图标同款的新芽，颜色随主题强调色变化
 class AppMark extends StatelessWidget {

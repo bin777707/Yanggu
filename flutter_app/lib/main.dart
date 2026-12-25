@@ -137,7 +137,12 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
           children: [
             // 所有页面常驻（保留滚动位置与内部状态），仅切换透明度与位移
             for (var i = 0; i < pages.length; i++)
-              Positioned.fill(
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                // 页面止于悬浮栏上沿：列表最底部的内容可以完整滑到栏的上方
+                bottom: BottomBar.height + MediaQuery.paddingOf(context).bottom,
                 child: AnimatedOpacity(
                   opacity: i == tab ? 1 : 0,
                   duration: kMid,

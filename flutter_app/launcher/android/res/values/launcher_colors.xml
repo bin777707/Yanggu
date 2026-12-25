@@ -2,6 +2,6 @@
 <resources>
     <color name="launcher_bg_light">#FFFFFFFF</color>
     <color name="launcher_bg_dark">#FF000000</color>
-    <color name="splash_bg">#FFFBF9F5</color>
-    <color name="splash_bg_dark">#FF121A26</color>
+    <color name="splash_bg">#FFF7F7F7</color>
+    <color name="splash_bg_dark">#FF000000</color>
 </resources>
