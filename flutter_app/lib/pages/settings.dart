@@ -10,6 +10,7 @@ import '../crypto.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 
 /// 设定：外观、字体（含导入）、数据备份与恢复、可选的 WebDAV 同步、关于
@@ -290,6 +291,30 @@ class _SettingsPageState extends State<SettingsPage> {
                           s.theme = p.id;
                           widget.changed();
                         },
+                      ),
+                      const SizedBox(height: 4),
+                      PressScale(
+                        onTap: () => _setIcon(() => s.pureBlack = !s.pureBlack),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ScriptText('纯黑模式', style: TextStyle(fontSize: 15, color: pal.ink)),
+                                    const SizedBox(height: 2),
+                                    ScriptText('深色配色的背景改为纯黑，适合 AMOLED 屏幕省电。与配色无关，可随时开关',
+                                        style: TextStyle(fontSize: 12, color: pal.muted, height: 1.4)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              ShuyiSwitch(value: s.pureBlack, onChanged: (v) => _setIcon(() => s.pureBlack = v)),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),

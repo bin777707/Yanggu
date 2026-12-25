@@ -23,7 +23,7 @@ for block in re.finditer(r'const Palette pal\w+ = Palette\((.*?)\);', src, re.S)
     prim = re.search(r'primary:\s*Color\(0xFF([0-9A-Fa-f]{6})\)', body).group(1).upper()
     bg = re.search(r'bg:\s*Color\(0xFF([0-9A-Fa-f]{6})\)', body).group(1).upper()
     palettes.append((pid, prim, bg))
-assert len(palettes) == 15, palettes  # 与 theme.dart 中 palettes 一致
+assert len(palettes) == 19, palettes  # 与 theme.dart 中 palettes 一致
 
 
 def lum(h):

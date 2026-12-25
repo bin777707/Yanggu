@@ -193,22 +193,6 @@
     <style name="NormalTheme_midnight_dark" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@color/splash_midnight</item>
     </style>
-    <style name="LaunchTheme_amoled_light" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">@drawable/launch_amoled_light</item>
-        <item name="android:windowSplashScreenBackground">@color/splash_amoled</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_amoled_light</item>
-    </style>
-    <style name="NormalTheme_amoled_light" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">@color/splash_amoled</item>
-    </style>
-    <style name="LaunchTheme_amoled_dark" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">@drawable/launch_amoled_dark</item>
-        <item name="android:windowSplashScreenBackground">@color/splash_amoled</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_amoled_dark</item>
-    </style>
-    <style name="NormalTheme_amoled_dark" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">@color/splash_amoled</item>
-    </style>
     <style name="LaunchTheme_graphite_light" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_graphite_light</item>
         <item name="android:windowSplashScreenBackground">@color/splash_graphite</item>
@@ -240,5 +224,85 @@
     </style>
     <style name="NormalTheme_peach_dark" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/splash_peach</item>
+    </style>
+    <style name="LaunchTheme_dusk_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_dusk_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_dusk</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_dusk_light</item>
+    </style>
+    <style name="NormalTheme_dusk_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_dusk</item>
+    </style>
+    <style name="LaunchTheme_dusk_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_dusk_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_dusk</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_dusk_dark</item>
+    </style>
+    <style name="NormalTheme_dusk_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_dusk</item>
+    </style>
+    <style name="LaunchTheme_forest_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_forest_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_forest</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_forest_light</item>
+    </style>
+    <style name="NormalTheme_forest_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_forest</item>
+    </style>
+    <style name="LaunchTheme_forest_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_forest_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_forest</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_forest_dark</item>
+    </style>
+    <style name="NormalTheme_forest_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_forest</item>
+    </style>
+    <style name="LaunchTheme_ember_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_ember_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_ember</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_ember_light</item>
+    </style>
+    <style name="NormalTheme_ember_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_ember</item>
+    </style>
+    <style name="LaunchTheme_ember_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_ember_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_ember</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_ember_dark</item>
+    </style>
+    <style name="NormalTheme_ember_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_ember</item>
+    </style>
+    <style name="LaunchTheme_slate_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_slate_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_slate</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_slate_light</item>
+    </style>
+    <style name="NormalTheme_slate_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_slate</item>
+    </style>
+    <style name="LaunchTheme_slate_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_slate_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_slate</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_slate_dark</item>
+    </style>
+    <style name="NormalTheme_slate_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_slate</item>
+    </style>
+    <style name="LaunchTheme_coal_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_coal_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_coal</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_coal_light</item>
+    </style>
+    <style name="NormalTheme_coal_light" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_coal</item>
+    </style>
+    <style name="LaunchTheme_coal_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_coal_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_coal</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_coal_dark</item>
+    </style>
+    <style name="NormalTheme_coal_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/splash_coal</item>
     </style>
 </resources>

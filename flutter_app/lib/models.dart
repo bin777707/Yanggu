@@ -185,6 +185,7 @@ class Settings {
     this.treeholeVerifier = '',
     this.iconBackground = 'system',
     this.iconLocked = false,
+    this.pureBlack = false,
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -200,6 +201,7 @@ class Settings {
   String treeholeVerifier; // 用于校验树洞密码的密文
   String iconBackground; // 桌面图标背景：system 跟随系统 / white 白 / black 黑
   bool iconLocked; // 锁定桌面图标：不再随主题与系统变化
+  bool pureBlack; // 纯黑模式（独立于配色）：深色配色的背景改为纯黑，AMOLED 省电
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -215,6 +217,7 @@ class Settings {
         'treeholeVerifier': treeholeVerifier,
         'iconBackground': iconBackground,
         'iconLocked': iconLocked,
+        'pureBlack': pureBlack,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -240,6 +243,7 @@ class Settings {
       treeholeVerifier: '${j['treeholeVerifier'] ?? ''}',
       iconBackground: '${j['iconBackground'] ?? 'system'}',
       iconLocked: j['iconLocked'] as bool? ?? false,
+      pureBlack: j['pureBlack'] as bool? ?? false,
     );
   }
 }

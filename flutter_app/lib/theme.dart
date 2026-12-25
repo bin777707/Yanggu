@@ -88,12 +88,6 @@ const Palette palMidnight = Palette(
   deep: Color(0xFF9AB8E0), soft: Color(0xFF243347), ink: Color(0xFFE3EAF5), muted: Color(0xFF8D9AAE), dark: true,
 );
 
-/// 纯黑（AMOLED 屏幕省电，背景为 #000000）
-const Palette palAmoled = Palette(
-  id: 'amoled', name: '纯黑 AMOLED',
-  bg: Color(0xFF000000), card: Color(0xFF121212), primary: Color(0xFF7CC29B),
-  deep: Color(0xFF9FD9B8), soft: Color(0xFF1B1F1D), ink: Color(0xFFEDF2EE), muted: Color(0xFF7D867F), dark: true,
-);
 /// 石墨灰（深色，偏冷）
 const Palette palGraphite = Palette(
   id: 'graphite', name: '石墨灰',
@@ -107,8 +101,49 @@ const Palette palPeach = Palette(
   deep: Color(0xFFD9825A), soft: Color(0xFFFCE6D8), ink: Color(0xFF4A2F22), muted: Color(0xFFA88B7B),
 );
 
+/// 暮色紫（深色）
+const Palette palDusk = Palette(
+  id: 'dusk', name: '暮色紫',
+  bg: Color(0xFF1A1624), card: Color(0xFF241F33), primary: Color(0xFFA99BD0),
+  deep: Color(0xFFC4B8E6), soft: Color(0xFF2C2640), ink: Color(0xFFE9E4F5), muted: Color(0xFF8E88A3), dark: true,
+);
+/// 深林墨绿（深色）
+const Palette palForest = Palette(
+  id: 'forest', name: '深林墨绿',
+  bg: Color(0xFF101A15), card: Color(0xFF182620), primary: Color(0xFF7CB08C),
+  deep: Color(0xFFA6D2B3), soft: Color(0xFF1F3128), ink: Color(0xFFE3EEE6), muted: Color(0xFF86998D), dark: true,
+);
+/// 炭火橙（深色）
+const Palette palEmber = Palette(
+  id: 'ember', name: '炭火橙',
+  bg: Color(0xFF1C1714), card: Color(0xFF27201C), primary: Color(0xFFE2A48E),
+  deep: Color(0xFFF0C2B0), soft: Color(0xFF352A24), ink: Color(0xFFF3E8E2), muted: Color(0xFF9A8A84), dark: true,
+);
+/// 石板青（深色）
+const Palette palSlate = Palette(
+  id: 'slate', name: '石板青',
+  bg: Color(0xFF132026), card: Color(0xFF1B2D35), primary: Color(0xFF6FB3C4),
+  deep: Color(0xFF9ACFDB), soft: Color(0xFF223840), ink: Color(0xFFE1EEF2), muted: Color(0xFF8097A0), dark: true,
+);
+/// 煤黑（深色，中性灰）
+const Palette palCoal = Palette(
+  id: 'coal', name: '煤黑',
+  bg: Color(0xFF161616), card: Color(0xFF202020), primary: Color(0xFFC9C9C9),
+  deep: Color(0xFFE6E6E6), soft: Color(0xFF2A2A2A), ink: Color(0xFFEDEDED), muted: Color(0xFF8A8A8A), dark: true,
+);
+
+/// 纯黑模式：深色配色的背景与卡片改为纯黑 / 近黑（AMOLED 屏幕省电）。仅对深色配色生效，是独立于配色的开关。
+Palette pureBlackOf(Palette p) {
+  if (!p.dark) return p;
+  return Palette(
+    id: p.id, name: p.name, dark: true,
+    bg: const Color(0xFF000000), card: const Color(0xFF0E0E0E),
+    primary: p.primary, deep: p.deep, soft: p.soft, ink: p.ink, muted: p.muted,
+  );
+}
+
 final Map<String, Palette> palettes = {
-  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palNight, palMidnight, palAmoled, palGraphite, palPeach])
+  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palNight, palMidnight, palGraphite, palPeach, palDusk, palForest, palEmber, palSlate, palCoal])
     p.id: p,
 };
 

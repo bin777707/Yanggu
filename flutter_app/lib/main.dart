@@ -27,7 +27,8 @@ Future<void> main() async {
 
 /// 按已保存的设置应用配色与字体（启动时与设置变更时共用）
 void applyStoreSettings(Settings s) {
-  pal = palettes[s.theme] ?? palShuyi;
+  final base = palettes[s.theme] ?? palShuyi;
+  pal = s.pureBlack ? pureBlackOf(base) : base;
   applyFonts(font: s.font, latin: s.latinFont, digit: s.digitFont);
 }
 
