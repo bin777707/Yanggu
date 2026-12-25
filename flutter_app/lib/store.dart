@@ -89,7 +89,7 @@ class Store {
     }
   }
 
-  /// 存储整理：合并内容相同的照片、删除没有任何日记或胶囊引用的照片、清空临时缓存。
+  /// 存储整理：压缩以往的大照片、合并内容相同的照片、删除没有任何日记或胶囊引用的照片、清空临时缓存。
   /// 返回释放的字节数（只统计照片文件）。
   Future<int> cleanupStorage() async {
     var freed = 0;
@@ -97,6 +97,18 @@ class Store {
     final mediaDir = Directory('${dir.path}/media');
     final canonical = <String, String>{};
     if (await mediaDir.exists()) {
+      // 先压缩以往导入的大照片（原地覆盖，引用路径不变）；压缩后更小才写回
+      await for (final e in mediaDir.list()) {
+        if (e is! File) continue;
+        final b = await e.readAsBytes();
+        if (b.length < kPhotoShrinkThreshold) continue;
+        final out = await compressPhoto(b);
+        if (out.length < b.length) {
+          await e.writeAsBytes(out, flush: true);
+          freed += b.length - out.length;
+          changed = true;
+        }
+      }
       final bySize = <int, List<File>>{};
       await for (final e in mediaDir.list()) {
         if (e is File) bySize.putIfAbsent(await e.length(), () => []).add(e);

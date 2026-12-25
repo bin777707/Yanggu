@@ -479,7 +479,7 @@ Future<bool> confirmDialog(BuildContext context, String title, String message) =
 
 void toast(BuildContext context, String msg) => shuyiToast(context, msg);
 
-/// 密码输入框：confirm 时需二次确认，并要求至少 6 位。取消返回 null。
+/// 密码输入框：confirm 时需二次确认，不限制长度。取消返回 null。
 Future<String?> askPassword(BuildContext context, String title, {bool confirm = false, String? hint}) async {
   final c1 = TextEditingController();
   final c2 = TextEditingController();

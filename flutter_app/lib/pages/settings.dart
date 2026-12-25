@@ -157,7 +157,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await confirmDialog(
       context,
       '存储占用',
-      '照片 ${mb(u['media']!)}\n字体 ${mb(u['fonts']!)}\n数据文件 ${mb(u['data']!)}\n缓存 ${mb(u['temp']!)}\n\n确定后会合并重复照片、删除没有被日记或胶囊引用的照片，并清空缓存。',
+      '照片 ${mb(u['media']!)}\n字体 ${mb(u['fonts']!)}\n数据文件 ${mb(u['data']!)}\n缓存 ${mb(u['temp']!)}\n\n确定后会压缩过大的照片、合并重复照片、删除没有被日记或胶囊引用的照片，并清空缓存。',
     );
     if (!ok) return;
     final freed = await widget.store.cleanupStorage();

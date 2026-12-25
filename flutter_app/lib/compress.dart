@@ -11,6 +11,9 @@ import 'package:image/image.dart' as img;
 const int kPhotoMaxSide = 1280;
 const int kPhotoQuality = 80;
 
+/// 超过此大小的已存照片才会在“存储整理”中重新压缩（约 300 KB）
+const int kPhotoShrinkThreshold = 300 * 1024;
+
 /// 在后台 isolate 中执行，避免大图解码时界面卡顿。
 Future<Uint8List> compressPhoto(Uint8List raw) async {
   try {
