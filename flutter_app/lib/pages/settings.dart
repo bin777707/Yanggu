@@ -34,7 +34,7 @@ class _SettingsPageState extends State<SettingsPage> {
   double? _progress; // null 为不确定进度
   String _progressLabel = '';
 
-  void _report(double p, String label) {
+  void _report(double? p, String label) {
     if (mounted) setState(() {
       _progress = p;
       _progressLabel = label;
@@ -136,6 +136,8 @@ class _SettingsPageState extends State<SettingsPage> {
       _progress = null;
       _progressLabel = '准备中…';
     });
+    // 先让进度浮层画出来，再开始任何工作
+    await Future<void>.delayed(const Duration(milliseconds: 30));
     try {
       await task();
     } catch (e) {
@@ -160,8 +162,12 @@ class _SettingsPageState extends State<SettingsPage> {
       '照片 ${mb(u['media']!)}\n字体 ${mb(u['fonts']!)}\n数据文件 ${mb(u['data']!)}\n缓存 ${mb(u['temp']!)}\n\n确定后会压缩过大的照片、合并重复照片、删除没有被日记或胶囊引用的照片，并清空缓存。',
     );
     if (!ok) return;
-    final freed = await widget.store.cleanupStorage();
-    if (mounted) toast(context, '已整理，释放 ${mb(freed)}');
+    late int freed;
+    await _run(() async {
+      _report(null, '正在整理照片…');
+      freed = await widget.store.cleanupStorage();
+      if (mounted) toast(context, '已整理，释放 ${mb(freed)}');
+    });
   }
 
   Future<void> _saveBytes(String fileName, List<String> exts, Uint8List bytes, String done) async {
@@ -237,7 +243,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (pw == null) return;
     }
     await _run(() async {
-      final n = await widget.store.restorePackage(bytes, password: pw);
+      final n = await widget.store.restorePackage(bytes, password: pw, onProgress: _report);
       widget.changed();
       if (mounted) toast(context, '已恢复备份，共 $n 篇日记');
     });
@@ -302,7 +308,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (resp.statusCode == 404) {
         toast(context, '云端还没有备份');
       } else if (resp.statusCode >= 200 && resp.statusCode < 300) {
-        final n = await widget.store.restorePackage(resp.bodyBytes, password: pw);
+        final n = await widget.store.restorePackage(resp.bodyBytes, password: pw, onProgress: _report);
         widget.changed();
         if (mounted) toast(context, '已合并云端数据（$n 篇日记）');
       } else {
@@ -313,6 +319,52 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _page(context),
+        if (busy) _busyOverlay(),
+      ],
+    );
+  }
+
+  /// 忙碌时的全屏进度浮层：立即出现，阻止误操作；有进度时显示百分比
+  Widget _busyOverlay() {
+    final pct = _progress == null ? null : '${(_progress! * 100).clamp(0, 100).round()}%';
+    return Positioned.fill(
+      child: AbsorbPointer(
+        child: Container(
+          color: const Color(0x66000000),
+          alignment: Alignment.center,
+          child: Container(
+            width: 290,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: ScriptText(_progressLabel, style: TextStyle(fontSize: 13.5, color: pal.ink, height: 1.4))),
+                    if (pct != null) Text(pct, style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(value: _progress, minHeight: 6, color: pal.primary, backgroundColor: pal.soft),
+                ),
+                const SizedBox(height: 10),
+                ScriptText('处理期间请勿关闭应用', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _page(BuildContext context) {
     final s = widget.store.data.settings;
     return Container(
       color: pal.bg,
@@ -468,21 +520,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 cardBox(
                   child: Column(
                     children: [
-                      if (busy)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ScriptText(_progressLabel, style: TextStyle(fontSize: 12, color: pal.muted)),
-                              const SizedBox(height: 6),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(value: _progress, minHeight: 6, color: pal.primary, backgroundColor: pal.soft),
-                              ),
-                            ],
-                          ),
-                        ),
                       _row('存储占用', '查看照片、字体、数据与缓存各占多少，并可整理重复或无用的文件', busy ? null : _storage),
                       _row('加密压缩包（推荐）', '日记、胶囊、树洞、心愿与全部照片，整体加密为一个 .syb 文件', busy ? null : _exportZip),
                       _row('加密 JSON', '数据结构完整，但整体加密，无法直接阅读', busy ? null : _exportJsonEncrypted),

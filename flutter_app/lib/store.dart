@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -14,6 +15,36 @@ import 'theme.dart';
 /// 本地存储：全部数据为应用私有目录中的一个 JSON 文件，不上传任何账户或统计。
 /// 取文件名（同时兼容 Windows 的 \\ 与 Android 的 / 路径分隔符）
 String baseName(String p) => p.split(RegExp(r'[\\/]')).last;
+
+/// 进度回调：p 为 0~1；p 为 null 时表示该阶段无法预估进度（显示不确定进度条）
+typedef ProgressCb = void Function(double? p, String label);
+
+/// 让出一帧，保证进度浮层先画出来再开始工作
+Future<void> _yieldToUi() => Future<void>.delayed(const Duration(milliseconds: 30));
+
+/// 后台 isolate：JSON 编码、打包 zip、加密，全部不占用界面线程
+Future<Uint8List> _packZipIsolate(Map<String, dynamic> snap, List<(String, Uint8List)> files, String password) async {
+  final archive = Archive();
+  final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(snap));
+  archive.addFile(ArchiveFile('shuyi.json', jsonBytes.length, jsonBytes));
+  for (final (path, b) in files) {
+    archive.addFile(ArchiveFile('media/${baseName(path)}', b.length, b));
+  }
+  final zip = ZipEncoder().encode(archive) ?? <int>[];
+  return sealPackage(Uint8List.fromList(zip), password, kind: 1);
+}
+
+/// 后台 isolate：照片 base64 内嵌、JSON 编码，可选加密
+Future<Uint8List> _jsonIsolate(Map<String, dynamic> snap, List<(String, Uint8List)> files, String? password) async {
+  final embedded = <String, String>{};
+  for (final (path, b) in files) {
+    embedded[path] = base64Encode(b);
+  }
+  snap['embeddedImages'] = embedded;
+  final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(snap)));
+  if (password == null) return bytes;
+  return sealPackage(bytes, password, kind: 2);
+}
 
 class Store {
   AppData data = AppData();
@@ -257,28 +288,29 @@ class Store {
   }
 
   /// 加密压缩包（.syb）：内含 shuyi.json 与 media/ 照片，整体以密码加密
-  /// onProgress 回报 0~1 的进度与当前阶段文字，供界面显示进度条
-  Future<Uint8List> buildEncryptedZip(String password, {void Function(double p, String label)? onProgress}) async {
+  /// 读照片时逐张回报进度；压缩与加密在后台 isolate 中进行，界面不会卡住
+  Future<Uint8List> buildEncryptedZip(String password, {ProgressCb? onProgress}) async {
     onProgress?.call(0.02, '整理数据…');
-    final archive = Archive();
-    final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(_snapshot(portable: true)));
-    archive.addFile(ArchiveFile('shuyi.json', jsonBytes.length, jsonBytes));
-    final seen = <String>{};
-    final paths = [for (final p in _allImagePaths()) if (!p.startsWith('asset:') && seen.add(p)) p];
-    for (var i = 0; i < paths.length; i++) {
-      final f = File(paths[i]);
-      if (await f.exists()) {
-        final b = await f.readAsBytes();
-        archive.addFile(ArchiveFile('media/${baseName(paths[i])}', b.length, b));
-      }
-      onProgress?.call(0.02 + 0.6 * (i + 1) / paths.length, '打包照片 ${i + 1}/${paths.length}');
-    }
-    onProgress?.call(0.66, '压缩中…');
-    final zip = ZipEncoder().encode(archive) ?? <int>[];
-    onProgress?.call(0.8, '加密中…');
-    final out = await sealPackage(Uint8List.fromList(zip), password, kind: 1);
+    await _yieldToUi();
+    final snap = _snapshot(portable: true);
+    final files = await _readPhotos(onProgress, 0.02, 0.55);
+    onProgress?.call(null, '压缩并加密中，照片较多时需要稍等…');
+    final out = await Isolate.run(() => _packZipIsolate(snap, files, password));
     onProgress?.call(1, '准备保存…');
     return out;
+  }
+
+  /// 读取所有照片（去重、跳过内置素材），逐张回报进度
+  Future<List<(String, Uint8List)>> _readPhotos(ProgressCb? onProgress, double from, double to) async {
+    final seen = <String>{};
+    final paths = [for (final p in _allImagePaths()) if (!p.startsWith('asset:') && seen.add(p)) p];
+    final files = <(String, Uint8List)>[];
+    for (var i = 0; i < paths.length; i++) {
+      final f = File(paths[i]);
+      if (await f.exists()) files.add((paths[i], await f.readAsBytes()));
+      onProgress?.call(from + (to - from) * (i + 1) / paths.length, '读取照片 ${i + 1}/${paths.length}');
+    }
+    return files;
   }
 
   /// 各类数据的占用（字节）：照片、字体、数据文件、缓存
@@ -303,26 +335,14 @@ class Store {
     return {'media': media, 'fonts': fonts, 'data': data, 'temp': temp};
   }
 
-  /// JSON 备份：照片以 base64 内嵌；可选密码加密
-  Future<Uint8List> buildJsonBytes({String? password, void Function(double p, String label)? onProgress}) async {
+  /// JSON 备份：照片以 base64 内嵌；可选密码加密。编码与加密在后台 isolate 中进行
+  Future<Uint8List> buildJsonBytes({String? password, ProgressCb? onProgress}) async {
     onProgress?.call(0.02, '整理数据…');
-    final j = _snapshot(portable: false);
-    final embedded = <String, String>{};
-    final paths = [for (final p in _allImagePaths()) if (!p.startsWith('asset:') && !embedded.containsKey(p)) p];
-    for (var i = 0; i < paths.length; i++) {
-      final f = File(paths[i]);
-      if (await f.exists()) embedded[paths[i]] = base64Encode(await f.readAsBytes());
-      onProgress?.call(0.02 + 0.7 * (i + 1) / paths.length, '编码照片 ${i + 1}/${paths.length}');
-    }
-    j['embeddedImages'] = embedded;
-    onProgress?.call(0.75, '生成文件…');
-    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(j)));
-    if (password == null) {
-      onProgress?.call(1, '准备保存…');
-      return bytes;
-    }
-    onProgress?.call(0.85, '加密中…');
-    final out = await sealPackage(bytes, password, kind: 2);
+    await _yieldToUi();
+    final snap = _snapshot(portable: false);
+    final files = await _readPhotos(onProgress, 0.02, 0.6);
+    onProgress?.call(null, password == null ? '生成文件…' : '生成并加密文件，照片较多时需要稍等…');
+    final out = await Isolate.run(() => _jsonIsolate(snap, files, password));
     onProgress?.call(1, '准备保存…');
     return out;
   }
@@ -383,44 +403,63 @@ class Store {
   // ---------- 备份：恢复 ----------
 
   /// 统一入口：识别加密压缩包 / 加密 JSON / 明文 JSON。需要密码时请先用 isSealed 判断并询问。
-  Future<int> restorePackage(Uint8List bytes, {String? password}) async {
+  /// 解密、解压、解析 JSON 都在后台 isolate 中进行，界面保持响应
+  Future<int> restorePackage(Uint8List bytes, {String? password, ProgressCb? onProgress}) async {
     var payload = bytes;
     if (isSealed(bytes)) {
       if (password == null) throw const FormatException('这个备份已加密，请输入备份密码');
-      payload = (await openPackage(bytes, password)).plain;
+      onProgress?.call(null, '解密中，请稍等…');
+      await _yieldToUi();
+      final opened = await Isolate.run(() async {
+        final o = await openPackage(bytes, password);
+        return (o.kind, o.plain);
+      });
+      payload = opened.$2;
     }
     if (payload.length > 1 && payload[0] == 0x50 && payload[1] == 0x4B) {
-      return _restoreZip(payload);
+      return _restoreZip(payload, onProgress);
     }
-    return _applyJson(utf8.decode(payload), {});
+    return _applyJson(utf8.decode(payload), {}, onProgress);
   }
 
-  Future<int> _restoreZip(Uint8List bytes) async {
-    final archive = ZipDecoder().decodeBytes(bytes);
+  Future<int> _restoreZip(Uint8List bytes, ProgressCb? onProgress) async {
+    onProgress?.call(null, '解开压缩包…');
+    await _yieldToUi();
+    final parts = await Isolate.run(() {
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final out = <(String, Uint8List)>[];
+      for (final f in archive) {
+        if (f.isFile) out.add((f.name, Uint8List.fromList(f.content as List<int>)));
+      }
+      return out;
+    });
     Uint8List? json;
     final remap = <String, String>{};
-    for (final f in archive) {
-      if (!f.isFile) continue;
-      final content = Uint8List.fromList(f.content as List<int>);
-      if (f.name == 'shuyi.json') {
-        json = content;
-      } else if (f.name.startsWith('media/')) {
-        remap[f.name] = await _writeMedia(content, 'jpg');
-      }
+    final media = [for (final p in parts) if (p.$1.startsWith('media/')) p];
+    for (var i = 0; i < media.length; i++) {
+      remap[media[i].$1] = await _writeMedia(media[i].$2, 'jpg');
+      onProgress?.call(0.05 + 0.85 * (i + 1) / media.length, '恢复照片 ${i + 1}/${media.length}');
+    }
+    for (final p in parts) {
+      if (p.$1 == 'shuyi.json') json = p.$2;
     }
     if (json == null) throw const FormatException('备份中缺少数据文件');
-    return _applyJson(utf8.decode(json), remap);
+    return _applyJson(utf8.decode(json), remap, onProgress);
   }
 
   /// 合并恢复：同 id 日记以较新的 updatedAt 为准；照片路径经 remap 指向本机文件
-  Future<int> _applyJson(String text, Map<String, String> remap) async {
-    final j = jsonDecode(text) as Map<String, dynamic>;
+  Future<int> _applyJson(String text, Map<String, String> remap, ProgressCb? onProgress) async {
+    onProgress?.call(null, '解析数据…');
+    await _yieldToUi();
+    final j = await Isolate.run(() => jsonDecode(text) as Map<String, dynamic>);
     if (j['app'] != '书忆' || j['diaries'] == null) {
       throw const FormatException('不是书忆的备份文件');
     }
     final embedded = (j['embeddedImages'] as Map?)?.cast<String, dynamic>() ?? {};
+    var k = 0;
     for (final e in embedded.entries) {
       if (!remap.containsKey(e.key)) remap[e.key] = await _writeMedia(base64Decode(e.value as String), 'jpg');
+      onProgress?.call(0.9 + 0.1 * (++k) / embedded.length, '恢复照片 $k/${embedded.length}');
     }
     final remote = AppData.fromJson(j);
     String fix(String p) => remap[p] ?? p;
