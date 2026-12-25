@@ -178,6 +178,7 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
               final divider = Container(width: 1, color: pal.soft);
               final content = Expanded(child: pageArea(0));
               return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: right ? [content, divider, side] : [side, divider, content],
               );
             }
@@ -208,7 +209,8 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
   }
 }
 
-/// 横屏侧栏：顶部时间与电量，中间写日记按钮，下方竖排四个标签
+/// 横屏侧栏：顶部时间与电量，中间写日记按钮，下方竖排四个标签（可按住滑块上下拖动，与竖屏底栏同款）
+/// 整块内容按可用高度与宽度等比缩放（FittedBox），保证在矮屏或窄屏上也能一口气完整显示。
 class SideBar extends StatefulWidget {
   const SideBar({super.key, required this.tab, required this.onTab, required this.onWrite});
 
@@ -217,6 +219,11 @@ class SideBar extends StatefulWidget {
   final void Function(BuildContext context) onWrite;
 
   static const double width = 92;
+  static const double _innerWidth = 76;
+  static const double _tabH = 58;
+  static const double _gap = 8;
+  static const double _pitch = _tabH + _gap;
+  static const double _tabsH = 4 * _tabH + 3 * _gap;
 
   @override
   State<SideBar> createState() => _SideBarState();
@@ -227,6 +234,9 @@ class _SideBarState extends State<SideBar> {
   Timer? _timer;
   DateTime _now = DateTime.now();
   int? _battery;
+
+  /// 拖动中滑块的中心 y（侧栏标签区坐标）；null 表示未拖动
+  double? _dragY;
 
   @override
   void initState() {
@@ -255,26 +265,88 @@ class _SideBarState extends State<SideBar> {
     });
   }
 
-  Widget _tab(int i) {
-    final active = widget.tab == i;
+  int _nearest(double y) {
+    var best = 0;
+    var bestD = double.infinity;
+    for (var i = 0; i < 4; i++) {
+      final c = i * SideBar._pitch + SideBar._tabH / 2;
+      final d = (y - c).abs();
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  void _select(int i) {
+    if (i != widget.tab) widget.onTab(i);
+  }
+
+  Widget _tabContent(int i, bool active) {
     final color = active ? pal.deep : pal.muted;
-    return PressScale(
-      onTap: () {
-        if (i != widget.tab) widget.onTab(i);
+    return AnimatedScale(
+      scale: active ? 1.06 : 1,
+      duration: kMid,
+      curve: Curves.easeOutBack,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          Icon(active ? BottomBar.activeIcons[i] : BottomBar.icons[i], size: 22, color: color),
+          const SizedBox(height: 2),
+          AnimatedDefaultTextStyle(
+            duration: kFast,
+            style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400),
+            child: ScriptText(BottomBar.labels[i]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabsBlock() {
+    final dragging = _dragY != null;
+    final shown = dragging ? _nearest(_dragY!) : widget.tab;
+    final indicatorTop = dragging
+        ? (_dragY! - SideBar._tabH / 2).clamp(0.0, SideBar._tabsH - SideBar._tabH).toDouble()
+        : shown * SideBar._pitch;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (d) => _select(_nearest(d.localPosition.dy)),
+      onVerticalDragStart: (d) => setState(() => _dragY = d.localPosition.dy),
+      onVerticalDragUpdate: (d) => setState(() => _dragY = d.localPosition.dy),
+      onVerticalDragCancel: () => setState(() => _dragY = null),
+      onVerticalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        final y = _dragY ?? widget.tab * SideBar._pitch + SideBar._tabH / 2;
+        // 快速滑动：切到相邻标签；否则吸附到滑块所在的最近标签
+        final target = v.abs() > 500 ? (widget.tab + (v < 0 ? -1 : 1)).clamp(0, 3).toInt() : _nearest(y);
+        setState(() => _dragY = null);
+        _select(target);
       },
-      scale: 0.92,
-      child: AnimatedContainer(
-        duration: kMid,
-        curve: Curves.easeOutCubic,
-        width: 64,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(color: active ? pal.soft : Colors.transparent, borderRadius: BorderRadius.circular(18)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      child: SizedBox(
+        width: SideBar._innerWidth,
+        height: SideBar._tabsH,
+        child: Stack(
           children: [
-            Icon(active ? BottomBar.activeIcons[i] : BottomBar.icons[i], size: 22, color: color),
-            const SizedBox(height: 2),
-            ScriptText(BottomBar.labels[i], style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
+            AnimatedPositioned(
+              duration: dragging ? Duration.zero : kMid,
+              curve: Curves.easeOutCubic,
+              top: indicatorTop,
+              left: 0,
+              right: 0,
+              height: SideBar._tabH,
+              child: DecoratedBox(decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(18))),
+            ),
+            Column(
+              children: [
+                for (var i = 0; i < 4; i++) ...[
+                  if (i > 0) const SizedBox(height: SideBar._gap),
+                  SizedBox(height: SideBar._tabH, width: SideBar._innerWidth, child: _tabContent(i, shown == i)),
+                ],
+              ],
+            ),
           ],
         ),
       ),
@@ -284,51 +356,50 @@ class _SideBarState extends State<SideBar> {
   @override
   Widget build(BuildContext context) {
     final time = '${two(_now.hour)}:${two(_now.minute)}';
-    // 横屏矮屏幕时可滚动，避免溢出；高度足够时 Spacer 把标签推到底部
     return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: c.maxHeight - 24),
-          child: IntrinsicHeight(
+      builder: (context, c) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+          child: SizedBox(
+            width: SideBar._innerWidth,
             child: Column(
-        children: [
-          Text(time, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()])),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.battery_std_rounded, size: 14, color: pal.muted),
-              const SizedBox(width: 3),
-              Text(_battery == null ? '--' : '$_battery%', style: TextStyle(fontSize: 12, color: pal.muted)),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Builder(
-            builder: (btnContext) => PressScale(
-              scale: 0.9,
-              onTap: () => widget.onWrite(btnContext),
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: pal.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
-                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(time, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.battery_std_rounded, size: 14, color: pal.muted),
+                    const SizedBox(width: 3),
+                    Text(_battery == null ? '--' : '$_battery%', style: TextStyle(fontSize: 12, color: pal.muted)),
+                  ],
                 ),
-                child: const Icon(Icons.edit_outlined, color: Colors.white, size: 22),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          ScriptText('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
-          const Spacer(),
-          for (var i = 0; i < 4; i++) ...[
-            _tab(i),
-            const SizedBox(height: 8),
-          ],
-        ],
+                const SizedBox(height: 18),
+                Builder(
+                  builder: (btnContext) => PressScale(
+                    scale: 0.9,
+                    onTap: () => widget.onWrite(btnContext),
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: pal.primary,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+                      ),
+                      child: const Icon(Icons.edit_outlined, color: Colors.white, size: 22),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ScriptText('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 16),
+                _tabsBlock(),
+              ],
             ),
           ),
         ),
