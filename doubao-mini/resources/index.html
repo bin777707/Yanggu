@@ -130,7 +130,7 @@
     </div>
 
     <nav class="dr-menu" id="dr-menu">
-      <button class="dr-item" data-nav="main"><span class="dr-av"><svg><use href="#i-face"/></svg></span><span>主对话</span></button>
+      <button class="dr-item" data-nav="main"><span class="dr-av" data-face><svg><use href="#i-face"/></svg></span><span>主对话</span></button>
       <button class="dr-item" data-nav="new"><span class="dr-ic"><svg class="ico24"><use href="#i-chat"/></svg></span><span>新对话</span></button>
       <button class="dr-item" data-nav="work"><span class="dr-ic"><svg class="ico24"><use href="#i-edit"/></svg></span><span>新工作任务</span></button>
       <button class="dr-item" data-nav="tasks"><span class="dr-ic"><svg class="ico24"><use href="#i-clock"/></svg></span><span>定时任务</span></button>
@@ -139,7 +139,7 @@
       <div class="dr-more hidden" id="dr-more">
         <button class="dr-item" data-nav="projects"><span class="dr-ic"><svg class="ico24"><use href="#i-folder"/></svg></span><span>项目</span></button>
         <button class="dr-item" data-nav="aicreate"><span class="dr-ic"><svg class="ico24"><use href="#i-sparkbox"/></svg></span><span>AI 创作</span></button>
-        <button class="dr-item" data-nav="library"><span class="dr-ic"></span><span>资料库</span></button>
+        <button class="dr-item" data-nav="library"><span class="dr-ic"><svg class="ico24"><use href="#i-layers"/></svg></span><span>资料库</span></button>
       </div>
     </nav>
     <div class="dr-sep" id="dr-sep"></div>
@@ -152,12 +152,12 @@
     </div>
     <div class="dr-list-wrap"><div class="dr-list" id="chat-list"><!-- js --></div></div>
 
-    <button class="dr-backmain" id="dr-backmain"><span class="dr-av sm"><svg><use href="#i-face"/></svg></span><span>回到主对话</span></button>
+    <button class="dr-backmain" id="dr-backmain"><span class="dr-av sm" data-face><svg><use href="#i-face"/></svg></span><span>回到主对话</span></button>
 
     <div class="dr-user" id="sb-account">
       <span class="avatar av-me" id="acc-avatar">…</span>
       <span class="dr-user-meta" id="dr-user-meta">
-        <b id="acc-name">用户</b><svg class="ico14 dr-user-chev"><use href="#i-chev-r"/></svg><i id="acc-plan">点击头像同步登录</i>
+        <span class="dr-user-name"><b id="acc-name">用户</b><svg class="ico14 dr-user-chev"><use href="#i-chev-r"/></svg></span><i id="acc-plan">点击头像同步登录</i>
       </span>
       <span class="dr-user-ics">
         <button class="icon-btn" id="dr-switch" title="切换账号"><svg class="ico20"><use href="#i-switchacct"/></svg></button>

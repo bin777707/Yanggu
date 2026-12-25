@@ -1,9 +1,11 @@
 package acr.browser.lightning
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -59,7 +61,9 @@ class MiniMainActivity : ComponentActivity() {
         fun postMessage(message: String) {
             try {
                 val obj = JSONObject(message)
-                if (obj.optString("action") == "openBrowser") {
+                if (obj.optString("action") == "mediaPerms") {
+                    runOnUiThread { requestMediaPermissions() }
+                } else if (obj.optString("action") == "openBrowser") {
                     val url = obj.optString("url")
                     runOnUiThread { openBrowser(url) }
                 }
@@ -202,6 +206,19 @@ class MiniMainActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    private fun requestMediaPermissions() {
+        val need = mutableListOf<String>()
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.CAMERA)
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (need.isNotEmpty()) {
+            requestPermissions(need.toTypedArray(), 7)
+        }
     }
 
     private fun openBrowser(rawUrl: String) {

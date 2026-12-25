@@ -1,6 +1,6 @@
 /* ================================================================
    豆包 mini — 高仿豆包 App（手机单栏 UI，桌面窗口内居中列）
-   依据录屏：纯黑底 / 深灰卡片 / 衬线大标题 / 底部输入坞 / 抽屉菜单
+   依据录屏：纯黑底 / 深灰卡片 / 大标题 / 底部输入坞 / 抽屉菜单
    ================================================================ */
 :root{
   --bg:#000;
@@ -16,8 +16,8 @@
   --green:#34c759;
   --red:#ff3b30;
   --orange:#ff9500;
-  --serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;
-  --sans:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --serif:-apple-system,system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --sans:-apple-system,system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
 }
 html[data-theme="light"]{
   --bg:#f4f4f6;
@@ -65,7 +65,7 @@ html[data-theme="light"] .icon-btn:hover{background:rgba(0,0,0,.06)}
 .dim{color:var(--tx-3)}
 
 /* ---------------- 布局：抽屉 + 主区列 ---------------- */
-.app{display:flex;height:100vh;width:100vw}
+.app{display:flex;height:100%;width:100vw}
 .drawer{
   width:302px;flex:none;background:#101012;color:#fff;
   display:flex;flex-direction:column;z-index:40;
@@ -95,6 +95,9 @@ html[data-theme="light"] .drawer{background:#f7f7f9;color:#111;border-right-colo
 .dr-ic{width:30px;height:30px;flex:none;display:inline-flex;align-items:center;justify-content:center}
 .dr-av{width:30px;height:30px;flex:none;border-radius:50%;overflow:hidden}
 .dr-av svg{width:100%;height:100%}
+.dr-av img,.m-av img,.ap-pick img{width:100%;height:100%;object-fit:cover;display:block}
+.m-av{overflow:hidden}
+img.main-face{display:block}
 .dr-more{padding-left:0}
 .dr-item:active{background:rgba(127,127,135,.24)}
 .dr-searchrow{display:flex}
@@ -125,6 +128,8 @@ html[data-theme="light"] .dr-conv-ic{background:#e8e8ec;color:#333}
 .dr-empty{padding:18px 14px;color:var(--tx-3);font-size:13px}
 .dr-user{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer}
 .dr-user-meta{display:flex;flex-direction:column;flex:1;min-width:0}
+.dr-user-name{display:inline-flex;align-items:center;gap:2px;min-width:0}
+.dr-user-name svg{flex:none}
 .dr-user-meta b{font-size:15.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dr-user-meta i{font-style:normal;font-size:11.5px;color:var(--tx-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dr-user-ics{display:flex;gap:2px}
@@ -187,7 +192,7 @@ html[data-theme="light"] .dr-backmain{background:#fff;color:#111;border-color:#e
 .home-hero{padding-top:17vh;text-align:center;flex:none}
 .greet{font-family:var(--serif);font-size:31px;font-weight:700;letter-spacing:1px;margin-bottom:30px}
 .seg{display:inline-flex;background:var(--card2);border-radius:999px;padding:4px;gap:2px}
-.seg button{padding:9px 58px;border-radius:999px;font-size:16px;color:var(--tx-2);font-family:var(--serif)}
+.seg button{padding:9px 58px;border-radius:999px;font-size:16px;color:var(--tx-2);font-family:var(--serif);white-space:nowrap}
 .seg button.on{background:var(--card3);color:var(--tx)}
 html[data-theme="light"] .seg button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .work-panel{flex:none;margin:18px auto 0;width:min(680px,calc(100% - 40px));max-height:44vh;overflow-y:auto;background:var(--card);border-radius:20px;padding:10px 8px}
@@ -421,8 +426,8 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 .dev-row small{display:block;color:var(--tx-3);font-size:12.5px;margin-top:2px}
 
 /* 订阅页 */
-.sub-tabs{display:flex;gap:4px;background:var(--card2);border-radius:999px;padding:4px;width:max-content;max-width:100%}
-.sub-tabs button{padding:8px 26px;border-radius:999px;font-size:15px;color:var(--tx-2);font-family:var(--serif)}
+.sub-tabs{display:flex;gap:4px;background:var(--card2);border-radius:999px;padding:4px;flex:1;min-width:0}
+.sub-tabs button{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 4px;border-radius:999px;font-size:15px;color:var(--tx-2);font-family:var(--serif)}
 .sub-tabs button.on{background:var(--card3);color:var(--tx)}
 .plan-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .plan-card{border:1.5px solid var(--line);border-radius:18px;padding:18px 16px;text-align:left;color:var(--tx);position:relative;background:var(--card);width:100%}
