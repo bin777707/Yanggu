@@ -131,13 +131,14 @@ function switchView(v, opts = {}) {
   state.view = v;
   $$('.view').forEach(el => el.classList.add('hidden'));
   const vel = $('#view-' + v);
-  if (vel) vel.classList.remove('hidden');
+  if (vel) { vel.classList.remove('hidden'); vel.classList.remove('view-in'); void vel.offsetWidth; vel.classList.add('view-in'); }
 
   // 输入坞跟随首页/对话
   const dock = $('#dock');
   if (v === 'home') $('#dock-slot-home').appendChild(dock);
   if (v === 'chat') $('#dock-slot-chat').appendChild(dock);
   dock.style.display = (v === 'home' || v === 'chat') ? '' : 'none';
+  document.body.classList.toggle('dock-on', v === 'home' || v === 'chat');
 
   // 顶栏：仅首页/对话显示（其余页面自带页头）
   const inChat = v === 'chat';
@@ -412,9 +413,11 @@ function autoGrow() {
   t.style.height = 'auto';
   t.style.height = Math.min(t.scrollHeight, 160) + 'px';
   const has = !!t.value.trim() || !!state.atts.length;
-  const send = $('#btn-send'), voice = $('#btn-voice');
+  const send = $('#btn-send'), voice = $('#btn-voice'), mic = $('#btn-mic');
+  const voiceMode = t.dataset.voiceMode === '1';
   if (send) { send.classList.toggle('hidden', !has); send.disabled = !has; }
-  if (voice) voice.classList.toggle('hidden', has);
+  if (voice) voice.classList.toggle('hidden', has || voiceMode);
+  if (mic) mic.classList.toggle('hidden', !voiceMode);
 }
 
 function renderAtts() {
@@ -1469,7 +1472,7 @@ const SET_PAGES = {
       )}
       ${card(
         sRow({ icon: ri('launch', 'ri-b1'), label: '启动豆包时打开新对话', sw: 'startup', plain: true }) +
-        sRow({ icon: ri('mode', 'ri-b1'), label: '默认开启模式', val: () => state.settings.defaultMode || '对话', act: 'default-mode' }) +
+        sRow({ icon: ri('sliders', 'ri-b1'), label: '默认开启模式', val: () => state.settings.defaultMode || '对话', act: 'default-mode' }) +
         sRow({ icon: ri('chip', 'ri-pu'), label: '新对话默认模型', nav: 'defaultmodel' }) +
         sRow({ icon: ri('briefcase', 'ri-b1'), label: '工作模式设置', nav: 'workmode' }) +
         sRow({ icon: ri('msglines', 'ri-gn'), label: '多条消息连续行为', val: () => state.settings.msgBehavior || '引导', nav: 'msgbehavior' }) +
@@ -1497,7 +1500,7 @@ const SET_PAGES = {
         sRow({ icon: ri('switchacct', 'ri-gr'), label: '切换账号', act: 'switch-acct', plain: true }) +
         sRow({ icon: ri('exit', 'ri-rd'), label: '退出登录', act: 'logout', danger: true })
       )}
-      <div class="set-foot">Version: 16.2.0<br><span class="bl">由豆包大模型提供支持</span></div>
+      <div class="set-foot">Version: 17.0.0<br><span class="bl">由豆包大模型提供支持</span></div>
     </div>`;
   },
 
@@ -1508,7 +1511,7 @@ const SET_PAGES = {
       ${setHead('豆包订阅', `<button class="icon-btn" data-act="sub-menu"><svg class="ico20"><use href="#i-dots"/></svg></button>`)}
       <div style="position:relative">
         <div class="sub-tabs">${tabs.map(([k, l]) => `<button class="${state.settings.subTab === k ? 'on' : ''}" data-sub-tab="${k}">${l}</button>`).join('')}</div>
-        <div class="pop-menu hidden" id="sub-pop">
+        <div class="set-pop hidden" id="sub-pop">
           <button data-nav="subrecords">订阅记录</button>
           <button data-nav="giftcard">购买豆包礼品卡</button>
           <button data-nav="giftcard">兑换礼品卡</button>
@@ -2103,7 +2106,7 @@ function toggleDrawer() {
   }
 }
 
-function renderSetPage() {
+function renderSetPage(dir) {
   const host = $('#set-pages');
   if (!host) return;
   if (!setStack.length) setStack = ['home'];
@@ -2111,16 +2114,18 @@ function renderSetPage() {
   host.innerHTML = SET_PAGES[id] ? SET_PAGES[id]() : SET_PAGES.home();
   host.scrollTop = 0;
   applyFontScale();
+  host.classList.remove('anim-push', 'anim-pop', 'anim-fade');
+  if (dir) { void host.offsetWidth; host.classList.add('anim-' + dir); }
 }
 function openSetPage(id, reset) {
   if (!setStack.length || setStack[0] !== 'home') setStack = ['home'];
   if (reset || id === 'home') setStack = id === 'home' ? ['home'] : ['home', id];
   else if (setStack[setStack.length - 1] !== id) setStack.push(id);
-  renderSetPage();
+  renderSetPage(reset ? '' : 'push');
 }
 function setBack() {
   if (setStack.length > 1) setStack.pop();
-  renderSetPage();
+  renderSetPage('pop');
 }
 function exitSettings() {
   setStack = ['home'];
@@ -3553,7 +3558,10 @@ function wire() {
     const t = $('#input');
     const on = t.dataset.voiceMode === '1';
     t.dataset.voiceMode = on ? '' : '1';
-    t.placeholder = on ? '发消息或按住说话...' : '按住说话';
+    t.placeholder = on ? '发消息或接住电话...' : '按住说话';
+    t.readOnly = !on;
+    $('#btn-mic').classList.toggle('hidden', on);
+    $('#btn-voice').classList.toggle('hidden', !on);
     toast(on ? '已切换为文字输入' : '按住说话（演示）');
   };
   $('#btn-mic').onclick = () => $('#btn-voice').click();
