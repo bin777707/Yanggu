@@ -70,16 +70,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" = "0" ]; then echo "::notice::flutter analyze 通过"; else echo "::error::flutter analyze 退出码 $rc"; fi
-          # 把 "error • 消息 • 文件:行:列 • 规则" 转成注解
-          grep -E '^ *(error|warning|info) •' analyze.txt | while IFS= read -r line; do
-            level=$(echo "$line" | sed -E 's/^ *(error|warning|info) •.*/\1/')
-            msg=$(echo "$line" | awk -F' • ' '{print $2}')
-            loc=$(echo "$line" | awk -F' • ' '{print $3}')
-            file=$(echo "$loc" | cut -d: -f1)
-            ln=$(echo "$loc" | cut -d: -f2)
-            [ "$level" = "info" ] && continue
-            echo "::${level} file=link/${file},line=${ln}::${msg}"
-          done
+          # 把分析结果转成注解（非终端输出用 " - " 作分隔，终端用 " • "）
+          python3 - <<'PY'
+          import re
+          for line in open('analyze.txt', encoding='utf-8', errors='replace'):
+              m = re.match(r'^\s*(error|warning) [•-] (.*?) [•-] (\S+?):(\d+):(\d+)', line)
+              if m:
+                  level, msg, f, ln, col = m.groups()
+                  print(f"::{level} file=link/{f},line={ln},col={col}::{msg}")
+          PY
           exit 0
 
       - name: Unit tests
