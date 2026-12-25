@@ -116,7 +116,7 @@ jobs:
           flutter create --org app.shuyi --project-name journal --platforms android build/flutter_proj
           cp -r flutter_app/lib flutter_app/assets flutter_app/pubspec.yaml build/flutter_proj/
           cp -r flutter_app/launcher/mipmap-* build/flutter_proj/android/app/src/main/res/
-          # 桌面图标：纯色新芽自适应图标 + 24 个 activity-alias（配色 × 明暗），退出应用后切换
+          # 桌面图标：纯色新芽自适应图标 + activity-alias（配色 × 明暗，均指向 MainActivity），退出应用后切换；启动页固定，不随图标变化
           cp -r flutter_app/launcher/android/res/. build/flutter_proj/android/app/src/main/res/
           # 去掉 Flutter 模板默认启动图，改用书忆启动页（launch_background 已覆盖）
           rm -f build/flutter_proj/android/app/src/main/res/mipmap-*/launch_image.png
@@ -133,7 +133,16 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="书忆"/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           flutter analyze --no-fatal-infos || true
+          # 正式版：不打包示例图片（去掉 pubspec 中 assets/demo 条目与文件）
+          sed -i '/assets\/demo\//d' pubspec.yaml
+          rm -rf assets/demo
           flutter build apk --release --build-name=3.3.0 --build-number=38
+          cp build/app/outputs/flutter-apk/app-release.apk ../unsigned-formal.apk
+          # 演示版：恢复示例图片，写入示例日记、胶囊、心愿与配图
+          cp ../../flutter_app/pubspec.yaml pubspec.yaml
+          mkdir -p assets && cp -r ../../flutter_app/assets/demo assets/
+          flutter build apk --release --build-name=3.3.0 --build-number=38 --dart-define=SHUYI_DEMO=true
+          cp build/app/outputs/flutter-apk/app-release.apk ../unsigned-demo.apk
       - name: 临时寄存 Flutter 构建日志到当前分支（失败排查用）
         if: failure()
         env:
@@ -152,13 +161,16 @@ jobs:
           set -euo pipefail
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
-          cp build/flutter_proj/build/app/outputs/flutter-apk/app-release.apk build/unsigned.apk
-          "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
-          "$BT/apksigner" sign --ks tools/shuyi-release.jks --ks-key-alias shuyi \
-            --ks-pass pass:shuyi2026 --key-pass pass:shuyi2026 \
-            --out "shuyi-flutter-v3.3.0.apk" build/aligned.apk
-          "$BT/apksigner" verify --print-certs "shuyi-flutter-v3.3.0.apk" | tee cert.txt
-          ls -la "shuyi-flutter-v3.3.0.apk"
+          for pair in formal:shuyi-flutter-v3.3.0.apk demo:shuyi-flutter-v3.3.0-demo.apk; do
+            tag=${pair%%:*}; out=${pair#*:}
+            "$BT/zipalign" -f -p 4 build/unsigned-$tag.apk build/aligned-$tag.apk
+            "$BT/apksigner" sign --ks tools/shuyi-release.jks --ks-key-alias shuyi \
+              --ks-pass pass:shuyi2026 --key-pass pass:shuyi2026 \
+              --out "$out" build/aligned-$tag.apk
+            "$BT/apksigner" verify --print-certs "$out" | tee "cert-$tag.txt"
+            ls -la "$out"
+          done
+          cp cert-formal.txt cert.txt
       - name: 将 Flutter 签名 APK 临时寄存到当前分支（便于同步到 Drive）
         if: success() && github.event_name == 'workflow_dispatch'
         env:
@@ -169,7 +181,7 @@ jobs:
           git fetch origin "$GITHUB_REF_NAME"
           git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
           mkdir -p artifacts
-          cp shuyi-flutter-v3.3.0.apk artifacts/ || true
+          cp shuyi-flutter-v3.3.0.apk shuyi-flutter-v3.3.0-demo.apk artifacts/ || true
           cp cert.txt artifacts/flutter-cert.txt || true
           git add -f artifacts/
           git commit -m "chore: 临时寄存 Flutter 签名 APK" || true
@@ -180,5 +192,6 @@ jobs:
           name: shuyi-flutter-apk
           path: |
             shuyi-flutter-v3.3.0.apk
+            shuyi-flutter-v3.3.0-demo.apk
             flutter_build.log
           if-no-files-found: warn

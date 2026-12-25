@@ -1,6 +1,9 @@
 import 'theme.dart';
 
 /// 日记
+/// 演示版构建开关：flutter build apk --dart-define=SHUYI_DEMO=true
+const bool kDemoMode = bool.fromEnvironment('SHUYI_DEMO');
+
 class Diary {
   Diary({
     required this.id,
@@ -182,6 +185,7 @@ class Settings {
     this.treeholeVerifier = '',
     this.iconBackground = 'system',
     this.iconLocked = false,
+    this.pureBlack = false,
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -197,6 +201,7 @@ class Settings {
   String treeholeVerifier; // 用于校验树洞密码的密文
   String iconBackground; // 桌面图标背景：system 跟随系统 / white 白 / black 黑
   bool iconLocked; // 锁定桌面图标：不再随主题与系统变化
+  bool pureBlack; // 纯黑模式（独立于配色）：深色配色的背景改为纯黑，AMOLED 省电
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -212,6 +217,7 @@ class Settings {
         'treeholeVerifier': treeholeVerifier,
         'iconBackground': iconBackground,
         'iconLocked': iconLocked,
+        'pureBlack': pureBlack,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -237,6 +243,7 @@ class Settings {
       treeholeVerifier: '${j['treeholeVerifier'] ?? ''}',
       iconBackground: '${j['iconBackground'] ?? 'system'}',
       iconLocked: j['iconLocked'] as bool? ?? false,
+      pureBlack: j['pureBlack'] as bool? ?? false,
     );
   }
 }
@@ -305,7 +312,10 @@ class AppData {
     }
   }
 
-  /// 首次启动的示例数据（与原版截图一致的文案与配图）
+  /// 首次启动的初始数据：正式版为空白；演示版（--dart-define=SHUYI_DEMO=true）写入示例内容
+  factory AppData.initial() => kDemoMode ? AppData.demo() : AppData();
+
+  /// 首次启动的示例数据（仅演示版使用，与原版截图一致的文案与配图）
   factory AppData.demo() {
     final now = DateTime.now();
     final t = now.millisecondsSinceEpoch;

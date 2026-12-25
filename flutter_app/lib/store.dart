@@ -28,11 +28,11 @@ class Store {
       } catch (_) {
         // 文件损坏时保留一份副本，再以示例数据启动，避免用户数据被静默覆盖
         await _file.copy('${dir.path}/$fileName.broken-${DateTime.now().millisecondsSinceEpoch}');
-        data = AppData.demo();
+        data = AppData.initial();
         await save();
       }
     } else {
-      data = AppData.demo();
+      data = AppData.initial();
       await save();
     }
     await loadFonts();

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import 'editor.dart';
 
@@ -18,7 +19,7 @@ class TimelinePage extends StatefulWidget {
 
 class _TimelinePageState extends State<TimelinePage> {
   int mode = 0; // 0 时光足迹（时间线）  1 日记卡片（两列）
-  int _dir = 1; // 翻页方向，与日历一致
+  final _pager = GlobalKey<SwipePagerState>();
   String? moodFilter;
 
   List<Diary> _sorted() {
@@ -31,11 +32,7 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   void _palette() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
+    showShuyiSheet<void>(context, (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
           child: Column(
@@ -44,27 +41,14 @@ class _TimelinePageState extends State<TimelinePage> {
             children: [
               ScriptText('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
               const SizedBox(height: 12),
-              for (final p in palettes.values)
-                PressScale(
-                  onTap: () {
-                    widget.store.data.settings.theme = p.id;
-                    Navigator.pop(ctx);
-                    widget.changed();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(
-                      children: [
-                        Container(width: 22, height: 22, decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle)),
-                        const SizedBox(width: 8),
-                        Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
-                        const SizedBox(width: 12),
-                        Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
-                        if (widget.store.data.settings.theme == p.id) Icon(Icons.check_rounded, color: pal.deep),
-                      ],
-                    ),
-                  ),
-                ),
+              PaletteCollapsible(
+                selected: widget.store.data.settings.theme,
+                onPick: (p) {
+                  widget.store.data.settings.theme = p.id;
+                  Navigator.pop(ctx);
+                  widget.changed();
+                },
+              ),
             ],
           ),
         ),
@@ -72,7 +56,8 @@ class _TimelinePageState extends State<TimelinePage> {
     );
   }
 
-  List<Widget> _content(List<Diary> list) {
+  /// 当前显示的内容（view：0 时光足迹，1 日记卡片）
+  List<Widget> _content(List<Diary> list, int view) {
     final out = <Widget>[];
     if (moodFilter != null) {
       final m = moodOf(moodFilter!);
@@ -88,7 +73,7 @@ class _TimelinePageState extends State<TimelinePage> {
     }
     if (list.isEmpty) {
       out.add(emptyState('seedling', '还没有日记', '写下第一篇，慢慢收藏生活里的小温柔', action: '开始记录', onAction: () => openEditor(context, widget.store, widget.changed)));
-    } else if (mode == 0) {
+    } else if (view == 0) {
       final groups = <String, List<Diary>>{};
       for (final d in list) {
         groups.putIfAbsent(d.date, () => []).add(d);
@@ -131,39 +116,30 @@ class _TimelinePageState extends State<TimelinePage> {
               iconTap(Icons.palette_outlined, _palette),
             ],
           ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: segmented(const ['时光足迹', '日记卡片'], mode, (i) => _pager.currentState?.go(i - mode)),
+          ),
+          const SizedBox(height: 14),
+          // 跟手翻页：左滑进入日记卡片，右滑回到时光足迹；与日历翻月是同一种动效
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              // 左右滑动切换：左滑进入日记卡片，右滑回到时光足迹（与日历翻页方向一致）
-              onHorizontalDragEnd: (d) {
-                final v = d.primaryVelocity ?? 0;
-                if (v.abs() < 300) return;
-                final next = v < 0 ? 1 : 0;
-                if (next == mode) return;
-                setState(() {
-                  _dir = next > mode ? 1 : -1;
-                  mode = next;
-                });
+            child: SwipePager(
+              key: _pager,
+              onShift: (delta) => setState(() => mode += delta),
+              canShift: (delta) => mode + delta >= 0 && mode + delta <= 1,
+              page: (delta) {
+                final m = mode + delta;
+                final body = _content(list, m);
+                final child = delta == 0
+                    ? WaterfallIn(trigger: '$mode-${moodFilter ?? ''}-${list.length}', children: body)
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
+                return KeyedSubtree(
+                  key: ValueKey('mode-$m'),
+                  // 底部多留一段余量：足迹最后一条可以完整滑到悬浮底栏上方
+                  child: ListView(padding: barSpace(context).add(const EdgeInsets.only(bottom: 24)), children: [child]),
+                );
               },
-              child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-              children: [
-                const SizedBox(height: 4),
-                segmented(const ['时光足迹', '日记卡片'], mode, (i) => setState(() {
-                      _dir = i >= mode ? 1 : -1;
-                      mode = i;
-                    })),
-                const SizedBox(height: 14),
-                slideSwitcher(
-                  key: '$mode-${moodFilter ?? ''}-${list.length}',
-                  dir: _dir,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _content(list),
-                  ),
-                ),
-              ],
-              ),
             ),
           ),
         ],
@@ -274,11 +250,7 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   void _menu(Diary d) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
+    showShuyiSheet<void>(context, (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -306,11 +278,7 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   Widget _sheetItem(IconData icon, String label, VoidCallback onTap) {
-    return ListTile(
-      leading: Icon(icon, color: pal.deep),
-      title: ScriptText(label, style: TextStyle(color: pal.ink, fontSize: 15)),
-      onTap: onTap,
-    );
+    return ShuyiSheetItem(icon: icon, label: label, onTap: onTap);
   }
 }
 
