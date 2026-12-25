@@ -108,6 +108,10 @@
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-convcirc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.8 7.6h8.4a1 1 0 0 1 1 1v4.2a1 1 0 0 1-1 1h-4l-3 2.4v-2.4H7.8a1 1 0 0 1-1-1V8.6a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4.2L20.8 19.5H3.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 10.2v4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-funnel" viewBox="0 0 24 24"><path d="M4 4.5h16l-6.1 7v7.3l-3.8 1.9v-9.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-star2" viewBox="0 0 24 24"><path d="M12 3.5l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2-5.6-3-5.6 3 1.2-6.2L3 10.1l6.3-.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
 
@@ -122,7 +126,7 @@
     <div class="dr-searchrow hidden" id="dr-searchrow">
       <svg class="ico16"><use href="#i-search"/></svg>
       <input id="sb-search-input" placeholder="搜索对话" autocomplete="off">
-      <button class="icon-btn" id="dr-search-close"><svg class="ico16"><use href="#i-x"/></svg></button>
+      <button class="dr-search-cancel" id="dr-search-close">取消</button>
     </div>
 
     <nav class="dr-menu" id="dr-menu">
@@ -135,18 +139,25 @@
       <div class="dr-more hidden" id="dr-more">
         <button class="dr-item" data-nav="projects"><span class="dr-ic"><svg class="ico24"><use href="#i-folder"/></svg></span><span>项目</span></button>
         <button class="dr-item" data-nav="aicreate"><span class="dr-ic"><svg class="ico24"><use href="#i-sparkbox"/></svg></span><span>AI 创作</span></button>
-        <button class="dr-item" data-nav="library"><span class="dr-ic"><svg class="ico24"><use href="#i-db"/></svg></span><span>资料库</span></button>
-        <div class="dr-chips"><button class="dr-chip" id="dr-archived-chip">已归档 <span class="dr-chip-x">×</span></button></div>
+        <button class="dr-item" data-nav="library"><span class="dr-ic"></span><span>资料库</span></button>
       </div>
     </nav>
+    <div class="dr-sep" id="dr-sep"></div>
+    <div class="dr-chips hidden" id="dr-chips-row"><button class="dr-chip" id="dr-archived-chip">已归档<span class="dr-chip-x">×</span></button></div>
 
-    <div class="dr-recent-head"><span>最近</span><button class="icon-btn" id="dr-recent-more" title="更多"><svg class="ico18"><use href="#i-dots"/></svg></button></div>
+    <div class="dr-recent-head" id="dr-recent-head"><span id="dr-recent-title">最近</span><button class="dr-done hidden" id="dr-recent-done">完成</button><button class="icon-btn" id="dr-recent-more" title="更多"><svg class="ico18"><use href="#i-dots"/></svg></button></div>
+    <div class="dr-pop hidden" id="dr-recent-menu">
+      <button class="dr-pop-item" id="dr-pop-manage"><svg class="ico18"><use href="#i-msglines"/></svg><span>管理对话</span></button>
+      <button class="dr-pop-item" id="dr-pop-archived"><svg class="ico18"><use href="#i-archive"/></svg><span>已归档内容</span></button>
+    </div>
     <div class="dr-list-wrap"><div class="dr-list" id="chat-list"><!-- js --></div></div>
+
+    <button class="dr-backmain" id="dr-backmain"><span class="dr-av sm"><svg><use href="#i-face"/></svg></span><span>回到主对话</span></button>
 
     <div class="dr-user" id="sb-account">
       <span class="avatar av-me" id="acc-avatar">…</span>
       <span class="dr-user-meta" id="dr-user-meta">
-        <b id="acc-name">用户</b><i id="acc-plan">点击头像同步登录</i>
+        <b id="acc-name">用户</b><svg class="ico14 dr-user-chev"><use href="#i-chev-r"/></svg><i id="acc-plan">点击头像同步登录</i>
       </span>
       <span class="dr-user-ics">
         <button class="icon-btn" id="dr-switch" title="切换账号"><svg class="ico20"><use href="#i-switchacct"/></svg></button>
@@ -239,18 +250,15 @@
     <!-- ---- 定时任务 ---- -->
     <section class="view hidden" id="view-tasks">
       <div class="sub-head">
-        <button class="icon-btn" data-back="home"><svg class="ico20"><use href="#i-chev-l"/></svg></button>
+        <button class="icon-btn" id="task-menu-btn"><svg class="ico20"><use href="#i-menu"/></svg></button>
         <div class="sub-title">定时任务</div>
         <span class="sub-head-ph"></span>
       </div>
-      <div class="empty-state" id="tasks-empty">
-        <svg class="ico40 dim"><use href="#i-clock"/></svg>
-        <p>暂无定时任务<br><small>告诉豆包你想定时做什么，到时间它会自动执行</small></p>
-      </div>
+      <div class="sub-scroll" id="task-scroll"><!-- js --></div>
       <div class="ai-dock">
         <div class="ai-inputbar">
           <button class="icon-btn" id="task-cam"><svg class="ico18"><use href="#i-camera"/></svg></button>
-          <input id="task-input" placeholder="创建定时任务..." autocomplete="off">
+          <input id="task-input" placeholder="安排定时任务，告诉豆包时间和内容..." autocomplete="off">
           <button class="round-btn" id="task-mic"><svg class="ico16"><use href="#i-micwave"/></svg></button>
           <button class="round-btn" id="task-plus"><svg class="ico16"><use href="#i-plus"/></svg></button>
         </div>
@@ -260,17 +268,35 @@
     <!-- ---- 资料库 ---- -->
     <section class="view hidden" id="view-library">
       <div class="sub-head">
-        <button class="icon-btn" data-back="home"><svg class="ico20"><use href="#i-chev-l"/></svg></button>
-        <div class="sub-seg" id="lib-tabs"><button class="on" data-lt="recent">最近</button><button data-lt="mine">我的</button><button data-lt="fav">收藏</button></div>
+        <button class="icon-btn" id="lib-menu-btn"><svg class="ico20"><use href="#i-menu"/></svg></button>
+        <div class="sub-seg" id="lib-tabs"><button data-lt="recent">最近</button><button data-lt="mine">我的</button><button class="on" data-lt="fav">收藏</button></div>
         <button class="icon-btn" id="lib-search-btn"><svg class="ico20"><use href="#i-search"/></svg></button>
+        <button class="icon-btn" id="lib-more-btn"><svg class="ico20"><use href="#i-dots"/></svg></button>
       </div>
+      <div class="lib-searchrow hidden" id="lib-searchrow"><svg class="ico16"><use href="#i-search"/></svg><input id="lib-search-input" placeholder="搜索资料" autocomplete="off"></div>
+      <div class="lib-filters hidden" id="lib-filterrow"></div>
       <div class="sub-scroll" id="lib-list"></div>
+      <div class="lib-menu hidden" id="lib-menu">
+        <button data-libact="new-doc"><svg class="ico20"><use href="#i-docplus"/></svg><span>新建文档</span></button>
+        <button data-libact="new-ppt"><svg class="ico20"><use href="#i-file"/></svg><span>新建 PPT</span></button>
+        <button data-libact="new-sheet"><svg class="ico20"><use href="#i-grid"/></svg><span>新建多维表格</span></button>
+        <button data-libact="new-table"><svg class="ico20"><use href="#i-doc"/></svg><span>新建表格</span></button>
+        <button data-libact="new-folder"><svg class="ico20"><use href="#i-folder"/></svg><span>新建文件夹</span></button>
+        <div class="lib-menu-sep"></div>
+        <button data-libact="up-img"><svg class="ico20"><use href="#i-image"/></svg><span>上传图片</span></button>
+        <button data-libact="up-file"><svg class="ico20"><use href="#i-sendup"/></svg><span>上传文件</span></button>
+        <div class="lib-menu-sep"></div>
+        <button data-libact="view-list"><svg class="ico20"><use href="#i-msglines"/></svg><span>列表视图</span><svg class="ico18 lib-check hidden" id="lib-check-list"><use href="#i-check"/></svg></button>
+        <button data-libact="view-grid"><svg class="ico20"><use href="#i-grid"/></svg><span>宫格视图</span><svg class="ico18 lib-check hidden" id="lib-check-grid"><use href="#i-check"/></svg></button>
+        <div class="lib-menu-sep"></div>
+        <button data-libact="filter"><svg class="ico20"><use href="#i-funnel"/></svg><span>筛选</span><svg class="ico16 lib-check"><use href="#i-chev-d"/></svg></button>
+      </div>
     </section>
 
     <!-- ---- 项目 ---- -->
     <section class="view hidden" id="view-projects">
       <div class="sub-head">
-        <button class="icon-btn" data-back="home"><svg class="ico20"><use href="#i-chev-l"/></svg></button>
+        <button class="icon-btn" id="proj-menu-btn"><svg class="ico20"><use href="#i-menu"/></svg></button>
         <div class="sub-title">项目</div>
         <button class="icon-btn" id="proj-add"><svg class="ico20"><use href="#i-plus"/></svg></button>
       </div>

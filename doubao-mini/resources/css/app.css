@@ -96,16 +96,27 @@ html[data-theme="light"] .drawer{background:#f7f7f9;color:#111;border-right-colo
 .dr-av{width:30px;height:30px;flex:none;border-radius:50%;overflow:hidden}
 .dr-av svg{width:100%;height:100%}
 .dr-more{padding-left:0}
-.dr-chips{padding:8px 10px 2px}
-.dr-chip{display:inline-flex;gap:4px;align-items:center;background:#1d3a63;color:#6aa5ff;font-size:12.5px;padding:5px 10px;border-radius:8px}
+.dr-item:active{background:rgba(127,127,135,.24)}
+.dr-searchrow{display:flex}
+.dr-searching .dr-head{display:none}
+.dr-search-cancel{font-size:14.5px;color:var(--tx-2);flex:none;padding:2px 0 2px 4px}
+.dr-sep{height:1px;background:var(--line);margin:10px 22px 0;flex:none}
+.dr-chips{padding:12px 22px 0;flex:none}
+.dr-chip{display:inline-flex;gap:5px;align-items:center;background:#1d3a63;color:#6aa5ff;font-size:13px;padding:6px 11px;border-radius:8px}
+.dr-chip-x{font-size:14px;line-height:1}
 html[data-theme="light"] .dr-chip{background:#e3edff;color:#2b6fe0}
-.dr-recent-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px 22px;color:var(--tx-3);font-size:13px}
+.dr-recent-head{display:flex;align-items:center;justify-content:space-between;padding:16px 12px 4px 22px;color:var(--tx-3);font-size:13px}
+.dr-done{font-size:14px;color:#6aa5ff;padding:4px 8px}
+.dr-pop{position:absolute;right:12px;width:172px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 44px rgba(0,0,0,.5);padding:6px;z-index:70}
+.dr-pop-item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:10px;font-size:14.5px;color:var(--tx);text-align:left}
+.dr-pop-item:hover{background:rgba(127,127,135,.14)}
 .dr-list-wrap{flex:1;overflow-y:auto;padding:2px 10px 10px;min-height:0}
 .dr-item2{display:flex;align-items:center;gap:12px;width:100%;padding:8px 10px;border-radius:12px;font-size:15.5px;text-align:left;color:inherit}
 .dr-item2:hover{background:rgba(127,127,135,.14)}
 .dr-item2.on{background:rgba(127,127,135,.2)}
 .dr-item2 .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dr-conv-ic{width:28px;height:28px;flex:none;border-radius:50%;background:#232326;display:inline-flex;align-items:center;justify-content:center;color:#d8d8dc}
+.dr-conv-ic{width:31px;height:31px;flex:none;border-radius:50%;background:#232326;display:inline-flex;align-items:center;justify-content:center;color:#d8d8dc}
+.dr-conv-ic svg{width:20px;height:20px}
 html[data-theme="light"] .dr-conv-ic{background:#e8e8ec;color:#333}
 .dr-tag{font-size:10.5px;color:#6aa5ff;border:1px solid #2b4a73;padding:1px 5px;border-radius:5px;flex:none}
 .dr-del{flex:none;opacity:0;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--tx-3)}
@@ -119,6 +130,44 @@ html[data-theme="light"] .dr-conv-ic{background:#e8e8ec;color:#333}
 .dr-user-ics{display:flex;gap:2px}
 .acc-badge{font-size:10.5px;background:#3a3a3e;color:#c8c8ce;padding:2px 7px;border-radius:20px;flex:none}
 .acc-badge.ok{background:#1d4530;color:#5eead4}
+
+/* ---- 抽屉重排补充：回到主对话胶囊 / 通用弹出菜单 ---- */
+.dr-av.sm{width:27px;height:27px}
+.dr-backmain{position:absolute;left:47%;transform:translateX(-50%);bottom:86px;display:none;align-items:center;gap:9px;background:#2c2c30;color:#fff;padding:8px 20px 8px 9px;border-radius:999px;font-size:15.5px;box-shadow:0 10px 28px rgba(0,0,0,.5);z-index:6;border:1px solid rgba(255,255,255,.07)}
+html[data-theme="light"] .dr-backmain{background:#fff;color:#111;border-color:#e3e3e8;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+@media (max-width:980px){ .app.sb-open .dr-backmain{display:flex} }
+.pop-menu{position:fixed;z-index:300;min-width:180px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 44px rgba(0,0,0,.45);padding:6px}
+.pop-item{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:10px;font-size:14.5px;color:var(--tx);text-align:left}
+.pop-item:hover{background:rgba(127,127,135,.14)}
+.pop-item.danger{color:var(--red)}
+.set-foot .bl{color:#4d8dff}
+
+/* ---- 资料库 ---- */
+#view-library{position:relative}
+.lib-searchrow{display:flex;align-items:center;gap:8px;margin:4px 16px 8px;padding:9px 12px;background:var(--card2);border-radius:12px;color:var(--tx-3)}
+.lib-searchrow input{flex:1;background:none;border:none;outline:none;font-size:14px;color:var(--tx)}
+.lib-filters{display:flex;gap:8px;padding:2px 16px 10px;overflow-x:auto;flex:none}
+.lib-filters button{flex:none;font-size:13px;padding:6px 13px;border-radius:999px;background:var(--card2);color:var(--tx-2)}
+.lib-filters button.on{background:var(--tx);color:var(--bg)}
+.lib-menu{position:absolute;top:60px;right:12px;width:240px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);padding:8px;z-index:60}
+.lib-menu button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:10px;font-size:15px;color:var(--tx);text-align:left}
+.lib-menu button:hover{background:rgba(127,127,135,.14)}
+.lib-menu-sep{height:1px;background:var(--line);margin:6px 12px}
+.lib-check{margin-left:auto;color:var(--tx);flex:none}
+.lib-row-ic{width:30px;height:30px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--tx-2)}
+.lib-star{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--tx-3)}
+.lib-star.on{color:#f5b301}
+.lib-star.on svg path{fill:#f5b301}
+#lib-list.lib-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px;align-content:start}
+#lib-list.lib-grid .plug-row{flex-direction:column;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:14px;padding:16px 14px}
+
+/* ---- 定时任务 ---- */
+.sec-title{font-size:13px;color:var(--tx-3);padding:18px 20px 4px}
+.task-add{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--tx-2)}
+.task-add:hover{color:var(--tx);border-color:var(--tx-3)}
+.task-del{flex:none;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--tx-3)}
+.task-del:hover{color:var(--red);background:rgba(255,59,48,.12)}
+#task-scroll{padding-bottom:24px}
 
 /* ---------------- 顶栏 ---------------- */
 .topbar{
