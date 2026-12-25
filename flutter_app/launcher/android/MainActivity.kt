@@ -3,6 +3,7 @@ package app.shuyi.journal
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -24,6 +25,17 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // 系统信息：横屏侧栏显示的电量百分比（读取失败返回 -1）
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "shuyi/system")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "batteryLevel") {
+                    val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                    val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    result.success(if (level in 0..100) level else -1)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "shuyi/launcher_icon")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

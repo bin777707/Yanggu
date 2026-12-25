@@ -1,4 +1,5 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:async';
+import 'dart:ui' show ImageFilter, FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -121,62 +122,214 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
       BackpackPage(store: store, changed: changed),
       SettingsPage(store: store, changed: changed),
     ];
+    // 页面区域：bottomInset 为底部悬浮栏占用的高度（竖屏）；横屏侧栏时为 0
+    Widget pageArea(double bottomInset) => Builder(
+          builder: (ctx) {
+            final mq = MediaQuery.of(ctx);
+            return MediaQuery(
+              data: mq.copyWith(padding: mq.padding.copyWith(bottom: bottomInset + mq.padding.bottom)),
+              child: Stack(
+                children: [
+                  // 所有页面常驻（保留滚动位置与内部状态），仅切换透明度与位移
+                  for (var i = 0; i < pages.length; i++)
+                    Positioned.fill(
+                      child: AnimatedOpacity(
+                        opacity: i == tab ? 1 : 0,
+                        duration: kMid,
+                        curve: Curves.easeOut,
+                        child: AnimatedSlide(
+                          offset: i == tab ? Offset.zero : const Offset(0, 0.025),
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          child: IgnorePointer(
+                            ignoring: i != tab,
+                            child: TickerMode(enabled: i == tab, child: pages[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+
+    void onWriteFrom(BuildContext ctx) => openEditor(ctx, store, changed);
+
     return Scaffold(
       backgroundColor: pal.bg,
       body: SafeArea(
         bottom: false,
-        child: Stack(
-          children: [
-            // 页面区域：底部内边距 = 悬浮栏高度 + 系统导航栏，页面内容的 barSpace 据此留出空白，
-            // 因此内容可以叠在悬浮栏下方透出，最后一条仍能完整滑到栏的上方
-            Positioned.fill(
-              child: Builder(
-                builder: (ctx) {
-                  final mq = MediaQuery.of(ctx);
-                  return MediaQuery(
-                    data: mq.copyWith(padding: mq.padding.copyWith(bottom: BottomBar.height + mq.padding.bottom)),
-                    child: Stack(
-                      children: [
-            // 所有页面常驻（保留滚动位置与内部状态），仅切换透明度与位移
-            for (var i = 0; i < pages.length; i++)
-              Positioned.fill(
-                child: AnimatedOpacity(
-                  opacity: i == tab ? 1 : 0,
-                  duration: kMid,
-                  curve: Curves.easeOut,
-                  child: AnimatedSlide(
-                    offset: i == tab ? Offset.zero : const Offset(0, 0.025),
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutCubic,
-                    child: IgnorePointer(
-                      ignoring: i != tab,
-                      child: TickerMode(enabled: i == tab, child: pages[i]),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // 横屏（宽大于高）：底栏竖向放到左侧，以细线与内容分隔，并显示时间与电量
+            final landscape = c.maxWidth > c.maxHeight;
+            if (landscape) {
+              return Row(
+                children: [
+                  SizedBox(
+                    width: SideBar.width,
+                    child: SafeArea(
+                      right: false,
+                      bottom: false,
+                      child: SideBar(tab: tab, onTab: (i) => setState(() => tab = i), onWrite: onWriteFrom),
+                    ),
+                  ),
+                  Container(width: 1, color: pal.soft),
+                  Expanded(child: pageArea(0)),
+                ],
+              );
+            }
+            return Stack(
+              children: [
+                Positioned.fill(child: pageArea(BottomBar.height)),
+                // 悬浮底栏：位于系统手势区之上
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    top: false,
+                    child: BottomBar(
+                      tab: tab,
+                      onTab: (i) => setState(() => tab = i),
+                      // 注意：这里的回调拿到的是 BottomBar 子树内的 context（位于 Navigator 之下）
+                      onWrite: (ctx) => openEditor(ctx, store, changed),
                     ),
                   ),
                 ),
-              ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            // 悬浮底栏：位于系统手势区之上
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: BottomBar(
-                  tab: tab,
-                  onTab: (i) => setState(() => tab = i),
-                  // 注意：这里的回调拿到的是 BottomBar 子树内的 context（位于 Navigator 之下）
-                  onWrite: (ctx) => openEditor(ctx, store, changed),
-                ),
-              ),
-            ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// 横屏侧栏：顶部时间与电量，中间写日记按钮，下方竖排四个标签
+class SideBar extends StatefulWidget {
+  const SideBar({super.key, required this.tab, required this.onTab, required this.onWrite});
+
+  final int tab;
+  final ValueChanged<int> onTab;
+  final void Function(BuildContext context) onWrite;
+
+  static const double width = 92;
+
+  @override
+  State<SideBar> createState() => _SideBarState();
+}
+
+class _SideBarState extends State<SideBar> {
+  static const _channel = MethodChannel('shuyi/system');
+  Timer? _timer;
+  DateTime _now = DateTime.now();
+  int? _battery;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    int? level;
+    try {
+      level = await _channel.invokeMethod<int>('batteryLevel');
+    } catch (_) {
+      level = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _now = DateTime.now();
+      _battery = (level != null && level >= 0) ? level : null;
+    });
+  }
+
+  Widget _tab(int i) {
+    final active = widget.tab == i;
+    final color = active ? pal.deep : pal.muted;
+    return PressScale(
+      onTap: () {
+        if (i != widget.tab) widget.onTab(i);
+      },
+      scale: 0.92,
+      child: AnimatedContainer(
+        duration: kMid,
+        curve: Curves.easeOutCubic,
+        width: 64,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(color: active ? pal.soft : Colors.transparent, borderRadius: BorderRadius.circular(18)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(active ? BottomBar.activeIcons[i] : BottomBar.icons[i], size: 22, color: color),
+            const SizedBox(height: 2),
+            ScriptText(BottomBar.labels[i], style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
           ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final time = '${two(_now.hour)}:${two(_now.minute)}';
+    // 横屏矮屏幕时可滚动，避免溢出；高度足够时 Spacer 把标签推到底部
+    return LayoutBuilder(
+      builder: (context, c) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: c.maxHeight - 24),
+          child: IntrinsicHeight(
+            child: Column(
+        children: [
+          Text(time, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.battery_std_rounded, size: 14, color: pal.muted),
+              const SizedBox(width: 3),
+              Text(_battery == null ? '--' : '$_battery%', style: TextStyle(fontSize: 12, color: pal.muted)),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Builder(
+            builder: (btnContext) => PressScale(
+              scale: 0.9,
+              onTap: () => widget.onWrite(btnContext),
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: pal.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+                ),
+                child: const Icon(Icons.edit_outlined, color: Colors.white, size: 22),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          ScriptText('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          for (var i = 0; i < 4; i++) ...[
+            _tab(i),
+            const SizedBox(height: 8),
+          ],
+        ],
+            ),
+          ),
         ),
       ),
     );
