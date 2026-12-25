@@ -23,6 +23,28 @@ jobs:
           channel: stable
           cache: true
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Checkout Lightning Browser (embedded OSS browser)
+        uses: actions/checkout@v4
+        with:
+          repository: anthonycr/Lightning-Browser
+          ref: 48b027b6c16a5faff5890925b3dbb7b270b45eb4
+          path: lightning-src
+          fetch-depth: 1
+
+      - name: Build Lightning Browser APK (embedded)
+        run: |
+          cd lightning-src
+          chmod +x gradlew
+          ./gradlew :app:assembleLightningPlusDebug --no-daemon > /tmp/lightning.log 2>&1 || { grep -E "error:|FAILED|Exception|What went wrong" /tmp/lightning.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done; tail -40 /tmp/lightning.log; exit 1; }
+          ls -la app/build/outputs/apk/lightningPlus/debug/
+          cp app/build/outputs/apk/lightningPlus/debug/*.apk /tmp/lightning.apk
+          ls -la /tmp/lightning.apk
+
       - name: Stamp release tag
         run: echo "TAG=apk-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
 
@@ -33,6 +55,8 @@ jobs:
           cp -r flutter-app/lib/. /tmp/fapp/lib/
           cp flutter-app/pubspec.yaml /tmp/fapp/pubspec.yaml
           mkdir -p /tmp/fapp/assets
+          cp /tmp/lightning.apk /tmp/fapp/assets/browser.apk
+          ls -la /tmp/fapp/assets/
 
       - name: Generate single-file demo asset
         run: |
@@ -48,6 +72,23 @@ jobs:
           out = out.replace('<script src="js/app.js"></script>', '<script>\n' + js + '\n</script>')
           open('/tmp/fapp/assets/demo.html', 'w', encoding='utf-8').write(out)
           print('demo.html bytes:', len(out.encode('utf-8')))
+          PYEOF
+
+      - name: Overlay Android customizations (embedded browser bridge)
+        run: |
+          cp flutter-app/android/MainActivity.kt /tmp/fapp/android/app/src/main/kotlin/com/yanggu/doubao_mini/MainActivity.kt
+          mkdir -p /tmp/fapp/android/app/src/main/res/xml
+          cp flutter-app/android/file_paths.xml /tmp/fapp/android/app/src/main/res/xml/file_paths.xml
+          python3 - <<'PYEOF'
+          p = '/tmp/fapp/android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          if 'REQUEST_INSTALL_PACKAGES' not in s:
+              s = s.replace('<application', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <queries><package android:name="acr.browser.lightning"/></queries>\n    <application', 1)
+          provider = '<provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>'
+          if 'fileprovider' not in s:
+              s = s.replace('</application>', provider + '</application>', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('manifest patched')
           PYEOF
 
       - name: Build release APKs
