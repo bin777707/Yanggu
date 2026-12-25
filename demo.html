@@ -3675,6 +3675,7 @@ function dbxImQuery() {
     version_code: '20800', language: 'zh', device_platform: 'web',
     aid: '497858', real_aid: '497858', pkg_type: 'release_version',
     device_id: c.deviceId, pc_version: c.imPcVersion,
+    doubao_device_platform: 'web', doubao_pc_version: c.imPcVersion,
     web_id: c.webId, tea_uuid: c.teaUuid || c.deviceId,
     region: 'CN', sys_region: 'CN', samantha_web: '1', web_platform: 'browser',
     'use-olympus-account': '1', web_tab_id: dbxTabId,
@@ -3751,9 +3752,9 @@ async function dbxRecentConversations(limit = 40) {
     cmd: 3200,
     uplink_body: {
       pull_recent_conv_chain_uplink_body: {
-        limit: Math.min(Math.max(limit | 0, 1), 100),
-        message_count_per_conv: 10, api_version: 1, conv_version: 0, direction: 3,
-        option: { not_need_message: true, need_complete_conversation: true, need_coco_conversation: true, need_coco_bot: true },
+        conv_version: 0, limit: Math.min(Math.max(limit | 0, 1), 100),
+        message_count_per_conv: 1, ext: {}, api_version: 1, direction: 3,
+        option: { not_need_message: false, need_complete_conversation: true, need_coco_conversation: true, need_coco_bot: true, pc_pin_query_type: 0 },
       },
     },
     sequence_id: dbxUuid(), channel: 2, version: '1',
@@ -3763,7 +3764,7 @@ async function dbxRecentConversations(limit = 40) {
 async function dbxConversationInfo(conversationId) {
   const body = await dbxPostIm('/im/conversation/info', {
     cmd: 1110,
-    uplink_body: { get_conv_info_uplink_body: { conversation_id: String(conversationId), ext: {}, bot_id: '', conversation_type: 3, option: { need_bot_info: true } } },
+    uplink_body: { get_conv_info_uplink_body: { conversation_id: String(conversationId), ext: { cold_start: 'true' }, bot_id: '', conversation_type: 3, option: { need_bot_info: true } } },
     sequence_id: dbxUuid(), channel: 2, version: '1',
   });
   const ci = (((body || {}).downlink_body || {}).get_conv_info_downlink_body) || {};
@@ -3847,6 +3848,8 @@ async function dbxConversationMessages(conversationId, limit = 50) {
           conversation_id: String(conversationId), anchor_index: anchor,
           conversation_type: 3, direction: 1, limit: Math.min(Math.max(limit | 0, 1), 100),
           ext: {}, filter: { index_list: [] },
+          evaluate_ab_params: '', evaluate_common_params: '',
+          option: { lazy_load_strategy: 0 },
         },
       },
       sequence_id: dbxUuid(), channel: 2, version: '1',
@@ -3879,6 +3882,17 @@ async function dbxDeleteConversation(conversationId) {
     uplink_body: { batch_delete_user_conversation_uplink_body: { conversation_id: [String(conversationId)], delete_all: false, conversation_type: 3 } },
     sequence_id: dbxUuid(), channel: 2, version: '1',
   });
+}
+async function dbxCheckSendLimit() {
+  try {
+    const body = await dbxPostIm('/im/message/send_rate_limit', {
+      cmd: 2260,
+      uplink_body: { check_message_send_rate_limit_uplink_body: {} },
+      sequence_id: dbxUuid(), channel: 2, version: '1',
+    });
+    const dl = (((body || {}).downlink_body || {}).check_message_send_rate_limit_downlink_body) || {};
+    return { isLimit: !!dl.is_limit, limitTime: Number(dl.limit_time) || 0, limitTips: String(dl.limit_tips || '') };
+  } catch { return null; }
 }
 function dbxDeepPick(obj, keys, depth) {
   depth = depth || 0;
@@ -4311,6 +4325,20 @@ async function sendDirect(c, text, typingEl) {
   const el = msgEl(rm);
   const target = el.querySelector('.m-text');
   box.appendChild(el); scrollMsgs();
+  const sendLimit = await dbxCheckSendLimit();
+  if (sendLimit && sendLimit.isLimit) {
+    let note = sendLimit.limitTips || '发送过于频繁，请稍后再试。';
+    if (!sendLimit.limitTips && sendLimit.limitTime) {
+      note += sendLimit.limitTime > 1e9
+        ? '（约 ' + new Date(sendLimit.limitTime * 1000).toLocaleTimeString('zh-CN') + ' 后恢复）'
+        : '（约 ' + sendLimit.limitTime + ' 秒后恢复）';
+    }
+    rm.text = note;
+    target.innerHTML = md(note);
+    saveChats(); scrollMsgs();
+    toast('已被限频：' + note);
+    return;
+  }
   let full = '', convId = c.serviceId ? String(c.serviceId) : '';
   try {
     const st = await dbxStreamChat({
