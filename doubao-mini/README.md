@@ -40,6 +40,37 @@
 点击直接在浏览器/独立窗口打开该网页版对话。其余数据也按真实值：缓存大小按 localStorage 实际占用、
 设备列表含本机真实系统信息；主题/音色等偏好为本机设置，不跟随账户。
 
+## 本地爬虫服务（抓取网页版 <-> UI 双向对接）
+
+`service/` 是零依赖 Node 服务 (Node >= 18)。数据流：**UI 层 -> 本地服务 -> www.doubao.com**，
+抓到的数据直接喂给 UI，UI 的操作也对接回原网页：
+
+| UI 操作 | 服务接口 | 网页版接口 |
+| --- | --- | --- |
+| 侧栏对话列表 | `GET /v1/conversations` | `POST /im/chain/recent_conv` |
+| 打开历史对话 | `GET /v1/conversations/:id` | `/im/conversation/info` + `/im/chain/single` |
+| 发送消息（流式） | `POST /v1/chat`（SSE 转发） | `POST /chat/completion`（桌面端五段信封，实测免签名，靠成套 Cookie+设备参数） |
+| 删除对话 | `DELETE /v1/conversations/:id` | `/im/conversation/batch_del_user_conv` |
+| 账户资料 | `GET /v1/profile` | 资料候选接口（取不到时仍可用页面桥接脚本） |
+
+启动与连接：
+
+```bash
+cd doubao-mini
+npm run service   # 默认 http://127.0.0.1:8787, 同时托管 UI 本身
+```
+
+浏览器打开 `http://127.0.0.1:8787` 即可使用完整应用（与服务同源）；也可以从其它静态预览打开，
+页面启动时会自动探测本机服务（`GET /health`）。登录 doubao.com 后，把完整 Cookie
+（sessionid、sid_tt、uid_tt、ttwid、passport_csrf_token、sessionid_ss、sid_guard、uid_tt_ss 共 8 项，
+F12 → Network → 任意 completion 请求的请求头里复制）粘贴到同步弹窗「本地爬虫服务」区保存。
+Cookie 只保存在本机 `service/config.json`（权限 0600，已被 .gitignore 排除），只会发往 doubao.com 本身。
+连接后：侧栏对话、点开的历史消息、发送的流式回复都是真实网页版数据；未连接时自动回落演示模式与页面桥接同步。
+
+协议实现参考公开逆向研究 [hj01857655/Doubao2api](https://github.com/hj01857655/Doubao2api) 与
+[5201213/doubao-free-api](https://github.com/5201213/doubao-free-api)，仅供个人学习交流；
+网页版风控变化时发送可能失败，界面会明确提示并可回退网页版。
+
 ## 本地预览（无需打包）
 
 ```bash
@@ -71,6 +102,7 @@ doubao-mini/
 ├── neutralino.config.json   # 应用配置 (窗口 1180×780, 最小 380×560)
 ├── package.json             # dev / update / build 脚本
 ├── build.sh                 # 一键打包
+├── service/                 # 本地爬虫服务 (server.js + doubao-client.js, 零依赖)
 └── resources/               # 全部前端资源 (零构建, 原生 HTML/CSS/JS)
     ├── index.html           # 外壳: 侧栏 + 五个视图 + 通话/相机浮层 + SVG 图标库
     ├── css/app.css          # 高仿样式 (CSS 变量主题)

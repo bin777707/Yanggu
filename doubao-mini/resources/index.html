@@ -271,6 +271,17 @@
           <button class="icon-btn" id="sync-close" title="关闭"><svg class="ico18"><use href="#i-x"/></svg></button>
         </div>
         <p class="sync-desc">在网页版豆包登录后运行同步脚本，本应用会自动获取你的<strong>头像、昵称、手机号、订阅状态与对话列表</strong>并替换当前显示。同步数据只保存在本机 localStorage，不会上传到任何服务器。</p>
+        <div class="svc-box">
+          <div class="svc-head"><b>本地爬虫服务（推荐）</b><span class="acc-badge" id="svc-badge">未检测</span></div>
+          <p>服务运行在本机，直接抓取网页版数据接口，并把 UI 的操作（发送/查看历史/删除）对接到原网页。先启动：<code>cd doubao-mini && npm run service</code>，然后登录 doubao.com，F12 → Network 找任意 <code>completion</code> 请求复制请求头的完整 <code>Cookie</code> 粘贴保存。Cookie 必须包含 sessionid、sid_tt、uid_tt、ttwid、passport_csrf_token、sessionid_ss、sid_guard、uid_tt_ss 共 8 项，只保存在本机服务配置中。</p>
+          <div class="svc-status" id="svc-status">正在检测本地服务…</div>
+          <textarea id="svc-cookie" rows="3" placeholder="粘贴 doubao.com 登录 Cookie（完整 Cookie 头）…"></textarea>
+          <div class="ss-row">
+            <button class="btn-primary" id="svc-save">保存并连接</button>
+            <button class="btn-ghost" id="svc-refresh">重新检测</button>
+            <button class="btn-ghost" id="svc-disconnect">断开并清除 Cookie</button>
+          </div>
+        </div>
         <div class="sync-steps">
           <div class="sync-step">
             <span class="ss-n">1</span>

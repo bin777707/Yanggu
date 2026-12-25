@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "neu run",
     "update": "neu update",
-    "build": "neu build --release --embed-resources"
+    "build": "neu build --release --embed-resources",
+    "service": "node service/server.js"
   },
   "keywords": [
     "neutralino",

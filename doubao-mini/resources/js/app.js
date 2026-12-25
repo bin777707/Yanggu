@@ -144,6 +144,7 @@ const activeChat = () => state.chats.find(c => c.id === state.activeId);
 function openWebChat(c) {
   state.activeSyncedId = c.id; state.activeId = null;
   renderChatList($('#sb-search-input').value);
+  if (svc.ready) { openServiceChat(c); return; }
   if (isNative()) { openExternal(c.url); toast('已在独立窗口打开网页版对话'); return; }
   switchView('browser');
   setTimeout(() => brNavigate(c.url), 60);
@@ -164,9 +165,9 @@ function renderChatList(filter = '') {
       any = true;
       const el = document.createElement('button');
       el.className = 'sb-item' + (c.id === state.activeSyncedId ? ' on' : '');
-      el.innerHTML = `<svg class="ico16" style="flex:none;opacity:.7"><use href="#i-chat"/></svg><span class="t"></span><span class="sb-tag">网页</span>`;
+      el.innerHTML = `<svg class="ico16" style="flex:none;opacity:.7"><use href="#i-chat"/></svg><span class="t"></span><span class="sb-tag">网页</span><span class="del" title="删除"><svg class="ico14"><use href="#i-trash"/></svg></span>`;
       el.querySelector('.t').textContent = c.title;
-      el.onclick = () => openWebChat(c);
+      el.onclick = e => { if (e.target.closest('.del')) { deleteSyncedChat(c); return; } openWebChat(c); };
       box.appendChild(el);
     }
   }
@@ -404,6 +405,7 @@ function sendMsg() {
     <div class="m-bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
   box.appendChild(typing); scrollMsgs();
 
+  if (svc.ready) { sendViaService(c, text, typing); return; }
   const reply = brain(text, atts);
   setTimeout(() => {
     typing.remove();
@@ -746,7 +748,7 @@ function renderSetDetail() {
         </div></div>
       <div class="sd-row"><div class="k">聊天气泡</div><div class="v">经典蓝 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
     general: `<h3>通用设置</h3><div class="sd-sub">日常使用偏好</div>
-      <div class="sd-card">${swRow('enterSend', 'Enter 发送消息', '关闭后用 Ctrl + Enter 发送')}${swRow('autoSave', '自动保存对话', '对话记录保存在本机')}${swRow('startup', '启动时恢复上次会话')}</div>
+      <div class="sd-card">${swRow('enterSend', 'Enter 发送消息', '关闭后用 Ctrl + Enter 发送')}${swRow('autoSave', '自动保存对话', '对话记录保存在本机')}${swRow('startup', '启动时恢复上次会话')}<div class="sd-row"><div class="k">本地爬虫服务<small>抓取网页版数据并发起真实对话</small></div><div class="v"><span id="set-svc-state">${svc.mode ? (svc.ready ? '已连接' : '已启动·未配置') : '未启动'}</span><button class="link-btn" data-act="sync-open">去连接</button></div></div></div>
       <div class="sd-card"><div class="sd-row"><div class="k">语言</div><div class="v">简体中文 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
       <div class="sd-row"><div class="k">快捷键</div><div class="v">Ctrl+Shift+B 浏览器 · Ctrl+N 新对话</div></div></div>`,
     minor: `<h3>未成年人模式</h3><div class="sd-sub">开启后将限制部分功能与内容</div>
@@ -942,6 +944,7 @@ function clearSyncData() {
 }
 function openSync() {
   $('#ov-sync').classList.remove('hidden');
+  probeService();
   const p = curProfile();
   setSyncStatus(p.demo
     ? '尚未同步，当前显示演示账户 HongBin2。登录网页版后运行脚本即可自动替换为你的账户。'
@@ -987,6 +990,197 @@ window.addEventListener('message', e => {
   applySyncData(e.data.data, '书签脚本自动回传');
   closeSync();
 });
+
+/* ---------------- 本地爬虫服务对接 (UI <-> service <-> 网页版) ---------------- */
+/* 服务在本机抓取网页版接口; UI 打开自服务同源 (127.0.0.1:8787) 时走相对路径, 否则直连本机端口。 */
+const SVC = (location.protocol.startsWith('http') && (location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port === '8787') ? '' : 'http://127.0.0.1:8787';
+const svc = { mode: false, ready: false, checked: false, config: null };
+
+function svcUrl(path) { return SVC + path; }
+async function svcFetch(path, opts = {}) {
+  const r = await fetch(svcUrl(path), { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+  return j;
+}
+function serviceEventFromLine(line) {
+  if (!line || !line.startsWith('data:')) return null;
+  const raw = line.slice(5).trim();
+  if (!raw || raw === '[DONE]') return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+function updateSvcUI(note) {
+  const badge = $('#svc-badge'), st = $('#svc-status'), setRow = $('#set-svc-state');
+  const txt = !svc.mode ? '未连接服务' : (svc.ready ? '已连接（Cookie 完整）' : '服务已启动，未配置完整 Cookie');
+  if (badge) { badge.textContent = txt; badge.classList.toggle('ok', svc.mode && svc.ready); }
+  if (setRow) setRow.textContent = txt;
+  if (st) {
+    st.textContent = note || (svc.mode
+      ? (svc.ready ? '服务已连接：对话与发送将直连网页版账号数据。' : '服务已检测到，但 Cookie 未配置完整（发送对话需要 8 项齐全）。')
+      : '未检测到本地服务：先运行 npm run service 启动，再点重新检测。');
+    st.classList.toggle('err', !svc.mode);
+  }
+}
+async function probeService() {
+  try {
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 1800);
+    const r = await fetch(svcUrl('/health'), { signal: ctrl.signal });
+    clearTimeout(tm);
+    if (!r.ok) throw new Error('bad health');
+    const j = await r.json();
+    svc.mode = true; svc.checked = true; svc.config = j.config || null;
+    svc.ready = !!(j.config && j.config.configured && j.config.complete);
+    updateSvcUI();
+    if (svc.ready) loadServiceData();
+    return true;
+  } catch {
+    svc.mode = false; svc.checked = true; svc.ready = false;
+    updateSvcUI();
+    return false;
+  }
+}
+async function loadServiceData() {
+  try {
+    const [profR, convR] = await Promise.allSettled([
+      svcFetch('/v1/profile'),
+      svcFetch('/v1/conversations?limit=40'),
+    ]);
+    if (profR.status === 'fulfilled' && profR.value && profR.value.profile && profR.value.profile.name)
+      applySyncData({ profile: profR.value.profile }, '爬虫服务');
+    if (convR.status === 'fulfilled' && convR.value && Array.isArray(convR.value.conversations) && convR.value.conversations.length) {
+      applySyncData({ conversations: convR.value.conversations }, '爬虫服务');
+      toast('已从网页版同步 ' + convR.value.conversations.length + ' 个对话');
+    }
+  } catch {}
+}
+async function openServiceChat(c) {
+  let chat = state.chats.find(x => x.serviceId === c.id);
+  if (!chat) {
+    chat = { id: 'svc_' + c.id, serviceId: c.id, title: c.title, ts: Date.now(), msgs: [] };
+    state.chats.unshift(chat);
+  }
+  state.activeId = chat.id; state.activeSyncedId = c.id;
+  saveChats(); renderChatList($('#sb-search-input').value);
+  switchView('chat');
+  $('#topbar-title').textContent = chat.title;
+  renderMsgs();
+  const box = $('#msgs');
+  const loading = document.createElement('div');
+  loading.className = 'msg bot';
+  loading.innerHTML = '<div class="m-av"><svg class="ico16" style="color:#fff"><use href="#i-logo"/></svg></div><div class="m-body"><div class="m-name">豆包</div><div class="m-bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>';
+  box.appendChild(loading); scrollMsgs();
+  try {
+    const data = await svcFetch('/v1/conversations/' + encodeURIComponent(c.id));
+    loading.remove();
+    const msgs = (data.messages || []).map(m => ({
+      role: m.role === 'user' ? 'me' : 'bot',
+      text: m.text || '',
+      atts: (m.images || []).map(u => ({ type: 'img', src: u })),
+    }));
+    if (msgs.length) { chat.msgs = msgs; saveChats(); renderMsgs(); }
+    if (data.conversation && data.conversation.title) {
+      chat.title = data.conversation.title; c.title = data.conversation.title;
+      saveChats(); $('#topbar-title').textContent = chat.title;
+      renderChatList($('#sb-search-input').value);
+    }
+    if (!msgs.length) toast('该对话暂无可加载的历史消息');
+  } catch (e) {
+    loading.remove();
+    toast('加载网页版对话失败：' + e.message);
+  }
+}
+function deleteSyncedChat(c) {
+  if (svc.ready) {
+    svcFetch('/v1/conversations/' + encodeURIComponent(c.id), { method: 'DELETE' })
+      .then(() => toast('已在网页版删除该对话'))
+      .catch(e => toast('网页版删除失败，仅本地移除：' + e.message));
+  }
+  state.syncedChats = state.syncedChats.filter(x => x.id !== c.id);
+  store.set('syncedChats', state.syncedChats);
+  if (state.activeSyncedId === c.id) state.activeSyncedId = null;
+  renderChatList($('#sb-search-input').value);
+  if (!svc.ready) toast('已移除（仅本地）');
+}
+async function sendViaService(c, text, typingEl) {
+  typingEl.remove();
+  const rm = { role: 'bot', text: '' };
+  c.msgs.push(rm);
+  const box = $('#msgs');
+  const el = msgEl(rm);
+  const target = el.querySelector('.m-text');
+  box.appendChild(el); scrollMsgs();
+  let full = '', convId = c.serviceId ? String(c.serviceId) : '';
+  try {
+    const resp = await fetch(svcUrl('/v1/chat'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, conversationId: convId || undefined, mode: state.mode === 'work' ? 'doubao-auto' : 'doubao-fast' }),
+    });
+    const reader = resp.body && resp.body.getReader();
+    if (!resp.ok || !reader) {
+      const j = await resp.json().catch(() => ({}));
+      throw new Error((j.error && j.error.message) || ('HTTP ' + resp.status));
+    }
+    const dec = new TextDecoder();
+    let buf = '';
+    const handleFrame = frame => {
+      for (const line of frame.split('\n')) {
+        const ev = serviceEventFromLine(line);
+        if (!ev) continue;
+        if (ev.type === 'delta') { full += ev.text || ''; target.textContent = full; scrollMsgs(); }
+        else if (ev.type === 'meta' && ev.conversationId) { convId = String(ev.conversationId); c.serviceId = convId; }
+        else if (ev.type === 'done') { if (ev.conversationId) { convId = String(ev.conversationId); c.serviceId = convId; } if (ev.text) full = ev.text; }
+        else if (ev.type === 'error') throw new Error(ev.message || '上游错误');
+      }
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) >= 0) { handleFrame(buf.slice(0, idx)); buf = buf.slice(idx + 2); }
+    }
+    if (buf.trim()) handleFrame(buf);
+    if (!full) full = '（网页版未返回内容，可打开网页版对话查看。）';
+    rm.text = full;
+    target.innerHTML = md(full);
+    if (convId) {
+      c.serviceId = convId;
+      if (!state.syncedChats.some(x => String(x.id) === String(convId))) {
+        state.syncedChats.unshift({ id: convId, title: c.title, url: 'https://www.doubao.com/chat/' + convId });
+        store.set('syncedChats', state.syncedChats);
+      }
+    }
+    saveChats(); renderChatList($('#sb-search-input').value); scrollMsgs();
+  } catch (e) {
+    const note = '（对接网页版失败：' + e.message + '。可检查服务连接，或点侧栏「浏览器」在网页版继续。）';
+    rm.text = full ? (full + '\n\n' + note) : note;
+    target.innerHTML = md(rm.text);
+    saveChats();
+    toast('网页版对接失败：' + e.message);
+  } finally { replying = false; }
+}
+async function svcSaveConfig() {
+  const ta = $('#svc-cookie');
+  const cookie = (ta.value || '').trim();
+  if (!cookie) { updateSvcUI('请先粘贴 doubao.com 登录 Cookie。'); return; }
+  try {
+    const j = await svcFetch('/v1/config', { method: 'POST', body: JSON.stringify({ cookie }) });
+    svc.config = j.config; svc.mode = true; svc.checked = true;
+    svc.ready = !!(j.config && j.config.configured && j.config.complete);
+    const missing = (j.config && j.config.missingCookies) || [];
+    updateSvcUI(svc.ready ? '保存成功，Cookie 完整，正在同步网页版数据…' : '已保存但 Cookie 不完整，缺少：' + missing.join(', ') + '。对话列表可能可用，发送需要补齐。');
+    if (j.config && j.config.configured) loadServiceData();
+    toast(svc.ready ? '爬虫服务已连接' : 'Cookie 已保存（不完整，见提示）');
+  } catch (e) { updateSvcUI('保存失败：' + e.message + '（服务未启动？先运行 npm run service）'); }
+}
+async function svcDisconnect() {
+  try { await svcFetch('/v1/config', { method: 'DELETE' }); } catch {}
+  svc.ready = false; svc.config = null;
+  const ta = $('#svc-cookie'); if (ta) ta.value = '';
+  updateSvcUI('已断开并清除服务中的 Cookie（本地已同步数据保留，可清除同步账户恢复演示）。');
+  toast('已清除服务 Cookie');
+}
 
 /* ---------------- 通话/相机按钮事件等 ---------------- */
 function wire() {
@@ -1169,6 +1363,9 @@ function wire() {
   $('#sync-auto').onclick = autoProbeSync;
   $('#sync-apply').onclick = applyPastedSync;
   $('#sync-clear').onclick = clearSyncData;
+  $('#svc-save').onclick = svcSaveConfig;
+  $('#svc-refresh').onclick = () => { probeService(); toast('正在重新检测本地服务…'); };
+  $('#svc-disconnect').onclick = svcDisconnect;
 
   // 快捷键
   document.addEventListener('keydown', e => {
@@ -1200,6 +1397,7 @@ function boot() {
   renderSettings();
   renderAtts();
   wire();
+  probeService();
   autoGrow();
   $('#br-ghost').classList.toggle('on', state.ghost);
   initNative();

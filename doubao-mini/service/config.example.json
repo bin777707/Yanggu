@@ -1,0 +1,7 @@
+{
+  "cookie": "sessionid=...; sid_tt=...; uid_tt=...; ttwid=...; passport_csrf_token=...; sessionid_ss=...; sid_guard=...; uid_tt_ss=... （完整 Cookie 头, IM接口至少需要 sessionid; 发送接口需要上面 8 项齐全）",
+  "device_id": "854749611058841 （留空用默认成套设备参数, 或填你抓包里的 device_id）",
+  "web_id": "7696568307852379690 （同上）",
+  "tea_uuid": "（留空, 默认等于 device_id）",
+  "说明": "复制为 config.json 并填入后重启服务; 也可以不建文件, 在豆包mini同步弹窗里粘贴保存 (文件权限 0600)"
+}

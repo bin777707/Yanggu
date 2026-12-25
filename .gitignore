@@ -5,3 +5,5 @@ doubao-mini/.tmp/
 .scratch/
 google_drive/
 *.log
+# 登录 Cookie (仅本机, 绝不入库)
+doubao-mini/service/config.json

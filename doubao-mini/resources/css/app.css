@@ -618,3 +618,14 @@ html[data-theme="light"] .m-bubble pre { background: #f1f1f4; }
 .sync-status { font-size: 13px; margin-top: 14px; color: var(--green); min-height: 18px; }
 .sync-status.err { color: #ff7b76; }
 .sync-note { font-size: 11.5px; color: var(--tx-3); line-height: 1.7; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+
+/* 本地爬虫服务配置区 */
+.svc-box { border: 1px solid rgba(78,110,242,.35); background: rgba(78,110,242,.08); border-radius: 14px; padding: 14px 16px; margin-bottom: 18px; }
+.svc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.svc-head b { font-size: 14.5px; }
+.svc-box p { font-size: 12.5px; color: var(--tx-2); line-height: 1.7; }
+.svc-box code { background: var(--panel-3); padding: 1px 6px; border-radius: 5px; font-size: 11.5px; }
+.svc-status { font-size: 12.5px; color: var(--tx-2); margin: 8px 0 2px; }
+.svc-status.err { color: #ff7b76; }
+#svc-cookie { width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--tx); font-family: "SF Mono", Consolas, monospace; font-size: 12px; resize: vertical; }
+#svc-cookie:focus { border-color: rgba(78,110,242,.6); outline: none; }
