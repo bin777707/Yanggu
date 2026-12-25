@@ -132,6 +132,19 @@ const Palette palCoal = Palette(
   deep: Color(0xFFE6E6E6), soft: Color(0xFF2A2A2A), ink: Color(0xFFEDEDED), muted: Color(0xFF8A8A8A), dark: true,
 );
 
+/// 纯白（浅色，内置）：背景纯白，适合跟随系统浅色模式
+const Palette palWhite = Palette(
+  id: 'white', name: '纯白',
+  bg: Color(0xFFFFFFFF), card: Color(0xFFF5F5F5), primary: Color(0xFF2F2F2F),
+  deep: Color(0xFF000000), soft: Color(0xFFEFEFEF), ink: Color(0xFF111111), muted: Color(0xFF8A8A8A), dark: false,
+);
+/// 纯黑（深色，内置）：背景纯黑，适合跟随系统深色模式，AMOLED 省电
+const Palette palBlack = Palette(
+  id: 'black', name: '纯黑',
+  bg: Color(0xFF000000), card: Color(0xFF0E0E0E), primary: Color(0xFFE0E0E0),
+  deep: Color(0xFFFFFFFF), soft: Color(0xFF1C1C1C), ink: Color(0xFFF2F2F2), muted: Color(0xFF8A8A8A), dark: true,
+);
+
 /// 纯黑模式：深色配色的背景与卡片改为纯黑 / 近黑（AMOLED 屏幕省电）。仅对深色配色生效，是独立于配色的开关。
 Palette pureBlackOf(Palette p) {
   if (!p.dark) return p;
@@ -144,7 +157,7 @@ Palette pureBlackOf(Palette p) {
 
 final Map<String, Palette> palettes = {
   // 亮色在前，暗色在后（设定页与配色面板按此顺序展示）
-  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palPeach, palNight, palMidnight, palGraphite, palDusk, palForest, palEmber, palSlate, palCoal])
+  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palWhite, palPeach, palBlack, palNight, palMidnight, palGraphite, palDusk, palForest, palEmber, palSlate, palCoal])
     p.id: p,
 };
 

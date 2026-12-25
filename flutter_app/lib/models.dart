@@ -186,6 +186,9 @@ class Settings {
     this.iconBackground = 'system',
     this.iconLocked = false,
     this.pureBlack = false,
+    this.followSystem = false,
+    this.lightTheme = 'white',
+    this.darkTheme = 'black',
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -202,6 +205,12 @@ class Settings {
   String iconBackground; // 桌面图标背景：system 跟随系统 / white 白 / black 黑
   bool iconLocked; // 锁定桌面图标：不再随主题与系统变化
   bool pureBlack; // 纯黑模式（独立于配色）：深色配色的背景改为纯黑，AMOLED 省电
+  bool followSystem; // 跟随系统深浅色：系统深色用 darkTheme，浅色用 lightTheme
+  String lightTheme; // 跟随系统时的浅色配色
+  String darkTheme; // 跟随系统时的深色配色
+
+  /// 当前应使用的配色 id。systemDark 为系统是否处于深色模式。
+  String themeFor(bool systemDark) => followSystem ? (systemDark ? darkTheme : lightTheme) : theme;
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -218,6 +227,9 @@ class Settings {
         'iconBackground': iconBackground,
         'iconLocked': iconLocked,
         'pureBlack': pureBlack,
+        'followSystem': followSystem,
+        'lightTheme': lightTheme,
+        'darkTheme': darkTheme,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -244,6 +256,9 @@ class Settings {
       iconBackground: '${j['iconBackground'] ?? 'system'}',
       iconLocked: j['iconLocked'] as bool? ?? false,
       pureBlack: j['pureBlack'] as bool? ?? false,
+      followSystem: j['followSystem'] as bool? ?? false,
+      lightTheme: '${j['lightTheme'] ?? 'white'}',
+      darkTheme: '${j['darkTheme'] ?? 'black'}',
     );
   }
 }

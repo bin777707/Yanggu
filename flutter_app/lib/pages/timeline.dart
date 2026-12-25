@@ -42,9 +42,16 @@ class _TimelinePageState extends State<TimelinePage> {
               ScriptText('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
               const SizedBox(height: 12),
               PaletteCollapsible(
-                selected: widget.store.data.settings.theme,
+                selected: widget.store.data.settings.themeFor(MediaQuery.platformBrightnessOf(context) == Brightness.dark),
                 onPick: (p) {
-                  widget.store.data.settings.theme = p.id;
+                  final st = widget.store.data.settings;
+                  if (!st.followSystem) {
+                    st.theme = p.id;
+                  } else if (p.dark) {
+                    st.darkTheme = p.id;
+                  } else {
+                    st.lightTheme = p.id;
+                  }
                   Navigator.pop(ctx);
                   widget.changed();
                 },

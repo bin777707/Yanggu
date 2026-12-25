@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Color;
+import 'package:flutter/material.dart' show Brightness, Color;
 import 'package:flutter/services.dart';
 
 import 'models.dart';
@@ -28,7 +28,11 @@ class LauncherIcon {
 
   static Future<void> sync(Settings s, Brightness platformBrightness) async {
     if (defaultTargetPlatform != TargetPlatform.android || s.iconLocked) return;
-    final id = palettes.containsKey(s.theme) ? s.theme : 'shuyi';
+    final systemDark = platformBrightness == Brightness.dark;
+    final themeId = s.themeFor(systemDark);
+    // 纯白 / 纯黑没有单独的图标变体，分别使用极简素白 / 煤黑的图标
+    const alias = {'white': 'pure', 'black': 'coal'};
+    final id = alias[themeId] ?? (palettes.containsKey(themeId) ? themeId : 'shuyi');
     final dark = s.iconBackground == 'black' || (s.iconBackground == 'system' && platformBrightness == Brightness.dark);
     try {
       await _channel.invokeMethod('setVariant', {'variant': '${id}_${dark ? 'dark' : 'light'}'});
