@@ -22,6 +22,7 @@ class _CalendarPageState extends State<CalendarPage> {
   late int month;
   late String selected;
   int _dir = 0; // 翻页方向：1 向后（下个月），-1 向前
+  int _listDir = 0; // 当日列表切换方向：1 选中更晚的日期，-1 更早
 
   @override
   void initState() {
@@ -106,7 +107,19 @@ class _CalendarPageState extends State<CalendarPage> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      _slideSwitch(Column(children: rows), '$year-$month'),
+                      // 行数变化（5/6 行）时高度平滑伸缩，下方列表随之方向性滑动，不瞬间跳动
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: rows.length * 58.0),
+                        duration: const Duration(milliseconds: 380),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, h, child) => SizedBox(
+                          height: h,
+                          child: ClipRect(
+                            child: OverflowBox(alignment: Alignment.topCenter, minHeight: 0, maxHeight: double.infinity, child: child),
+                          ),
+                        ),
+                        child: _slideSwitch(Column(children: rows), '$year-$month'),
+                      ),
                     ],
                   ),
                   ),
@@ -122,9 +135,13 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                WaterfallIn(
-                  trigger: selected,
-                  children: [
+                // 切换日期：列表按方向滑入（选中更晚的日期从右侧进入，更早的从左侧进入）
+                slideSwitcher(
+                  key: selected,
+                  dir: _listDir,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                     if (dayList.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -144,7 +161,8 @@ class _CalendarPageState extends State<CalendarPage> {
                       ),
                       const SizedBox(height: 10),
                     ],
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -170,6 +188,7 @@ class _CalendarPageState extends State<CalendarPage> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() {
+        _listDir = key.compareTo(selected) >= 0 ? 1 : -1;
         selected = key;
       }),
       child: Center(
