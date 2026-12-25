@@ -69,6 +69,7 @@ jobs:
             cat analyze.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" = "0" ]; then echo "::notice::flutter analyze 通过"; else echo "::error::flutter analyze 退出码 $rc"; fi
           # 把 "error • 消息 • 文件:行:列 • 规则" 转成注解
           grep -E '^ *(error|warning|info) •' analyze.txt | while IFS= read -r line; do
             level=$(echo "$line" | sed -E 's/^ *(error|warning|info) •.*/\1/')
@@ -94,6 +95,11 @@ jobs:
             tail -n 200 test.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" = "0" ]; then
+            echo "::notice::flutter test 通过：$(grep -E 'All tests passed|Some tests failed' test.txt | tail -n1)"
+          else
+            echo "::error::flutter test 失败（退出码 $rc）：$(grep -E 'Some tests failed|EXCEPTION|Expected|Actual' test.txt | head -n 10 | tr '\n' ' ')"
+          fi
           exit 0
 
       - name: Build release APK
