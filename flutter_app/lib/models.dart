@@ -232,6 +232,12 @@ class Settings {
         'darkTheme': darkTheme,
       };
 
+  /// 跟随系统时的配色必须是存在且明暗匹配的配色，否则回退（避免旧版本保存的无效 id 导致界面回落到默认绿色）
+  static String _validTheme(String id, {required bool dark, required String fallback}) {
+    final p = palettes[id];
+    return (p != null && p.dark == dark) ? id : fallback;
+  }
+
   factory Settings.fromJson(Map<String, dynamic> j) {
     final fonts = ((j['fonts'] ?? []) as List).map((e) => FontEntry.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     var font = normalizeFontId('${j['font'] ?? 'system'}');
@@ -257,8 +263,8 @@ class Settings {
       iconLocked: j['iconLocked'] as bool? ?? false,
       pureBlack: j['pureBlack'] as bool? ?? false,
       followSystem: j['followSystem'] as bool? ?? false,
-      lightTheme: '${j['lightTheme'] ?? 'pure'}',
-      darkTheme: '${j['darkTheme'] ?? 'night'}',
+      lightTheme: _validTheme('${j['lightTheme'] ?? 'pure'}', dark: false, fallback: 'pure'),
+      darkTheme: _validTheme('${j['darkTheme'] ?? 'night'}', dark: true, fallback: 'night'),
     );
   }
 }

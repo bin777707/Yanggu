@@ -81,6 +81,14 @@ class _CalendarPageState extends State<CalendarPage> {
             child: ListView(
               padding: barSpace(context),
               children: [
+                // 整体做高度动画：月份行数变化（5 行 ↔ 6 行）时，下方当日日记平滑上下移动
+                AnimatedSize(
+                  duration: kMid,
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onHorizontalDragEnd: (d) {
@@ -145,6 +153,9 @@ class _CalendarPageState extends State<CalendarPage> {
                       const SizedBox(height: 10),
                     ],
                   ],
+                ),
+                    ],
+                  ),
                 ),
               ],
             ),

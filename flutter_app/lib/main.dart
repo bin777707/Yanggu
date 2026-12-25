@@ -296,14 +296,22 @@ class _BottomBarState extends State<BottomBar> {
               borderRadius: BorderRadius.circular(999),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: pal.card.withOpacity(0.78),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: pal.soft, width: 1),
-                    boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 14, offset: Offset(0, 4))],
+                child: Stack(
+                  children: [
+                  // 背景只负责绘制，不拦截触摸：手指落在栏附近时，滑动会传给下面的列表
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: pal.card.withOpacity(0.78),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: pal.soft, width: 1),
+                          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 14, offset: Offset(0, 4))],
+                        ),
+                      ),
+                    ),
                   ),
-                  child: LayoutBuilder(
+                  LayoutBuilder(
                     builder: (context, c) {
                       final w = c.maxWidth;
                       final slotW = (w - _pad * 2) / 5;
@@ -313,7 +321,8 @@ class _BottomBarState extends State<BottomBar> {
                       final targetLeft = _pad + BottomBar.slotOf[shown] * slotW + 4;
                       final left = dragging ? (_dragX! - indicatorW / 2).clamp(_pad + 2, w - _pad - 2 - indicatorW).toDouble() : targetLeft;
                       return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                        // 透明：空白处的滑动穿透到下面的列表；标签与滑块仍可拖动/点击
+                        behavior: HitTestBehavior.translucent,
                         onHorizontalDragStart: (d) => setState(() => _dragX = d.localPosition.dx),
                         onHorizontalDragUpdate: (d) => setState(() => _dragX = d.localPosition.dx),
                         onHorizontalDragCancel: () => setState(() => _dragX = null),
@@ -354,6 +363,7 @@ class _BottomBarState extends State<BottomBar> {
                       );
                     },
                   ),
+                  ],
                 ),
               ),
             ),
