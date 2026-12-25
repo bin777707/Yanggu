@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         网页资源抓取 Pro · DevTools 全量快照
 // @namespace    https://github.com/bin777707/Yanggu
-// @version      2.1.0
+// @version      2.1.1
 // @description  一键监听并抓取网页上的各类资源、源码、网络请求、网址，以及 DevTools 全部面板数据（Network/Sources/Console/Performance/Application/Elements/Security）。停止后打包为 ZIP 下载。支持下载节流、缓存复用、限流自动暂停，面板可拖拽/缩放/全屏。
 // @author       Yanggu
 // @match        *://*/*
@@ -23,7 +23,8 @@
   // 配置与设置
   // ============================================================
   const CONFIG = {
-    maxBodySize: 1024 * 1024 * 4,
+    maxBodySize: 1024 * 1024 * 2,
+    maxTotalBodyChars: 32 * 1024 * 1024, // 所有网络响应体总预算，超出自动截断，防止生成时卡死
     maxLogCount: 20000,
     maxConsoleCount: 5000,
     maxPerfEntries: 10000,
@@ -52,6 +53,7 @@
     errors: [],
     perfEntries: [],
     logId: 0,
+    bodyChars: 0,
     tab: 'resources',
     search: '',
     maximized: false,
@@ -64,6 +66,10 @@
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const now = () => new Date().toISOString();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // 给可能永不回调的 API 加超时，避免导出卡死
+  function withTimeout(promise, ms, fallback) {
+    return Promise.race([Promise.resolve(promise), new Promise((res) => setTimeout(() => res(fallback), ms))]);
+  }
   const fmtSize = (b) => {
     if (!b && b !== 0) return '-';
     if (b < 1024) return b + ' B';
@@ -350,6 +356,19 @@
   function addNetworkLog(log) {
     log.id = ++state.logId;
     log.time = now();
+    // 总响应体预算控制，避免海量数据导致导出卡死
+    const body = log.resBody || '';
+    if (state.bodyChars + body.length > CONFIG.maxTotalBodyChars) {
+      const remain = CONFIG.maxTotalBodyChars - state.bodyChars;
+      if (remain > 2000) {
+        log.resBody = body.slice(0, remain) + '\n...[超出总预算，已截断]';
+        state.bodyChars = CONFIG.maxTotalBodyChars;
+      } else {
+        log.resBody = body.slice(0, 2000) + '\n...[已截断]';
+      }
+    } else {
+      state.bodyChars += body.length;
+    }
     pushLimit(state.networkLogs, log, CONFIG.maxLogCount);
     if (log.url && !log.url.startsWith('data:')) {
       addResource(log.url, log.type === 'fetch' ? 'fetch' : log.type === 'xhr' ? 'xhr' : guessType(log.url, log.type), log.type, { status: log.status, size: (log.resBody && log.resBody.length) || 0 });
@@ -520,18 +539,18 @@
     const out = { collectedAt: now() };
     try {
       if (typeof GM_cookie !== 'undefined' && typeof GM_cookie.list === 'function') {
-        out.cookies = await new Promise((res) => { try { GM_cookie.list({}, (c) => res(c || [])); } catch { res(null); } });
+        out.cookies = await withTimeout(new Promise((res) => { try { GM_cookie.list({}, (c) => res(c || [])); } catch { res(null); } }), 3000, null);
       }
     } catch { out.cookies = null; }
     if (!out.cookies) out.cookies = document.cookie ? document.cookie.split(';').map((c) => { const [k, ...v] = c.trim().split('='); return { name: k, value: v.join('='), domain: location.hostname }; }) : [];
     const storage = (s) => { const o = {}; try { for (let i = 0; i < s.length; i++) { const k = s.key(i); o[k] = (s.getItem(k) || '').slice(0, 100000); } } catch {} return o; };
     out.localStorage = storage(localStorage);
     out.sessionStorage = storage(sessionStorage);
-    out.indexedDB = await dumpIndexedDB();
-    out.cacheStorage = await dumpCacheStorage();
+    out.indexedDB = await withTimeout(dumpIndexedDB(), 8000, [{ name: '(超时)', error: 'indexedDB 遍历超时' }]);
+    out.cacheStorage = await withTimeout(dumpCacheStorage(), 5000, []);
     try {
       out.serviceWorker = { controller: navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.controller.scriptURL : null };
-      const regs = navigator.serviceWorker && navigator.serviceWorker.getRegistrations ? await navigator.serviceWorker.getRegistrations() : [];
+      const regs = navigator.serviceWorker && navigator.serviceWorker.getRegistrations ? await withTimeout(navigator.serviceWorker.getRegistrations(), 5000, []) : [];
       out.serviceWorker.registrations = regs.map((r) => ({ scope: r.scope, active: r.active && r.active.scriptURL, installing: r.installing && r.installing.scriptURL, waiting: r.waiting && r.waiting.scriptURL }));
     } catch (e) { out.serviceWorker = { error: String(e) }; }
     return out;
@@ -540,16 +559,17 @@
   async function dumpIndexedDB() {
     const out = [];
     let dbs = [];
-    try { dbs = (await indexedDB.databases()) || []; } catch {}
+    try { dbs = (await withTimeout(indexedDB.databases(), 5000, [])) || []; } catch { dbs = []; }
     for (const info of dbs) {
       const dbName = info.name;
       try {
-        const db = await new Promise((res, rej) => { const rq = indexedDB.open(dbName); rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+        const db = await withTimeout(new Promise((res, rej) => { const rq = indexedDB.open(dbName); rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); }), 5000, null);
+        if (!db) { out.push({ name: dbName, error: '打开超时' }); continue; }
         const dump = { name: dbName, version: db.version, stores: [] };
         for (const s of [...db.objectStoreNames]) {
-          const data = await new Promise((res) => {
+          const data = await withTimeout(new Promise((res) => {
             try { const all = db.transaction(s, 'readonly').objectStore(s).getAll(); all.onsuccess = () => res(all.result || []); all.onerror = () => res([]); } catch { res([]); }
-          });
+          }), 5000, []);
           dump.stores.push({ name: s, count: data.length, data: data.slice(0, 500) });
         }
         out.push(dump);
@@ -562,8 +582,9 @@
   async function dumpCacheStorage() {
     const out = [];
     try {
-      for (const k of await caches.keys()) {
-        const reqs = await (await caches.open(k)).keys();
+      const keys = await withTimeout(caches.keys(), 5000, []);
+      for (const k of keys) {
+        const reqs = await withTimeout((await caches.open(k)).keys(), 5000, []);
         out.push({ name: k, count: reqs.length, requests: reqs.map((r) => r.url).slice(0, 1000) });
       }
     } catch {}
@@ -641,7 +662,8 @@
       } catch {}
     }
     try {
-      return await fetch(url, { cache: 'no-store', credentials: 'omit' });
+      const r = await fetch(url, { cache: 'no-store', credentials: 'omit' });
+      if (r.ok) return await r.blob();
     } catch {}
     return gmDownload(url);
   }
@@ -654,6 +676,10 @@
   // ============================================================
   // 导出 ZIP
   // ============================================================
+  function isCompressible(type) {
+    return ['script', 'style', 'document', 'fetch', 'xhr', 'other'].includes(type);
+  }
+
   function saveBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -690,7 +716,8 @@
     root.file('console.txt', state.consoleLogs.map((l) => '[' + l.time + '] [' + l.level + '] ' + l.args.join(' ')).join('\n'));
     root.file('errors.json', JSON.stringify(state.errors, null, 2));
     root.file('network-log.json', JSON.stringify(state.networkLogs, null, 2));
-    root.file('network-log.csv', 'id,time,method,type,status,duration,url,requestBody,responseBody\n' + state.networkLogs.map((l) => [l.id, '"' + l.time + '"', l.method, l.type, l.status, l.duration, '"' + (l.url || '').replace(/"/g, '""') + '"', '"' + (l.reqBody || '').replace(/"/g, '""').replace(/\n/g, '\\n') + '"', '"' + (l.resBody || '').replace(/"/g, '""').replace(/\n/g, '\\n') + '"'].join(',')).join('\n'));
+    const csvCell = (s, max) => '"' + String(s == null ? '' : s).slice(0, max).replace(/"/g, '""').replace(/\r?\n/g, '\\n') + '"';
+    root.file('network-log.csv', 'id,time,method,type,status,duration,url,requestBody,responseBody\n' + state.networkLogs.map((l) => [l.id, csvCell(l.time), l.method, l.type, l.status, l.duration, csvCell(l.url, 4000), csvCell(l.reqBody, 800), csvCell(l.resBody, 2000)].join(',')).join('\n'));
     root.file('websocket-log.json', JSON.stringify(state.wsLogs, null, 2));
     root.file('resources-list.csv', 'type,name,url,size,status,time\n' + [...state.resources.values()].map((r) => [r.type, '"' + r.name + '"', '"' + r.url + '"', r.size, r.status, '"' + r.time + '"'].join(',')).join('\n'));
     root.file('resources-list.txt', [...state.resources.values()].map((r) => '[' + r.type + '] ' + r.url).join('\n'));
@@ -707,7 +734,7 @@
     root.file('links.csv', 'text,href\n' + info.links.map((l) => '"' + (l.text || '').replace(/"/g, '""') + '","' + l.href + '"').join('\n'));
 
     root.file('manifest.json', JSON.stringify({
-      tool: 'web-resource-capture-pro', version: '2.1.0',
+      tool: 'web-resource-capture-pro', version: '2.1.1',
       page: { url: location.href, title: document.title, collectedAt: now(), userAgent: navigator.userAgent },
       settings,
       stats: {
@@ -715,9 +742,21 @@
         errors: state.errors.length, perfEntries: state.perfEntries.length, wsLogs: state.wsLogs.length,
         durationMs: state.startTime ? Date.now() - state.startTime : 0,
       },
-      resources: [...state.resources.values()], networkLogs: state.networkLogs, consoleLogs: state.consoleLogs,
-      errors: state.errors, performance: state.perfEntries, wsLogs: state.wsLogs,
-      pageInfo: info, application: app, security: collectSecurity(), device: collectDevice(),
+      resources: [...state.resources.values()],
+      // 完整明细见同目录下的独立 JSON 文件，这里只放摘要，避免重复数据导致生成卡死
+      files: {
+        networkLog: 'network-log.json / network-log.csv',
+        console: 'console.json / console.txt',
+        errors: 'errors.json',
+        performance: 'performance.json',
+        websocket: 'websocket-log.json',
+        pageInfo: 'page-info.json',
+        domTree: 'dom-tree.json',
+        application: 'application.json',
+        security: 'security.json',
+        device: 'device.json',
+      },
+      pageSummary: { title: info.title, url: info.url, links: info.links.length, htmlLength: info.htmlLength },
     }, null, 2));
 
     // 下载资源文件（节流）
@@ -731,7 +770,8 @@
         try {
           const blob = await downloadOne(r.url);
           if (blob.size > settings.maxFileSize) { failed.push(r.url + ' (过大 ' + fmtSize(blob.size) + ')'); continue; }
-          root.folder('resources/' + typeFolder(r.type)).file(r.name, blob);
+          const zipOpts = { compression: isCompressible(r.type) ? 'DEFLATE' : 'STORE' };
+          root.folder('resources/' + typeFolder(r.type)).file(r.name, blob, zipOpts);
           blockStreak = 0;
         } catch (e) {
           failed.push(r.url + ' (' + e.message + ')');
@@ -752,7 +792,7 @@
     if (failed.length) root.file('failed-downloads.txt', failed.join('\n'));
 
     setProgress('生成 ZIP 中…');
-    const content = await zip.generateAsync({ type: 'blob' }, (meta) => setProgress('生成 ZIP ' + Math.round(meta.percent) + '%'));
+    const content = await zip.generateAsync({ type: 'blob', streamFiles: true }, (meta) => setProgress('生成 ZIP ' + Math.round(meta.percent) + '%'));
     saveBlob(content, rootName + '.zip');
     btn.disabled = false;
     btn.textContent = '📦 导出 ZIP';
@@ -819,7 +859,7 @@
         #wrc-panel{position:fixed;right:16px;bottom:16px;width:460px;height:600px;max-width:96vw;max-height:92vh;z-index:2147483647;background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.5);font:13px/1.5 -apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;overflow:hidden}
         #wrc-panel.max{left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;border-radius:0}
         #wrc-panel *{box-sizing:border-box}
-        #wrc-head{padding:10px 14px;background:#181825;display:flex;align-items:center;justify-content:space-between;cursor:move;user-select:none;gap:8px;flex:0 0 auto}
+        #wrc-head{padding:10px 14px;background:#181825;display:flex;align-items:center;justify-content:space-between;cursor:move;user-select:none;gap:8px;flex:0 0 auto;touch-action:none}
         #wrc-head b{font-size:14px;color:#89b4fa;white-space:nowrap}
         #wrc-head .wrc-dot{width:9px;height:9px;border-radius:50%;background:#6c7086;display:inline-block;margin-right:6px}
         #wrc-head .wrc-dot.on{background:#f38ba8;box-shadow:0 0 8px #f38ba8;animation:pulse 1s infinite}
@@ -855,7 +895,7 @@
         .wrc-foot{font-size:10px;color:#6c7086;padding:4px 2px}
         .wrc-hint{font-size:11px;color:#9399b2;margin-top:8px}
         #wrc-resize{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:6;background:linear-gradient(135deg,transparent 50%,#45475a 50%);border-bottom-right-radius:12px}
-        #wrc-min{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:52px;height:52px;border-radius:50%;background:#1e1e2e;border:1px solid #45475a;color:#89b4fa;font-size:22px;cursor:move;box-shadow:0 4px 16px rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;user-select:none}
+        #wrc-min{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:52px;height:52px;border-radius:50%;background:#1e1e2e;border:1px solid #45475a;color:#89b4fa;font-size:22px;cursor:move;box-shadow:0 4px 16px rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;user-select:none;touch-action:none}
         #wrc-settings-modal{position:fixed;inset:0;z-index:2147483648;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
         #wrc-settings-modal .box{background:#1e1e2e;border:1px solid #45475a;border-radius:12px;padding:18px;width:400px;max-width:92vw;color:#cdd6f4;font-size:13px}
         #wrc-settings-modal h3{margin:0 0 12px;color:#89b4fa;font-size:15px}
@@ -868,7 +908,7 @@
         .wrc-setline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
       `;
     panel.innerHTML += `
-      <div id="wrc-head"><span style="display:flex;align-items:center"><span class="wrc-dot" id="wrc-dot"></span><b>DevTools 全量抓取</b></span><span><span class="wrc-ic" id="wrc-settings" title="设置">⚙</span><span class="wrc-ic" id="wrc-max" title="全屏">⛶</span><span class="wrc-ic" id="wrc-collapse" title="最小化">—</span></span></div>
+      <div id="wrc-head"><span style="display:flex;align-items:center"><span style="cursor:move;color:#6c7086;margin-right:6px;font-size:15px" title="按住拖拽移动面板">⠿</span><span class="wrc-dot" id="wrc-dot"></span><b>DevTools 全量抓取</b></span><span><span class="wrc-ic" id="wrc-settings" title="设置">⚙</span><span class="wrc-ic" id="wrc-max" title="全屏">⛶</span><span class="wrc-ic" id="wrc-collapse" title="最小化">—</span></span></div>
       <div id="wrc-body">
         <div class="wrc-stats">
           <div class="wrc-stat"><b id="wrc-c-res">0</b><span>资源</span></div>
@@ -946,7 +986,10 @@
       modal.style.display = 'none';
       renderTab();
     };
-    minBtn.onclick = () => { panel.style.display = 'flex'; minBtn.style.display = 'none'; };
+    minBtn.onclick = () => {
+      if (minBtn.__wrcMoved) { minBtn.__wrcMoved = false; return; }
+      panel.style.display = 'flex'; minBtn.style.display = 'none';
+    };
     $('#wrc-search').oninput = (e) => { state.search = e.target.value.trim().toLowerCase(); renderTab(); };
     $('#wrc-tabs').addEventListener('click', (e) => {
       const t = e.target.closest('.wrc-tab');
@@ -977,21 +1020,31 @@
 
   function makeDraggable(el, handle, disabledFn) {
     let drag = null;
-    handle.addEventListener('mousedown', (e) => {
+    const interactive = (t) => !!(t && t.closest && t.closest('.wrc-ic,button,input,.wrc-tab,.wrc-search,#wrc-resize,a,select,textarea'));
+    handle.addEventListener('pointerdown', (e) => {
       if (disabledFn && disabledFn()) return;
-      if (e.target.closest('.wrc-ic,button,input,.wrc-tab')) return;
-      drag = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop };
+      if (e.button !== undefined && e.button !== 0) return;
+      if (interactive(e.target)) return;
+      drag = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop, sx: e.clientX, sy: e.clientY };
+      try { handle.setPointerCapture(e.pointerId); } catch {}
       e.preventDefault();
     });
-    document.addEventListener('mousemove', (e) => {
+    handle.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const left = Math.max(0, Math.min(e.clientX - drag.x, innerWidth - el.offsetWidth));
       const top = Math.max(0, Math.min(e.clientY - drag.y, innerHeight - el.offsetHeight));
       el.style.left = left + 'px';
       el.style.top = top + 'px';
       el.style.right = 'auto'; el.style.bottom = 'auto';
+      if (Math.abs(e.clientX - drag.sx) > 4 || Math.abs(e.clientY - drag.sy) > 4) el.__wrcMoved = true;
     });
-    document.addEventListener('mouseup', () => (drag = null));
+    const end = () => { drag = null; };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    // 拖拽后抑制紧随的 click（避免悬浮球拖完又弹回面板）
+    handle.addEventListener('click', (e) => {
+      if (el.__wrcMoved) { el.__wrcMoved = false; e.stopPropagation(); e.preventDefault(); }
+    }, true);
   }
 
   function toggleMax() {
@@ -1103,6 +1156,7 @@
     state.errors = [];
     state.perfEntries = [];
     state.logId = 0;
+    state.bodyChars = 0;
     renderTab();
     updateStats();
   }
