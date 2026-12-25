@@ -3,9 +3,10 @@ import 'dart:math';
 /// 群聊的会话 / 目标 ID。与 LanChat 保持一致，LanChat 设备能识别它。
 const String kGroupId = 'group:lan';
 
-/// 协议标识：Link 原生协议，或 LanChat 线路兼容协议。
+/// 协议标识。
 const String kProtoLink = 'link';
 const String kProtoLanChat = 'lanchat';
+const String kProtoLocalSend = 'localsend';
 
 /// Link 原生引擎：组播发现 + HTTP REST（端口同时用于 UDP 发现与 TCP API）。
 const int kLinkPort = 53320;
@@ -16,6 +17,11 @@ const String kLinkApi = '/api/link/v1';
 const int kLanChatDiscoveryPort = 45678;
 const int kLanChatMessagePort = 45679;
 const int kLanChatFilePort = 45681;
+
+/// LocalSend v2 协议端口（组播与 HTTP 共用 53317）。
+const int kLocalSendPort = 53317;
+const String kLocalSendMulticast = '224.0.0.167';
+const String kLocalSendApi = '/api/localsend/v2';
 
 final Random _rng = Random.secure();
 
@@ -49,10 +55,14 @@ class Device {
     required this.deviceType,
     DateTime? lastSeen,
     this.pinned = false,
+    this.scheme = 'http',
   }) : lastSeen = lastSeen ?? DateTime.now();
 
   final String id;
   final String protocol;
+
+  /// 对方的 HTTP 协议：'http' 或 'https'（LocalSend 默认 https 自签证书）。
+  String scheme;
   String alias;
   String ip;
   int port;
@@ -67,7 +77,19 @@ class Device {
   /// 仅通过 IP 探测到、尚不知道对方身份的 LanChat 设备。
   bool get isPlaceholder => id.startsWith('ip:');
 
-  String get protocolLabel => protocol == kProtoLink ? 'Link' : 'LanChat';
+  String get protocolLabel {
+    switch (protocol) {
+      case kProtoLink:
+        return 'Link';
+      case kProtoLanChat:
+        return 'LanChat';
+      default:
+        return 'LocalSend';
+    }
+  }
+
+  /// 只有 Link 与 LanChat 支持文字消息；LocalSend 只用于传输文件。
+  bool get supportsChat => protocol != kProtoLocalSend;
 
   bool isOnline(DateTime now) =>
       pinned || now.difference(lastSeen) < const Duration(seconds: 30);
@@ -134,6 +156,44 @@ class ChatMessage {
       text: j['text'] as String?,
     );
   }
+
+  /// 本地历史存储格式（比线路格式多出会话、投递状态等字段）。
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'conv': conv,
+        'senderId': senderId,
+        'senderName': senderName,
+        'targetId': targetId,
+        'type': type,
+        'createdAt': createdAt.toIso8601String(),
+        if (text != null) 'text': text,
+        if (fileName != null) 'fileName': fileName,
+        if (fileSize != null) 'fileSize': fileSize,
+        if (transferId != null) 'transferId': transferId,
+        'outgoing': outgoing,
+        'delivery': delivery,
+      };
+
+  static ChatMessage? fromJson(Map<String, dynamic> j) {
+    final id = j['id'] as String?;
+    final conv = j['conv'] as String?;
+    if (id == null || conv == null) return null;
+    return ChatMessage(
+      id: id,
+      conv: conv,
+      senderId: j['senderId'] as String? ?? '',
+      senderName: j['senderName'] as String? ?? '未知设备',
+      targetId: j['targetId'] as String? ?? '',
+      type: j['type'] as String? ?? 'text',
+      createdAt: DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
+      text: j['text'] as String?,
+      fileName: j['fileName'] as String?,
+      fileSize: j['fileSize'] as int?,
+      transferId: j['transferId'] as String?,
+      outgoing: j['outgoing'] as bool? ?? false,
+      delivery: j['delivery'] as String? ?? 'sent',
+    );
+  }
 }
 
 enum TransferDirection { send, receive }
@@ -158,7 +218,7 @@ class TransferRecord {
   final String fileName;
   int totalBytes;
 
-  /// 发送方：源文件路径。
+  /// 发送方：源文件路径（不写入历史）。
   final String? localPath;
 
   /// 接收方：保存后的路径。
@@ -168,8 +228,12 @@ class TransferRecord {
   String? error;
   final DateTime startedAt = DateTime.now();
 
-  double get progress =>
-      totalBytes <= 0 ? (state == TransferState.done ? 1 : 0) : (doneBytes / totalBytes).clamp(0.0, 1.0);
+  /// 发送方取消标记：引擎在每个数据块之间检查它。
+  bool cancelRequested = false;
+
+  double get progress => totalBytes <= 0
+      ? (state == TransferState.done ? 1 : 0)
+      : (doneBytes / totalBytes).clamp(0.0, 1.0).toDouble();
 
   bool get active => state == TransferState.waiting || state == TransferState.running;
 
@@ -178,6 +242,46 @@ class TransferRecord {
     final secs = DateTime.now().difference(startedAt).inMilliseconds / 1000;
     return secs <= 0 ? 0 : doneBytes / secs;
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'direction': direction.name,
+        'peerKey': peerKey,
+        'peerName': peerName,
+        'fileName': fileName,
+        'totalBytes': totalBytes,
+        'doneBytes': doneBytes,
+        'state': state.name,
+        if (error != null) 'error': error,
+        if (savedPath != null) 'savedPath': savedPath,
+        'startedAt': startedAt.toIso8601String(),
+      };
+
+  static TransferRecord? fromJson(Map<String, dynamic> j) {
+    final id = j['id'] as String?;
+    if (id == null) return null;
+    final dir = _enumByName(TransferDirection.values, j['direction'] as String?);
+    final r = TransferRecord(
+      id: id,
+      direction: dir ?? TransferDirection.receive,
+      peerKey: j['peerKey'] as String? ?? '',
+      peerName: j['peerName'] as String? ?? '',
+      fileName: j['fileName'] as String? ?? 'file',
+      totalBytes: j['totalBytes'] as int? ?? 0,
+    );
+    r.doneBytes = j['doneBytes'] as int? ?? 0;
+    r.state = _enumByName(TransferState.values, j['state'] as String?) ?? TransferState.failed;
+    r.error = j['error'] as String?;
+    r.savedPath = j['savedPath'] as String?;
+    return r;
+  }
+}
+
+T? _enumByName<T extends Enum>(List<T> values, String? name) {
+  for (final v in values) {
+    if (v.name == name) return v;
+  }
+  return null;
 }
 
 class OutgoingFile {

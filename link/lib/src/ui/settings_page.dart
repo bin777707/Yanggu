@@ -112,6 +112,14 @@ class SettingsPage extends StatelessWidget {
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   SwitchListTile(
+                    secondary: const Icon(Icons.send_to_mobile_outlined),
+                    title: const Text('引擎 D · LocalSend 兼容'),
+                    subtitle: const Text('与 LocalSend 设备互传文件（不支持文字聊天）'),
+                    value: s.localSendEnabled,
+                    onChanged: (v) => controller.updateSettings(localSendEnabled: v),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  SwitchListTile(
                     secondary: const Icon(Icons.travel_explore_rounded),
                     title: const Text('引擎 C · 子网探测兜底'),
                     subtitle: const Text('组播与广播都被拦截时，逐个探测本机 /24 网段'),
@@ -121,6 +129,8 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
             ),
+            const SectionTitle('聊天记录'),
+            _HistoryCard(controller: controller),
             const SectionTitle('连通性'),
             Card(
               child: Column(
@@ -284,3 +294,151 @@ class _DiagnosticsDialog extends StatelessWidget {
     );
   }
 }
+
+/// 聊天记录设置：开关、保留策略、占用与清空。
+class _HistoryCard extends StatefulWidget {
+  const _HistoryCard({required this.controller});
+
+  final LinkController controller;
+
+  @override
+  State<_HistoryCard> createState() => _HistoryCardState();
+}
+
+class _HistoryCardState extends State<_HistoryCard> {
+  static const _retentionChoices = <int, String>{
+    7: '最近 7 天',
+    30: '最近 30 天',
+    90: '最近 90 天',
+    0: '永久保留',
+  };
+  static const _limitChoices = <int>[200, 500, 1000, 2000];
+
+  late Future<int> _bytes = widget.controller.historyBytes();
+
+  void _refresh() {
+    setState(() => _bytes = widget.controller.historyBytes());
+  }
+
+  String _fmtBytes(int b) {
+    if (b < 1024) return '$b B';
+    if (b < 1024 * 1024) return '${(b / 1024).toStringAsFixed(1)} KB';
+    return '${(b / 1024 / 1024).toStringAsFixed(2)} MB';
+  }
+
+  Future<void> _pickRetention() async {
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('保留时长'),
+        children: [
+          for (final e in _retentionChoices.entries)
+            ListTile(
+              title: Text(e.value),
+              trailing: widget.controller.settings.retentionDays == e.key
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () => Navigator.of(ctx).pop(e.key),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) {
+      await widget.controller.updateSettings(retentionDays: picked);
+      _refresh();
+    }
+  }
+
+  Future<void> _pickLimit() async {
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('每个会话保留条数'),
+        children: [
+          for (final n in _limitChoices)
+            ListTile(
+              title: Text('$n 条'),
+              trailing: widget.controller.settings.maxMessagesPerConv == n
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () => Navigator.of(ctx).pop(n),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) {
+      await widget.controller.updateSettings(maxMessagesPerConv: picked);
+      _refresh();
+    }
+  }
+
+  Future<void> _clear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('清空聊天记录？'),
+        content: const Text('只删除本机保存的聊天与传输记录，已接收的文件不会被删除。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('清空')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await widget.controller.clearHistory();
+      _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.controller.settings;
+    return Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.history_rounded),
+            title: const Text('在本机保存聊天记录'),
+            subtitle: const Text('关闭后不再保存新记录，已有记录可手动清空'),
+            value: s.keepHistory,
+            onChanged: (v) async {
+              await widget.controller.updateSettings(keepHistory: v);
+              _refresh();
+            },
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          ListTile(
+            leading: const Icon(Icons.schedule_rounded),
+            title: const Text('保留时长'),
+            subtitle: Text(_retentionChoices[s.retentionDays] ?? '${s.retentionDays} 天'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            enabled: s.keepHistory,
+            onTap: _pickRetention,
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          ListTile(
+            leading: const Icon(Icons.format_list_numbered_rounded),
+            title: const Text('每个会话保留条数'),
+            subtitle: Text('${s.maxMessagesPerConv} 条，超出后删除最早的消息'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            enabled: s.keepHistory,
+            onTap: _pickLimit,
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          ListTile(
+            leading: const Icon(Icons.storage_rounded),
+            title: const Text('占用空间'),
+            subtitle: FutureBuilder<int>(
+              future: _bytes,
+              builder: (ctx, snap) => Text(
+                snap.hasData ? '${_fmtBytes(snap.data!)} · ${widget.controller.historyMessageCount} 条消息' : '计算中…',
+              ),
+            ),
+            trailing: TextButton(onPressed: _clear, child: const Text('清空')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

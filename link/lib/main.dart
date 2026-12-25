@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'src/controller.dart';
 import 'src/settings.dart';
@@ -11,7 +13,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await LinkSettingsStore.open();
   final settings = await store.load();
-  final controller = LinkController(store: store, settings: settings);
+  final support = await getApplicationSupportDirectory();
+  final historyDir = Directory('${support.path}${Platform.pathSeparator}history');
+  final controller = LinkController(store: store, settings: settings, historyDir: historyDir);
   runApp(LinkApp(controller: controller));
   // 引擎在后台启动，界面先显示出来。
   unawaited(controller.start());

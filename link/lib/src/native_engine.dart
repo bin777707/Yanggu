@@ -34,6 +34,7 @@ class NativeEngine extends LinkEngine {
   Timer? _announceTimer;
   final Map<String, _OfferSession> _sessions = {};
   final Throttle _throttle = Throttle();
+  final Map<String, DateTime> _lastUnicastReply = {};
 
   void _log(String line) {
     final t = DateTime.now();
@@ -144,6 +145,24 @@ class NativeEngine extends LinkEngine {
     }
   }
 
+  void _unicastAnnounce(InternetAddress to, int port) {
+    final udp = _udp;
+    final host = _host;
+    if (udp == null || host == null) return;
+    final payload = utf8.encode(jsonEncode({
+      'kind': 'announce',
+      'id': host.identity.id,
+      'alias': host.identity.alias,
+      'deviceType': host.identity.deviceType,
+      'port': kLinkPort,
+      'protocol': kProtoLink,
+      'version': '1.0',
+    }));
+    try {
+      udp.send(payload, to, port);
+    } catch (_) {}
+  }
+
   void _drainUdp(RawDatagramSocket udp) {
     Datagram? dg;
     while ((dg = udp.receive()) != null) {
@@ -163,14 +182,21 @@ class NativeEngine extends LinkEngine {
         return;
       }
       if (data['kind'] != 'announce') return;
+      final port = data['port'] as int? ?? kLinkPort;
       host.onDeviceSeen(Device(
         id: id,
         protocol: kProtoLink,
         alias: data['alias'] as String? ?? 'Link 设备',
         ip: dg.address.address,
-        port: data['port'] as int? ?? kLinkPort,
+        port: port,
         deviceType: data['deviceType'] as String? ?? 'desktop',
       ));
+      // 组播单向不通时，对方收不到我们的公告。这里直接单播回一份，双方更快互认。
+      final last = _lastUnicastReply[id];
+      if (last == null || DateTime.now().difference(last) > const Duration(seconds: 10)) {
+        _lastUnicastReply[id] = DateTime.now();
+        _unicastAnnounce(dg.address, port);
+      }
     } catch (_) {
       // 非 Link 报文直接忽略。
     }
@@ -194,6 +220,8 @@ class NativeEngine extends LinkEngine {
         await _onOffer(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/upload') {
         await _onUpload(req, host);
+      } else if (req.method == 'POST' && path == '$kLinkApi/cancel') {
+        await _onCancel(req, host);
       } else {
         await _json(req, 404, {'error': 'not found'});
       }
@@ -334,6 +362,21 @@ class NativeEngine extends LinkEngine {
     }
   }
 
+  Future<void> _onCancel(HttpRequest req, LinkHost host) async {
+    final session = _sessions.remove(req.uri.queryParameters['session']);
+    if (session != null) {
+      for (final f in session.files.values) {
+        final r = f.record;
+        if (r.active) {
+          r.state = TransferState.failed;
+          r.error = '对方已取消';
+          host.onTransferChanged(r);
+        }
+      }
+    }
+    await _json(req, 200, {'ok': true});
+  }
+
   void _pruneSessions() {
     final cutoff = DateTime.now().subtract(const Duration(minutes: 30));
     _sessions.removeWhere((_, s) => s.createdAt.isBefore(cutoff));
@@ -404,9 +447,17 @@ class NativeEngine extends LinkEngine {
           r.doneBytes = r.totalBytes;
         } catch (e) {
           r.state = TransferState.failed;
-          r.error = '$e';
+          r.error = r.cancelRequested ? '已取消' : '$e';
         }
         host.onTransferChanged(r);
+      }
+      if (records.any((r) => r.cancelRequested)) {
+        // 通知接收方释放会话（尽力而为）。
+        try {
+          final cr = await client.postUrl(Uri.parse('$base/cancel?session=$sessionId'));
+          final cresp = await cr.close().timeout(const Duration(seconds: 5));
+          await cresp.drain<void>();
+        } catch (_) {}
       }
     } catch (e) {
       _finishWaiting(records, TransferState.failed, '$e', host);
@@ -433,6 +484,7 @@ class NativeEngine extends LinkEngine {
     );
     req.contentLength = length;
     await req.addStream(file.openRead().map((chunk) {
+      if (r.cancelRequested) throw StateError('已取消');
       sent += chunk.length;
       r.doneBytes = sent;
       if (_throttle.allow()) host.onTransferChanged(r);

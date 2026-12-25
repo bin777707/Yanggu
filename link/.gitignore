@@ -9,3 +9,7 @@ coverage/
 .idea/
 .vscode/
 *.lock.bak
+
+# CI 产物与临时脚手架
+dist/
+_scaffold/

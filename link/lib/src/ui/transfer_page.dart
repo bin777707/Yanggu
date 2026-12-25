@@ -138,7 +138,8 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
           ),
         if (sends.isNotEmpty) ...[
           const SectionTitle('发送记录'),
-          for (final r in sends) TransferTile(record: r),
+          for (final r in sends)
+            TransferTile(record: r, onCancel: () => _c.cancelTransfer(r.id)),
         ],
       ],
     );

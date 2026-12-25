@@ -14,7 +14,40 @@ class ProbeTools {
   static Future<Device?> probeAny(String ip, {int linkPort = kLinkPort, Duration timeout = const Duration(milliseconds: 700)}) async {
     final link = await probeLink(ip, port: linkPort, timeout: timeout);
     if (link != null) return link;
+    final ls = await probeLocalSend(ip, timeout: timeout);
+    if (ls != null) return ls;
     return probeLanChat(ip, timeout: timeout);
+  }
+
+  /// LocalSend：GET /api/localsend/v2/info，返回 fingerprint 作为设备 ID。
+  static Future<Device?> probeLocalSend(String ip, {Duration timeout = const Duration(milliseconds: 700)}) async {
+    final client = HttpClient()..connectionTimeout = timeout;
+    client.badCertificateCallback = (cert, host, port) => true;
+    try {
+      final req = await client.getUrl(Uri.parse('http://$ip:$kLocalSendPort$kLocalSendApi/info')).timeout(timeout);
+      final resp = await req.close().timeout(timeout);
+      if (resp.statusCode != 200) {
+        await resp.drain<void>();
+        return null;
+      }
+      final body = jsonDecode(await utf8.decoder.bind(resp).join()) as Map<String, dynamic>;
+      final fp = body['fingerprint'] as String?;
+      if (fp == null) return null;
+      final t = body['deviceType'] as String?;
+      return Device(
+        id: fp,
+        protocol: kProtoLocalSend,
+        alias: body['alias'] as String? ?? ip,
+        ip: ip,
+        port: kLocalSendPort,
+        deviceType: (t == 'mobile' || t == 'tablet') ? 'phone' : 'desktop',
+        scheme: body['protocol'] == 'https' ? 'https' : 'http',
+      );
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   static Future<Device?> probeLink(String ip, {int port = kLinkPort, Duration timeout = const Duration(milliseconds: 700)}) async {

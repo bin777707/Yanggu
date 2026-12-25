@@ -1,0 +1,86 @@
+name: Link Android release
+
+# 构建涟 Link 的 Android 安装包。
+# - 推送 link-v* 标签（如 link-v0.1.0）：构建并发布到 GitHub Release。
+# - 手动触发（workflow_dispatch）：只构建并上传为 Actions 产物，不发布。
+
+on:
+  push:
+    tags:
+      - 'link-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: link-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: link
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate missing Android scaffolding
+        # 仓库里只保留了我们自己编写的 Android 文件（Manifest、MainActivity）。
+        # 这里用 flutter create 生成其余的 Gradle 脚本与 wrapper，
+        # 并用 cp -n 只补充缺失的文件，不覆盖已有的文件。
+        run: |
+          flutter create --platforms=android --project-name link --org com.yanggu _scaffold
+          cp -rn _scaffold/android/. android/
+          rm -rf _scaffold
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Unit tests
+        run: flutter test
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Rename artifact
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/link-android-${GITHUB_REF_NAME:-manual}.apk"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: link-android
+          path: link/dist/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/link-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: link/dist/*.apk
+          generate_release_notes: true
+          name: 涟 Link ${{ github.ref_name }}
+          body: |
+            Android 安装包（release 构建）。
+            注意：当前版本未配置正式签名，安装包使用调试签名，适合测试安装。

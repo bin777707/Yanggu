@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import 'engine.dart';
+import 'history.dart';
 import 'lanchat_engine.dart';
+import 'localsend_engine.dart';
 import 'model.dart';
 import 'native_engine.dart';
 import 'net_utils.dart';
@@ -17,17 +20,26 @@ class _PendingOffer {
   final Completer<bool> completer;
 }
 
-/// 应用的中枢：管理引擎生命周期、设备列表、会话消息与文件传输。
+/// 应用的中枢：管理引擎生命周期、设备列表、会话消息、文件传输与本地历史。
 class LinkController extends ChangeNotifier implements LinkHost {
-  LinkController({required this.store, required LinkSettings settings}) : _settings = settings;
+  LinkController({
+    required this.store,
+    required LinkSettings settings,
+    required this.historyDir,
+  }) : _settings = settings;
 
   final LinkSettingsStore store;
+
+  /// 历史记录目录（应用私有目录，不会被系统相册扫描）。
+  final Directory historyDir;
+
   LinkSettings _settings;
   LinkSettings get settings => _settings;
 
   final NativeEngine _native = NativeEngine();
   final LanChatEngine _lanchat = LanChatEngine();
-  List<LinkEngine> get engines => [_native, _lanchat];
+  final LocalSendEngine _localSend = LocalSendEngine();
+  List<LinkEngine> get engines => [_native, _lanchat, _localSend];
 
   final Map<String, Device> _devices = {};
   final List<ChatMessage> _messages = [];
@@ -36,6 +48,13 @@ class LinkController extends ChangeNotifier implements LinkHost {
   final List<TransferRecord> _transfers = [];
   final List<_PendingOffer> _offers = [];
   List<String> _localIps = [];
+
+  /// 本地历史存储；keepHistory 关闭时为 null。
+  HistoryStore? _history;
+  bool get historyEnabled => _history != null;
+
+  static const int _maxMemoryMessages = 2000;
+  static const int _maxMemoryTransfers = 300;
 
   String selectedConversation = kGroupId;
   String scanStatus = '';
@@ -68,6 +87,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     try {
       await Directory(_settings.saveDir).create(recursive: true);
     } catch (_) {}
+    if (_settings.keepHistory) await _openHistory();
     await _applyEngines();
     _tickTimer = Timer.periodic(const Duration(seconds: 10), (_) => notifyListeners());
     _scanTimer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(rescan()));
@@ -75,11 +95,44 @@ class LinkController extends ChangeNotifier implements LinkHost {
     notifyListeners();
   }
 
+  /// 打开历史存储并把已保存的记录合并进内存（按 id 去重）。
+  Future<void> _openHistory() async {
+    final history = HistoryStore(
+      historyDir,
+      retentionDays: _settings.retentionDays,
+      maxMessagesPerConv: _settings.maxMessagesPerConv,
+    );
+    _history = history;
+    try {
+      final loaded = await history.load();
+      for (final m in loaded.messages) {
+        if (_seenMessageIds.add(m.id)) _messages.add(m);
+      }
+      _messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      if (_messages.length > _maxMemoryMessages) {
+        _messages.removeRange(0, _messages.length - _maxMemoryMessages);
+      }
+      final known = _transfers.map((r) => r.id).toSet();
+      for (final r in loaded.transfers) {
+        if (!known.contains(r.id)) _transfers.add(r);
+      }
+      _transfers.sort((a, b) => b.startedAt.compareTo(a.startedAt));
+      if (_transfers.length > _maxMemoryTransfers) {
+        _transfers.removeRange(_maxMemoryTransfers, _transfers.length);
+      }
+    } catch (e) {
+      // 历史文件损坏或无法读取时不影响主流程，只记录状态。
+      scanStatus = '历史记录读取失败：$e';
+    }
+  }
+
   Future<void> _applyEngines() async {
     await _native.stop();
     await _lanchat.stop();
+    await _localSend.stop();
     if (_settings.nativeEnabled) await _native.start(this);
     if (_settings.lanchatEnabled) await _lanchat.start(this);
+    if (_settings.localSendEnabled) await _localSend.start(this);
     notifyListeners();
   }
 
@@ -89,6 +142,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
     _scanTimer?.cancel();
     unawaited(_native.stop());
     unawaited(_lanchat.stop());
+    unawaited(_localSend.stop());
+    unawaited(_history?.close());
     super.dispose();
   }
 
@@ -97,7 +152,11 @@ class LinkController extends ChangeNotifier implements LinkHost {
     String? saveDir,
     bool? nativeEnabled,
     bool? lanchatEnabled,
+    bool? localSendEnabled,
     bool? scanEnabled,
+    bool? keepHistory,
+    int? retentionDays,
+    int? maxMessagesPerConv,
   }) async {
     var engineChanged = false;
     if (alias != null && alias.trim().isNotEmpty) _settings.alias = alias.trim();
@@ -115,16 +174,59 @@ class LinkController extends ChangeNotifier implements LinkHost {
       _settings.lanchatEnabled = lanchatEnabled;
       engineChanged = true;
     }
+    if (localSendEnabled != null && localSendEnabled != _settings.localSendEnabled) {
+      _settings.localSendEnabled = localSendEnabled;
+      engineChanged = true;
+    }
     if (scanEnabled != null) {
       _settings.scanEnabled = scanEnabled;
       if (scanEnabled) unawaited(rescan());
     }
+
+    // 历史相关设置。
+    if (keepHistory != null && keepHistory != _settings.keepHistory) {
+      _settings.keepHistory = keepHistory;
+      if (keepHistory) {
+        await _openHistory();
+      } else {
+        // 关闭后不再写入新记录；已有文件保留，可用 clearHistory 删除。
+        await _history?.close();
+        _history = null;
+      }
+    }
+    if (retentionDays != null && retentionDays != _settings.retentionDays) {
+      _settings.retentionDays = retentionDays;
+      await _history?.configure(retentionDays: retentionDays);
+    }
+    if (maxMessagesPerConv != null && maxMessagesPerConv != _settings.maxMessagesPerConv) {
+      _settings.maxMessagesPerConv = maxMessagesPerConv;
+      await _history?.configure(maxMessagesPerConv: maxMessagesPerConv);
+    }
+
     await store.save(_settings);
     if (engineChanged || alias != null) {
       await _applyEngines();
     } else {
       notifyListeners();
     }
+  }
+
+  // ---------------------------------------------------------------- 历史管理
+
+  /// 历史文件占用字节数。
+  Future<int> historyBytes() async => (await _history?.sizeBytes()) ?? 0;
+
+  /// 已保存的消息条数。
+  int get historyMessageCount => _history?.messageCount ?? 0;
+
+  /// 清空历史：删除本地历史文件，并清掉内存中已结束的记录（进行中的传输保留）。
+  Future<void> clearHistory() async {
+    _messages.clear();
+    _seenMessageIds.clear();
+    _unread.clear();
+    _transfers.removeWhere((r) => !r.active);
+    await _history?.clearAll();
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------- 引擎 C：探测
@@ -171,7 +273,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       linkPort: port ?? kLinkPort,
       timeout: const Duration(seconds: 2),
     );
-    if (device == null) return '无法连接 $ip（Link 与 LanChat 端口都不可达）';
+    if (device == null) return '无法连接 $ip（Link、LanChat、LocalSend 端口都不可达）';
     onDeviceSeen(device);
     _devices[device.key]?.pinned = true;
     notifyListeners();
@@ -187,10 +289,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
     final existing = _devices[device.key];
     if (existing != null) {
-      final changed = existing.alias != device.alias || existing.ip != device.ip || existing.port != device.port;
+      final changed = existing.alias != device.alias ||
+          existing.ip != device.ip ||
+          existing.port != device.port ||
+          existing.scheme != device.scheme;
       existing.alias = device.alias;
       existing.ip = device.ip;
       existing.port = device.port;
+      existing.scheme = device.scheme;
       existing.lastSeen = DateTime.now();
       if (changed) notifyListeners();
       return;
@@ -218,7 +324,10 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   void _migrateConversation(String from, String to) {
     for (final m in _messages) {
-      if (m.conv == from) m.conv = to;
+      if (m.conv == from) {
+        m.conv = to;
+        _history?.updateMessage(m);
+      }
     }
     final count = _unread.remove(from);
     if (count != null) _unread[to] = (_unread[to] ?? 0) + count;
@@ -245,7 +354,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   @override
   Future<bool> askAccept(IncomingOffer offer) async {
-    _transfers.insertAll(0, offer.records);
+    _insertTransfers(offer.records);
     for (final r in offer.records) {
       _addMessage(
         ChatMessage(
@@ -280,6 +389,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       if (!accepted && r.state == TransferState.waiting) {
         r.state = TransferState.rejected;
         r.error = '已拒绝或超时未确认';
+        _history?.saveTransfer(r);
       }
     }
     notifyListeners();
@@ -296,29 +406,57 @@ class LinkController extends ChangeNotifier implements LinkHost {
   }
 
   @override
-  void onTransferChanged(TransferRecord record) => notifyListeners();
+  void onTransferChanged(TransferRecord record) {
+    _history?.saveTransfer(record);
+    notifyListeners();
+  }
+
+  /// 取消一条发送中的文件。接收方会在下一个数据块时收到中断。
+  void cancelTransfer(String id) {
+    final r = transferById(id);
+    if (r == null || r.direction != TransferDirection.send || !r.active) return;
+    r.cancelRequested = true;
+    notifyListeners();
+  }
 
   // ---------------------------------------------------------------- 发送
 
-  LinkEngine? _engineFor(String protocol) => protocol == kProtoLink ? _native : _lanchat;
+  LinkEngine _engineFor(String protocol) {
+    switch (protocol) {
+      case kProtoLink:
+        return _native;
+      case kProtoLocalSend:
+        return _localSend;
+      default:
+        return _lanchat;
+    }
+  }
+
+  void _insertTransfers(List<TransferRecord> records) {
+    _transfers.insertAll(0, records);
+    if (_transfers.length > _maxMemoryTransfers) {
+      _transfers.removeRange(_maxMemoryTransfers, _transfers.length);
+    }
+  }
 
   void _addMessage(ChatMessage message, {bool notify = true}) {
     _seenMessageIds.add(message.id);
     _messages.add(message);
-    if (_messages.length > 2000) {
-      _messages.removeRange(0, _messages.length - 2000);
+    if (_messages.length > _maxMemoryMessages) {
+      _messages.removeRange(0, _messages.length - _maxMemoryMessages);
     }
+    _history?.addMessage(message);
     if (notify) notifyListeners();
   }
 
-  /// 发送文字。conv 为 kGroupId（群聊，广播给所有在线设备）或设备 key（私聊）。
+  /// 发送文字。conv 为 kGroupId（群聊，广播给所有在线的文字设备）或设备 key（私聊）。
   Future<void> sendText(String conv, String text) async {
     final body = text.trim();
     if (body.isEmpty) return;
     final now = DateTime.now();
 
     if (conv == kGroupId) {
-      final targets = _devices.values.where((d) => d.isOnline(now)).toList();
+      final targets = _devices.values.where((d) => d.isOnline(now) && d.supportsChat).toList();
       final msg = ChatMessage(
         id: randomId(8),
         conv: kGroupId,
@@ -335,13 +473,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
       var ok = 0;
       await Future.wait(targets.map((d) async {
         final engine = _engineFor(d.protocol);
-        if (engine == null || !engine.running) return;
+        if (!engine.running) return;
         try {
           await engine.sendChat(d, msg);
           ok++;
         } catch (_) {}
       }));
       msg.delivery = ok > 0 ? 'sent' : 'failed';
+      _history?.updateMessage(msg);
       notifyListeners();
       return;
     }
@@ -362,20 +501,22 @@ class LinkController extends ChangeNotifier implements LinkHost {
     );
     _addMessage(msg);
     try {
+      if (!d.supportsChat) throw StateError('该设备仅支持文件传输');
       final engine = _engineFor(d.protocol);
-      if (engine == null || !engine.running) throw StateError('引擎未运行');
+      if (!engine.running) throw StateError('引擎未运行');
       await engine.sendChat(d, msg);
       msg.delivery = 'sent';
     } catch (_) {
       msg.delivery = 'failed';
     }
+    _history?.updateMessage(msg);
     notifyListeners();
   }
 
   /// 向某个设备发送文件。发送结果通过 transfers 与聊天气泡展示。
   Future<void> sendFiles(Device d, List<OutgoingFile> files) async {
     final engine = _engineFor(d.protocol);
-    if (engine == null || !engine.running) {
+    if (!engine.running) {
       throw StateError('${d.protocolLabel} 引擎未运行，请在设置中开启');
     }
     final records = [
@@ -390,8 +531,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
           localPath: f.path,
         ),
     ];
+    _insertTransfers(records);
     for (final r in records) {
-      _transfers.insert(0, r);
       _addMessage(
         ChatMessage(
           id: randomId(8),

@@ -13,6 +13,10 @@ class LinkSettings {
     this.nativeEnabled = true,
     this.lanchatEnabled = true,
     this.scanEnabled = true,
+    this.localSendEnabled = true,
+    this.keepHistory = true,
+    this.retentionDays = 30,
+    this.maxMessagesPerConv = 500,
   });
 
   /// 设备 ID：同时用于两种协议，只生成一次并持久化。
@@ -29,6 +33,18 @@ class LinkSettings {
   /// 引擎 C：子网探测兜底。
   bool scanEnabled;
 
+  /// 引擎 D：LocalSend v2 兼容（仅传输文件）。
+  bool localSendEnabled;
+
+  /// 是否在本机保存聊天与传输记录。
+  bool keepHistory;
+
+  /// 历史保留天数，0 表示永久保留。
+  int retentionDays;
+
+  /// 每个会话最多保留的消息条数。
+  int maxMessagesPerConv;
+
   Map<String, dynamic> toJson() => {
         'deviceId': deviceId,
         'alias': alias,
@@ -36,6 +52,10 @@ class LinkSettings {
         'nativeEnabled': nativeEnabled,
         'lanchatEnabled': lanchatEnabled,
         'scanEnabled': scanEnabled,
+        'localSendEnabled': localSendEnabled,
+        'keepHistory': keepHistory,
+        'retentionDays': retentionDays,
+        'maxMessagesPerConv': maxMessagesPerConv,
       };
 
   static LinkSettings fromJson(Map<String, dynamic> j, LinkSettings fallback) {
@@ -46,6 +66,10 @@ class LinkSettings {
       nativeEnabled: j['nativeEnabled'] as bool? ?? fallback.nativeEnabled,
       lanchatEnabled: j['lanchatEnabled'] as bool? ?? fallback.lanchatEnabled,
       scanEnabled: j['scanEnabled'] as bool? ?? fallback.scanEnabled,
+      localSendEnabled: j['localSendEnabled'] as bool? ?? fallback.localSendEnabled,
+      keepHistory: j['keepHistory'] as bool? ?? fallback.keepHistory,
+      retentionDays: j['retentionDays'] as int? ?? fallback.retentionDays,
+      maxMessagesPerConv: j['maxMessagesPerConv'] as int? ?? fallback.maxMessagesPerConv,
     );
   }
 }

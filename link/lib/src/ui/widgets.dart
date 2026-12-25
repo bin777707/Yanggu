@@ -132,9 +132,12 @@ class ProtocolChip extends StatelessWidget {
 
 /// 传输记录卡片（发送 / 接收共用）。
 class TransferTile extends StatelessWidget {
-  const TransferTile({super.key, required this.record});
+  const TransferTile({super.key, required this.record, this.onCancel});
 
   final TransferRecord record;
+
+  /// 非空时显示取消按钮（仅用于进行中的发送）。
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +174,13 @@ class TransferTile extends StatelessWidget {
                 ],
               ),
             ),
+            if (onCancel != null && r.active)
+              IconButton(
+                tooltip: '取消',
+                visualDensity: VisualDensity.compact,
+                onPressed: onCancel,
+                icon: const Icon(Icons.close_rounded),
+              ),
           ],
         ),
       ),
