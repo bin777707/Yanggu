@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../controller.dart';
 import '../model.dart';
 import 'chat_page.dart';
+import 'nav_bar.dart';
 import 'settings_page.dart';
 import 'transfer_page.dart';
 import 'widgets.dart';
 
 /// 应用外壳：三个主模块（聊天 / 传输 / 设置）+ 全局接收确认弹窗。
+/// 竖屏：底部悬浮栏；横屏：贴边侧栏（可放左或右）。两种布局之间有平滑过渡。
 class LinkShell extends StatefulWidget {
   const LinkShell({super.key, required this.controller});
 
@@ -16,6 +18,12 @@ class LinkShell extends StatefulWidget {
   @override
   State<LinkShell> createState() => _LinkShellState();
 }
+
+const List<NavItem> _navItems = [
+  NavItem(Icons.chat_bubble_outline, Icons.chat_bubble, '聊天'),
+  NavItem(Icons.swap_horiz_outlined, Icons.swap_horiz_rounded, '传输'),
+  NavItem(Icons.tune_outlined, Icons.tune_rounded, '设置'),
+];
 
 class _LinkShellState extends State<LinkShell> {
   int _index = 0;
@@ -48,6 +56,8 @@ class _LinkShellState extends State<LinkShell> {
     });
   }
 
+  void _select(int i) => setState(() => _index = i);
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -56,54 +66,106 @@ class _LinkShellState extends State<LinkShell> {
       TransferPage(controller: c),
       SettingsPage(controller: c),
     ];
-    final destinations = const [
-      (Icons.chat_bubble_outline, Icons.chat_bubble, '聊天'),
-      (Icons.swap_horiz_outlined, Icons.swap_horiz_rounded, '传输'),
-      (Icons.tune_outlined, Icons.tune_rounded, '设置'),
-    ];
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 760;
-      final body = IndexedStack(index: _index, children: pages);
-      if (wide) {
-        return Scaffold(
-          body: Row(
-            children: [
-              NavigationRail(
-                selectedIndex: _index,
-                labelType: NavigationRailLabelType.all,
-                leading: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('涟', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kBrand)),
-                ),
-                onDestinationSelected: (i) => setState(() => _index = i),
-                destinations: [
-                  for (final d in destinations)
-                    NavigationRailDestination(
-                      icon: Icon(d.$1),
-                      selectedIcon: Icon(d.$2),
-                      label: Text(d.$3),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final s = c.settings;
+        final landscape =
+            s.orientation == 'landscape' || (s.orientation == 'auto' && constraints.maxWidth > constraints.maxHeight);
+        final right = s.sideBarOnRight;
+
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: landscape ? 1.0 : 0.0),
+          duration: kSlow,
+          curve: Curves.easeInOutCubic,
+          builder: (context, t, _) {
+            // t：0 竖屏，1 横屏。侧栏宽度与底栏高度按 t 插值，切换方向时布局平滑过渡。
+            final railW = AppSideBar.width * t;
+            final barH = AppBottomBar.height * (1 - t);
+            return Scaffold(
+              body: Stack(
+                children: [
+                  Positioned(
+                    top: 0,
+                    bottom: barH,
+                    left: right ? 0 : railW,
+                    right: right ? railW : 0,
+                    child: SafeArea(
+                      bottom: false,
+                      child: _PageStack(index: _index, pages: pages),
                     ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    left: right ? null : 0,
+                    right: right ? 0 : null,
+                    width: railW,
+                    child: IgnorePointer(
+                      ignoring: t < 0.5,
+                      child: Opacity(
+                        opacity: t,
+                        child: SafeArea(
+                          right: right,
+                          left: !right,
+                          child: AppSideBar(items: _navItems, index: _index, onChanged: _select),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: -AppBottomBar.height * t,
+                    height: AppBottomBar.height,
+                    child: IgnorePointer(
+                      ignoring: t > 0.5,
+                      child: Opacity(
+                        opacity: 1 - t,
+                        child: AppBottomBar(items: _navItems, index: _index, onChanged: _select),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const VerticalDivider(width: 1),
-              Expanded(child: body),
-            ],
-          ),
+            );
+          },
         );
-      }
-      return Scaffold(
-        body: SafeArea(bottom: false, child: body),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: [
-            for (final d in destinations)
-              NavigationDestination(icon: Icon(d.$1), selectedIcon: Icon(d.$2), label: d.$3),
-          ],
-        ),
-      );
-    });
+      },
+    );
+  }
+}
+
+/// 三个页面同时保留在树中（状态不丢失），通过淡入淡出与轻微位移切换。
+class _PageStack extends StatelessWidget {
+  const _PageStack({required this.index, required this.pages});
+
+  final int index;
+  final List<Widget> pages;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        for (var i = 0; i < pages.length; i++)
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: i != index,
+              child: AnimatedOpacity(
+                opacity: i == index ? 1 : 0,
+                duration: kMid,
+                curve: Curves.easeOut,
+                child: AnimatedSlide(
+                  offset: i == index ? Offset.zero : const Offset(0, 0.02),
+                  duration: kMid,
+                  curve: Curves.easeOutCubic,
+                  child: pages[i],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 

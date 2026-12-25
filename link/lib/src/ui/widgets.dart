@@ -3,8 +3,61 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../model.dart';
+import '../theme.dart';
 
-const Color kBrand = Color(0xFF0E9F9A);
+/// 动效时长：全应用统一使用这三档，保证节奏一致。
+const Duration kFast = Duration(milliseconds: 180);
+const Duration kMid = Duration(milliseconds: 280);
+const Duration kSlow = Duration(milliseconds: 420);
+
+/// 当前主色（随配色切换更新，见 setActivePalette）。
+Color kBrand = palTeal.primary;
+
+/// 当前配色（供需要读取背景、卡片等颜色的自绘组件使用）。
+AppPalette kPal = palTeal;
+
+/// 切换全局配色：更新 kBrand 与 kPal。在 MaterialApp 重建前调用。
+void setActivePalette(AppPalette p) {
+  kPal = p;
+  kBrand = p.primary;
+}
+
+/// 按下时轻微缩放的点击反馈，用于卡片、按钮与导航项。
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, required this.child, required this.onTap, this.scale = 0.97});
+
+  final Widget child;
+  final VoidCallback onTap;
+  final double scale;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapCancel: () => _set(false),
+      onTapUp: (_) => _set(false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
 
 IconData deviceIcon(String type) {
   switch (type) {

@@ -17,6 +17,12 @@ class LinkSettings {
     this.keepHistory = true,
     this.retentionDays = 30,
     this.maxMessagesPerConv = 500,
+    this.theme = 'teal',
+    this.themeMode = 'system',
+    this.pureBlack = false,
+    this.orientation = 'auto',
+    this.sideBarOnRight = false,
+    this.iconSync = true,
   });
 
   /// 设备 ID：同时用于两种协议，只生成一次并持久化。
@@ -45,6 +51,24 @@ class LinkSettings {
   /// 每个会话最多保留的消息条数。
   int maxMessagesPerConv;
 
+  /// 配色 id（见 theme.dart）。
+  String theme;
+
+  /// 明暗模式：system / light / dark。
+  String themeMode;
+
+  /// 深色模式下使用纯黑背景（适合 AMOLED 屏幕）。
+  bool pureBlack;
+
+  /// 屏幕方向：auto（跟随设备）/ landscape（横屏）/ portrait（竖屏）。
+  String orientation;
+
+  /// 横屏时侧栏是否放在右侧。
+  bool sideBarOnRight;
+
+  /// 桌面图标是否随配色切换（仅 Android）。
+  bool iconSync;
+
   Map<String, dynamic> toJson() => {
         'deviceId': deviceId,
         'alias': alias,
@@ -56,6 +80,12 @@ class LinkSettings {
         'keepHistory': keepHistory,
         'retentionDays': retentionDays,
         'maxMessagesPerConv': maxMessagesPerConv,
+        'theme': theme,
+        'themeMode': themeMode,
+        'pureBlack': pureBlack,
+        'orientation': orientation,
+        'sideBarOnRight': sideBarOnRight,
+        'iconSync': iconSync,
       };
 
   static LinkSettings fromJson(Map<String, dynamic> j, LinkSettings fallback) {
@@ -70,6 +100,12 @@ class LinkSettings {
       keepHistory: j['keepHistory'] as bool? ?? fallback.keepHistory,
       retentionDays: j['retentionDays'] as int? ?? fallback.retentionDays,
       maxMessagesPerConv: j['maxMessagesPerConv'] as int? ?? fallback.maxMessagesPerConv,
+      theme: j['theme'] as String? ?? fallback.theme,
+      themeMode: j['themeMode'] as String? ?? fallback.themeMode,
+      pureBlack: j['pureBlack'] as bool? ?? fallback.pureBlack,
+      orientation: j['orientation'] as String? ?? fallback.orientation,
+      sideBarOnRight: j['sideBarOnRight'] as bool? ?? fallback.sideBarOnRight,
+      iconSync: j['iconSync'] as bool? ?? fallback.iconSync,
     );
   }
 }

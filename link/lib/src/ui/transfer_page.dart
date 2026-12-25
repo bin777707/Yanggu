@@ -179,7 +179,7 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                           Container(
                             width: 40,
                             height: 40,
-                            decoration: const BoxDecoration(color: kBrand, shape: BoxShape.circle),
+                            decoration: BoxDecoration(color: kBrand, shape: BoxShape.circle),
                             child: const Icon(Icons.wifi_tethering_rounded, color: Colors.white, size: 22),
                           ),
                         ],

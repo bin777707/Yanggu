@@ -76,7 +76,7 @@ class _ConversationList extends StatelessWidget {
           conv: kGroupId,
           leading: CircleAvatar(
             backgroundColor: kBrand.withValues(alpha: 0.14),
-            child: const Icon(Icons.groups_rounded, color: kBrand),
+            child: Icon(Icons.groups_rounded, color: kBrand),
           ),
           title: '群聊',
           subtitle: _preview(kGroupId, '$onlineCount 台在线设备'),
@@ -249,8 +249,8 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   if (_isGroup)
-                    const CircleAvatar(
-                      backgroundColor: Color(0x1F0E9F9A),
+                    CircleAvatar(
+                      backgroundColor: kBrand.withValues(alpha: 0.12),
                       child: Icon(Icons.groups_rounded, color: kBrand),
                     )
                   else

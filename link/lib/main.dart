@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'src/controller.dart';
+import 'src/platform_appearance.dart';
 import 'src/settings.dart';
+import 'src/theme.dart';
 import 'src/ui/shell.dart';
 import 'src/ui/widgets.dart';
 
@@ -17,48 +19,64 @@ Future<void> main() async {
   final historyDir = Directory('${support.path}${Platform.pathSeparator}history');
   final controller = LinkController(store: store, settings: settings, historyDir: historyDir);
   runApp(LinkApp(controller: controller));
+  // 屏幕方向与桌面图标在后台同步，不阻塞首屏。
+  unawaited(applyPlatformAppearance(settings));
   // 引擎在后台启动，界面先显示出来。
   unawaited(controller.start());
 }
 
-class LinkApp extends StatelessWidget {
+class LinkApp extends StatefulWidget {
   const LinkApp({super.key, required this.controller});
 
   final LinkController controller;
 
   @override
+  State<LinkApp> createState() => _LinkAppState();
+}
+
+class _LinkAppState extends State<LinkApp> {
+  // 主题只在配色或明暗相关设置变化时重新生成，传输进度等高频通知不会重建整套主题。
+  String? _themeKey;
+  AppPalette? _lightPal;
+  AppPalette? _darkPal;
+  ThemeData? _lightTheme;
+  ThemeData? _darkTheme;
+
+  @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(seedColor: kBrand, brightness: Brightness.light);
-    final dark = ColorScheme.fromSeed(seedColor: kBrand, brightness: Brightness.dark);
-    return MaterialApp(
-      title: '涟 Link',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: scheme,
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF4F7F8),
-        appBarTheme: const AppBarTheme(centerTitle: false, elevation: 0),
-        cardTheme: CardThemeData(
-          elevation: 0,
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: scheme.outlineVariant),
-          ),
-        ),
-      ),
-      darkTheme: ThemeData(
-        colorScheme: dark,
-        useMaterial3: true,
-        cardTheme: CardThemeData(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: dark.outlineVariant),
-          ),
-        ),
-      ),
-      home: LinkShell(controller: controller),
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final s = widget.controller.settings;
+        final p = paletteById(s.theme);
+        final key = '${p.id}|${s.themeMode}|${s.pureBlack}';
+        if (key != _themeKey) {
+          _themeKey = key;
+          _lightPal = resolvePalette(p, dark: false, pureBlack: s.pureBlack);
+          _darkPal = resolvePalette(p, dark: true, pureBlack: s.pureBlack);
+          _lightTheme = buildAppTheme(_lightPal!);
+          _darkTheme = buildAppTheme(_darkPal!);
+        }
+        final mode = switch (s.themeMode) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        };
+        return MaterialApp(
+          title: '涟 Link',
+          debugShowCheckedModeBanner: false,
+          themeMode: mode,
+          theme: _lightTheme,
+          darkTheme: _darkTheme,
+          // 自绘组件读取的全局配色必须与当前实际亮度一致（系统跟随时也会随系统变化）。
+          builder: (context, child) {
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            setActivePalette(dark ? _darkPal! : _lightPal!);
+            return child!;
+          },
+          home: LinkShell(controller: widget.controller),
+        );
+      },
     );
   }
 }

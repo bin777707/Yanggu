@@ -1,20 +1,29 @@
 package com.yanggu.link
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * 提供 Dart 侧 PlatformBridge 需要的原生能力：
- * - acquireMulticastLock / releaseMulticastLock：允许接收 224.0.0.167 组播发现报文。
+ * 提供 Dart 侧需要的原生能力：
+ * - link/platform：acquireMulticastLock / releaseMulticastLock，允许接收 224.0.0.167 组播发现报文。
+ * - link/launcher_icon：setVariant，记录待切换的桌面图标配色。
+ *
+ * 桌面图标：清单中每个配色对应一个 activity-alias（.IconTeal、.IconAutumn …）。
+ * 切换请求先写入 SharedPreferences，在应用进入后台（onStop）时真正启用新别名、停用旧别名，
+ * 使用 DONT_KILL_APP，避免切换时杀掉进程。
  *
  * 注意：包名 com.yanggu.link 对应 `flutter create --org com.yanggu` 生成的应用包名，
  * 若你的 applicationId 不同，请同步修改本文件的 package 与目录。
  */
 class MainActivity : FlutterActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
+
+    private val prefs by lazy { getSharedPreferences("launcher_icon", Context.MODE_PRIVATE) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -32,6 +41,46 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "link/launcher_icon")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setVariant" -> {
+                        val variant = call.argument<String>("variant")
+                        if (variant != null && variant in ICON_VARIANTS) {
+                            prefs.edit().putString("pending", variant).apply()
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    override fun onStop() {
+        applyPendingIcon()
+        super.onStop()
+    }
+
+    private fun applyPendingIcon() {
+        val pending = prefs.getString("pending", null) ?: return
+        val current = prefs.getString("current", "teal") ?: "teal"
+        if (pending == current) return
+        val pm = packageManager
+        val newAlias = ComponentName(this, "$packageName.Icon${pending.replaceFirstChar { it.uppercase() }}")
+        val oldAlias = ComponentName(this, "$packageName.Icon${current.replaceFirstChar { it.uppercase() }}")
+        try {
+            pm.setComponentEnabledSetting(
+                newAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
+            )
+            pm.setComponentEnabledSetting(
+                oldAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP
+            )
+            prefs.edit().putString("current", pending).apply()
+        } catch (_: IllegalArgumentException) {
+            // 别名不存在（例如未打包该配色），保持当前图标
+        }
     }
 
     private fun acquireMulticastLock() {
@@ -51,5 +100,11 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         releaseMulticastLock()
         super.onDestroy()
+    }
+
+    companion object {
+        private val ICON_VARIANTS = setOf(
+            "teal", "autumn", "sakura", "matcha", "morandi", "ocean", "graphite", "midnight"
+        )
     }
 }

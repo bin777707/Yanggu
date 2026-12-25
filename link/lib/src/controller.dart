@@ -10,6 +10,7 @@ import 'localsend_engine.dart';
 import 'model.dart';
 import 'native_engine.dart';
 import 'net_utils.dart';
+import 'platform_appearance.dart';
 import 'probe.dart';
 import 'settings.dart';
 
@@ -146,6 +147,27 @@ class LinkController extends ChangeNotifier implements LinkHost {
     unawaited(_localSend.stop());
     unawaited(_history?.close());
     super.dispose();
+  }
+
+  /// 外观设置：配色、明暗、纯黑、屏幕方向、侧栏位置、桌面图标同步。
+  /// 保存后立即同步屏幕方向与桌面图标（仅 Android）。
+  Future<void> updateAppearance({
+    String? theme,
+    String? themeMode,
+    bool? pureBlack,
+    String? orientation,
+    bool? sideBarOnRight,
+    bool? iconSync,
+  }) async {
+    if (theme != null) _settings.theme = theme;
+    if (themeMode != null) _settings.themeMode = themeMode;
+    if (pureBlack != null) _settings.pureBlack = pureBlack;
+    if (orientation != null) _settings.orientation = orientation;
+    if (sideBarOnRight != null) _settings.sideBarOnRight = sideBarOnRight;
+    if (iconSync != null) _settings.iconSync = iconSync;
+    await store.save(_settings);
+    notifyListeners();
+    await applyPlatformAppearance(_settings);
   }
 
   Future<void> updateSettings({

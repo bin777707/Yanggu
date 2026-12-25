@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../diagnostics.dart';
+import '../theme.dart';
 import 'transfer_page.dart';
 import 'widgets.dart';
 
@@ -81,6 +82,8 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
             ),
+            const SectionTitle('外观'),
+            _AppearanceCard(controller: controller),
             const SectionTitle('接收'),
             Card(
               child: ListTile(
@@ -442,3 +445,138 @@ class _HistoryCardState extends State<_HistoryCard> {
   }
 }
 
+
+/// 外观：配色、明暗模式、纯黑、屏幕方向、横屏侧栏位置、桌面图标同步。
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard({required this.controller});
+
+  final LinkController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.settings;
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final p in kPalettes)
+                  _PaletteChip(
+                    palette: p,
+                    selected: p.id == s.theme,
+                    onTap: () => controller.updateAppearance(theme: p.id),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text('明暗', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'system', label: Text('跟随系统')),
+                  ButtonSegment(value: 'light', label: Text('浅色')),
+                  ButtonSegment(value: 'dark', label: Text('深色')),
+                ],
+                selected: {s.themeMode},
+                onSelectionChanged: (v) => controller.updateAppearance(themeMode: v.first),
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('纯黑背景'),
+              subtitle: const Text('深色模式下使用纯黑，适合 AMOLED 屏幕'),
+              value: s.pureBlack,
+              onChanged: (v) => controller.updateAppearance(pureBlack: v),
+            ),
+            const Divider(height: 24),
+            Text('屏幕方向', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'auto', label: Text('自动')),
+                  ButtonSegment(value: 'landscape', label: Text('横屏')),
+                  ButtonSegment(value: 'portrait', label: Text('竖屏')),
+                ],
+                selected: {s.orientation},
+                onSelectionChanged: (v) => controller.updateAppearance(orientation: v.first),
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('横屏侧栏放在右侧'),
+              value: s.sideBarOnRight,
+              onChanged: (v) => controller.updateAppearance(sideBarOnRight: v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('桌面图标跟随配色'),
+              subtitle: const Text('仅 Android；切换后在应用退到后台时生效'),
+              value: s.iconSync,
+              onChanged: (v) => controller.updateAppearance(iconSync: v),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaletteChip extends StatelessWidget {
+  const _PaletteChip({required this.palette, required this.selected, required this.onTap});
+
+  final AppPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PressScale(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: kFast,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? palette.primary.withValues(alpha: 0.14) : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? palette.primary : scheme.outlineVariant,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: kFast,
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: palette.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: palette.bg, width: 2),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              palette.name,
+              style: TextStyle(fontSize: 13, fontWeight: selected ? FontWeight.w700 : FontWeight.w400),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
