@@ -337,7 +337,6 @@ class LanChatEngine extends LinkEngine {
   // ---------------------------------------------------------------- 文件
 
   @override
-  @override
   void cancelTransfer(TransferRecord r) {
     super.cancelTransfer(r);
     // 等待对方确认时：直接结束等待，不必等满 2 分钟。

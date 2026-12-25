@@ -412,7 +412,6 @@ class NativeEngine extends LinkEngine {
     }
   }
 
-  @override
   /// 正在进行中的发送请求（按记录 id 索引），用于取消时立即中断。
   final Map<String, HttpClient> _inflight = {};
 

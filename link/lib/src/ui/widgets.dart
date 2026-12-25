@@ -190,7 +190,7 @@ class _TransferTileState extends State<TransferTile> {
     final failed = r.state == TransferState.failed || r.state == TransferState.rejected;
     final waiting = r.state == TransferState.waiting;
     final total = acceptWaitSeconds(r);
-    final left = (total - DateTime.now().difference(r.startedAt).inSeconds).clamp(0, total);
+    final left = (total - DateTime.now().difference(r.startedAt).inSeconds).clamp(0, total).toInt();
 
     final label = waiting
         ? (isSend ? '等待对方确认 · 剩余 ${left}s' : '等待确认')
