@@ -78,7 +78,7 @@ class _EditorPageState extends State<EditorPage> {
               const SizedBox(height: 10),
               Flexible(
                 child: ListView(
-                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(bottom: 4),
                   children: [
                     for (final tp in diaryTemplates)
                       PressScale(
