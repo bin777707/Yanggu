@@ -54,47 +54,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # 诊断阶段：分析、测试失败不会中断后续步骤，结果会以注解与 Job Summary 呈现，
-      # 便于在无法下载日志时直接在网页上查看错误。全部通过后可以改回阻塞。
+      # info 级别（如弃用提示）不阻塞；错误与警告会让构建失败。
       - name: Static analysis
-        continue-on-error: true
-        run: |
-          set +e
-          flutter analyze > analyze.txt 2>&1
-          rc=$?
-          cat analyze.txt
-          {
-            echo "## flutter analyze（退出码 $rc）"
-            echo '```'
-            cat analyze.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$rc" = "0" ]; then echo "::notice::flutter analyze 通过"; else echo "::error::flutter analyze 退出码 $rc"; fi
-          # 诊断：把分析输出的前 60 行原样作为注解，便于在网页上直接看到
-          grep -v '^\s*$' analyze.txt | head -n 60 | while IFS= read -r line; do
-            echo "::error::${line}"
-          done
-          exit 0
+        run: flutter analyze --no-fatal-infos
 
       - name: Unit tests
-        continue-on-error: true
-        run: |
-          set +e
-          flutter test > test.txt 2>&1
-          rc=$?
-          cat test.txt
-          {
-            echo "## flutter test（退出码 $rc）"
-            echo '```'
-            tail -n 200 test.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$rc" = "0" ]; then
-            echo "::notice::flutter test 通过：$(grep -E 'All tests passed|Some tests failed' test.txt | tail -n1)"
-          else
-            echo "::error::flutter test 失败（退出码 $rc）：$(grep -E 'Some tests failed|EXCEPTION|Expected|Actual' test.txt | head -n 10 | tr '\n' ' ')"
-          fi
-          exit 0
+        run: flutter test
 
       - name: Build release APK
         run: |

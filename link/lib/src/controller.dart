@@ -33,7 +33,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
   /// 历史记录目录（应用私有目录，不会被系统相册扫描）。
   final Directory historyDir;
 
-  LinkSettings _settings;
+  final LinkSettings _settings;
   LinkSettings get settings => _settings;
 
   final NativeEngine _native = NativeEngine();
