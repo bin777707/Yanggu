@@ -10,7 +10,6 @@ import '../models.dart';
 import '../quotes.dart';
 import '../store.dart';
 import '../theme.dart';
-import '../ui.dart';
 import '../widgets.dart';
 import 'capsule_editor.dart';
 import 'mood.dart';
@@ -71,7 +70,7 @@ class BackpackPage extends StatelessWidget {
           topBar(title: '书包'),
           Expanded(
             child: ListView(
-              padding: barSpace(context),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 6, 4, 16),
@@ -358,14 +357,15 @@ class _WishesPageState extends State<WishesPage> {
 
   Future<void> _addWish() async {
     final c = TextEditingController();
-    final ok = await showShuyiDialog<bool>(
-      context,
-      (ctx) => ShuyiDialog(
-        title: '新的心愿',
-        content: shuyiField(controller: c, hint: '想做的一件小事', autofocus: true),
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: pal.card,
+        title: ScriptText('新的心愿', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+        content: TextField(controller: c, decoration: const InputDecoration(hintText: '想做的一件小事')),
         actions: [
-          ShuyiDialogAction(label: '取消', onTap: () => Navigator.pop(ctx, false)),
-          ShuyiDialogAction(label: '添加', primary: true, onTap: () => Navigator.pop(ctx, true)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: ScriptText('添加', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
         ],
       ),
     );
@@ -530,24 +530,23 @@ class _TreeholePageState extends State<TreeholePage> {
   Future<_Draft?> _editor({String title = '', String body = ''}) async {
     final t = TextEditingController(text: title);
     final b = TextEditingController(text: body);
-    final ok = await showShuyiDialog<bool>(
-      context,
-      (ctx) => ShuyiDialog(
-        title: '悄悄说给树洞听',
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: pal.card,
+        title: ScriptText('悄悄说给树洞听', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              shuyiField(controller: t, hint: '标题（不输入密码也能看到）', maxLength: 30),
-              const SizedBox(height: 8),
-              shuyiField(controller: b, hint: '正文（加密保存）', maxLines: 6),
+              TextField(controller: t, maxLength: 30, decoration: const InputDecoration(hintText: '标题（不输入密码也能看到）')),
+              TextField(controller: b, maxLines: 6, decoration: const InputDecoration(hintText: '正文（加密保存）')),
             ],
           ),
         ),
         actions: [
-          ShuyiDialogAction(label: '取消', onTap: () => Navigator.pop(ctx, false)),
-          ShuyiDialogAction(label: '保存', primary: true, onTap: () => Navigator.pop(ctx, true)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: ScriptText('保存', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
         ],
       ),
     );
@@ -579,32 +578,28 @@ class _TreeholePageState extends State<TreeholePage> {
     if (!await _unlock()) return;
     final body = await decryptText(_key!, l.cipher) ?? '（无法解密）';
     if (!mounted) return;
-    await showShuyiDialog<void>(
-      context,
-      (ctx) => ShuyiDialog(
-        title: l.title.isEmpty ? '（无标题）' : l.title,
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 360),
-          child: SingleChildScrollView(child: ScriptText(body, style: bodyStyle(size: 15.5))),
-        ),
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: pal.card,
+        title: ScriptText(l.title.isEmpty ? '（无标题）' : l.title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+        content: SingleChildScrollView(child: ScriptText(body, style: bodyStyle(size: 15.5))),
         actions: [
-          ShuyiDialogAction(
-            danger: true,
-            label: '删除',
-            onTap: () {
+          TextButton(
+            onPressed: () {
               Navigator.pop(ctx);
               _delete(l);
             },
+            child: const ScriptText('删除', style: TextStyle(color: Color(0xFFE25454))),
           ),
-          ShuyiDialogAction(
-            label: '编辑',
-            primary: true,
-            onTap: () {
+          TextButton(
+            onPressed: () {
               Navigator.pop(ctx);
               _write(edit: l);
             },
+            child: ScriptText('编辑', style: TextStyle(color: pal.deep)),
           ),
-          ShuyiDialogAction(label: '关闭', onTap: () => Navigator.pop(ctx)),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: ScriptText('关闭', style: TextStyle(color: pal.muted))),
         ],
       ),
     );
@@ -798,7 +793,7 @@ class _DailyQuoteCardState extends State<DailyQuoteCard> {
                 const SizedBox(height: 6),
                 ScriptText(q.text, style: bodyStyle(size: 15, height: 1.6)),
                 const SizedBox(height: 8),
-                ScriptText('—— ${q.source.isEmpty ? q.author : q.source}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                ScriptText('—— ${q.author}${q.source.isEmpty ? '' : ' · ${q.source}'}', style: TextStyle(fontSize: 12, color: pal.muted)),
               ],
             ),
           ),

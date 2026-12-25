@@ -10,7 +10,6 @@ import '../crypto.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
-import '../ui.dart';
 import '../widgets.dart';
 
 /// 设定：外观、字体（含导入）、数据备份与恢复、可选的 WebDAV 同步、关于
@@ -279,43 +278,36 @@ class _SettingsPageState extends State<SettingsPage> {
           topBar(title: '设定'),
           Expanded(
             child: ListView(
-              padding: barSpace(context),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               children: [
                 _section('外观'),
                 cardBox(
                   child: Column(
                     children: [
-                      PaletteCollapsible(
-                        selected: s.theme,
-                        onPick: (p) {
-                          s.theme = p.id;
-                          widget.changed();
-                        },
-                      ),
-                      const SizedBox(height: 4),
-                      PressScale(
-                        onTap: () => _setIcon(() => s.pureBlack = !s.pureBlack),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    ScriptText('纯黑模式', style: TextStyle(fontSize: 15, color: pal.ink)),
-                                    const SizedBox(height: 2),
-                                    ScriptText('深色配色的背景改为纯黑，适合 AMOLED 屏幕省电。与配色无关，可随时开关',
-                                        style: TextStyle(fontSize: 12, color: pal.muted, height: 1.4)),
-                                  ],
+                      for (final p in palettes.values)
+                        PressScale(
+                          onTap: () {
+                            s.theme = p.id;
+                            widget.changed();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
+                              children: [
+                                Container(width: 22, height: 22, decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle)),
+                                const SizedBox(width: 8),
+                                Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
+                                const SizedBox(width: 12),
+                                Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
+                                AnimatedOpacity(
+                                  opacity: s.theme == p.id ? 1 : 0,
+                                  duration: kFast,
+                                  child: Icon(Icons.check_rounded, color: pal.deep),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              ShuyiSwitch(value: s.pureBlack, onChanged: (v) => _setIcon(() => s.pureBlack = v)),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

@@ -8,7 +8,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /// 桌面图标切换：Dart 只记录“想要的图标”，真正切换在应用退出（进入后台）时进行，
-/// 通过启用对应的 activity-alias（Icon_<配色>_<明暗>，都指向本 Activity）并停用旧的。启动页不随图标变化。
+/// 通过启用对应的 activity-alias（Icon_<配色>_<明暗>）并停用旧的。
 class MainActivity : FlutterActivity() {
     private val prefs by lazy { getSharedPreferences("launcher_icon", Context.MODE_PRIVATE) }
 

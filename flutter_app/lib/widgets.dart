@@ -5,7 +5,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'script_text.dart';
 import 'theme.dart';
-import 'ui.dart';
 
 export 'script_text.dart';
 
@@ -84,7 +83,11 @@ Route<T> slideRoute<T>(Widget page) {
 
 /// 方向感知的翻页切换（与日历翻月一致）：dir 为 1 时新内容从右侧进入，-1 时从左侧进入；高度平滑过渡
 Widget slideSwitcher({required Object key, required int dir, required Widget child}) {
-  return AnimatedSwitcher(
+  return AnimatedSize(
+    duration: kMid,
+    curve: Curves.easeOutCubic,
+    alignment: Alignment.topCenter,
+    child: AnimatedSwitcher(
       duration: kMid,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
@@ -101,12 +104,17 @@ Widget slideSwitcher({required Object key, required int dir, required Widget chi
         );
       },
       child: KeyedSubtree(key: ValueKey(key), child: child),
+    ),
   );
 }
 
 /// 视图切换（时光足迹 / 日记卡片）：只做淡入淡出，高度平滑过渡，避免内容横向或纵向跳动
 Widget fadeSwitcher({required Object key, required Widget child}) {
-  return AnimatedSwitcher(
+  return AnimatedSize(
+    duration: kMid,
+    curve: Curves.easeOutCubic,
+    alignment: Alignment.topCenter,
+    child: AnimatedSwitcher(
       duration: kMid,
       switchInCurve: Curves.easeOut,
       switchOutCurve: Curves.easeIn,
@@ -116,6 +124,7 @@ Widget fadeSwitcher({required Object key, required Widget child}) {
       ),
       transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
       child: KeyedSubtree(key: ValueKey(key), child: child),
+    ),
   );
 }
 
@@ -406,102 +415,64 @@ Widget filledButton(String label, VoidCallback onTap, {bool ghost = false, bool 
   );
 }
 
-/// 图片：示例图使用 asset:，用户照片为本地文件。默认点按可放大查看全貌（viewable）
-Widget diaryImage(String src, {double? height, BoxFit fit = BoxFit.cover, double radius = 12, bool viewable = true}) {
-  final body = ClipRRect(
-    borderRadius: BorderRadius.circular(radius),
-    child: SizedBox(height: height, width: double.infinity, child: _rawImage(src, fit, height)),
-  );
-  if (!viewable) return body;
-  return Builder(builder: (ctx) => GestureDetector(onTap: () => openImageViewer(ctx, src), child: body));
-}
-
-Widget _rawImage(String src, BoxFit fit, double? height) {
+/// 图片：示例图使用 asset:，用户照片为本地文件
+Widget diaryImage(String src, {double? height, BoxFit fit = BoxFit.cover, double radius = 12}) {
+  Widget img;
   if (src.startsWith('asset:')) {
-    return Image.asset('assets/demo/${src.substring(6)}', fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
+    img = Image.asset('assets/demo/${src.substring(6)}', fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
+  } else {
+    img = Image.file(File(src), fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
   }
-  return Image.file(File(src), fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
-}
-
-/// 点按图片：全屏查看完整图片，双指缩放、拖动，点左上角关闭
-void openImageViewer(BuildContext context, String src) {
-  Navigator.of(context).push(PageRouteBuilder<void>(
-    opaque: false,
-    barrierColor: Colors.black,
-    transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, __, ___) => _ImageViewerPage(src: src),
-    transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
-  ));
-}
-
-class _ImageViewerPage extends StatelessWidget {
-  const _ImageViewerPage({required this.src});
-
-  final String src;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              minScale: 1,
-              maxScale: 5,
-              child: Center(child: _rawImage(src, BoxFit.contain, null)),
-            ),
-          ),
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 4,
-            left: 4,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).pop(),
-              child: const Padding(
-                padding: EdgeInsets.all(12),
-                child: Icon(Icons.close_rounded, color: Colors.white, size: 26),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  return ClipRRect(borderRadius: BorderRadius.circular(radius), child: SizedBox(height: height, width: double.infinity, child: img));
 }
 
 Widget _broken() => Container(color: pal.soft, alignment: Alignment.center, child: Icon(Icons.image_outlined, color: pal.muted));
 
-Future<bool> confirmDialog(BuildContext context, String title, String message) => shuyiConfirm(context, title, message);
+Future<bool> confirmDialog(BuildContext context, String title, String message) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: pal.card,
+      title: ScriptText(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+      content: ScriptText(message, style: TextStyle(color: pal.ink)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: ScriptText('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700))),
+      ],
+    ),
+  );
+  return ok == true;
+}
 
-void toast(BuildContext context, String msg) => shuyiToast(context, msg);
+void toast(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: ScriptText(msg), duration: const Duration(seconds: 2)));
+}
 
 /// 密码输入框：confirm 时需二次确认，并要求至少 6 位。取消返回 null。
 Future<String?> askPassword(BuildContext context, String title, {bool confirm = false, String? hint}) async {
   final c1 = TextEditingController();
   final c2 = TextEditingController();
   String? err;
-  final ok = await showShuyiDialog<bool>(
-    context,
-    (ctx) => StatefulBuilder(
-      builder: (ctx, refresh) => ShuyiDialog(
-        title: title,
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => AlertDialog(
+        backgroundColor: pal.card,
+        title: ScriptText(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: ScriptText(hint, style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5))),
-            shuyiField(controller: c1, hint: '密码', obscure: true, autofocus: true),
-            if (confirm) ...[const SizedBox(height: 8), shuyiField(controller: c2, hint: '再次输入', obscure: true)],
+            TextField(controller: c1, obscureText: true, autofocus: true, decoration: const InputDecoration(hintText: '密码')),
+            if (confirm) TextField(controller: c2, obscureText: true, decoration: const InputDecoration(hintText: '再次输入')),
             if (err != null) Padding(padding: const EdgeInsets.only(top: 8), child: ScriptText(err!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE25454)))),
           ],
         ),
         actions: [
-          ShuyiDialogAction(label: '取消', onTap: () => Navigator.pop(ctx, false)),
-          ShuyiDialogAction(
-            label: '确定',
-            primary: true,
-            onTap: () {
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: ScriptText('取消', style: TextStyle(color: pal.muted))),
+          TextButton(
+            onPressed: () {
               if (c1.text.isEmpty) {
                 refresh(() => err = '请输入密码');
               } else if (confirm && c1.text.length < 6) {
@@ -512,6 +483,7 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
                 Navigator.pop(ctx, true);
               }
             },
+            child: ScriptText('确定', style: TextStyle(color: pal.deep, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -520,9 +492,6 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
   // 不手动 dispose：对话框退场动画期间输入框仍可能引用控制器
   return ok == true ? c1.text : null;
 }
-
-/// 根级列表底部留白：保证最后一项能滚到悬浮底栏之上（内容可从底栏下方穿过）
-EdgeInsets barSpace(BuildContext context) => EdgeInsets.fromLTRB(16, 0, 16, 96 + MediaQuery.of(context).padding.bottom + 12);
 
 /// 软件标记：与当前桌面图标同款的新芽，颜色随主题强调色变化
 class AppMark extends StatelessWidget {
@@ -587,260 +556,4 @@ class _SproutPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SproutPainter old) => old.color != color || old.bg != bg || old.tile != tile;
-}
-
-/// 瀑布式入场：子项依次从下方滑入并淡入。trigger 变化时重新播放（用于切换视图、换日期）。
-/// 不使用 AnimatedSwitcher 包裹可滚动内容，避免切换过程中残留的旧子树影响滚动范围。
-class WaterfallIn extends StatefulWidget {
-  const WaterfallIn({super.key, required this.trigger, required this.children});
-
-  final Object trigger;
-  final List<Widget> children;
-
-  @override
-  State<WaterfallIn> createState() => _WaterfallInState();
-}
-
-class _WaterfallInState extends State<WaterfallIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))..forward();
-
-  @override
-  void didUpdateWidget(covariant WaterfallIn old) {
-    super.didUpdateWidget(old);
-    if (old.trigger != widget.trigger) _c.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // 只对前 8 项做错峰，其余同时出现，避免长列表等待过久
-    final n = widget.children.length.clamp(1, 8);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < widget.children.length; i++)
-          AnimatedBuilder(
-            animation: _c,
-            child: widget.children[i],
-            builder: (context, child) {
-              final start = (i.clamp(0, 8) / (n + 2)) * 0.6;
-              final t = Curves.easeOutCubic.transform(((_c.value - start) / 0.45).clamp(0.0, 1.0));
-              return Opacity(
-                opacity: t,
-                child: Transform.translate(offset: Offset(0, (1 - t) * 18), child: child),
-              );
-            },
-          ),
-      ],
-    );
-  }
-}
-
-/// 配色行（圆点 + 名称 + 勾选），设定页与配色面板共用
-Widget paletteRow(Palette p, bool selected, VoidCallback onTap) {
-  return PressScale(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Container(width: 22, height: 22, decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle)),
-          const SizedBox(width: 8),
-          Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
-          const SizedBox(width: 12),
-          Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
-          AnimatedOpacity(
-            opacity: selected ? 1 : 0,
-            duration: kFast,
-            child: Icon(Icons.check_rounded, color: pal.deep),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// 可折叠的配色列表：常用配色直接显示，其余收在“更多外观”里。
-/// 点击展开时，更多配色依次从上方滑出（瀑布式），收起时反向平滑收回。
-class PaletteCollapsible extends StatefulWidget {
-  const PaletteCollapsible({super.key, required this.selected, required this.onPick, this.primaryCount = 6});
-
-  final String selected;
-  final ValueChanged<Palette> onPick;
-  final int primaryCount;
-
-  @override
-  State<PaletteCollapsible> createState() => _PaletteCollapsibleState();
-}
-
-class _PaletteCollapsibleState extends State<PaletteCollapsible> with SingleTickerProviderStateMixin {
-  late final List<Palette> _primary = palettes.values.take(widget.primaryCount).toList();
-  late final List<Palette> _extra = palettes.values.skip(widget.primaryCount).toList();
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 460));
-  late bool _open = _extra.any((p) => p.id == widget.selected); // 当前选中项在折叠区内时默认展开
-
-  @override
-  void initState() {
-    super.initState();
-    if (_open) _c.value = 1;
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  void _toggle() {
-    setState(() => _open = !_open);
-    _open ? _c.forward() : _c.reverse();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _c, curve: Curves.easeInOutCubic, reverseCurve: Curves.easeInCubic);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final p in _primary) paletteRow(p, widget.selected == p.id, () => widget.onPick(p)),
-        PressScale(
-          onTap: _toggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                Expanded(child: ScriptText('更多外观（${_extra.length}）', style: TextStyle(fontSize: 15, color: pal.deep, fontWeight: FontWeight.w700))),
-                AnimatedRotation(
-                  turns: _open ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 460),
-                  curve: Curves.easeInOutCubic,
-                  child: Icon(Icons.keyboard_arrow_down_rounded, color: pal.deep),
-                ),
-              ],
-            ),
-          ),
-        ),
-        SizeTransition(
-          sizeFactor: curve,
-          axisAlignment: -1,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < _extra.length; i++)
-                AnimatedBuilder(
-                  animation: curve,
-                  builder: (context, child) {
-                    // 每项错峰 40ms：依次从上方滑入并淡入
-                    final start = (i * 0.09).clamp(0.0, 0.6);
-                    final t = Curves.easeOutCubic.transform(((curve.value - start) / (1 - start)).clamp(0.0, 1.0));
-                    return Opacity(
-                      opacity: t,
-                      child: Transform.translate(offset: Offset(0, -(1 - t) * 14), child: child),
-                    );
-                  },
-                  child: paletteRow(_extra[i], widget.selected == _extra[i].id, () => widget.onPick(_extra[i])),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 跟手翻页（日历翻月与 时光足迹 / 日记卡片 切换共用）：
-/// 内容跟着手指横向移动，相邻页从侧边露出；松手后按距离或速度吸附到当前页或相邻页。
-/// page(0) 为当前页，page(±1) 为相邻页。height 为空时占满父级给定的高度。
-class SwipePager extends StatefulWidget {
-  const SwipePager({super.key, required this.page, required this.onShift, this.canShift, this.height});
-
-  final Widget Function(int delta) page;
-  final ValueChanged<int> onShift;
-  final bool Function(int delta)? canShift;
-  final double? height;
-
-  @override
-  State<SwipePager> createState() => SwipePagerState();
-}
-
-class SwipePagerState extends State<SwipePager> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420))
-    ..addListener(_tick)
-    ..addStatusListener((s) {
-      if (s == AnimationStatus.completed) _done();
-    });
-  double _dx = 0; // 当前横向偏移（拖动或动画）
-  double _width = 1;
-  double _from = 0, _to = 0;
-  int _commit = 0; // 动画结束后要切换的方向（0 为回弹）
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  bool _allowed(int delta) => widget.canShift?.call(delta) ?? true;
-
-  void _tick() => setState(() => _dx = _from + (_to - _from) * Curves.easeOutCubic.transform(_c.value));
-
-  void _done() {
-    final d = _commit;
-    _commit = 0;
-    if (d != 0) widget.onShift(d);
-    setState(() => _dx = 0);
-  }
-
-  void _animate(double to, int commit) {
-    _from = _dx;
-    _to = to;
-    _commit = commit;
-    _c.forward(from: 0);
-  }
-
-  /// 按钮触发的翻页（与手势相同的动画）
-  void go(int delta) {
-    if (delta == 0 || !_allowed(delta) || _c.isAnimating) return;
-    _animate(-delta * _width, delta);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final body = LayoutBuilder(builder: (context, box) {
-      _width = box.maxWidth;
-      final dir = _dx == 0 ? 0 : (_dx < 0 ? 1 : -1);
-      return GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: (_) => _c.stop(),
-        onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
-        onHorizontalDragEnd: (d) {
-          final v = d.primaryVelocity ?? 0;
-          int dir = 0;
-          if (v < -300 || (v.abs() <= 300 && _dx < -_width * 0.3)) dir = 1;
-          if (v > 300 || (v.abs() <= 300 && _dx > _width * 0.3)) dir = -1;
-          if (dir != 0 && _allowed(dir)) {
-            _animate(-dir * _width, dir);
-          } else {
-            _animate(0, 0);
-          }
-        },
-        child: ClipRect(
-          child: Stack(
-            children: [
-              // 当前页始终排在第一位，露出/收起相邻页时不会重建当前页（保留滚动位置）
-              Positioned(left: _dx, top: 0, bottom: 0, width: _width, child: widget.page(0)),
-              if (dir != 0)
-                Positioned(left: _dx + dir * _width, top: 0, bottom: 0, width: _width, child: widget.page(dir)),
-            ],
-          ),
-        ),
-      );
-    });
-    return widget.height == null ? body : SizedBox(height: widget.height, child: body);
-  }
 }

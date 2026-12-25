@@ -22,17 +22,3 @@ latte_light
 latte_dark
 midnight_light
 midnight_dark
-graphite_light
-graphite_dark
-peach_light
-peach_dark
-dusk_light
-dusk_dark
-forest_light
-forest_dark
-ember_light
-ember_dark
-slate_light
-slate_dark
-coal_light
-coal_dark

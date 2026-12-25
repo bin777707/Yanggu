@@ -21,44 +21,7 @@ class _CalendarPageState extends State<CalendarPage> {
   late int year;
   late int month;
   late String selected;
-  int _dir = 0; // 标题翻页方向：1 向后（下个月），-1 向前
-  final _pager = GlobalKey<SwipePagerState>();
-
-  /// 相对当前显示月份偏移 delta 个月后的 (年, 月)
-  (int, int) _addMonth(int delta) {
-    var y = year, m = month + delta;
-    while (m < 1) {
-      m += 12;
-      y--;
-    }
-    while (m > 12) {
-      m -= 12;
-      y++;
-    }
-    return (y, m);
-  }
-
-  /// 一个月的网格：固定 6 行，翻月时高度不变
-  Widget _monthGrid(int y, int m, Map<String, List<Diary>> byDay) {
-    final offset = DateTime(y, m, 1).weekday % 7; // 周日为第一列
-    final daysInMonth = DateTime(y, m + 1, 0).day;
-    final cells = <Widget>[];
-    for (var i = 0; i < offset; i++) {
-      cells.add(const SizedBox());
-    }
-    for (var day = 1; day <= daysInMonth; day++) {
-      final key = '$y-${two(m)}-${two(day)}';
-      cells.add(_dayCell(day, key, byDay[key] ?? const []));
-    }
-    while (cells.length < 42) {
-      cells.add(const SizedBox());
-    }
-    final rows = <Widget>[];
-    for (var i = 0; i < 42; i += 7) {
-      rows.add(Row(children: [for (var j = 0; j < 7; j++) Expanded(child: SizedBox(height: 58, child: cells[i + j]))]));
-    }
-    return Column(key: ValueKey('$y-$m'), children: rows);
-  }
+  int _dir = 0; // 翻页方向：1 向后（下个月），-1 向前
 
   @override
   void initState() {
@@ -89,6 +52,25 @@ class _CalendarPageState extends State<CalendarPage> {
     for (final d in widget.store.data.diaries) {
       byDay.putIfAbsent(d.date, () => []).add(d);
     }
+    final first = DateTime(year, month, 1);
+    final offset = first.weekday % 7; // 周日为第一列
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final cells = <Widget>[];
+    for (var i = 0; i < offset; i++) {
+      cells.add(const SizedBox());
+    }
+    for (var day = 1; day <= daysInMonth; day++) {
+      final key = '$year-${two(month)}-${two(day)}';
+      cells.add(_dayCell(day, key, byDay[key] ?? const []));
+    }
+    while (cells.length % 7 != 0) {
+      cells.add(const SizedBox());
+    }
+    final rows = <Widget>[];
+    for (var i = 0; i < cells.length; i += 7) {
+      rows.add(Row(children: [for (var j = 0; j < 7; j++) Expanded(child: SizedBox(height: 58, child: cells[i + j]))]));
+    }
+
     final dayList = byDay[selected] ?? const <Diary>[];
     return Container(
       color: pal.bg,
@@ -97,16 +79,23 @@ class _CalendarPageState extends State<CalendarPage> {
           topBar(title: '日历'),
           Expanded(
             child: ListView(
-              padding: barSpace(context),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               children: [
-                cardBox(
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragEnd: (d) {
+                    final v = d.primaryVelocity ?? 0;
+                    if (v < -250) _shift(1);
+                    if (v > 250) _shift(-1);
+                  },
+                  child: cardBox(
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          iconTap(Icons.chevron_left_rounded, () => _pager.currentState?.go(-1), size: 26),
+                          iconTap(Icons.chevron_left_rounded, () => _shift(-1), size: 26),
                           Expanded(child: Center(child: _monthTitle())),
-                          iconTap(Icons.chevron_right_rounded, () => _pager.currentState?.go(1), size: 26),
+                          iconTap(Icons.chevron_right_rounded, () => _shift(1), size: 26),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -117,17 +106,9 @@ class _CalendarPageState extends State<CalendarPage> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      // 跟手翻月：手指拖动时月网格跟着移动，松手吸附（与时光足迹切换共用 SwipePager）
-                      SwipePager(
-                        key: _pager,
-                        height: 6 * 58.0,
-                        onShift: _shift,
-                        page: (delta) {
-                          final ym = _addMonth(delta);
-                          return _monthGrid(ym.$1, ym.$2, byDay);
-                        },
-                      ),
+                      _slideSwitch(Column(children: rows), '$year-$month'),
                     ],
+                  ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -141,30 +122,28 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                WaterfallIn(
-                  trigger: selected,
-                  children: [
-                    if (dayList.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Center(child: ScriptText('这一天还没有日记', style: TextStyle(color: pal.muted))),
+                fadeSwitcher(key: selected, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (dayList.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: ScriptText('这一天还没有日记', style: TextStyle(color: pal.muted))),
+                  )
+                else
+                  for (final d in dayList) ...[
+                    cardBox(
+                      onTap: () => openDetail(context, widget.store, widget.changed, d.id),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          moodBadge(d.mood),
+                          const SizedBox(width: 12),
+                          Expanded(child: Preview(text: d.content, lines: 2, size: 14)),
+                        ],
                       ),
-                    for (final d in dayList) ...[
-                      cardBox(
-                        onTap: () => openDetail(context, widget.store, widget.changed, d.id),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            moodBadge(d.mood),
-                            const SizedBox(width: 12),
-                            Expanded(child: Preview(text: d.content, lines: 2, size: 14)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                    ),
+                    const SizedBox(height: 10),
                   ],
-                ),
+                ])),
               ],
             ),
           ),
@@ -178,8 +157,25 @@ class _CalendarPageState extends State<CalendarPage> {
         '$year-$month',
       );
 
-  /// 方向感知的滑动切换（与时光足迹共用 slideSwitcher）：翻到下个月时新内容从右侧进入
-  Widget _slideSwitch(Widget child, String key) => slideSwitcher(key: key, dir: _dir, child: child);
+  /// 方向感知的滑动切换：翻到下个月时新内容从右侧进入，翻到上个月时从左侧进入
+  Widget _slideSwitch(Widget child, String key) => AnimatedSwitcher(
+        duration: kMid,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, if (current != null) current],
+        ),
+        transitionBuilder: (c, a) {
+          final incoming = c.key == ValueKey(key);
+          final from = (incoming ? _dir : -_dir) * 0.14;
+          return FadeTransition(
+            opacity: a,
+            child: SlideTransition(position: Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).animate(a), child: c),
+          );
+        },
+        child: KeyedSubtree(key: ValueKey(key), child: child),
+      );
 
   Widget _dayCell(int day, String key, List<Diary> entries) {
     final isSelected = key == selected;
@@ -188,47 +184,31 @@ class _CalendarPageState extends State<CalendarPage> {
     if (entries.isNotEmpty) dot = moodOf(entries.first.mood).color;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() {
-        selected = key;
-      }),
+      onTap: () => setState(() => selected = key),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 选中时圆圈弹出（缩放 + 颜色过渡），取消选中时平滑收回
-            AnimatedScale(
-              scale: isSelected ? 1 : 0.94,
-              duration: kMid,
-              curve: Curves.easeOutBack,
-              child: AnimatedContainer(
-                duration: kMid,
-                curve: Curves.easeOutCubic,
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isSelected ? pal.primary : Colors.transparent,
-                  border: today && !isSelected ? Border.all(color: pal.primary, width: 1.2) : null,
-                ),
-                child: AnimatedDefaultTextStyle(
-                  duration: kMid,
-                  style: TextStyle(fontSize: 14, fontWeight: isSelected || today ? FontWeight.w800 : FontWeight.w400, color: isSelected ? Colors.white : pal.ink),
-                  child: ScriptText('$day'),
-                ),
+            AnimatedContainer(
+              duration: kFast,
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSelected ? pal.primary : Colors.transparent,
+                border: today && !isSelected ? Border.all(color: pal.primary, width: 1.2) : null,
+              ),
+              child: ScriptText(
+                '$day',
+                style: TextStyle(fontSize: 14, fontWeight: isSelected || today ? FontWeight.w800 : FontWeight.w400, color: isSelected ? Colors.white : pal.ink),
               ),
             ),
             const SizedBox(height: 3),
-            SizedBox(
-              height: 6,
-              child: AnimatedSwitcher(
-                duration: kFast,
-                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
-                child: dot != null
-                    ? Container(key: const ValueKey('dot'), width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle))
-                    : const SizedBox(key: ValueKey('none'), width: 6, height: 6),
-              ),
-            ),
+            if (dot != null)
+              Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle))
+            else
+              const SizedBox(height: 6),
           ],
         ),
       ),

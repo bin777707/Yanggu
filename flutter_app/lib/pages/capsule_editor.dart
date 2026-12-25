@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
-import '../ui.dart';
 import '../widgets.dart';
 
 /// 封存一封胶囊：可写文字、选择开启日期、附加图片。开启前内容与图片都不显示。
@@ -25,11 +24,15 @@ class _CapsuleEditorPageState extends State<CapsuleEditorPage> {
 
   Future<void> _pickDate() async {
     final today = DateTime.now();
-    final picked = await showShuyiDate(
-      context,
-      initial: unlock.isBefore(today) ? today.add(const Duration(days: 1)) : unlock,
-      first: today,
-      last: DateTime(today.year + 100),
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: unlock.isBefore(today) ? today.add(const Duration(days: 1)) : unlock,
+      firstDate: today,
+      lastDate: DateTime(today.year + 100),
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(colorScheme: ColorScheme.light(primary: pal.primary, onPrimary: Colors.white, surface: pal.card)),
+        child: child!,
+      ),
     );
     if (picked != null) setState(() => unlock = picked);
   }

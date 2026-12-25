@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
-"""给 flutter create 生成的 AndroidManifest.xml 打补丁（桌面图标与启动页解耦）：
-- 去掉 MainActivity 上的 LAUNCHER 入口；所有应用入口统一指向 MainActivity，启动页因此不随图标变化；
-- 为每个 配色 × 明暗 变体添加 activity-alias（桌面入口，名称 Icon_<变体>，图标 ic_<变体>），
-  默认只启用 shuyi_light；切换图标时由 MainActivity 启用/停用对应 alias。
+"""给 flutter create 生成的 AndroidManifest.xml 打补丁：
+- 移除 MainActivity 上的 LAUNCHER 入口；
+- 为每个变体添加 activity-alias（入口），默认只启用 shuyi_light。
 用法：python3 tools/patch_launcher.py <AndroidManifest.xml> <variants.txt>"""
 import re, sys
 
@@ -14,7 +13,7 @@ m = re.search(r'<activity\s[^>]*android:name="\.MainActivity"[^>]*>.*?</activity
 if not m:
     raise SystemExit('找不到 .MainActivity，无法打补丁')
 block = m.group(0)
-new_block = re.sub(r'\s*<intent-filter>\s*<action android:name="android\.intent\.action\.MAIN"\s*/>\s*<category android:name="android\.intent\.category\.LAUNCHER"\s*/>\s*</intent-filter>', '', block)
+new_block = re.sub(r'\s*<category android:name="android\.intent\.category\.LAUNCHER"\s*/>', '', block)
 if new_block == block:
     raise SystemExit('MainActivity 中没有 LAUNCHER 入口')
 xml = xml.replace(block, new_block)
@@ -38,4 +37,4 @@ for v in variants:
 assert xml.count('</application>') == 1
 xml = xml.replace('</application>', ''.join(aliases) + '    </application>')
 open(manifest, 'w', encoding='utf-8').write(xml)
-print('patched', len(variants), 'icon aliases -> .MainActivity')
+print('patched', len(variants), 'aliases')
