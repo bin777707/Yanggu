@@ -752,3 +752,95 @@ class _PaletteCollapsibleState extends State<PaletteCollapsible> with SingleTick
     );
   }
 }
+
+/// 跟手翻页（日历翻月与 时光足迹 / 日记卡片 切换共用）：
+/// 内容跟着手指横向移动，相邻页从侧边露出；松手后按距离或速度吸附到当前页或相邻页。
+/// page(0) 为当前页，page(±1) 为相邻页。height 为空时占满父级给定的高度。
+class SwipePager extends StatefulWidget {
+  const SwipePager({super.key, required this.page, required this.onShift, this.canShift, this.height});
+
+  final Widget Function(int delta) page;
+  final ValueChanged<int> onShift;
+  final bool Function(int delta)? canShift;
+  final double? height;
+
+  @override
+  State<SwipePager> createState() => SwipePagerState();
+}
+
+class SwipePagerState extends State<SwipePager> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420))
+    ..addListener(_tick)
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) _done();
+    });
+  double _dx = 0; // 当前横向偏移（拖动或动画）
+  double _width = 1;
+  double _from = 0, _to = 0;
+  int _commit = 0; // 动画结束后要切换的方向（0 为回弹）
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  bool _allowed(int delta) => widget.canShift?.call(delta) ?? true;
+
+  void _tick() => setState(() => _dx = _from + (_to - _from) * Curves.easeOutCubic.transform(_c.value));
+
+  void _done() {
+    final d = _commit;
+    _commit = 0;
+    if (d != 0) widget.onShift(d);
+    setState(() => _dx = 0);
+  }
+
+  void _animate(double to, int commit) {
+    _from = _dx;
+    _to = to;
+    _commit = commit;
+    _c.forward(from: 0);
+  }
+
+  /// 按钮触发的翻页（与手势相同的动画）
+  void go(int delta) {
+    if (delta == 0 || !_allowed(delta) || _c.isAnimating) return;
+    _animate(-delta * _width, delta);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final body = LayoutBuilder(builder: (context, box) {
+      _width = box.maxWidth;
+      final dir = _dx == 0 ? 0 : (_dx < 0 ? 1 : -1);
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) => _c.stop(),
+        onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          int dir = 0;
+          if (v < -300 || (v.abs() <= 300 && _dx < -_width * 0.3)) dir = 1;
+          if (v > 300 || (v.abs() <= 300 && _dx > _width * 0.3)) dir = -1;
+          if (dir != 0 && _allowed(dir)) {
+            _animate(-dir * _width, dir);
+          } else {
+            _animate(0, 0);
+          }
+        },
+        child: ClipRect(
+          child: Stack(
+            children: [
+              // 当前页始终排在第一位，露出/收起相邻页时不会重建当前页（保留滚动位置）
+              Positioned(left: _dx, top: 0, bottom: 0, width: _width, child: widget.page(0)),
+              if (dir != 0)
+                Positioned(left: _dx + dir * _width, top: 0, bottom: 0, width: _width, child: widget.page(dir)),
+            ],
+          ),
+        ),
+      );
+    });
+    return widget.height == null ? body : SizedBox(height: widget.height, child: body);
+  }
+}

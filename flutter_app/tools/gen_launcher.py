@@ -2,12 +2,9 @@
 """生成桌面图标与启动页资源。
 - 新芽为纯色矢量，颜色取主题强调色（亮色背景用 primary，暗色背景必要时提亮）；
 - 图标背景为纯白（亮）或纯黑（暗）；
-- 每个 配色 × 明暗 生成：
-  · mipmap-anydpi-v26/ic_<id>.xml（自适应图标）与 drawable/ic_fg_<id>.xml（新芽）；
-  · drawable/launch_<id>.xml（启动页图层：应用底色 + 新芽）；
-  · values/launcher_themes.xml 中的 LaunchTheme_<id>（启动主题）与 NormalTheme_<id>（启动后的普通界面底色）；
-  · LaunchVariants.kt 中的 Launch_<id> Activity（activity-alias 无法单独设置主题，因此每个变体需要一个真正的 Activity）；
-- variants.txt 列出全部变体，供 patch_launcher.py 生成 activity-alias 与 Activity 声明。
+- 每个 配色 × 明暗 生成桌面图标：mipmap-anydpi-v26/ic_<id>.xml（自适应图标）与 drawable/ic_fg_<id>.xml（新芽）；
+- 启动页不随图标变化：所有图标入口都指向同一个 MainActivity，启动页使用固定的 LaunchTheme（浅/深两种底色）；
+- variants.txt 列出全部图标变体，供 patch_launcher.py 生成 activity-alias。
 用法：python3 tools/gen_launcher.py （在 flutter_app 目录执行）"""
 import os, re
 
@@ -79,25 +76,16 @@ variants = []
 colors = ['<?xml version="1.0" encoding="utf-8"?>', '<resources>']
 for mode, bg in BG.items():
     colors.append(f'    <color name="launcher_bg_{mode}">#FF{bg}</color>')
-for pid, prim, bg in palettes:
-    colors.append(f'    <color name="splash_{pid}">#FF{bg}</color>')
-colors.append('    <color name="splash_bg">#FFFBF9F5</color>')
-colors.append('    <color name="splash_bg_dark">#FF121A26</color>')
+colors.append('    <color name="splash_bg">#FFFBF9F5</color>')  # 启动页固定底色（浅色）
+colors.append('    <color name="splash_bg_dark">#FF121A26</color>')  # 启动页固定底色（深色）
 colors.append('</resources>')
 open(os.path.join(ROOT, 'res', 'values', 'launcher_colors.xml'), 'w', encoding='utf-8').write('\n'.join(colors) + '\n')
-
-themes = ['<?xml version="1.0" encoding="utf-8"?>',
-          '<!-- 由 tools/gen_launcher.py 生成：每个桌面图标变体一套启动主题 -->', '<resources>']
-kt = ['// 由 tools/gen_launcher.py 生成：每个桌面图标变体对应一个 Activity，各自带启动主题',
-      '// （activity-alias 不能单独设置 android:theme，所以每个变体需要自己的 Activity）',
-      'package app.shuyi.journal', '']
 
 for pid, prim, bg in palettes:
     for mode in BG:
         vid = f'{pid}_{mode}'
         variants.append(vid)
         # 父主题按配色底色明暗选择（决定状态栏图标颜色），与图标明暗无关
-        parent = 'Theme.Black.NoTitleBar' if lum(bg) < 0.25 else 'Theme.Light.NoTitleBar'
         acc = accent(prim, mode)
         adaptive = ('<?xml version="1.0" encoding="utf-8"?>\n'
                     '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
@@ -106,28 +94,5 @@ for pid, prim, bg in palettes:
                     '</adaptive-icon>\n')
         open(os.path.join(ROOT, 'res', 'mipmap-anydpi-v26', f'ic_{vid}.xml'), 'w', encoding='utf-8').write(adaptive)
         open(os.path.join(ROOT, 'res', 'drawable', f'ic_fg_{vid}.xml'), 'w', encoding='utf-8').write(fg_xml(acc))
-        # 启动页图层（Android 11 及以下的窗口背景）
-        open(os.path.join(ROOT, 'res', 'drawable', f'launch_{vid}.xml'), 'w', encoding='utf-8').write(
-            '<?xml version="1.0" encoding="utf-8"?>\n'
-            '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
-            f'    <item android:drawable="@color/splash_{pid}" />\n'
-            '    <item android:width="96dp" android:height="96dp" android:gravity="center"\n'
-            f'        android:drawable="@drawable/ic_fg_{vid}" />\n'
-            '</layer-list>\n')
-        themes += [
-            f'    <style name="LaunchTheme_{vid}" parent="@android:style/{parent}">',
-            f'        <item name="android:windowBackground">@drawable/launch_{vid}</item>',
-            f'        <item name="android:windowSplashScreenBackground">@color/splash_{pid}</item>',
-            f'        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_{vid}</item>',
-            '    </style>',
-            f'    <style name="NormalTheme_{vid}" parent="@android:style/{parent}">',
-            f'        <item name="android:windowBackground">@color/splash_{pid}</item>',
-            '    </style>',
-        ]
-        kt.append(f'class Launch_{vid} : MainActivity()')
-
-themes.append('</resources>')
-open(os.path.join(ROOT, 'res', 'values', 'launcher_themes.xml'), 'w', encoding='utf-8').write('\n'.join(themes) + '\n')
-open(os.path.join(ROOT, 'LaunchVariants.kt'), 'w', encoding='utf-8').write('\n'.join(kt) + '\n')
 open(os.path.join(ROOT, 'variants.txt'), 'w', encoding='utf-8').write('\n'.join(variants) + '\n')
 print('generated', len(variants), 'variants')

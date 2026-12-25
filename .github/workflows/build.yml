@@ -116,7 +116,7 @@ jobs:
           flutter create --org app.shuyi --project-name journal --platforms android build/flutter_proj
           cp -r flutter_app/lib flutter_app/assets flutter_app/pubspec.yaml build/flutter_proj/
           cp -r flutter_app/launcher/mipmap-* build/flutter_proj/android/app/src/main/res/
-          # 桌面图标：纯色新芽自适应图标 + 24 个 activity-alias（配色 × 明暗），退出应用后切换
+          # 桌面图标：纯色新芽自适应图标 + activity-alias（配色 × 明暗，均指向 MainActivity），退出应用后切换；启动页固定，不随图标变化
           cp -r flutter_app/launcher/android/res/. build/flutter_proj/android/app/src/main/res/
           # 去掉 Flutter 模板默认启动图，改用书忆启动页（launch_background 已覆盖）
           rm -f build/flutter_proj/android/app/src/main/res/mipmap-*/launch_image.png
@@ -127,7 +127,6 @@ jobs:
           PKG=$(dirname "${MA#build/flutter_proj/android/app/src/main/kotlin/}" | tr / .)
           test "$PKG" = "app.shuyi.journal"
           sed "s/^package .*/package $PKG/" flutter_app/launcher/android/MainActivity.kt > "$MA"
-          sed "s/^package .*/package $PKG/" flutter_app/launcher/android/LaunchVariants.kt > "$(dirname "$MA")/LaunchVariants.kt"
           python3 flutter_app/tools/patch_launcher.py build/flutter_proj/android/app/src/main/AndroidManifest.xml flutter_app/launcher/android/variants.txt
           rm -rf build/flutter_proj/test
           cd build/flutter_proj
