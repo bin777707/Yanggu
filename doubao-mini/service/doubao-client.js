@@ -66,7 +66,7 @@ function publicConfig() {
 
 /* ---------------- Cookie ---------------- */
 const REQUIRED_COOKIES = ['sessionid', 'sessionid_ss', 'sid_tt', 'sid_guard', 'uid_tt', 'uid_tt_ss', 'ttwid', 'passport_csrf_token'];
-const OPTIONAL_COOKIES = ['d_ticket', 's_v_web_id'];
+const OPTIONAL_COOKIES = ['d_ticket', 's_v_web_id', 'passport_csrf_token_default'];
 
 function parseCookieString(raw) {
   const out = {};
@@ -523,7 +523,7 @@ function processUpstreamEvent(ev, data, st) {
   }
   return out;
 }
-async function* streamChat({ text, conversationId = '', mode = 'doubao-fast' } = {}) {
+async function* streamChatDesktop({ text, conversationId = '', mode = 'doubao-fast' } = {}) {
   requireCookie();
   const built = buildCookie(config.cookie);
   if (built.missing.length)
@@ -571,6 +571,160 @@ async function* streamChat({ text, conversationId = '', mode = 'doubao-fast' } =
   yield { type: 'done', text: st.parts.join(''), conversationId: st.conversationId, questionId: st.questionId, answerMessageId: st.answerMessageId, suggestions: st.suggestions };
 }
 
+/* ---------------- 网页版 Samantha 发送 (桌面协议失败且未产出时自动兜底, 同样免签名) ---------------- */
+function randomDigits(n) { let out = ''; for (let i = 0; i < n; i++) out += String(crypto.randomInt(0, 10)); return out; }
+function browserUA() {
+  return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + config.chromiumVersion + ' Safari/537.36';
+}
+function buildSamanthaBody(text, conversationId) {
+  const needCreate = !conversationId;
+  return {
+    bot_id: config.botId,
+    completion_option: { is_regen: false, with_suggest: false, need_create_conversation: needCreate, launch_stage: 1, use_auto_cot: false, use_deep_think: false },
+    conversation_id: conversationId ? String(conversationId) : '0',
+    local_conversation_id: 'local_' + (Date.now() * 1000),
+    local_message_id: crypto.randomUUID(),
+    messages: [{ content: JSON.stringify({ text: String(text || '') }), content_type: 2001, attachments: [], references: [] }],
+    ext: { fp: fp() },
+  };
+}
+function samanthaQuery() {
+  const deviceId = '7' + randomDigits(18);
+  const webId = '7' + randomDigits(18);
+  return new URLSearchParams({
+    aid: '497858', device_id: deviceId, device_platform: 'web', language: 'zh',
+    pc_version: config.imPcVersion, pkg_type: 'release_version', real_aid: '497858',
+    region: 'CN', samantha_web: '1', sys_region: 'CN', tea_uuid: webId,
+    'use-olympus-account': '1', version_code: '20800', web_id: webId, web_tab_id: crypto.randomUUID(),
+  }).toString();
+}
+function findConvId(obj, depth = 0) {
+  if (!obj || typeof obj !== 'object' || depth > 5) return '';
+  if (typeof obj.conversation_id === 'string' && obj.conversation_id && obj.conversation_id !== '0') return obj.conversation_id;
+  if (typeof obj.conversation_id === 'number' && obj.conversation_id) return String(obj.conversation_id);
+  for (const v of Object.values(obj)) { const r = findConvId(v, depth + 1); if (r) return r; }
+  return '';
+}
+function processSamanthaEvent(parsed, st) {
+  const out = [];
+  if (!parsed) return out;
+  const cid = findConvId(parsed.data || {}) || findConvId(parsed.raw || {});
+  if (cid && !st.conversationId) { st.conversationId = cid; out.push({ type: 'meta', conversationId: cid }); }
+  if (parsed.event_type === 2001) {
+    const msg = (parsed.data || {}).message || {};
+    const ct = msg.content_type;
+    if ([10000, 2001, 2008, 2071].includes(ct)) {
+      let text = '', thinking = '';
+      const rc = msg.content;
+      if (typeof rc === 'string' && rc) {
+        try { const cj = JSON.parse(rc); text = cj.text || ''; thinking = cj.thinking || cj.reasoning_content || ''; if (ct === 2008 && !thinking) { thinking = text; text = ''; } }
+        catch { text = rc; }
+      } else if (rc && typeof rc === 'object') { text = rc.text || ''; thinking = rc.thinking || rc.reasoning_content || ''; }
+      if (thinking && !st.thinkingSent) { st.thinkingSent = true; out.push({ type: 'thinking', text: thinking }); }
+      if (text) { st.parts.push(text); out.push({ type: 'delta', text }); }
+    }
+  }
+  return out;
+}
+async function* streamChatSamantha({ text, conversationId = '' } = {}) {
+  requireCookie();
+  const built = buildCookie(config.cookie);
+  const body = buildSamanthaBody(text, conversationId || '');
+  const cookieMap = parseCookieString(config.cookie);
+  const headers = {
+    'content-type': 'application/json',
+    'accept': 'text/event-stream',
+    'agw-js-conv': 'str',
+    'user-agent': browserUA(),
+    'origin': UPSTREAM,
+    'referer': UPSTREAM + '/chat/',
+    'cookie': built.cookie || config.cookie,
+    'x-flow-trace': JSON.stringify({ trace_id: crypto.randomUUID().replace(/-/g, ''), span_id: crypto.randomUUID().replace(/-/g, '') }),
+  };
+  const csrf = cookieMap.passport_csrf_token || cookieMap.passport_csrf_token_default;
+  if (csrf) headers['x-tt-passport-csrf-token'] = csrf;
+  const resp = await fetchUpstream(UPSTREAM + '/samantha/chat/completion?' + samanthaQuery(), { method: 'POST', headers, body: JSON.stringify(body) }, 120000);
+  if (!resp.ok || !resp.body) {
+    const t = await resp.text().catch(() => '');
+    throw new UpstreamError('UPSTREAM', 'Samantha 上游 HTTP ' + resp.status + ': ' + t.slice(0, 200));
+  }
+  const st = { conversationId: '', parts: [], thinkingSent: false };
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+      if (!line.startsWith('data:')) continue;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === '[DONE]') continue;
+      let outer; try { outer = JSON.parse(raw); } catch { continue; }
+      let inner = outer.event_data;
+      if (typeof inner === 'string' && inner) { try { inner = JSON.parse(inner); } catch { inner = {}; } }
+      for (const ev of processSamanthaEvent({ event_type: outer.event_type, data: inner || {}, raw: outer }, st)) yield ev;
+    }
+  }
+  yield { type: 'done', text: st.parts.join(''), conversationId: st.conversationId, via: 'samantha' };
+}
+async function* streamChat(args = {}) {
+  let progressed = false;
+  try {
+    for await (const ev of streamChatDesktop(args)) {
+      if (ev.type === 'delta' || ev.type === 'meta') progressed = true;
+      yield ev;
+      if (ev.type === 'done') return;
+    }
+  } catch (e) {
+    if (progressed) throw e;
+    yield* streamChatSamantha(args);
+  }
+}
+
+/* ---------------- 订阅额度 (alice/commerce) ---------------- */
+function collectPools(node, pools, seen, depth = 0) {
+  if (!node || typeof node !== 'object' || depth > 8) return;
+  if (Array.isArray(node)) { node.forEach(n => collectPools(n, pools, seen, depth + 1)); return; }
+  if (node.used_percent !== undefined && node.used_percent !== null) {
+    const name = String(node.name || node.title || node.pool_name || node.quota_name || node.package_name || '额度池');
+    const key = name + '|' + node.used_percent + '|' + (node.end_time || '');
+    if (!seen.has(key)) {
+      seen.add(key);
+      pools.push({ name, usedPercent: Number(node.used_percent) || 0, endTime: node.end_time ? Number(node.end_time) : 0 });
+    }
+  }
+  Object.values(node).forEach(v => collectPools(v, pools, seen, depth + 1));
+}
+function parseQuota(payload) {
+  const pools = [];
+  collectPools(payload, pools, new Set());
+  return pools.slice(0, 20);
+}
+async function getQuota() {
+  requireCookie();
+  const headers = imHeaders();
+  const cookieMap = parseCookieString(config.cookie);
+  const csrf = cookieMap.passport_csrf_token || cookieMap.passport_csrf_token_default;
+  if (csrf) headers['x-tt-passport-csrf-token'] = csrf;
+  const out = { pools: [], summary: null, overview: null };
+  for (const pth of ['/alice/commerce/sale/subscription/quota/summary/', '/alice/commerce/sale/subscription/overview/']) {
+    try {
+      const resp = await fetchUpstream(UPSTREAM + pth + '?' + imQuery(), { method: 'POST', headers, body: '{}' });
+      const text = await resp.text();
+      if (!resp.ok) continue;
+      const j = JSON.parse(text);
+      if (pth.includes('summary')) out.summary = j; else out.overview = j;
+      for (const pl of parseQuota(j))
+        if (!out.pools.some(x => x.name === pl.name && x.usedPercent === pl.usedPercent)) out.pools.push(pl);
+    } catch {}
+  }
+  if (!out.summary && !out.overview && !out.pools.length) return null;
+  return out;
+}
+
 module.exports = {
   UPSTREAM, REQUIRED_COOKIES, OPTIONAL_COOKIES,
   loadConfig, saveConfig, clearConfig, publicConfig, getConfig: () => config,
@@ -581,5 +735,7 @@ module.exports = {
   getProfile, extractProfile,
   MODES, resolveMode, buildEnvelope,
   FrameParser, newStreamState, processUpstreamEvent,
-  streamChat, UpstreamError,
+  streamChat, streamChatDesktop, streamChatSamantha, buildSamanthaBody, processSamanthaEvent, samanthaQuery,
+  getQuota, parseQuota,
+  UpstreamError,
 };

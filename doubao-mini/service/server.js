@@ -22,6 +22,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const client = require('./doubao-client');
+const qrLogin = require('./qr-login');
+let qrSession = null;
 
 const HOST = process.env.DOUBAO_SVC_HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || process.env.DOUBAO_SVC_PORT || 8787);
@@ -126,6 +128,40 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/v1/config' && req.method === 'DELETE') {
       return sendJson(req, res, 200, { config: client.clearConfig() });
+    }
+
+    /* ---------- 扫码登录 (passport) ---------- */
+    if (p === '/v1/qr/start' && req.method === 'POST') {
+      qrSession = qrLogin.createSession();
+      const qr = await qrLogin.qrStart(qrSession);
+      return sendJson(req, res, 200, { qr });
+    }
+    if (p === '/v1/qr/poll' && req.method === 'GET') {
+      if (!qrSession) return sendJson(req, res, 404, { error: { code: 'NOT_FOUND', message: '尚未开始扫码，请先获取二维码' } });
+      let qr = await qrLogin.qrPoll(qrSession);
+      if (qr.status === 'expired') {
+        const info = await qrLogin.qrStart(qrSession);
+        qr = { ...qr, status: 'new', refreshed: true, errorCode: 0, qrcodeDataUri: info.qrcodeDataUri, expireTime: info.expireTime };
+      }
+      return sendJson(req, res, 200, { qr });
+    }
+    if (p === '/v1/qr/collect' && req.method === 'POST') {
+      if (!qrSession) return sendJson(req, res, 404, { error: { code: 'NOT_FOUND', message: '尚未开始扫码，请先获取二维码' } });
+      const cookie = await qrLogin.qrCollect(qrSession);
+      const cfg = client.saveConfig({ cookie });
+      const names = Object.keys(client.parseCookieString(cookie));
+      qrSession = null;
+      return sendJson(req, res, 200, { config: cfg, cookieNames: names });
+    }
+    if (p === '/v1/qr/session' && req.method === 'DELETE') {
+      qrSession = null;
+      return sendJson(req, res, 200, { ok: true });
+    }
+
+    /* ---------- 订阅额度 ---------- */
+    if (p === '/v1/quota' && req.method === 'GET') {
+      const quota = await client.getQuota();
+      return sendJson(req, res, 200, { quota });
     }
 
     /* ---------- 账户资料 ---------- */

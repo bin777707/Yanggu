@@ -720,6 +720,7 @@ function renderSetDetail() {
           <ul><li>80,000 深度思考点数</li><li>极速响应 · 优先体验新功能</li><li>图像生成加量</li></ul>
           ${p.plan === '专业版' ? '<button class="p-btn ghost" disabled style="opacity:.6">当前方案</button>' : '<button class="p-btn" data-act="upgrade">立即开通</button>'}</div>
       </div>
+${state.quota && state.quota.pools && state.quota.pools.length ? `<div class="sd-card"><div class="sd-row"><div class="k">网页版额度（爬虫同步）</div><div class="v">实时抓取</div></div>${state.quota.pools.map(pl => `<div class="sd-row"><div class="k">${escHtml(pl.name)}<small>${pl.endTime ? new Date(pl.endTime * 1000).toLocaleDateString('zh-CN') + ' 重置' : '额度池'}</small></div><div class="v">已用 ${escHtml(pl.usedPercent)}%</div></div>`).join('')}</div>` : ''}
       <div class="sd-card"><div class="sd-row"><div class="k">兑换码</div><div class="v">去兑换 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
       <div class="sd-row"><div class="k">订阅记录</div><div class="v">暂无 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
     phone: `<h3>手机号</h3><div class="sd-sub">用于登录与安全验证</div>
@@ -813,7 +814,7 @@ function applyTheme() {
 /* ---------------- 登录账户同步（网页版登录态 → 本地账户数据） ---------------- */
 /* 同步脚本：在 doubao.com 页面域名内运行，提取账户与对话后回传/复制。切勿在脚本里写反引号或 ${} */
 const SYNC_SNIPPET = `(async()=>{
-  var out={source:'doubao-web',syncedAt:new Date().toISOString(),page:location.href,profile:{},conversations:[],devices:[]};
+  var out={source:'doubao-web-v2',syncedAt:new Date().toISOString(),page:location.href,profile:{},conversations:[],currentConversation:null,deviceParams:{},pageCookieNames:[]};
   function pick(o,ks){
     if(!o||typeof o!=='object')return '';
     if(Array.isArray(o)){for(var i=0;i<o.length;i++){var r=pick(o[i],ks);if(r)return r;}return '';}
@@ -822,16 +823,25 @@ const SYNC_SNIPPET = `(async()=>{
     for(var k=0;k<vs.length;k++){var r2=pick(vs[k],ks);if(r2)return r2;}
     return '';
   }
+  var entries=[];
+  try{entries=performance.getEntriesByType('resource').map(function(e){return e.name;});}catch(e){}
+  var paramKeys=['device_id','web_id','tea_uuid','fp','pc_version','version_code'];
+  entries.forEach(function(u){
+    if(u.indexOf('doubao.com')<0)return;
+    var q=u.split('?')[1]||'';
+    q.split('&').forEach(function(kv){var pp=kv.split('=');if(pp[0]&&paramKeys.indexOf(pp[0])>=0&&pp[1]&&!out.deviceParams[pp[0]]){try{out.deviceParams[pp[0]]=decodeURIComponent(pp[1]);}catch(e){out.deviceParams[pp[0]]=pp[1];}}});
+  });
+  try{out.pageCookieNames=document.cookie.split(';').map(function(c){return c.split('=')[0].trim();}).filter(Boolean);}catch(e){}
   var apis=['/api/user/info?aid=497858','/samantha/user/info?aid=497858','/api/user/profile?aid=497858','/api/user/get_info?aid=497858'];
   for(var a=0;a<apis.length;a++){
     try{
       var resp=await fetch(apis[a],{credentials:'include',headers:{accept:'application/json'}});
       if(!resp.ok)continue;
-      var j=await resp.json();
-      var nm=pick(j,['nickname','nick_name','user_name','display_name','name']);
-      var av=pick(j,['avatar_url','avatarUrl','avatar','head_img','headImg']);
-      var ph=pick(j,['phone','mobile','phone_number','mobile_phone']);
-      var uid=pick(j,['user_id','uid','doubao_id']);
+      var jj=await resp.json();
+      var nm=pick(jj,['nickname','nick_name','user_name','display_name','name']);
+      var av=pick(jj,['avatar_url','avatarUrl','avatar','head_img','headImg']);
+      var ph=pick(jj,['phone','mobile','phone_number','mobile_phone']);
+      var uid=pick(jj,['user_id','uid','doubao_id']);
       if(nm)out.profile.name=nm;
       if(av)out.profile.avatarUrl=av;
       if(ph)out.profile.phone=ph;
@@ -852,17 +862,59 @@ const SYNC_SNIPPET = `(async()=>{
   }
   var txt0=(document.body&&document.body.innerText||'').slice(0,8000);
   if(/专业版/.test(txt0))out.profile.plan='专业版';else if(/免费版/.test(txt0))out.profile.plan='免费版';
-  var seen={};
-  document.querySelectorAll('a[href*="/chat/"]').forEach(function(a){
-    var h=a.getAttribute('href')||'';
-    var t=(a.innerText||a.title||'').trim().replace(/\\s+/g,' ');
-    if(h&&t&&!seen[h]){seen[h]=1;out.conversations.push({title:t.slice(0,60),url:h.indexOf('http')===0?h:('https://www.doubao.com'+(h.charAt(0)==='/'?h:'/'+h))});}
-  });
-  out.conversations=out.conversations.slice(0,60);
+  function imQuery(){
+    var pp=out.deviceParams;
+    return 'version_code='+(pp.version_code||'20800')+'&language=zh&device_platform=web&aid=497858&real_aid=497858&pkg_type=release_version&device_id='+(pp.device_id||'')+'&pc_version='+(pp.pc_version||'3.22.5')+'&web_id='+(pp.web_id||'')+'&tea_uuid='+(pp.tea_uuid||pp.device_id||'')+'&region=CN&sys_region=CN&samantha_web=1&web_platform=browser&use-olympus-account=1&web_tab_id='+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+  }
+  function imPost(path,body){
+    return fetch(path+'?'+imQuery(),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','agw-js-conv':'str'},body:JSON.stringify(body)}).then(function(r){return r.json();});
+  }
+  try{
+    var rc=await imPost('/im/chain/recent_conv',{cmd:3200,uplink_body:{pull_recent_conv_chain_uplink_body:{limit:40,message_count_per_conv:0,api_version:1,conv_version:0,direction:3,option:{not_need_message:true,need_complete_conversation:true,need_coco_conversation:true,need_coco_bot:true}}},sequence_id:''+Date.now()+Math.random(),channel:2,version:'1'});
+    var cells=(((rc.downlink_body||{}).pull_recent_conv_chain_downlink_body||{}).cells||[]);
+    var seen2={};
+    cells.forEach(function(cell){var c=(cell&&cell.conversation)||{};if(c.conversation_id&&!seen2[c.conversation_id]){seen2[c.conversation_id]=1;out.conversations.push({id:String(c.conversation_id),title:c.name||'未命名对话',url:'https://www.doubao.com/chat/'+c.conversation_id});}});
+  }catch(e){}
+  var mm2=location.pathname.match(/\\/chat\\/(\\d+)/);
+  if(mm2){
+    try{
+      var sc=await imPost('/im/chain/single',{cmd:3100,uplink_body:{pull_singe_chain_uplink_body:{conversation_id:mm2[1],anchor_index:9007199254740991,conversation_type:3,direction:1,limit:50,ext:{},filter:{index_list:[]}}},sequence_id:''+Date.now(),channel:2,version:'1'});
+      var msgs=(((sc.downlink_body||{}).pull_singe_chain_downlink_body||{}).messages||[]);
+      var parsed=[];
+      msgs.forEach(function(one){
+        var role=Number(one.user_type)===1?'user':'assistant';var text='';var images=[];
+        var blocks=one.content_block||[];
+        if(Number(one.content_type)===9999&&blocks.length){
+          var ts=[];
+          blocks.forEach(function(b){
+            var bc=b.content||{};
+            if(b.block_type===10000&&bc.text_block&&bc.text_block.text)ts.push(bc.text_block.text);
+            if(b.block_type===10052&&bc.attachment_block){(bc.attachment_block.attachments||[]).forEach(function(at){if(at.type===1&&at.image&&at.image.image_ori&&at.image.image_ori.url)images.push(at.image.image_ori.url);});}
+            if(b.block_type===2074){var cb=bc.creation_block||bc;(cb.creations||[]).forEach(function(cr){if(cr.image_raw&&cr.image_raw.url)images.push(cr.image_raw.url);});}
+          });
+          text=ts.join('\\n');
+        }else{
+          try{var cj=typeof one.content==='string'?JSON.parse(one.content):one.content;text=(cj&&cj.text)||'';}catch(e){text=typeof one.content==='string'?one.content:'';}
+        }
+        if(text||images.length)parsed.push({role:role,text:text,images:images,ts:Number(one.create_time||0)});
+      });
+      parsed.sort(function(x,y){return x.ts-y.ts;});
+      out.currentConversation={id:mm2[1],messages:parsed};
+    }catch(e){}
+  }
+  if(!out.conversations.length){
+    var seen={};
+    document.querySelectorAll('a[href*="/chat/"]').forEach(function(a){
+      var h=a.getAttribute('href')||'';
+      var t=(a.innerText||a.title||'').trim().replace(/\\s+/g,' ');
+      if(h&&t&&!seen[h]){seen[h]=1;out.conversations.push({title:t.slice(0,60),url:h.indexOf('http')===0?h:('https://www.doubao.com'+(h.charAt(0)==='/'?h:'/'+h))});}
+    });
+    out.conversations=out.conversations.slice(0,60);
+  }
   var payload=JSON.stringify(out,null,2);
   try{await navigator.clipboard.writeText(payload);}catch(e){}
   try{if(window.opener&&window.opener!==window)window.opener.postMessage({type:'doubao-mini-sync',data:out},'*');}catch(e){}
-  alert('豆包 mini 同步：账户「'+(out.profile.name||'未识别，请确认已登录')+'」，对话 '+out.conversations.length+' 条。\\n数据已复制到剪贴板，如未自动回传，请回到豆包 mini 粘贴应用。');
+  alert('豆包 mini 同步：账户「'+(out.profile.name||'未识别，请确认已登录')+'」，对话 '+out.conversations.length+' 条'+(out.currentConversation?('，当前对话 '+out.currentConversation.messages.length+' 条消息'):'')+'。\\n数据已复制到剪贴板，如未自动回传，请回到豆包 mini 粘贴应用。');
 })()`;
 
 function deepPick(obj, keys, depth = 0) {
@@ -926,6 +978,21 @@ function applySyncData(raw, sourceLabel) {
   state.profile = prof; store.set('profile', prof);
   const convs = normalizeConversations(data.conversations || data.chats || data.chatList || data.sessions || data.session_list);
   if (convs.length) { state.syncedChats = convs; store.set('syncedChats', convs); state.activeSyncedId = null; }
+  // 页面桥接捕获的设备参数: 爬虫服务在运行时自动写入服务配置 (与账号同源设备面)
+  const dp = data.deviceParams || {};
+  if (svc.mode && (dp.device_id || dp.web_id)) {
+    svcFetch('/v1/config', { method: 'POST', body: JSON.stringify({ deviceId: dp.device_id, webId: dp.web_id, teaUuid: dp.tea_uuid }) }).catch(() => {});
+  }
+  // 页面桥接抓到的当前对话历史: 落到本地卡片 (serviceId 关联, 服务模式发送可续接)
+  const curConv = data.currentConversation;
+  if (curConv && curConv.id && Array.isArray(curConv.messages) && curConv.messages.length) {
+    let chat = state.chats.find(x => x.serviceId === curConv.id);
+    const msgs = curConv.messages.map(m => ({ role: m.role === 'user' ? 'me' : 'bot', text: m.text || '', atts: (m.images || []).map(u => ({ type: 'img', src: u })) }));
+    if (!chat) { chat = { id: 'svc_' + curConv.id, serviceId: curConv.id, title: '网页版对话', ts: Date.now(), msgs }; state.chats.unshift(chat); }
+    else chat.msgs = msgs;
+    saveChats();
+    if (state.activeId === chat.id) renderMsgs();
+  }
   renderAccount();
   renderChatList($('#sb-search-input')?.value || '');
   if (state.view === 'settings') renderSettings(curSet);
@@ -950,7 +1017,7 @@ function openSync() {
     ? '尚未同步，当前显示演示账户 HongBin2。登录网页版后运行脚本即可自动替换为你的账户。'
     : '当前账户：' + (p.name || '') + '（' + (p.plan || '') + '），同步于 ' + (p.syncedAt ? new Date(p.syncedAt).toLocaleString('zh-CN') : ''));
 }
-function closeSync() { $('#ov-sync').classList.add('hidden'); }
+function closeSync() { stopQrPoll(); $('#ov-sync').classList.add('hidden'); }
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch {}
   const ta = document.createElement('textarea');
@@ -1042,15 +1109,20 @@ async function probeService() {
 }
 async function loadServiceData() {
   try {
-    const [profR, convR] = await Promise.allSettled([
+    const [profR, convR, quotaR] = await Promise.allSettled([
       svcFetch('/v1/profile'),
       svcFetch('/v1/conversations?limit=40'),
+      svcFetch('/v1/quota'),
     ]);
     if (profR.status === 'fulfilled' && profR.value && profR.value.profile && profR.value.profile.name)
       applySyncData({ profile: profR.value.profile }, '爬虫服务');
     if (convR.status === 'fulfilled' && convR.value && Array.isArray(convR.value.conversations) && convR.value.conversations.length) {
       applySyncData({ conversations: convR.value.conversations }, '爬虫服务');
       toast('已从网页版同步 ' + convR.value.conversations.length + ' 个对话');
+    }
+    if (quotaR.status === 'fulfilled' && quotaR.value && quotaR.value.quota && quotaR.value.quota.pools && quotaR.value.quota.pools.length) {
+      state.quota = quotaR.value.quota;
+      if (state.view === 'settings') renderSettings(curSet);
     }
   } catch {}
 }
@@ -1180,6 +1252,49 @@ async function svcDisconnect() {
   const ta = $('#svc-cookie'); if (ta) ta.value = '';
   updateSvcUI('已断开并清除服务中的 Cookie（本地已同步数据保留，可清除同步账户恢复演示）。');
   toast('已清除服务 Cookie');
+}
+
+/* ---------------- 扫码登录 UI (服务扫码 -> 自动收 Cookie) ---------------- */
+let qrTimer = null;
+function setQrStatus(t) { const el = $('#svc-qr-status'); if (el) el.textContent = t; }
+function stopQrPoll() { if (qrTimer) { clearInterval(qrTimer); qrTimer = null; } }
+async function pollQr() {
+  try {
+    const j = await svcFetch('/v1/qr/poll');
+    const q = j.qr || {};
+    if (q.qrcodeDataUri) { const img = $('#svc-qr-img'); img.src = q.qrcodeDataUri; img.classList.remove('hidden'); }
+    if (q.refreshed) setQrStatus('二维码已刷新，请重新扫码');
+    else if (q.status === 'scanned') setQrStatus('已扫码，请在手机上确认登录…');
+    else if (q.status === 'confirmed') {
+      setQrStatus('已确认登录，正在获取 Cookie…');
+      stopQrPoll();
+      const cj = await svcFetch('/v1/qr/collect', { method: 'POST' });
+      svc.config = cj.config; svc.mode = true; svc.checked = true;
+      svc.ready = !!(cj.config && cj.config.configured && cj.config.complete);
+      updateSvcUI('扫码登录成功，Cookie 已保存，正在同步网页版数据…');
+      toast('扫码登录成功，已连接网页版账号');
+      loadServiceData();
+    }
+    else if (q.status === 'expired') setQrStatus('二维码过期，自动换新中…');
+    else setQrStatus(q.description ? ('等待扫码：' + q.description) : '等待扫码…（请用豆包 App 扫一扫）');
+    if (q.errorCode === 2035) setQrStatus('接口返回 2035（CSRF 头异常），请点重新获取二维码');
+  } catch (e) { setQrStatus('轮询失败：' + e.message); }
+}
+async function startQrLogin() {
+  if (!svc.mode) {
+    const ok = await probeService();
+    if (!ok) { setQrStatus('本地服务未启动，请先运行 npm run service'); toast('本地爬虫服务未启动'); return; }
+  }
+  setQrStatus('正在获取二维码…');
+  try {
+    const j = await svcFetch('/v1/qr/start', { method: 'POST' });
+    const img = $('#svc-qr-img');
+    if (j.qr && j.qr.qrcodeDataUri) { img.src = j.qr.qrcodeDataUri; img.classList.remove('hidden'); }
+    setQrStatus('请用豆包 App 扫码登录（约 60 秒有效，过期自动换新）');
+    stopQrPoll();
+    qrTimer = setInterval(pollQr, 2000);
+    pollQr();
+  } catch (e) { setQrStatus('获取二维码失败：' + e.message); }
 }
 
 /* ---------------- 通话/相机按钮事件等 ---------------- */
@@ -1366,6 +1481,7 @@ function wire() {
   $('#svc-save').onclick = svcSaveConfig;
   $('#svc-refresh').onclick = () => { probeService(); toast('正在重新检测本地服务…'); };
   $('#svc-disconnect').onclick = svcDisconnect;
+  $('#svc-qr-btn').onclick = startQrLogin;
 
   // 快捷键
   document.addEventListener('keydown', e => {

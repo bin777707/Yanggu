@@ -281,6 +281,16 @@
             <button class="btn-ghost" id="svc-refresh">重新检测</button>
             <button class="btn-ghost" id="svc-disconnect">断开并清除 Cookie</button>
           </div>
+          <div class="qr-box">
+            <div class="qr-head"><b>扫码登录（自动获取 Cookie）</b><span class="qr-status" id="svc-qr-status">未开始</span></div>
+            <div class="qr-row">
+              <img id="svc-qr-img" class="hidden" alt="登录二维码">
+              <div class="qr-side">
+                <p>点按钮获取二维码，用豆包 App 扫码确认。成功后服务自动保存完整 Cookie 并连接（二维码约 60 秒过期，过期自动换新）。</p>
+                <button class="btn-primary" id="svc-qr-btn">获取二维码</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="sync-steps">
           <div class="sync-step">
