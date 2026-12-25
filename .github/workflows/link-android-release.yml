@@ -103,6 +103,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # 仅当提交信息包含 [export-apk] 时执行：把 APK 提交回当前分支，
+      # 便于在无法下载 Actions 产物的环境中取回。[skip ci] 避免循环触发。
+      - name: Export APK to branch
+        if: contains(github.event.head_commit.message, '[export-apk]') && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist/*.apk
+          git commit -m "chore(link): 导出 Android 构建产物 [skip ci]"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/link-v')
         uses: softprops/action-gh-release@v2
