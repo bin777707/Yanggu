@@ -588,3 +588,167 @@ class _SproutPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SproutPainter old) => old.color != color || old.bg != bg || old.tile != tile;
 }
+
+/// 瀑布式入场：子项依次从下方滑入并淡入。trigger 变化时重新播放（用于切换视图、换日期）。
+/// 不使用 AnimatedSwitcher 包裹可滚动内容，避免切换过程中残留的旧子树影响滚动范围。
+class WaterfallIn extends StatefulWidget {
+  const WaterfallIn({super.key, required this.trigger, required this.children});
+
+  final Object trigger;
+  final List<Widget> children;
+
+  @override
+  State<WaterfallIn> createState() => _WaterfallInState();
+}
+
+class _WaterfallInState extends State<WaterfallIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))..forward();
+
+  @override
+  void didUpdateWidget(covariant WaterfallIn old) {
+    super.didUpdateWidget(old);
+    if (old.trigger != widget.trigger) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 只对前 8 项做错峰，其余同时出现，避免长列表等待过久
+    final n = widget.children.length.clamp(1, 8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          AnimatedBuilder(
+            animation: _c,
+            child: widget.children[i],
+            builder: (context, child) {
+              final start = (i.clamp(0, 8) / (n + 2)) * 0.6;
+              final t = Curves.easeOutCubic.transform(((_c.value - start) / 0.45).clamp(0.0, 1.0));
+              return Opacity(
+                opacity: t,
+                child: Transform.translate(offset: Offset(0, (1 - t) * 18), child: child),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// 配色行（圆点 + 名称 + 勾选），设定页与配色面板共用
+Widget paletteRow(Palette p, bool selected, VoidCallback onTap) {
+  return PressScale(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Container(width: 22, height: 22, decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle)),
+          const SizedBox(width: 8),
+          Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
+          const SizedBox(width: 12),
+          Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
+          AnimatedOpacity(
+            opacity: selected ? 1 : 0,
+            duration: kFast,
+            child: Icon(Icons.check_rounded, color: pal.deep),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 可折叠的配色列表：常用配色直接显示，其余收在“更多外观”里。
+/// 点击展开时，更多配色依次从上方滑出（瀑布式），收起时反向平滑收回。
+class PaletteCollapsible extends StatefulWidget {
+  const PaletteCollapsible({super.key, required this.selected, required this.onPick, this.primaryCount = 6});
+
+  final String selected;
+  final ValueChanged<Palette> onPick;
+  final int primaryCount;
+
+  @override
+  State<PaletteCollapsible> createState() => _PaletteCollapsibleState();
+}
+
+class _PaletteCollapsibleState extends State<PaletteCollapsible> with SingleTickerProviderStateMixin {
+  late final List<Palette> _primary = palettes.values.take(widget.primaryCount).toList();
+  late final List<Palette> _extra = palettes.values.skip(widget.primaryCount).toList();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 460));
+  late bool _open = _extra.any((p) => p.id == widget.selected); // 当前选中项在折叠区内时默认展开
+
+  @override
+  void initState() {
+    super.initState();
+    if (_open) _c.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    _open ? _c.forward() : _c.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curve = CurvedAnimation(parent: _c, curve: Curves.easeInOutCubic, reverseCurve: Curves.easeInCubic);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final p in _primary) paletteRow(p, widget.selected == p.id, () => widget.onPick(p)),
+        PressScale(
+          onTap: _toggle,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Expanded(child: ScriptText('更多外观（${_extra.length}）', style: TextStyle(fontSize: 15, color: pal.deep, fontWeight: FontWeight.w700))),
+                AnimatedRotation(
+                  turns: _open ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 460),
+                  curve: Curves.easeInOutCubic,
+                  child: Icon(Icons.keyboard_arrow_down_rounded, color: pal.deep),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SizeTransition(
+          sizeFactor: curve,
+          axisAlignment: -1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < _extra.length; i++)
+                AnimatedBuilder(
+                  animation: curve,
+                  builder: (context, child) {
+                    // 每项错峰 40ms：依次从上方滑入并淡入
+                    final start = (i * 0.09).clamp(0.0, 0.6);
+                    final t = Curves.easeOutCubic.transform(((curve.value - start) / (1 - start)).clamp(0.0, 1.0));
+                    return Opacity(
+                      opacity: t,
+                      child: Transform.translate(offset: Offset(0, -(1 - t) * 14), child: child),
+                    );
+                  },
+                  child: paletteRow(_extra[i], widget.selected == _extra[i].id, () => widget.onPick(_extra[i])),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

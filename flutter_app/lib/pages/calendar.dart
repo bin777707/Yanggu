@@ -22,7 +22,6 @@ class _CalendarPageState extends State<CalendarPage> {
   late int month;
   late String selected;
   int _dir = 0; // 翻页方向：1 向后（下个月），-1 向前
-  int _dayDir = 0; // 选日方向：1 选择了更晚的日期，-1 更早（与时光足迹的切换方向一致）
 
   @override
   void initState() {
@@ -123,28 +122,30 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                slideSwitcher(key: selected, dir: _dayDir, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (dayList.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: ScriptText('这一天还没有日记', style: TextStyle(color: pal.muted))),
-                  )
-                else
-                  for (final d in dayList) ...[
-                    cardBox(
-                      onTap: () => openDetail(context, widget.store, widget.changed, d.id),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          moodBadge(d.mood),
-                          const SizedBox(width: 12),
-                          Expanded(child: Preview(text: d.content, lines: 2, size: 14)),
-                        ],
+                WaterfallIn(
+                  trigger: selected,
+                  children: [
+                    if (dayList.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(child: ScriptText('这一天还没有日记', style: TextStyle(color: pal.muted))),
                       ),
-                    ),
-                    const SizedBox(height: 10),
+                    for (final d in dayList) ...[
+                      cardBox(
+                        onTap: () => openDetail(context, widget.store, widget.changed, d.id),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            moodBadge(d.mood),
+                            const SizedBox(width: 12),
+                            Expanded(child: Preview(text: d.content, lines: 2, size: 14)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                   ],
-                ])),
+                ),
               ],
             ),
           ),
@@ -169,7 +170,6 @@ class _CalendarPageState extends State<CalendarPage> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() {
-        _dayDir = key.compareTo(selected) >= 0 ? 1 : -1;
         selected = key;
       }),
       child: Center(

@@ -22,3 +22,9 @@ latte_light
 latte_dark
 midnight_light
 midnight_dark
+amoled_light
+amoled_dark
+graphite_light
+graphite_dark
+peach_light
+peach_dark

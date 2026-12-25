@@ -88,8 +88,27 @@ const Palette palMidnight = Palette(
   deep: Color(0xFF9AB8E0), soft: Color(0xFF243347), ink: Color(0xFFE3EAF5), muted: Color(0xFF8D9AAE), dark: true,
 );
 
+/// 纯黑（AMOLED 屏幕省电，背景为 #000000）
+const Palette palAmoled = Palette(
+  id: 'amoled', name: '纯黑 AMOLED',
+  bg: Color(0xFF000000), card: Color(0xFF121212), primary: Color(0xFF7CC29B),
+  deep: Color(0xFF9FD9B8), soft: Color(0xFF1B1F1D), ink: Color(0xFFEDF2EE), muted: Color(0xFF7D867F), dark: true,
+);
+/// 石墨灰（深色，偏冷）
+const Palette palGraphite = Palette(
+  id: 'graphite', name: '石墨灰',
+  bg: Color(0xFF1C1C1E), card: Color(0xFF2A2A2D), primary: Color(0xFF9AA7B4),
+  deep: Color(0xFFC4CDD6), soft: Color(0xFF33363B), ink: Color(0xFFE8EAEE), muted: Color(0xFF8D939B), dark: true,
+);
+/// 蜜桃奶油（浅色，暖调）
+const Palette palPeach = Palette(
+  id: 'peach', name: '蜜桃奶油',
+  bg: Color(0xFFFFF6EE), card: Color(0xFFFFFFFF), primary: Color(0xFFF0A77E),
+  deep: Color(0xFFD9825A), soft: Color(0xFFFCE6D8), ink: Color(0xFF4A2F22), muted: Color(0xFFA88B7B),
+);
+
 final Map<String, Palette> palettes = {
-  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palNight, palMidnight])
+  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palNight, palMidnight, palAmoled, palGraphite, palPeach])
     p.id: p,
 };
 

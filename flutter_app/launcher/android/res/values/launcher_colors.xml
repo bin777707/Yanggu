@@ -14,6 +14,9 @@
     <color name="splash_ocean">#FFF5FAFC</color>
     <color name="splash_latte">#FFFBF7F2</color>
     <color name="splash_midnight">#FF121A26</color>
+    <color name="splash_amoled">#FF000000</color>
+    <color name="splash_graphite">#FF1C1C1E</color>
+    <color name="splash_peach">#FFFFF6EE</color>
     <color name="splash_bg">#FFFBF9F5</color>
     <color name="splash_bg_dark">#FF121A26</color>
 </resources>

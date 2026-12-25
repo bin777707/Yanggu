@@ -284,30 +284,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 cardBox(
                   child: Column(
                     children: [
-                      for (final p in palettes.values)
-                        PressScale(
-                          onTap: () {
-                            s.theme = p.id;
-                            widget.changed();
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Row(
-                              children: [
-                                Container(width: 22, height: 22, decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle)),
-                                const SizedBox(width: 8),
-                                Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
-                                const SizedBox(width: 12),
-                                Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
-                                AnimatedOpacity(
-                                  opacity: s.theme == p.id ? 1 : 0,
-                                  duration: kFast,
-                                  child: Icon(Icons.check_rounded, color: pal.deep),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      PaletteCollapsible(
+                        selected: s.theme,
+                        onPick: (p) {
+                          s.theme = p.id;
+                          widget.changed();
+                        },
+                      ),
                     ],
                   ),
                 ),

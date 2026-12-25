@@ -41,27 +41,14 @@ class _TimelinePageState extends State<TimelinePage> {
             children: [
               ScriptText('选择配色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: pal.ink)),
               const SizedBox(height: 12),
-              for (final p in palettes.values)
-                PressScale(
-                  onTap: () {
-                    widget.store.data.settings.theme = p.id;
-                    Navigator.pop(ctx);
-                    widget.changed();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(
-                      children: [
-                        Container(width: 22, height: 22, decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle)),
-                        const SizedBox(width: 8),
-                        Container(width: 22, height: 22, decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle, border: Border.all(color: p.soft))),
-                        const SizedBox(width: 12),
-                        Expanded(child: ScriptText(p.name, style: TextStyle(fontSize: 15, color: pal.ink))),
-                        if (widget.store.data.settings.theme == p.id) Icon(Icons.check_rounded, color: pal.deep),
-                      ],
-                    ),
-                  ),
-                ),
+              PaletteCollapsible(
+                selected: widget.store.data.settings.theme,
+                onPick: (p) {
+                  widget.store.data.settings.theme = p.id;
+                  Navigator.pop(ctx);
+                  widget.changed();
+                },
+              ),
             ],
           ),
         ),
@@ -151,13 +138,10 @@ class _TimelinePageState extends State<TimelinePage> {
                       mode = i;
                     })),
                 const SizedBox(height: 14),
-                slideSwitcher(
-                  key: '$mode-${moodFilter ?? ''}-${list.length}',
-                  dir: _dir,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _content(list),
-                  ),
+                // 内容切换：瀑布式依次入场（不用 AnimatedSwitcher 包裹列表，避免底部滚动范围异常）
+                WaterfallIn(
+                  trigger: '$mode-${moodFilter ?? ''}-${list.length}',
+                  children: _content(list),
                 ),
               ],
               ),
