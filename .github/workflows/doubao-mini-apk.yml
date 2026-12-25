@@ -54,8 +54,8 @@ jobs:
         run: |
           sed -i 's/android:label="[^"]*"/android:label="\u8c46\u5305 mini"/' /tmp/fapp/android/app/src/main/AndroidManifest.xml
           cd /tmp/fapp
-          flutter pub get
-          flutter build apk --release --split-per-abi
+          flutter pub get > /tmp/pub.log 2>&1 || { grep -E "Error|error|failed|Because" /tmp/pub.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done; tail -30 /tmp/pub.log; exit 1; }
+          flutter build apk --release --split-per-abi > /tmp/build.log 2>&1 || { grep -E "Error:|error:|FAILED|Exception|^e: " /tmp/build.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done; echo ---build-tail---; tail -40 /tmp/build.log; exit 1; }
           ls -la build/app/outputs/flutter-apk/
           mkdir -p /tmp/apkout
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk /tmp/apkout/doubao-mini-arm64-v8a.apk || true
