@@ -1,0 +1,137 @@
+name: doubao-mini build & release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/64cc6890-yanggu]
+    paths:
+      - 'doubao-mini/**'
+      - '.github/workflows/doubao-mini-build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Stamp release tag
+        run: |
+          echo "TAG=test-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
+          echo "RELDATE=$(date -u +%Y-%m-%d %H:%M UTC)" >> "$GITHUB_ENV"
+
+      - name: Build all platforms (Neutralino, resources embedded)
+        working-directory: doubao-mini
+        run: |
+          npm install
+          npx neu update
+          npx neu build --release --embed-resources
+          ls -la dist
+
+      - name: Split per-platform zips
+        working-directory: doubao-mini
+        run: |
+          cat > /tmp/pack.py <<'PYEOF'
+          import zipfile, os
+
+          tag = os.environ["TAG"]
+          src = "dist/doubao-mini-release.zip"
+          with zipfile.ZipFile(src) as z:
+              names = [n for n in z.namelist() if not n.endswith("/")]
+              data = {n: z.read(n) for n in names}
+          print("release zip contents:", names)
+
+          groups = {"windows": [], "macos": [], "linux": []}
+          shared = []
+          for n in names:
+              low = n.lower()
+              base = os.path.basename(n)
+              if "-win_" in low or low.endswith(".exe"):
+                  groups["windows"].append(n)
+              elif "-mac" in low or "darwin" in low:
+                  groups["macos"].append(n)
+              elif "-linux_" in low:
+                  groups["linux"].append(n)
+              else:
+                  shared.append(n)
+
+          with open("neutralino.config.json", "rb") as f:
+              config_bytes = f.read()
+
+          usage = (
+              "豆包 mini 使用说明\n"
+              "================\n"
+              "1) 解压后运行程序: Windows 双击 doubao-mini-win_x64.exe; "
+              "macOS 运行 doubao-mini-mac_* (首次提示已损坏/无法验证时执行: xattr -dr com.apple.quarantine .); "
+              "Linux 运行 doubao-mini-linux_x64 (需 glibc 与 webkit2gtk, 无权限时 chmod +x)。\n"
+              "2) 无签名包, Windows SmartScreen 拦截时点 更多信息 -> 仍要运行。\n"
+              "3) 直连模式(可选): 本机装 Node>=18 后运行 node service/server.js, "
+              "在 同步弹窗 里扫码登录即可同步真实账户/对话/额度; 服务未启动时自动回落为演示+页面桥接模式。\n"
+          ).encode("utf-8")
+
+          svc_files = []
+          for root, _dirs, files in os.walk("service"):
+              for fn in files:
+                  if fn == "config.json":
+                      continue
+                  p = os.path.join(root, fn)
+                  svc_files.append((p, os.path.relpath(p, "service")))
+
+          os.makedirs("dist/pkg", exist_ok=True)
+          for plat, members in groups.items():
+              if not members:
+                  print("WARN no binaries for", plat)
+                  continue
+              out = f"dist/pkg/doubao-mini-{plat}-{tag}.zip"
+              with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
+                  for n in members:
+                      zo.writestr(os.path.basename(n), data[n])
+                  for n in shared:
+                      zo.writestr(os.path.basename(n), data[n])
+                  zo.writestr("neutralino.config.json", config_bytes)
+                  zo.writestr("使用说明.txt", usage)
+                  for p, rel in svc_files:
+                      zo.write(p, f"service/{rel}")
+              print("wrote", out, os.path.getsize(out))
+          PYEOF
+          python3 /tmp/pack.py
+          ls -la dist/pkg
+
+      - name: Upload workflow artifacts (backup channel)
+        uses: actions/upload-artifact@v4
+        with:
+          name: doubao-mini-${{ env.TAG }}
+          path: doubao-mini/dist/pkg/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release (download links)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/notes.md <<EOF
+          # 豆包 mini 测试包 (${RELDATE})
+
+          免安装绿色包，解压运行对应平台程序即可：
+
+          - **Windows**: \`doubao-mini-<tag>-windows.zip\` → 解压双击 \`doubao-mini-win_x64.exe\`（无签名，SmartScreen 点「更多信息 → 仍要运行」）
+          - **macOS**: \`doubao-mini-<tag>-macos.zip\` → 运行 \`doubao-mini-mac_*\`；首次被拦截执行 \`xattr -dr com.apple.quarantine .\`
+          - **Linux**: \`doubao-mini-<tag>-linux.zip\` → 运行 \`doubao-mini-linux_x64\`（需 glibc + webkit2gtk）
+
+          功能：高仿豆包界面、内置隐蔽浏览器（无痕/历史/书签）、扫码登录与账户同步、对话同步与直连发送均需本机 Node 服务：包内 \`service/\` 目录运行 \`node service/server.js\` 后在同步弹窗扫码。服务未启动时自动回落演示 + 页面桥接模式。
+
+          构建信息：Neutralino 6.11.0（系统 WebView，体积 mini）、资源内嵌单文件、commit ${{ github.sha }}
+          EOF
+          gh release create "$TAG" \
+            doubao-mini/dist/pkg/*.zip \
+            doubao-mini/dist/doubao-mini-release.zip \
+            --title "豆包 mini 测试版 $TAG" \
+            --notes-file /tmp/notes.md \
+            --prerelease
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
