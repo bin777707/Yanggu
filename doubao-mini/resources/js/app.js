@@ -25,15 +25,21 @@ let state = {
   syncedChats: store.get('syncedChats', []), // 同步到的网页版对话列表
   activeSyncedId: null,
   settings: Object.assign({
-    theme: 'dark', voice: '默认',
-    sw: { enterSend: true, autoSave: true, minor: false, cam: true, mic: true, loc: false, startup: true },
+    theme: 'dark', voice: '默认', fontScale: 1, defaultMode: '对话', msgBehavior: '引导',
+    customInstr: '', compliance: false, wmDoc: '有水印', wmImg: '有水印',
+    defModelChat: '记忆上次', defModelWork: '记忆上次', avatarPick: 'female',
+    voiceName: '温柔妹子（升级版）', voicePitch: 100, voiceSpeed: 100, subTab: 'standard', subPlan: 0,
+    sw: { enterSend: true, autoSave: true, minor: false, cam: true, mic: true, loc: false, startup: true,
+      remind: true, memory: true, voiceBg: true,
+      nBanner: true, nPreview: true, nChat: true, nTask: true, nActive: true,
+      cookieRemote: true, clipRead: false, minorMode: false, minorRemind: true, minorWeb: true, minorAi: true },
   }, store.get('settings', {})),
   browser: { stack: [], idx: -1, url: '' },
   history: store.get('history', []),
 };
 
 function seedChats() {
-  const t = ['工作', '有什么工作要处理', 'UI 参考：豆包截图整理', 'Python 环境问题', '周末旅行计划'];
+  const t = ['新对话', '新对话', '新对话', '图片相关', '学科名作业（2026年12月17日）'];
   const c = t.map((title, i) => ({ id: 'c' + Date.now() + i, title, ts: Date.now() - i * 864e5, msgs: [] }));
   store.set('chats', c);
   return c;
@@ -43,7 +49,7 @@ const saveSettings = () => store.set('settings', state.settings);
 
 /* ---------------- 账户（跟随网页版登录账户同步，未同步时用演示账户） ---------------- */
 const DEMO_PROFILE = {
-  name: 'HongBin2', plan: '免费版', phone: '+86 131****0725',
+  name: '用户', plan: '免费版', phone: '+86 138****0000',
   doubaoId: 'db_mini_2026', bio: '这个人很懒，什么都没写', demo: true,
 };
 const curProfile = () => state.profile || DEMO_PROFILE;
@@ -116,26 +122,49 @@ function toast(msg) {
 }
 
 /* ---------------- 视图切换 ---------------- */
-const TITLES = { home: '豆包', discover: '发现', browser: '浏览器', settings: '设置', chat: '对话' };
+const TITLES = { home: '豆包', chat: '对话', plugins: '插件·技能', aicreate: 'AI 创作', tasks: '定时任务', library: '资料库', projects: '项目', settings: '设置', via: '浏览器' };
 function switchView(v, opts = {}) {
   state.view = v;
-  $$('.view').forEach(s => s.classList.add('hidden'));
-  $('#view-' + v).classList.remove('hidden');
+  $$('.view').forEach(el => el.classList.add('hidden'));
+  const vel = $('#view-' + v);
+  if (vel) vel.classList.remove('hidden');
 
   // 输入坞跟随首页/对话
   const dock = $('#dock');
   if (v === 'home') $('#dock-slot-home').appendChild(dock);
   if (v === 'chat') $('#dock-slot-chat').appendChild(dock);
+  dock.style.display = (v === 'home' || v === 'chat') ? '' : 'none';
 
-  // 侧栏高亮
-  $$('.sb-nav-btn').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  $('#topbar-title').textContent = v === 'chat' ? (activeChat()?.title || '对话') : TITLES[v];
-  $('#btn-call').style.display = (v === 'home' || v === 'chat') ? '' : 'none';
+  // 顶栏：仅首页/对话显示（其余页面自带页头）
+  const inChat = v === 'chat';
+  $('#topbar').style.visibility = (v === 'home' || inChat) ? 'visible' : 'hidden';
+  $('#btn-new-topic').classList.toggle('hidden', !inChat);
+  $('#topbar-chev').classList.toggle('hidden', !inChat);
+  $('#topbar-sub').classList.toggle('hidden', !inChat);
+  $('#btn-call').style.display = (v === 'home' || inChat) ? '' : 'none';
+  $('#btn-vcall').style.display = (v === 'home' || inChat) ? '' : 'none';
+  if (inChat) {
+    const c = activeChat();
+    $('#topbar-title').textContent = c ? (c.id === 'main' ? '豆包' : (c.title || '对话')) : '豆包';
+  } else if (v === 'home') {
+    $('#topbar-title').textContent = '豆包';
+  }
+
+  // 抽屉菜单高亮
+  $$('#dr-menu .dr-item[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === v));
+  renderChatList($('#sb-search-input')?.value || '');
 
   if (v === 'chat') scrollMsgs();
-  if (v !== 'browser') $('#hist-panel').classList.add('hidden');
-  if (v !== 'settings') return;
-  if (opts.setting) renderSettings(opts.setting);
+  if (v === 'via') viaOnShow();
+  if (v === 'settings') {
+    if (opts.setting) openSetPage(opts.setting, true);
+    else renderSetPage();
+  }
+  // 移动宽度下关抽屉
+  if (window.innerWidth < 980) {
+    $('#app').classList.remove('sb-open');
+    $('#dr-scrim').classList.add('hidden');
+  }
 }
 
 /* ---------------- 侧栏：对话列表 ---------------- */
@@ -146,69 +175,76 @@ function openWebChat(c) {
   renderChatList($('#sb-search-input').value);
   if (svc.ready) { openServiceChat(c); return; }
   if (isNative()) { openExternal(c.url); toast('已在独立窗口打开网页版对话'); return; }
-  switchView('browser');
-  setTimeout(() => brNavigate(c.url), 60);
+  openVia(c.url);
 }
 
 function renderChatList(filter = '') {
   const box = $('#chat-list');
-  const f = filter || '';
+  if (!box) return;
+  const f = (filter || '').trim();
   let any = false;
   box.innerHTML = '';
-  const mkLabel = t => { const d = document.createElement('div'); d.className = 'sb-label'; d.textContent = t; box.appendChild(d); };
-
-  // 已同步的网页版登录账户对话 (跟随账户)
-  const synced = state.syncedChats.filter(c => !f || c.title.includes(f));
-  if (state.syncedChats.length) {
-    mkLabel('网页版对话（已同步）');
-    for (const c of synced) {
-      any = true;
-      const el = document.createElement('button');
-      el.className = 'sb-item' + (c.id === state.activeSyncedId ? ' on' : '');
-      el.innerHTML = `<svg class="ico16" style="flex:none;opacity:.7"><use href="#i-chat"/></svg><span class="t"></span><span class="sb-tag">网页</span><span class="del" title="删除"><svg class="ico14"><use href="#i-trash"/></svg></span>`;
-      el.querySelector('.t').textContent = c.title;
-      el.onclick = e => { if (e.target.closest('.del')) { deleteSyncedChat(c); return; } openWebChat(c); };
-      box.appendChild(el);
-    }
-  }
-
-  // 本地演示对话
-  const list = state.chats.filter(c => !f || c.title.includes(f));
-  if (state.syncedChats.length && list.length) mkLabel('本地对话（演示）');
-  for (const c of list) {
+  const mk = (title, active, tag, onclick, ondelete) => {
     any = true;
     const el = document.createElement('button');
-    el.className = 'sb-item' + (c.id === state.activeId ? ' on' : '');
-    el.innerHTML = `<svg class="ico16" style="flex:none;opacity:.7"><use href="#i-chat"/></svg>
-      <span class="t"></span><span class="del" title="删除"><svg class="ico14"><use href="#i-trash"/></svg></span>`;
-    el.querySelector('.t').textContent = c.title;
+    el.className = 'dr-item2' + (active ? ' on' : '');
+    el.innerHTML = `<span class="dr-conv-ic"><svg class="ico16"><use href="#i-chat"/></svg></span><span class="t"></span>${tag ? `<span class="dr-tag">${tag}</span>` : ''}<span class="del" title="删除"><svg class="ico14"><use href="#i-trash"/></svg></span>`;
+    el.querySelector('.t').textContent = title;
     el.onclick = e => {
-      if (e.target.closest('.del')) {
-        state.chats = state.chats.filter(x => x.id !== c.id);
-        if (state.activeId === c.id) { state.activeId = null; switchView('home'); }
-        saveChats(); renderChatList($('#sb-search-input').value); return;
-      }
-      state.activeSyncedId = null;
-      openChat(c.id);
+      if (e.target.closest('.del')) { ondelete && ondelete(); return; }
+      onclick();
     };
     box.appendChild(el);
+  };
+
+  // 已同步的网页版登录账户对话 (跟随账户)
+  for (const c of state.syncedChats.filter(c => !f || c.title.includes(f))) {
+    mk(c.title, c.id === state.activeSyncedId, '网页', () => openWebChat(c), () => deleteSyncedChat(c));
   }
-  if (!any) box.innerHTML = '<div style="padding:14px 8px;color:var(--tx-3);font-size:12.5px">没有匹配的对话</div>';
+  // 本地对话 (主对话在菜单区，不在此列表)
+  for (const c of state.chats.filter(c => c.id !== 'main' && (!f || c.title.includes(f)))) {
+    mk(c.title, c.id === state.activeId, '', () => openChat(c.id), () => {
+      state.chats = state.chats.filter(x => x.id !== c.id);
+      if (state.activeId === c.id) { state.activeId = null; switchView('home'); }
+      saveChats(); renderChatList($('#sb-search-input')?.value || '');
+    });
+  }
+  if (!any) box.innerHTML = '<div class="dr-empty">没有匹配的对话</div>';
+}
+
+function ensureMainChat() {
+  let m = state.chats.find(c => c.id === 'main');
+  if (!m) {
+    m = { id: 'main', title: '主对话', ts: Date.now(), msgs: [] };
+    state.chats.unshift(m);
+    saveChats();
+  }
+  return m;
+}
+function openMainChat() {
+  const m = ensureMainChat();
+  state.activeSyncedId = null;
+  state.activeId = m.id;
+  renderChatList($('#sb-search-input')?.value || '');
+  renderMsgs();
+  switchView('chat');
 }
 
 function newChat() {
   const c = { id: 'c' + Date.now(), title: '新对话', ts: Date.now(), msgs: [] };
   state.chats.unshift(c);
   state.activeId = c.id;
-  saveChats(); renderChatList();
-  $('#msgs').innerHTML = '<div class="msg-note" id="msg-note">演示模式 · 回复由本地生成，点击侧栏「浏览器」可访问完整网页版豆包</div>';
+  state.activeSyncedId = null;
+  saveChats();
+  renderMsgs();
   switchView('chat');
   $('#input').focus();
 }
 
 function openChat(id) {
   state.activeId = id;
-  renderChatList($('#sb-search-input').value);
+  state.activeSyncedId = null;
+  renderChatList($('#sb-search-input')?.value || '');
   renderMsgs();
   switchView('chat');
 }
@@ -216,20 +252,16 @@ function openChat(id) {
 /* ---------------- 首页 ---------------- */
 const QUICK = {
   chat: [
-    ['✍️', '写作灵感', '帮我写一段朋友圈文案，主题是冬日旅行'],
-    ['🌐', '中英翻译', '把这句话翻译成英文：今天天气真不错'],
-    ['📊', '周报总结', '帮我把今天的工作整理成一份周报'],
-    ['💻', '代码助手', '写一个 Python 脚本，批量重命名文件'],
-    ['🎨', '图像生成', '画一只戴围巾的柴犬，吉卜力风格'],
-    ['🔍', 'AI 搜索', '搜索一下本周 AI 行业的大事件'],
+    ['doc', '解题答疑', '帮我解答这道题：'],
+    ['doc', '作业批改', '请帮我批改这份作业：'],
+    ['music', 'AI 写歌', '帮我写一首歌，主题是冬日'],
+    ['layers', '更多技能', ''],
   ],
   work: [
-    ['📝', '会议纪要', '把这段会议记录整理成结构化纪要：'],
-    ['📧', '邮件回复', '帮我写一封礼貌的项目延期致歉邮件'],
-    ['📑', 'PPT 大纲', '为「Q4 复盘」生成一份 10 页 PPT 大纲'],
-    ['📈', '数据分析', '帮我分析这组销售数据的趋势和结论'],
-    ['📄', '简历优化', '优化我的简历中「项目经历」部分：'],
-    ['🧭', '竞品调研', '列出智能体产品的三个差异化机会点'],
+    ['briefcase', '工作台', ''],
+    ['sparkbox', '作品商城', ''],
+    ['edit', 'AI 写作', '帮我写一篇文章，主题是：'],
+    ['layers', '更多技能', ''],
   ],
 };
 const GREET = { chat: '有什么我能帮你的吗？', work: '今天有什么工作要处理？' };
@@ -237,22 +269,75 @@ const GREET = { chat: '有什么我能帮你的吗？', work: '今天有什么�
 function renderQuick() {
   const box = $('#quick-chips');
   box.innerHTML = '';
-  for (const [em, name, prompt] of QUICK[state.mode]) {
+  for (const [icon, name, prompt] of QUICK[state.mode]) {
     const b = document.createElement('button');
     b.className = 'q-chip';
-    b.innerHTML = `<span class="em">${em}</span><span></span>`;
-    b.lastElementChild.textContent = name;
-    b.title = prompt;
-    b.onclick = () => { $('#input').value = prompt; autoGrow(); $('#input').focus(); };
+    b.innerHTML = `<svg class="ico16"><use href="#i-${icon}"/></svg><span></span>${name === '更多技能' ? '<svg class="ico14"><use href="#i-chev-r"/></svg>' : ''}`;
+    b.children[1].textContent = name;
+    b.onclick = () => {
+      if (name === '更多技能') { switchView('plugins'); return; }
+      if (name === '工作台') { toggleWorkPanel(true); return; }
+      if (name === '作品商城') { switchView('aicreate'); return; }
+      if (prompt) { $('#input').value = prompt; autoGrow(); $('#input').focus(); }
+    };
     box.appendChild(b);
   }
-  // 连接网页版
-  const link = document.createElement('button');
-  link.className = 'q-chip';
-  link.style.borderColor = 'rgba(78,110,242,.5)';
-  link.innerHTML = `<span class="em">🟢</span><span>连接网页版豆包</span>`;
-  link.onclick = connectWebDoubao;
-  box.appendChild(link);
+}
+
+const WP_TOOLS = [
+  ['cal', '#8e5cf6', '目标', '梳理工作目标，拆解关键成果'],
+  ['chat', '#2b7fff', '反馈', '收集反馈，快速整理成洞察'],
+  ['sparkle', '#f65e7a', '画板', '自由创作与创意表达'],
+  ['doc', '#2b7fff', 'Markterm 笔记', '随手记录，自动整理归档'],
+  ['check', '#2fbf71', '任务', '项目任务管理，提醒与跟进'],
+  ['doc', '#19b5c9', '云文档', '在线文档与多人协同编辑'],
+  ['file', '#ff9500', 'PPT', '输入主题，生成并美化 PPT'],
+  ['mic', '#8e5cf6', '会议', '会议记录与结构化纪要'],
+  ['micwave', '#fa3e3e', '录音转写', '语音转文字，支持多说话人'],
+  ['grid', '#2fbf71', '多维表格', '结构化数据管理与分析'],
+  ['cloud', '#2b7fff', '云盘', '文件存储与分享'],
+  ['db', '#8e5cf6', '知识库', '个人知识沉淀与检索'],
+  ['grid', '#19b5c9', '表格', '数据处理与公式计算'],
+  ['video', '#f65e7a', 'AI Mediakit', '视频智能处理工具'],
+  ['image', '#ff9500', '图像生成工具', '文生图与风格化创作'],
+  ['code', '#2b7fff', 'HTML', '生成网页与互动页面'],
+  ['doc', '#1f6ae0', 'Word', '生成编辑 Office Word 文档'],
+  ['file', '#fa3e3e', 'PDF', '智能问答、速览、编辑、转换与分析'],
+  ['desktop', '#2fbf71', '操作电脑', '远程操作电脑帮你执行任务'],
+  ['sparkle', '#8e5cf6', '创意视频', '生成短视频脚本与成片'],
+];
+function renderWorkPanel() {
+  const box = $('#work-panel');
+  if (!box) return;
+  box.innerHTML = `<div class="wp-head"><span>工作台</span><button class="icon-btn" id="wp-close" title="关闭"><svg class="ico16"><use href="#i-x"/></svg></button></div>` +
+    WP_TOOLS.map(([icon, color, name, desc]) => `
+      <button class="wp-row" data-tool="${escHtml(name)}">
+        <span class="wp-ic" style="background:${color}"><svg class="ico16"><use href="#i-${icon}"/></svg></span>
+        <span class="wp-name">${escHtml(name)}</span><span class="wp-desc">${escHtml(desc)}</span>
+      </button>`).join('') +
+    `<button class="wp-row wp-create" id="wp-create"><span class="wp-ic" style="background:var(--card3)"><svg class="ico16"><use href="#i-plus"/></svg></span><span class="wp-name">创建新项目</span></button>`;
+  const close = $('#wp-close');
+  if (close) close.onclick = () => setHomeMode('chat');
+  $$('.wp-row[data-tool]', box).forEach(r => r.onclick = () => {
+    $('#input').value = `请使用「${r.dataset.tool}」：`;
+    autoGrow(); $('#input').focus();
+    toast('已选择：' + r.dataset.tool);
+  });
+  const cr = $('#wp-create');
+  if (cr) cr.onclick = () => { newChat(); $('#input').value = '帮我创建一个新项目，目标是：'; autoGrow(); toast('已新建项目对话'); };
+}
+function toggleWorkPanel(show) {
+  const p = $('#work-panel');
+  if (!p) return;
+  p.classList.toggle('hidden', !show);
+  if (show) renderWorkPanel();
+}
+function setHomeMode(mode) {
+  state.mode = mode;
+  $$('#seg-mode button').forEach(x => x.classList.toggle('on', x.dataset.mode === mode));
+  $('#greet').textContent = GREET[mode];
+  renderQuick();
+  toggleWorkPanel(mode === 'work');
 }
 
 function connectWebDoubao() {
@@ -260,8 +345,7 @@ function connectWebDoubao() {
     openExternal('https://www.doubao.com/');
     toast('已在应用窗口中打开网页版豆包');
   } else {
-    switchView('browser');
-    setTimeout(() => brNavigate('https://www.doubao.com/'), 60);
+    openVia('https://www.doubao.com/');
   }
 }
 
@@ -270,7 +354,10 @@ function autoGrow() {
   const t = $('#input');
   t.style.height = 'auto';
   t.style.height = Math.min(t.scrollHeight, 160) + 'px';
-  $('#btn-send').disabled = !t.value.trim() && !state.atts.length;
+  const has = !!t.value.trim() || !!state.atts.length;
+  const send = $('#btn-send'), voice = $('#btn-voice');
+  if (send) { send.classList.toggle('hidden', !has); send.disabled = !has; }
+  if (voice) voice.classList.toggle('hidden', has);
 }
 
 function renderAtts() {
@@ -301,21 +388,21 @@ function addAtt(a) {
 /* 演示回复脑 */
 function brain(text, atts) {
   if (atts && atts.some(a => a.type !== 'file'))
-    return '我看到了你发送的图片。**演示模式**下我无法真正识别图片内容 —— 点击侧栏「浏览器」进入网页版豆包，就能上传图片获得完整的视觉理解能力。';
+    return '我看到了你发送的图片。**演示模式**下我无法真正识别图片内容 —— 通过抽屉右下角齿轮进入「关于豆包」，点底部空白区打开内置浏览器进入网页版豆包，就能上传图片获得完整的视觉理解能力。';
   if (atts && atts.some(a => a.type === 'file'))
     return '文件已收到。在网页版豆包中我可以直接解析文档内容（PDF / Word / 表格都可以），本地演示模式暂不支持读取文件。';
   const t = text.toLowerCase();
   const has = (...k) => k.some(x => t.includes(x));
-  if (has('你好', '您好', 'hi', 'hello', '在吗')) return '你好呀！我是豆包 mini 的本地演示助手 👋\n\n当前是**离线演示模式**，回复由本地生成。点击顶部「🌐 连接网页版豆包」或侧栏「浏览器」，即可接入完整的网页版能力。';
+  if (has('你好', '您好', 'hi', 'hello', '在吗')) return '你好呀！我是豆包 mini 的本地演示助手 👋\n\n当前是**离线演示模式**，回复由本地生成。连接本地服务并扫码登录后，即可使用完整的网页版能力。';
   if (has('周报', '工作总结')) return '好的，帮你拟一份周报框架：\n\n**本周进展**\n1. 完成 Doubao-enhance 客户端 UI 高仿还原\n2. 打通网页版嵌入与内核浏览器\n3. 语音通话、附件面板联调完成\n\n**下周计划**\n1. 打包发布 mini 安装包\n2. 补充浅色主题\n\n**风险与求助**\n- 需要确认应用商店上架材料';
   if (has('翻译', 'translate', '英文')) return 'Sure! Here is the translation:\n\n> 今天天气真不错\n\n**Today the weather is really nice.**\n\n需要更口语化或更正式的版本可以告诉我～';
   if (has('代码', 'python', '脚本', 'code')) return '这是一个批量重命名文件的 Python 示例：\n\n```python\nfrom pathlib import Path\n\nfor i, p in enumerate(sorted(Path(".").glob("*.jpg")), 1):\n    p.rename(p.with_name(f"img_{i:03d}{p.suffix}"))\n```\n\n把 `Path(".")` 换成你的目录即可运行。';
   if (has('画', '图像', '柴犬', '图片生成')) return '🎨 图像生成已就绪（演示）：\n\n「一只戴红色围巾的柴犬，吉卜力动画风格，冬日雪景」\n\n在网页版中点击输入框的 **✨ AI创作** 即可生成真实图片。';
   if (has('搜索', '新闻', '大事')) return '🔍 AI 搜索（演示）：本周行业热点摘要 —\n\n1. 多模态智能体正在从「对话」转向「干活」\n2. 端侧小模型 + 云端大模型混合架构成为主流\n3. 浏览器形态的 AI 客户端重新受到关注\n\n完整实时搜索请接入网页版。';
-  if (has('你是谁', '介绍', '能做什么')) return '我是 **豆包 mini** —— 一个网页套壳 + 高仿 UI 的轻量客户端：\n\n- 🎯 高仿豆包 App 界面（首页 / 通话 / 发现 / 设置）\n- 🌐 可嵌入网页版豆包，登录即用\n- 🕶️ 内置隐蔽浏览器，支持无痕浏览\n- 📦 独立打包，体积只有几 MB';
+  if (has('你是谁', '介绍', '能做什么')) return '我是 **豆包 mini** —— 一个网页套壳 + 高仿 UI 的轻量客户端：\n\n- 🎯 高仿豆包 App 界面（首页 / 对话 / 通话 / 设置）\n- 🌐 本地服务直连网页版，扫码登录即用\n- 🕶️ 「关于豆包」底部空白藏有内置浏览器，支持无痕浏览\n- 📦 独立打包，体积只有几 MB';
   if (has('谢谢', '感谢', '3q')) return '不客气，随时找我～ 😄';
   if (has('再见', '拜拜', 'bye')) return '再见！保持联系 👋';
-  return `我收到了你的消息：「${text.slice(0, 40)}${text.length > 40 ? '…' : ''}」\n\n这是**本地演示回复**。接入网页版后，这里会是真正的豆包在回答 —— 点击侧栏「浏览器」或首页的「连接网页版豆包」试试。`;
+  return `我收到了你的消息：「${text.slice(0, 40)}${text.length > 40 ? '…' : ''}」\n\n这是**本地演示回复**。接入网页版后，这里会是真正的豆包在回答 —— 启动本地服务并扫码登录试试。`;
 }
 
 function md(src) {
@@ -350,24 +437,61 @@ function attsHTML(atts = []) {
 function msgEl(m) {
   const el = document.createElement('div');
   el.className = 'msg ' + (m.role === 'me' ? 'me' : 'bot');
-  const av = m.role === 'me' ? `<div class="m-av avatar av-me" style="margin-top:2px">${avatarInner()}</div>`
-    : '<div class="m-av"><svg class="ico16" style="color:#fff"><use href="#i-logo"/></svg></div>';
-  el.innerHTML = `${av}<div class="m-body">
-    ${m.role === 'bot' ? '<div class="m-name">豆包</div>' : ''}
-    <div class="m-bubble">${attsHTML(m.atts)}<div class="m-text"></div></div>
-    ${m.role === 'bot' ? '<div class="m-acts"><button class="act-copy">复制</button></div>' : ''}
-  </div>`;
-  el.querySelector('.m-text').innerHTML = md(m.text);
-  const cp = el.querySelector('.act-copy');
-  if (cp) cp.onclick = () => { navigator.clipboard?.writeText(m.text); toast('已复制'); };
+  if (m.role === 'bot') {
+    el.innerHTML = `<div class="m-av"><svg><use href="#i-face"/></svg></div>
+      <div class="m-body"><div class="m-bubble">${attsHTML(m.atts)}<div class="m-text"></div></div>
+      <div class="m-acts"><button class="act-copy">复制</button><button class="act-speak">朗读</button></div></div>`;
+    el.querySelector('.m-text').innerHTML = md(m.text);
+    el.querySelector('.act-copy').onclick = () => { navigator.clipboard?.writeText(m.text); toast('已复制'); };
+    el.querySelector('.act-speak').onclick = () => speakText(m.text);
+  } else {
+    el.innerHTML = `<div class="m-body"><div class="m-bubble">${attsHTML(m.atts)}<div class="m-text"></div></div></div>`;
+    el.querySelector('.m-text').innerHTML = md(m.text);
+  }
   return el;
 }
+function speakText(text) {
+  try {
+    const u = new SpeechSynthesisUtterance(String(text).replace(/[#*`>-]/g, '').slice(0, 400));
+    u.lang = 'zh-CN';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch { toast('当前环境不支持朗读'); }
+}
 
+function heroHTML() {
+  const sugg = ['帮我写个 C++ 圣诞树代码', '什么是奔猫效应？它如何影响人', '1 的无穷次方为什么不是 1？', '3A 游戏中的 3A 指的是什么？', '上传照片 · 生成真实 3D 建模', '为什么越来越多的家长开始重视阅读？'];
+  return `<div class="main-hero">
+    <svg class="main-face"><use href="#i-face"/></svg>
+    <div class="main-intro">嗨，我是豆包，可以帮你解答问题，给你工作和学习提供帮助，也能陪你聊天。今天有什么可以帮助你的吗？</div>
+    <div class="suggest-wrap"><div class="suggest-grid">
+      ${sugg.map(sg => `<button class="sug" data-sug="${escHtml(sg)}">${escHtml(sg)}</button>`).join('')}
+    </div></div>
+    <button class="newtopic-link" id="hero-newtopic">聊聊新话题</button>
+  </div>`;
+}
 function renderMsgs() {
   const box = $('#msgs');
-  box.innerHTML = '<div class="msg-note">演示模式 · 回复由本地生成，点击侧栏「浏览器」可访问完整网页版豆包</div>';
   const c = activeChat();
-  if (c) c.msgs.forEach(m => box.appendChild(msgEl(m)));
+  box.innerHTML = '';
+  if (c && c.id === 'main' && !c.msgs.length) {
+    box.innerHTML = heroHTML();
+    $$('.sug', box).forEach(b => b.onclick = () => {
+      const t = b.dataset.sug;
+      const input = $('#input');
+      input.value = t.startsWith('上传照片') ? '' : t;
+      autoGrow(); input.focus();
+      if (t.startsWith('上传照片')) $('#file-album').click();
+    });
+    const nt = $('#hero-newtopic');
+    if (nt) nt.onclick = () => newChat();
+    return;
+  }
+  if (!c || !c.msgs.length) {
+    box.innerHTML = '<div class="msg-note">发送消息开始新对话</div>';
+    return;
+  }
+  c.msgs.forEach(m => box.appendChild(msgEl(m)));
   scrollMsgs();
 }
 const scrollMsgs = () => { const b = $('#msgs'); b.scrollTop = b.scrollHeight; };
@@ -400,9 +524,8 @@ function sendMsg() {
   replying = true;
   const typing = document.createElement('div');
   typing.className = 'msg bot';
-  typing.innerHTML = `<div class="m-av"><svg class="ico16" style="color:#fff"><use href="#i-logo"/></svg></div>
-    <div class="m-body"><div class="m-name">豆包</div>
-    <div class="m-bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
+  typing.innerHTML = `<div class="m-av"><svg><use href="#i-face"/></svg></div>
+    <div class="m-body"><div class="m-bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
   box.appendChild(typing); scrollMsgs();
 
   if (svc.ready) { sendViaService(c, text, typing); return; }
@@ -435,7 +558,7 @@ const GRADS = [
 ];
 
 function openAttach() { $('#attach-panel').classList.remove('hidden'); $('#emoji-pop').classList.add('hidden'); }
-function closePops() { $('#attach-panel').classList.add('hidden'); $('#emoji-pop').classList.add('hidden'); $('#hist-panel').classList.add('hidden'); }
+function closePops() { $('#attach-panel').classList.add('hidden'); $('#emoji-pop').classList.add('hidden'); }
 
 async function openCamera() {
   closePops();
@@ -456,11 +579,18 @@ function closeCamera() {
 
 /* 通话 */
 let callStream = null, audioCtx = null, rafId = 0;
-async function openCall() {
+async function openCall(videoMode) {
   closePops();
   $('#ov-call').classList.remove('hidden');
+  $('#call-video').classList.toggle('hidden', !videoMode);
+  $('#orb').style.visibility = videoMode ? 'hidden' : '';
+  $('#ca-video').classList.toggle('on-white', !!videoMode);
   try {
-    callStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    callStream = await navigator.mediaDevices.getUserMedia(videoMode ? { audio: true, video: { facingMode: 'user' } } : { audio: true });
+    if (videoMode && callStream) {
+      const v = $('#call-video');
+      v.srcObject = callStream.getVideoTracks().length ? new MediaStream(callStream.getVideoTracks()) : null;
+    }
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const src = audioCtx.createMediaStreamSource(callStream);
     const an = audioCtx.createAnalyser(); an.fftSize = 256;
@@ -489,6 +619,11 @@ function closeCall() {
   callStream?.getTracks().forEach(t => t.stop()); callStream = null;
   audioCtx?.close().catch(() => {}); audioCtx = null;
   $('#orb').classList.remove('speaking');
+  $('#orb').style.visibility = '';
+  const cv = $('#call-video');
+  if (cv) { cv.srcObject = null; cv.classList.add('hidden'); }
+  const ca = $('#ca-video'); if (ca) ca.classList.remove('on-white');
+  $('#ov-callend').classList.add('hidden');
   $('#ov-call').classList.add('hidden');
 }
 function toggleMic() {
@@ -500,119 +635,240 @@ function toggleMic() {
   $('#speak-pill').textContent = track.enabled ? '请说话' : '已静音';
 }
 
-/* ---------------- 发现 ---------------- */
-const CATS = ['全部', 'AI学习', '文生图', 'AI写作', '工具', '更多'];
-const BOTS = [
-  ['Todo for Me', '📝', '#4e6ef2', '一句话生成待办清单，自动拆解任务与截止时间', 'AI学习', '12.3万'],
-  ['番茄小说服务管家', '📖', '#ff7a45', '追更、催更、书荒找书一站式服务', '工具', '8.6万'],
-  ['背单词神器', '📕', '#2fbf71', '利用碎片时间科学记忆，抗遗忘曲线', 'AI学习', '21.4万'],
-  ['查查AI', '🔎', '#38bdf8', '学术名词、论文概念即问即答', 'AI学习', '5.2万'],
-  ['豆包作图', '🎨', '#a78bfa', '中英文指令生成海报、头像、插画', '文生图', '33.1万'],
-  ['考研上岸', '🎓', '#f59e0b', '制定复习规划，抽背知识点与真题', 'AI学习', '9.8万'],
-  ['小红书爆款文案', '✍️', '#f43f5e', '三秒抓眼球标题 + 种草正文一键生成', 'AI写作', '17.7万'],
-  ['英语外教 Emma', '🗣️', '#06b6d4', '地道口语陪练，实时纠正发音与语法', '工具', '14.2万'],
-  ['简历优化大师', '📄', '#6366f1', '针对目标岗位重写经历，突出亮点', 'AI写作', '7.9万'],
-  ['周报生成器', '📊', '#10b981', '把流水账变成结构清晰的漂亮周报', 'AI写作', '11.5万'],
-  ['旅行规划师', '✈️', '#f97316', '按预算与天数生成行程，含美食清单', '工具', '6.4万'],
-  ['Python 代码助手', '💻', '#8b5cf6', '解释报错、重构代码、写算法题', '工具', '19.0万'],
+/* ---------------- 插件·技能 ---------------- */
+const PLUG_CATS = ['精选', '办公管理', '金融', '内容创作', '电商', '产品研发', '效率工具', '医疗'];
+const PLUGS = [
+  ['飞书企业号', '把飞书文档与消息接入豆包，边聊边查', '已使用 10.6万 次', '#2b7fff', '飞', '办公管理', 'plug'],
+  ['企业微信', '企业微信助手，快速检索工作消息', '已使用 9.8万 次', '#2fbf71', '企', '办公管理', 'plug'],
+  ['任务云盘', '云端任务与文件同步管理', '已使用 8.1万 次', '#19b5c9', '云', '办公管理', 'plug'],
+  ['Notion', '连接 Notion 进行资料检索与整理', '已使用 11.9万 次', '#111114', 'N', '办公管理', 'plug'],
+  ['TikTok for Business', '跨境广告投放与素材管理', '已使用 7.6万 次', '#fa3e3e', 'T', '电商', 'plug'],
+  ['抖音生活服务经营', '门店经营数据与订单助手', '已使用 6.5万 次', '#111114', '抖', '电商', 'plug'],
+  ['快递100', '实时查询快递进度与异常处理', '已使用 13.2万 次', '#ff9500', '快', '效率工具', 'plug'],
+  ['麦当劳', '门店查询与点餐服务', '已使用 5.9万 次', '#f2b705', '麦', '精选', 'plug'],
+  ['手机充值', '话费流量一键充值', '已使用 4.8万 次', '#2b7fff', '充', '金融', 'plug'],
+  ['携程旅行', '机票酒店火车票预订助手', '已使用 12.4万 次', '#315efb', '携', '精选', 'plug'],
+  ['顺丰同城', '同城跑腿与寄件服务', '已使用 6.1万 次', '#111114', '顺', '效率工具', 'plug'],
+  ['UU跑腿', '跑腿代办，一键下单', '已使用 5.2万 次', '#fa3e3e', 'UU', '效率工具', 'plug'],
+  ['Word文档处理', '新建文档、批注与格式处理', '已使用 9.3万 次', '#2b5cff', 'W', '办公管理', 'skill'],
+  ['PPT生成与美化', '一键生成并美化演示文稿', '已使用 15.7万 次', '#f65e7a', 'P', '办公管理', 'skill'],
+  ['讲稿整理', '材料整理与论述框架搭建', '已使用 7.4万 次', '#8e5cf6', '稿', '办公管理', 'skill'],
+  ['数据分析', '上传数据自动生成分析报告', '已使用 11.1万 次', '#19b5c9', '数', '金融', 'skill'],
+  ['创意技能', '文案、图片与视频创意生成', '已使用 13.9万 次', '#ff9500', '创', '内容创作', 'skill'],
+  ['AI应用聚合', '聚合常用 AI 应用一键调用', '已使用 8.8万 次', '#2fbf71', 'AI', '内容创作', 'skill'],
+  ['电商商品素材', '生成商品图与营销素材', '已使用 10.2万 次', '#fa3e3e', '电', '电商', 'skill'],
+  ['跨境商品本地化', '商品信息多语言本地化处理', '已使用 6.7万 次', '#8e5cf6', '外', '电商', 'skill'],
+  ['医学文献解读', '文献速览、翻译与要点提取', '已使用 5.5万 次', '#f65e7a', '医', '医疗', 'skill'],
+  ['操作电脑', '远程操作电脑执行重复任务', '已使用 9.9万 次', '#2fbf71', '电', '产品研发', 'skill'],
+  ['系统清理助手', '设备清理与优化建议', '已使用 4.6万 次', '#19b5c9', '清', '效率工具', 'skill'],
+  ['可视化图表', '把数据变成专业图表', '已使用 7.1万 次', '#2b7fff', '图', '金融', 'skill'],
 ];
-let curCat = '全部';
-function renderDiscover() {
-  const cr = $('#cat-row');
-  cr.innerHTML = '';
-  CATS.forEach(c => {
+let plugTab = 'plug', plugCat = '精选';
+const plugState = {};
+function renderPlugins() {
+  const cats = $('#plug-cats');
+  cats.innerHTML = '';
+  PLUG_CATS.forEach(c => {
     const b = document.createElement('button');
-    b.className = 'cat' + (c === curCat ? ' on' : '');
+    b.className = 'cat' + (c === plugCat ? ' on' : '');
     b.textContent = c;
-    b.onclick = () => { curCat = c; renderDiscover(); };
-    cr.appendChild(b);
+    b.onclick = () => { plugCat = c; renderPlugins(); };
+    cats.appendChild(b);
   });
-  const q = $('#bot-search').value.trim();
-  const grid = $('#bot-grid');
-  grid.innerHTML = '';
-  BOTS.filter(b => (curCat === '全部' || b[4] === curCat) && (!q || b[0].includes(q) || b[3].includes(q)))
-    .forEach(b => {
-      const el = document.createElement('button');
-      el.className = 'bot-card';
-      el.innerHTML = `
-        <div class="bot-ic" style="background:${b[2]}22;border:1px solid ${b[2]}55">${b[1]}</div>
-        <div class="bot-name"></div>
-        <div class="bot-desc"></div>
-        <div class="bot-meta"><span>${b[5]} 人使用</span><span class="bot-go">开始对话 →</span></div>`;
-      el.querySelector('.bot-name').textContent = b[0];
-      el.querySelector('.bot-desc').textContent = b[3];
-      el.onclick = () => {
-        newChat();
-        $('#input').value = `请扮演「${b[0]}」：`;
-        autoGrow(); $('#input').focus();
-        toast(`已进入「${b[0]}」`);
-      };
-      grid.appendChild(el);
-    });
-  if (!grid.children.length) grid.innerHTML = '<div style="color:var(--tx-3);padding:30px">没有找到相关智能体</div>';
+  $('#plug-sec-label').textContent = plugCat === '精选' ? '大家都在用' : plugCat;
+  const list = $('#plug-list');
+  list.innerHTML = '';
+  PLUGS.filter(x => x[6] === plugTab && (plugCat === '精选' || x[5] === plugCat || x[5] === '精选')).forEach(([name, desc, uses, color, letter]) => {
+    const on = !!plugState[name];
+    const row = document.createElement('div');
+    row.className = 'plug-row';
+    row.innerHTML = `<span class="plug-ic" style="background:${color}">${escHtml(letter)}</span>
+      <div class="plug-meta"><div class="plug-name"></div><div class="plug-desc"></div><div class="plug-uses">${escHtml(uses)}</div></div>
+      <button class="plug-btn ${on ? 'on' : ''}">${on ? '已连接' : (plugTab === 'plug' ? '连接' : '安装')}</button>`;
+    row.querySelector('.plug-name').textContent = name;
+    row.querySelector('.plug-desc').textContent = desc;
+    row.querySelector('.plug-desc').title = desc;
+    row.querySelector('.plug-btn').onclick = () => {
+      plugState[name] = !plugState[name];
+      toast(plugState[name] ? `已连接「${name}」（演示）` : `已断开「${name}」`);
+      renderPlugins();
+    };
+    list.appendChild(row);
+  });
+  if (!list.children.length) list.innerHTML = '<div class="empty-state">该分类暂无插件</div>';
+}
+function bindPlugins() {
+  $$('#plug-tabs button').forEach(b => b.onclick = () => {
+    plugTab = b.dataset.pt;
+    $$('#plug-tabs button').forEach(x => x.classList.toggle('on', x === b));
+    renderPlugins();
+  });
+  $('#plug-search-btn').onclick = () => toast('搜索插件（演示）');
 }
 
-/* ---------------- 浏览器 ---------------- */
-const BOOKMARKS = [
-  ['🟢', '豆包', 'https://www.doubao.com/'],
-  ['🅱️', '百度', 'https://www.baidu.com/'],
-  ['🔎', '必应', 'https://www.bing.com/'],
-  ['🐙', 'GitHub', 'https://github.com/'],
-  ['📺', '哔哩哔哩', 'https://www.bilibili.com/'],
-  ['知', '知乎', 'https://www.zhihu.com/'],
-  ['HN', 'Hacker News', 'https://news.ycombinator.com/'],
+/* ---------------- AI 创作 ---------------- */
+const AI_CATS = ['推荐', '视频', 'P图', '萌宠', '宝可梦', '动漫'];
+const AI_WORKS = [
+  ['linear-gradient(150deg,#f6d365,#fda085)', '小满', '328', '动漫'],
+  ['linear-gradient(150deg,#a18cd1,#fbc2eb)', 'Luna', '517', '动漫'],
+  ['linear-gradient(150deg,#ff5e7a,#ff9a5a)', '阿桔', '164', 'P图'],
+  ['linear-gradient(150deg,#43e97b,#38f9d7)', 'momo', '209', '萌宠'],
+  ['linear-gradient(150deg,#4facfe,#00f2fe)', '晚风', '432', '视频'],
+  ['linear-gradient(150deg,#fbc2eb,#a6c1ee)', '星野', '286', '宝可梦'],
+  ['linear-gradient(150deg,#30cfd0,#330867)', 'Kira', '118', '视频'],
+  ['linear-gradient(150deg,#fddb92,#d1fdff)', '团子', '764', '萌宠'],
+  ['linear-gradient(150deg,#9890e3,#b0f3cd)', '白昼', '193', 'P图'],
+  ['linear-gradient(150deg,#f6d365,#ffa18e)', '橘子汽水', '541', '宝可梦'],
 ];
-
-function renderBookmarks() {
-  const row = $('#bm-row');
-  row.innerHTML = '';
-  BOOKMARKS.forEach(([em, name, url]) => {
+let aiCat = '推荐';
+function renderAiCreate() {
+  const cats = $('#ai-cats');
+  cats.innerHTML = '';
+  AI_CATS.forEach(c => {
     const b = document.createElement('button');
-    b.className = 'bm';
-    b.innerHTML = `<span class="em">${em}</span><span></span>`;
-    b.lastElementChild.textContent = name;
-    b.onclick = () => brNavigate(url);
-    row.appendChild(b);
+    b.className = 'cat' + (c === aiCat ? ' on' : '');
+    b.textContent = c;
+    b.onclick = () => { aiCat = c; renderAiCreate(); };
+    cats.appendChild(b);
+  });
+  const grid = $('#ai-grid');
+  grid.innerHTML = '';
+  const chips = $('#ai-dock-chips');
+  chips.innerHTML = ['生图', '做视频', '照片动起来', '创意扩图'].map(c => `<button class="mchip" data-aichip="${c}">${c}</button>`).join('');
+  $$('[data-aichip]', chips).forEach(b => b.onclick = () => { $('#ai-input').value = b.dataset.aichip + '：'; $('#ai-input').focus(); });
+  AI_WORKS.filter(w => aiCat === '推荐' || w[3] === aiCat).forEach(([grad, author, likes]) => {
+    const el = document.createElement('button');
+    el.className = 'ai-card';
+    el.innerHTML = `<div class="ai-thumb" style="background:${grad}"></div>
+      <div class="ai-card-meta"><span class="a-av" style="background:${grad}">${escHtml(author[0])}</span><span class="a-name"></span><span class="a-like">♥ ${likes}</span></div>`;
+    el.querySelector('.a-name').textContent = author;
+    el.onclick = () => { $('#ai-input').value = '参考这张作品进行创作：'; $('#ai-input').focus(); };
+    grid.appendChild(el);
+  });
+  if (!grid.children.length) grid.innerHTML = '<div class="empty-state">该分类暂无作品</div>';
+}
+function bindAiCreate() {
+  const send = () => {
+    const v = $('#ai-input').value.trim();
+    if (!v) { toast('先描述你想创作的内容'); return; }
+    $('#ai-input').value = '';
+    toast('已提交创作（演示），生成中…');
+  };
+  $('#ai-input').onkeydown = e => { if (e.key === 'Enter') send(); };
+  $('#ai-plus').onclick = () => $('#file-album').click();
+  $('#ai-cam').onclick = openCamera;
+  $('#ai-mic').onclick = () => toast('语音输入（演示）');
+  $('#ai-dots').onclick = () => toast('AI 创作设置（演示）');
+}
+
+/* ---------------- 定时任务 / 资料库 / 项目 ---------------- */
+const taskList = [];
+function renderTasks() {
+  // 列表容器在首次添加任务时创建
+}
+function bindTasks() {
+  const add = () => {
+    const inp = $('#task-input');
+    const v = inp.value.trim();
+    if (!v) { toast('请输入任务内容'); return; }
+    inp.value = '';
+    taskList.unshift({ text: v, time: '每天 09:00' });
+    let box = $('#task-items');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'task-items';
+      box.className = 'sub-scroll';
+      box.style.cssText = 'padding:6px 16px';
+      $('#tasks-empty').before(box);
+      $('#tasks-empty').classList.add('hidden');
+    }
+    box.innerHTML = taskList.map(t => `<div class="plug-row"><span class="plug-ic" style="background:#8e5cf6"><svg class="ico20"><use href="#i-clock"/></svg></span><div class="plug-meta"><div class="plug-name">${escHtml(t.text)}</div><div class="plug-desc">${escHtml(t.time)} · 执行中</div></div></div>`).join('');
+    toast('定时任务已创建（演示）');
+  };
+  $('#task-input').onkeydown = e => { if (e.key === 'Enter') add(); };
+  $('#task-plus').onclick = add;
+  $('#task-cam').onclick = openCamera;
+  $('#task-mic').onclick = () => toast('语音输入（演示）');
+}
+
+const LIB_FILES = [
+  ['folder', '豆包对话文件', '最后编辑 12月17日 21:37'],
+  ['doc', '智能纪要：新建 2026年12月1日', '最后编辑 12月1日 22:37'],
+  ['doc', '智能纪要：Camp Food Sharing Review 2026-12-01', '最后编辑 12月1日 22:29'],
+  ['doc', '智能纪要：作文写作技巧讲解与作业走一走', '最后编辑 12月1日 22:24'],
+  ['video', 'Bilibili Video Link Analysis', '最后编辑 12月1日 22:12'],
+  ['doc', '智能纪要：Monologue Retelling Task Review', '最后编辑 12月1日 21:58'],
+  ['doc', '智能纪要：Concert Tickets Discussion 2026-12-01', '最后编辑 12月1日 21:41'],
+  ['doc', '智能纪要：Retired Life Review 2026年10月', '最后编辑 10月28日 18:20'],
+  ['doc', '智能纪要：新建 2026年10月24日', '最后编辑 10月24日 09:15'],
+  ['doc', '智能纪要：Reversing Teddy Bear Story 2026', '最后编辑 10月24日 08:52'],
+];
+let libTab = 'recent';
+function renderLibrary() {
+  const box = $('#lib-list');
+  if (!box) return;
+  box.innerHTML = '';
+  if (libTab !== 'recent') {
+    box.innerHTML = `<div class="empty-state"><svg class="ico40 dim"><use href="#i-folder"/></svg><p>${libTab === 'mine' ? '暂无内容' : '暂无收藏'}</p></div>`;
+    return;
+  }
+  LIB_FILES.forEach(([icon, name, sub]) => {
+    const row = document.createElement('button');
+    row.className = 'plug-row';
+    row.innerHTML = `<span class="plug-ic" style="background:${icon === 'folder' ? '#f2b705' : '#2b7fff'}"><svg class="ico20"><use href="#i-${icon}"/></svg></span>
+      <div class="plug-meta"><div class="plug-name"></div><div class="plug-desc">${escHtml(sub)}</div></div>`;
+    row.querySelector('.plug-name').textContent = name;
+    row.onclick = () => toast('打开文件：' + name + '（演示）');
+    box.appendChild(row);
   });
 }
+function bindLibrary() {
+  $$('#lib-tabs button').forEach(b => b.onclick = () => {
+    libTab = b.dataset.lt;
+    $$('#lib-tabs button').forEach(x => x.classList.toggle('on', x === b));
+    renderLibrary();
+  });
+  $('#lib-search-btn').onclick = () => toast('搜索资料（演示）');
+}
 
+const PROJS = [
+  ['旅行计划整理', '收集攻略与行程，生成一份完整行程单'],
+  ['工作周报汇总', '汇总本周会议与任务，自动生成周报'],
+];
+function renderProjects() {
+  const box = $('#proj-list');
+  if (!box) return;
+  box.innerHTML = '';
+  PROJS.forEach(([name, desc]) => {
+    const row = document.createElement('button');
+    row.className = 'plug-row';
+    row.innerHTML = `<span class="plug-ic" style="background:#19b5c9"><svg class="ico20"><use href="#i-briefcase"/></svg></span>
+      <div class="plug-meta"><div class="plug-name"></div><div class="plug-desc">${escHtml(desc)}</div></div>`;
+    row.querySelector('.plug-name').textContent = name;
+    row.onclick = () => { switchView('home'); setHomeMode('work'); toast('已打开项目：' + name); };
+    box.appendChild(row);
+  });
+  const addB = document.createElement('button');
+  addB.className = 'blue-cta';
+  addB.textContent = '新建项目';
+  addB.onclick = () => { PROJS.unshift(['新建项目 ' + (PROJS.length - 1), '刚刚创建的项目，点击进入工作台']); renderProjects(); toast('项目已创建'); };
+  box.appendChild(addB);
+}
+function bindProjects() {
+  $('#proj-add').onclick = () => $('#proj-list .blue-cta')?.click();
+}
+
+/* ---------------- 隐藏浏览器（Via 风格） ---------------- */
 function normalizeUrl(raw) {
-  const s = raw.trim();
-  if (!s) return null;
-  if (/^https?:\/\//i.test(s)) return s;
-  if (/^[\w-]+(\.[\w-]+)+/.test(s)) return 'https://' + s;
-  if (s === 'localhost' || /^localhost:/.test(s)) return 'http://' + s;
-  return 'https://www.bing.com/search?q=' + encodeURIComponent(s);
+  const str = String(raw || '').trim();
+  if (!str) return null;
+  if (/^https?:\/\//i.test(str)) return str;
+  if (/^[\w-]+(\.[\w-]+)+/.test(str)) return 'https://' + str;
+  if (str === 'localhost' || /^localhost:/.test(str)) return 'http://' + str;
+  return 'https://www.bing.com/search?q=' + encodeURIComponent(str);
 }
-
-function brNavigate(raw, fromStack) {
-  const url = normalizeUrl(raw);
-  if (!url) return;
-  state.browser.url = url;
-  $('#br-input').value = url;
-  $('#br-blank').classList.add('hidden');
-  const f = $('#br-frame');
-  f.src = url;
-  const host = (() => { try { return new URL(url).host; } catch { return url; } })();
-  $('#br-status').textContent = '加载中… ' + host;
-  f.onload = () => { $('#br-status').textContent = '已加载 · ' + host; };
-
-  if (!fromStack) {
-    state.browser.stack = state.browser.stack.slice(0, state.browser.idx + 1);
-    state.browser.stack.push(url);
-    state.browser.idx = state.browser.stack.length - 1;
-  }
-  if (!state.ghost) {
-    state.history = [{ url, host, ts: Date.now() }, ...state.history.filter(h => h.url !== url)].slice(0, 40);
-    store.set('history', state.history);
-  }
-}
-function brBack() { if (state.browser.idx > 0) { state.browser.idx--; brNavigate(state.browser.stack[state.browser.idx], true); } }
-function brFwd() { if (state.browser.idx < state.browser.stack.length - 1) { state.browser.idx++; brNavigate(state.browser.stack[state.browser.idx], true); } }
-function brReload() { if (state.browser.url) { $('#br-frame').src = state.browser.url; $('#br-status').textContent = '刷新中…'; } }
-
 function openExternal(url) {
-  const u = url || state.browser.url;
+  const u = url || (viaActiveTab() && viaActiveTab().url);
   if (!u) { toast('当前没有打开的页面'); return; }
   if (isNative()) {
     try { Neutralino.window.create(u, { width: 1120, height: 800, title: '豆包', enableInspector: false }); return; } catch {}
@@ -620,188 +876,1182 @@ function openExternal(url) {
   window.open(u, '_blank', 'noopener');
 }
 
-function renderHistory() {
-  const box = $('#hist-list');
-  if (!state.history.length) { box.innerHTML = '<div class="hist-empty">暂无浏览记录' + (state.ghost ? '（无痕模式已开启）' : '') + '</div>'; return; }
-  box.innerHTML = '';
-  state.history.forEach(h => {
-    const el = document.createElement('button');
-    el.className = 'hist-item';
-    el.innerHTML = `<b></b><i></i>`;
-    el.querySelector('b').textContent = h.host;
-    el.querySelector('i').textContent = h.url;
-    el.onclick = () => { brNavigate(h.url); $('#hist-panel').classList.add('hidden'); };
-    box.appendChild(el);
-  });
-}
-
-/* ---------------- 设置 ---------------- */
-const SET_ITEMS = [
-  { g: '账号' },
-  ['sub', '👑', '#ff9f43', '订阅管理', () => curProfile().plan || ''],
-  ['profile', '👤', '#4e6ef2', '个人资料'],
-  ['phone', '📱', '#2fbf71', '手机号', () => curProfile().phone || '未同步'],
-  ['devices', '💻', '#06b6d4', '登录设备管理', () => String((curProfile().devices && curProfile().devices.length) || (curProfile().demo ? 2 : 1))],
-  ['perm', '🔒', '#f43f5e', '权限管理', '1'],
-  ['logout-acct', '🌀', '#64748b', '注销或登录账号'],
-  ['logout', '⎋', '#ef4444', '退出登录', '', true],
-  { g: '通用' },
-  ['voice', '🎵', '#a78bfa', '声音与音乐'],
-  ['theme', '🎨', '#ec4899', '主题外观'],
-  ['general', '⚙️', '#64748b', '通用设置'],
-  ['minor', '🧒', '#3b82f6', '未成年人模式'],
-  ['cache', '🧹', '#f97316', '清理缓存', () => fmtMB(storageSizeMB())],
-  ['feedback', '💬', '#10b981', '问题反馈'],
-  ['privacy', '📄', '#94a3b8', '隐私政策'],
-  ['terms', '📑', '#94a3b8', '用户协议'],
-  ['about', 'ℹ️', '#4e6ef2', '关于豆包'],
+const VIA_HOME = [
+  ['豆', '豆包', 'https://www.doubao.com/', '#2e6ae0'],
+  ['百', '百度', 'https://www.baidu.com/', '#315efb'],
+  ['B', 'Bing', 'https://www.bing.com/', '#0c8a7d'],
+  ['G', 'GitHub', 'https://github.com/', '#24292e'],
+  ['哔', '哔哩哔哩', 'https://www.bilibili.com/', '#fb7299'],
+  ['知', '知乎', 'https://www.zhihu.com/', '#0066ff'],
+  ['▶', 'YouTube', 'https://www.youtube.com/', '#ff0000'],
+  ['微', '微博', 'https://weibo.com/', '#e6162d'],
 ];
-let curSet = 'profile';
+let viaReturnView = 'settings';
+let viaPanelMode = 'normal';
+function mkViaTab(incog) {
+  return { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: '', title: '新标签页', stack: [], idx: -1, incog: !!incog, frame: null, blocked: false };
+}
+let via = store.get('viaState', null);
+if (!via || !Array.isArray(via.tabs) || !via.tabs.length) {
+  via = { tabs: [mkViaTab(false)], active: 0, night: false, desktop: false };
+}
+let viaBookmarks = store.get('viaBookmarks', VIA_HOME.map(([, n, u]) => ({ name: n, url: u })));
+const saveVia = () => store.set('viaState', { night: via.night, desktop: via.desktop, tabs: via.tabs.map(t => ({ id: t.id, url: t.url, title: t.title, incog: t.incog })), active: via.active });
+const viaActiveTab = () => via.tabs[viaRole()] || via.tabs[0];
+function viaRole() { return Math.min(via.active, via.tabs.length - 1); }
 
-function renderSettings(item) {
-  curSet = item || curSet;
-  const nav = $('#set-nav-scroll');
-  nav.innerHTML = '';
-  for (const it of SET_ITEMS) {
-    if (it.g) {
-      const g = document.createElement('div');
-      g.className = 'set-group'; g.textContent = it.g;
-      nav.appendChild(g); continue;
+function viaEnsureFrame(tab) {
+  if (tab.frame) return tab.frame;
+  const f = document.createElement('iframe');
+  f.setAttribute('referrerpolicy', 'no-referrer');
+  f.setAttribute('allow', 'microphone; camera; clipboard-write; fullscreen');
+  tab.frame = f;
+  $('#via-stage').appendChild(f);
+  f.onload = () => {
+    try { if (f.contentDocument && f.contentDocument.title) tab.title = f.contentDocument.title; } catch {}
+    if (viaActiveTab() === tab) {
+      $('#via-status-text').textContent = '已加载 · ' + viaHost(tab.url);
+      renderViaState();
     }
-    const [id, ic, color, label, badge, danger] = it;
-    const b = document.createElement('button');
-    b.className = 'set-item' + (id === curSet ? ' on' : '') + (danger ? ' danger' : '');
-    const bv = typeof badge === 'function' ? badge() : badge;
-    b.innerHTML = `<span class="s-ic" style="background:${color}">${ic}</span><span></span>${bv ? `<span class="s-badge"></span>` : ''}`;
-    b.children[1].textContent = label;
-    if (bv) b.querySelector('.s-badge').textContent = bv;
-    b.onclick = () => renderSettings(id);
-    nav.appendChild(b);
+    // 检测 X-Frame-Options 空白拦截（同源可读的空白页）
+    setTimeout(() => {
+      try {
+        const d = f.contentDocument;
+        const empty = d && (!d.head || d.head.childNodes.length === 0) && (!d.body || d.body.childNodes.length === 0);
+        tab.blocked = !!empty;
+        if (empty && viaActiveTab() === tab && tab.url) $('#via-blank').classList.remove('hidden');
+      } catch {}
+    }, 1600);
+  };
+  return f;
+}
+const viaHost = u => { try { return new URL(u).host; } catch { return u || ''; } };
+
+function viaNavigate(raw, opts = {}) {
+  const url = normalizeUrl(raw);
+  if (!url) { viaGoHome(); return; }
+  const tab = opts.tab || viaActiveTab();
+  tab.url = url;
+  tab.title = viaHost(url);
+  tab.blocked = false;
+  $('#via-blank').classList.add('hidden');
+  const f = viaEnsureFrame(tab);
+  f.src = url;
+  $('#via-input').value = url;
+  $('#via-status-text').textContent = '加载中… ' + viaHost(url);
+  if (!opts.fromStack) {
+    tab.stack = tab.stack.slice(0, tab.idx + 1);
+    tab.stack.push(url);
+    tab.idx = tab.stack.length - 1;
   }
-  renderSetDetail();
+  if (!tab.incog && !opts.fromStack) {
+    state.history = [{ url, host: viaHost(url), ts: Date.now() }, ...state.history.filter(h => h.url !== url)].slice(0, 60);
+    store.set('history', state.history);
+  }
+  renderViaState();
+  saveVia();
+}
+function viaGoHome() {
+  const tab = viaActiveTab();
+  tab.url = '';
+  $('#via-input').value = '';
+  renderViaState();
+  saveVia();
+}
+function viaShowTab(tab) {
+  via.tabs.forEach(t => { if (t.frame) t.frame.classList.toggle('hidden', t !== tab); });
+  $('#via-home').classList.toggle('hidden', !!tab.url);
+  $('#via-blank').classList.toggle('hidden', !(tab.blocked && tab.url));
+  $('#via-input').value = tab.url || '';
+  renderViaState();
+}
+function viaBack() { const t = viaActiveTab(); if (t.idx > 0) { t.idx--; viaNavigate(t.stack[t.idx], { fromStack: true }); } }
+function viaFwd() { const t = viaActiveTab(); if (t.idx < t.stack.length - 1) { t.idx++; viaNavigate(t.stack[t.idx], { fromStack: true }); } }
+function viaReload() { const t = viaActiveTab(); if (t.url && t.frame) t.frame.src = t.url; }
+function renderViaState() {
+  const tab = viaActiveTab();
+  $('#via-tabnum').textContent = via.tabs.length;
+  $('#via-incog').classList.toggle('on', !!tab.incog);
+  const bm = viaBookmarks.some(b => b.url === tab.url);
+  const star = $('#via-star');
+  if (star) star.classList.toggle('on', bm);
+  const tags = [];
+  if (tab.incog) tags.push('无痕');
+  if (via.night) tags.push('夜间');
+  if (via.desktop) tags.push('电脑模式');
+  $('#via-mode-tags').innerHTML = tags.map(t => `<span class="mt">${t}</span>`).join('');
+  // 夜间过滤
+  via.tabs.forEach(t => { if (t.frame) t.frame.style.filter = via.night ? 'invert(1) hue-rotate(180deg)' : ''; });
+}
+function viaNewTab(incog, url) {
+  const tab = mkViaTab(incog);
+  via.tabs.push(tab);
+  via.active = via.tabs.length - 1;
+  if (url) viaNavigate(url, { tab });
+  else { viaShowTab(tab); $('#via-home-input')?.focus(); }
+  saveVia();
+  return tab;
+}
+function viaCloseTab(tab) {
+  const i = via.tabs.indexOf(tab);
+  if (i < 0) return;
+  if (tab.frame) tab.frame.remove();
+  via.tabs.splice(i, 1);
+  if (!via.tabs.length) via.tabs.push(mkViaTab(false));
+  via.active = Math.min(i, via.tabs.length - 1);
+  viaShowTab(viaActiveTab());
+  saveVia();
+}
+function openVia(url, returnView) {
+  if (state.view !== 'via') viaReturnView = returnView || state.view || 'settings';
+  switchView('via');
+  if (url) viaNavigate(url);
+  else viaShowTab(viaActiveTab());
+}
+function viaOnShow() {
+  viaShowTab(viaActiveTab());
+}
+function viaToggleBookmark() {
+  const tab = viaActiveTab();
+  if (!tab.url) { toast('当前是主页，没有可收藏的页面'); return; }
+  const i = viaBookmarks.findIndex(b => b.url === tab.url);
+  if (i >= 0) { viaBookmarks.splice(i, 1); toast('已取消收藏'); }
+  else { viaBookmarks.push({ name: tab.title || viaHost(tab.url), url: tab.url }); toast('已加入书签'); }
+  store.set('viaBookmarks', viaBookmarks);
+  renderViaState();
+}
+function viaOpenPanel(kind) {
+  const card = $('#via-panel-card');
+  const panel = $('#via-panel');
+  const tab = viaActiveTab();
+  if (kind === 'menu') {
+    const act = (id, icon, label, on) => `<button class="vp-act ${on ? 'on' : ''}" data-via-act="${id}"><span class="vp-ic"><svg class="ico20"><use href="#i-${icon}"/></svg></span>${label}</button>`;
+    card.innerHTML = `<div class="vp-title">Via 浏览器</div><div class="vp-grid">
+      ${act('newtab', 'plus', '新标签页')}
+      ${act('bookmarks', 'star', '书签')}
+      ${act('history', 'history', '历史')}
+      ${act('incognitab', 'incog', '无痕标签页', tab.incog)}
+      ${act('desktop', 'desktop', '电脑模式', via.desktop)}
+      ${act('night', 'moon', '夜间模式', via.night)}
+      ${act('find', 'find', '查找页面')}
+      ${act('script', 'code', '运行同步脚本')}
+      ${act('share', 'share', '分享链接')}
+      ${act('ext', 'ext', '系统浏览器打开')}
+      ${act('reload', 'refresh', '刷新')}
+      ${act('close', 'x', '关闭浏览器')}
+    </div>`;
+  } else if (kind === 'tabs') {
+    const tabs = via.tabs.filter(t => viaPanelMode === 'incog' ? t.incog : !t.incog);
+    card.innerHTML = `<div class="vp-title">标签页（${via.tabs.length}）</div>
+      <div class="vp-seg"><button data-vp-mode="normal" class="${viaPanelMode === 'normal' ? 'on' : ''}">普通</button><button data-vp-mode="incog" class="${viaPanelMode === 'incog' ? 'on' : ''}">无痕</button></div>
+      <div class="via-tabs-grid">${tabs.map(t => `
+        <button class="via-tab-card ${t === tab ? 'on' : ''}" data-vp-tab="${t.id}">
+          <span class="via-tab-thumb"><span class="t-ic" style="background:${t.incog ? '#8e5cf6' : '#2b7fff'}">${escHtml((t.title || '?')[0])}</span>
+          <span class="via-tab-close" data-vp-close="${t.id}"><svg class="ico14"><use href="#i-x"/></svg></span></span>
+          <span class="via-tab-meta" style="display:block">${escHtml(t.title || '新标签页')}<small>${escHtml(t.url ? viaHost(t.url) : '主页')}</small></span>
+        </button>`).join('') || '<div class="empty-state" style="grid-column:1/-1">没有无痕标签页</div>'}
+      </div>
+      <button class="via-newtab" data-via-act="newtab"><svg class="ico16"><use href="#i-plus"/></svg> 新建${viaPanelMode === 'incog' ? '无痕' : ''}标签页</button>`;
+  } else if (kind === 'bookmarks') {
+    card.innerHTML = `<div class="vp-title">我的书签</div>` +
+      (viaBookmarks.length ? viaBookmarks.map((b, i) => `
+        <div class="vp-list-row"><span class="plug-ic" style="background:#2b7fff;width:36px;height:36px;font-size:15px">${escHtml((b.name || '?')[0])}</span>
+          <button class="vp-meta" data-vp-bm="${escHtml(b.url)}" style="text-align:left"><span>${escHtml(b.name)}</span><small>${escHtml(b.url)}</small></button>
+          <button class="icon-btn" data-vp-delbm="${i}" title="删除"><svg class="ico16"><use href="#i-trash"/></svg></button></div>`).join('')
+        : '<div class="empty-state">暂无书签，点地址栏星标添加</div>');
+  } else if (kind === 'history') {
+    card.innerHTML = `<div class="vp-title">浏览历史</div>` +
+      (state.history.length ? state.history.map((h, i) => `
+        <div class="vp-list-row"><span class="plug-ic" style="background:#48484e;width:36px;height:36px;font-size:15px">${escHtml((h.host || '?')[0])}</span>
+          <button class="vp-meta" data-vp-hist="${escHtml(h.url)}" style="text-align:left"><span>${escHtml(h.host)}</span><small>${escHtml(h.url)}</small></button>
+          <button class="icon-btn" data-vp-delhist="${i}" title="删除"><svg class="ico16"><use href="#i-x"/></svg></button></div>`).join('')
+        : '<div class="empty-state">暂无浏览记录（无痕标签页不会被记录）</div>') +
+      (state.history.length ? `<button class="danger-btn" data-via-act="clearhist" style="margin-top:12px">清空全部历史</button>` : '');
+  }
+  panel.classList.remove('hidden');
+}
+function viaClosePanel() { $('#via-panel').classList.add('hidden'); }
+function viaFind(dir) {
+  const tab = viaActiveTab();
+  const q = $('#via-find-input').value;
+  if (!q || !tab.frame) return;
+  try {
+    const found = tab.frame.contentWindow.find(q, false, dir < 0, true, false, false, false);
+    if (!found) toast('未找到或页面禁止查找（跨域限制）');
+  } catch { toast('该页面禁止内嵌查找（跨域限制）'); }
+}
+function viaInit() {
+  // 主页快捷方式
+  const grid = $('#via-home-grid');
+  grid.innerHTML = '';
+  VIA_HOME.forEach(([letter, name, url, color]) => {
+    const b = document.createElement('button');
+    b.className = 'via-shortcut';
+    b.innerHTML = `<span class="vs-ic" style="background:${color}">${letter}</span><span></span>`;
+    b.lastElementChild.textContent = name;
+    b.onclick = () => viaNavigate(url);
+    grid.appendChild(b);
+  });
+  const homeGo = () => { const v = $('#via-home-input').value; viaNavigate(v); $('#via-home-input').value = ''; };
+  $('#via-home-go').onclick = homeGo;
+  $('#via-home-input').onkeydown = e => { if (e.key === 'Enter') homeGo(); };
+
+  $('#via-back').onclick = viaBack;
+  $('#via-fwd').onclick = viaFwd;
+  $('#via-reload').onclick = viaReload;
+  $('#via-go').onclick = () => viaNavigate($('#via-input').value);
+  $('#via-input').onkeydown = e => { if (e.key === 'Enter') viaNavigate($('#via-input').value); };
+  $('#via-star').onclick = viaToggleBookmark;
+  $('#via-tabs-btn').onclick = () => viaOpenPanel('tabs');
+  $('#via-incog').onclick = () => { viaNewTab(true); toast('已开启无痕标签页（不保存历史）'); };
+  $('#via-menu-btn').onclick = () => viaOpenPanel('menu');
+  $('#via-close').onclick = () => { viaClosePanel(); switchView(viaReturnView === 'via' ? 'settings' : viaReturnView); };
+  $('#via-retry').onclick = () => { $('#via-blank').classList.add('hidden'); viaReload(); };
+  $('#via-open-ext').onclick = () => openExternal();
+  $('#via-find-input').onkeydown = e => { if (e.key === 'Enter') viaFind(e.shiftKey ? -1 : 1); };
+  $('#via-find-next').onclick = () => viaFind(1);
+  $('#via-find-prev').onclick = () => viaFind(-1);
+  $('#via-find-close').onclick = () => $('#via-findbar').classList.add('hidden');
+  $('#via-panel').addEventListener('click', e => { if (e.target === e.currentTarget) viaClosePanel(); });
+
+  $('#via-panel-card').addEventListener('click', e => {
+    const modeBtn = e.target.closest('[data-vp-mode]');
+    if (modeBtn) { viaPanelMode = modeBtn.dataset.vpMode; viaOpenPanel('tabs'); return; }
+    const closeBtn = e.target.closest('[data-vp-close]');
+    if (closeBtn) { e.stopPropagation(); const t = via.tabs.find(x => x.id === closeBtn.dataset.vpClose); if (t) viaCloseTab(t); viaOpenPanel('tabs'); return; }
+    const tabBtn = e.target.closest('[data-vp-tab]');
+    if (tabBtn) {
+      const idx = via.tabs.findIndex(x => x.id === tabBtn.dataset.vpTab);
+      if (idx >= 0) { via.active = idx; viaShowTab(viaActiveTab()); }
+      viaClosePanel(); return;
+    }
+    const bmBtn = e.target.closest('[data-vp-bm]');
+    if (bmBtn) { viaNavigate(bmBtn.dataset.vpBm); viaClosePanel(); return; }
+    const delBm = e.target.closest('[data-vp-delbm]');
+    if (delBm) { viaBookmarks.splice(+delBm.dataset.vpDelbm, 1); store.set('viaBookmarks', viaBookmarks); renderViaState(); viaOpenPanel('bookmarks'); return; }
+    const histBtn = e.target.closest('[data-vp-hist]');
+    if (histBtn) { viaNavigate(histBtn.dataset.vpHist); viaClosePanel(); return; }
+    const delHist = e.target.closest('[data-vp-delhist]');
+    if (delHist) { state.history.splice(+delHist.dataset.vpDelhist, 1); store.set('history', state.history); viaOpenPanel('history'); return; }
+
+    const actBtn = e.target.closest('[data-via-act]');
+    if (!actBtn) return;
+    const act = actBtn.dataset.viaAct;
+    const tab = viaActiveTab();
+    if (act === 'newtab') { viaClosePanel(); viaNewTab(viaPanelMode === 'incog'); }
+    else if (act === 'bookmarks') viaOpenPanel('bookmarks');
+    else if (act === 'history') viaOpenPanel('history');
+    else if (act === 'incognitab') { viaClosePanel(); viaNewTab(true); toast('已开启无痕标签页'); }
+    else if (act === 'desktop') { via.desktop = !via.desktop; saveVia(); renderViaState(); viaOpenPanel('menu'); toast(via.desktop ? '电脑模式已开（内嵌页面 UA 不可更改，仅记录偏好）' : '电脑模式已关闭'); }
+    else if (act === 'night') { via.night = !via.night; saveVia(); renderViaState(); viaOpenPanel('menu'); }
+    else if (act === 'find') { viaClosePanel(); $('#via-findbar').classList.remove('hidden'); $('#via-find-input').focus(); }
+    else if (act === 'script') {
+      viaClosePanel();
+      if (!tab.url || !/doubao\.com/.test(tab.url)) { toast('同步脚本需在 doubao.com 页面运行'); return; }
+      try { tab.frame.contentWindow.eval(SYNC_SNIPPET); toast('同步脚本已注入'); }
+      catch { toast('内嵌页面跨域无法执行脚本：请在系统浏览器打开 doubao.com 运行，或使用扫码登录'); }
+    }
+    else if (act === 'share') { if (tab.url) { copyText(tab.url); toast('链接已复制'); } else toast('当前没有页面可分享'); }
+    else if (act === 'ext') { viaClosePanel(); openExternal(); }
+    else if (act === 'reload') { viaClosePanel(); viaReload(); }
+    else if (act === 'clearhist') { state.history = []; store.set('history', []); viaOpenPanel('history'); toast('历史已清空'); }
+    else if (act === 'close') { viaClosePanel(); switchView(viaReturnView === 'via' ? 'settings' : viaReturnView); }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (state.view !== 'via') return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#via-findbar').classList.remove('hidden'); $('#via-find-input').focus(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't') { e.preventDefault(); viaNewTab(false); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') { e.preventDefault(); viaCloseTab(viaActiveTab()); }
+  });
+  renderViaState();
 }
 
-const swRow = (k, label, sub) => `<div class="sd-row"><div class="k">${label}${sub ? `<small>${sub}</small>` : ''}</div>
-  <button class="switch ${state.settings.sw[k] ? 'on' : ''}" data-sw="${k}"></button></div>`;
+/* ---------------- 设置（手机单栏推页，顺序对齐原版录屏） ---------------- */
+let setStack = [];
+const FALSE_SW = ['clipRead', 'minorMode', 'compliance'];
+const effSw = k => { const v = state.settings.sw[k]; return v !== undefined ? !!v : !FALSE_SW.includes(k); };
+const swOn = effSw;
+function setSw(k, v) { state.settings.sw[k] = v; saveSettings(); }
 
-function renderSetDetail() {
-  const d = $('#set-detail');
-  const s = state.settings;
+function ri(icon, cls) { return `<span class="ri ${cls || 'ri-b1'}"><svg><use href="#i-${icon}"/></svg></span>`; }
+function sRow(o) {
+  const val = typeof o.val === 'function' ? o.val() : o.val;
+  let right;
+  if (o.sw) right = `<button class="switch ${effSw(o.sw) ? 'on' : ''}" data-sw="${o.sw}" aria-label="${escHtml(o.label)}"></button>`;
+  else {
+    right = `${val != null && val !== '' ? `<span class="s-val">${escHtml(String(val))}${o.dot ? ' <span class="dot"></span>' : ''}</span>` : ''}${o.noChev ? '' : '<svg class="ico16 chev"><use href="#i-chev-r"/></svg>'}`;
+  }
+  return `<div class="s-row ${o.plain ? 'plain' : ''} ${o.danger ? 'danger' : ''}" role="button" ${o.nav ? `data-nav="${o.nav}"` : ''} ${o.act ? `data-act="${o.act}"` : ''}>${o.icon || ''}<span class="s-label">${escHtml(o.label)}${o.sub ? `<small>${escHtml(o.sub)}</small>` : ''}</span>${right}</div>`;
+}
+const card = inner => `<div class="set-card">${inner}</div>`;
+function setHead(title, right, backHome) {
+  return `<div class="set-head"><button class="icon-btn" ${backHome ? 'data-act="sethome"' : 'data-setback'}><svg class="ico20"><use href="#i-chev-l"/></svg></button><h2>${escHtml(title)}</h2><div class="head-r">${right || ''}</div></div>`;
+}
+function applyFontScale() {
+  const z = [0.92, 1, 1.08][state.settings.fontScale] || 1;
+  ['#view-home', '#view-chat'].forEach(sel => { const el = $(sel); if (el) el.style.zoom = z; });
+}
+
+/* 确认框 */
+let cfCallback = null;
+function showConfirm(title, desc, okText, danger, cb) {
+  $('#cf-title').textContent = title;
+  $('#cf-desc').textContent = desc || '';
+  const ok = $('#cf-ok');
+  ok.textContent = okText || '确定';
+  ok.className = danger ? 'danger' : 'primary';
+  cfCallback = cb || null;
+  $('#ov-confirm').classList.remove('hidden');
+}
+function hideConfirm() { $('#ov-confirm').classList.add('hidden'); cfCallback = null; }
+function bindConfirm() {
+  $('#cf-cancel').onclick = hideConfirm;
+  $('#cf-scrim').onclick = hideConfirm;
+  $('#cf-ok').onclick = () => { const cb = cfCallback; hideConfirm(); cb && cb(); };
+}
+
+function doLogout() {
+  state.profile = null;
+  store.set('profile', null);
+  renderAccount();
+  closeAccountSheet();
+  toast('已退出登录');
+  renderSetPage();
+}
+
+/* 账号管理底部弹层 */
+function openAccountSheet() {
   const p = curProfile();
-  const thisDevice = /Android/i.test(navigator.userAgent) ? '本机 · Android'
-    : /iPhone|iPad/i.test(navigator.userAgent) ? '本机 · iOS'
-    : /Windows/i.test(navigator.userAgent) ? '本机 · Windows'
-    : /Macintosh|Mac OS/i.test(navigator.userAgent) ? '本机 · Mac'
-    : '本机 · ' + (navigator.platform || '当前设备');
-  const extraDevices = (p.devices && p.devices.length) ? p.devices
-    : (p.demo ? [{ name: 'Android 手机', time: '2 小时前活跃（演示）' }] : []);
-  const deviceRows = `<div class="sd-row"><div class="k">${thisDevice}<small>刚刚活跃 · 当前设备</small></div><div class="v" style="color:var(--green)">当前设备</div></div>`
-    + extraDevices.map(dv => `<div class="sd-row"><div class="k">${escHtml(dv.name)}<small>${escHtml(dv.time || dv.lastActive || '已登录')}</small></div><div class="v">退出 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>`).join('');
-  const P = {
-    profile: `<h3>个人资料</h3><div class="sd-sub">管理你的公开信息 · ${p.demo ? '当前为演示账户，同步后自动替换为登录账户信息' : '已跟随网页版登录账户同步'}</div>
-      <div class="acct-hero"><span class="avatar av-me" style="width:64px;height:64px;font-size:22px">${avatarInner(p)}</span>
-        <div><div class="ah-name">${escHtml(p.name)}</div><div class="ah-sub">豆包号：${escHtml(p.doubaoId || '未同步')} · ${escHtml(p.plan || '')}${p.demo ? '（演示）' : ''}</div></div></div>
-      <div class="sd-card">
-        <div class="sd-row"><div class="k">昵称</div><div class="v">${escHtml(p.name)} <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-        <div class="sd-row"><div class="k">头像</div><div class="v">${validAvatarUrl(p.avatarUrl) ? '已同步网页版头像' : '未同步'} <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-        <div class="sd-row"><div class="k">简介</div><div class="v">${escHtml(p.bio || '这个人很懒，什么都没写')}</div></div>
-        <div class="sd-row"><div class="k">登录状态<small>${p.demo ? '尚未同步网页版登录账户' : '来源：' + escHtml(p.source || '同步脚本') + ' · ' + escHtml(p.syncedAt ? new Date(p.syncedAt).toLocaleString('zh-CN') : '')}</small></div><div class="v">${p.demo ? '未同步' : '已同步'}</div></div>
-      </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn-primary" data-act="sync-open">同步登录账户</button>
-        <button class="btn-ghost" data-act="sync-web">打开网页版登录</button>
-      </div>`,
-    sub: `<h3>订阅管理</h3><div class="sd-sub">当前：${escHtml(p.plan || '免费版')} · 额度每日重置${p.demo ? '（演示账户）' : ''}</div>
-      <div class="plan-grid">
-        <div class="plan"><div class="p-name">免费版</div><div class="p-price">¥0<small>/月</small></div>
-          <ul><li>每日基础对话次数</li><li>标准响应速度</li><li>网页版全功能</li></ul>
-          ${p.plan === '专业版' ? '<button class="p-btn ghost" data-act="upgrade">切换到免费版</button>' : '<button class="p-btn ghost" disabled style="opacity:.6">当前方案</button>'}</div>
-        <div class="plan hot"><span class="p-tag">推荐</span><div class="p-name">专业版</div><div class="p-price">¥19.9<small>/月</small></div>
-          <ul><li>80,000 深度思考点数</li><li>极速响应 · 优先体验新功能</li><li>图像生成加量</li></ul>
-          ${p.plan === '专业版' ? '<button class="p-btn ghost" disabled style="opacity:.6">当前方案</button>' : '<button class="p-btn" data-act="upgrade">立即开通</button>'}</div>
-      </div>
-${state.quota && state.quota.pools && state.quota.pools.length ? `<div class="sd-card"><div class="sd-row"><div class="k">网页版额度（爬虫同步）</div><div class="v">实时抓取</div></div>${state.quota.pools.map(pl => `<div class="sd-row"><div class="k">${escHtml(pl.name)}<small>${pl.endTime ? new Date(pl.endTime * 1000).toLocaleDateString('zh-CN') + ' 重置' : '额度池'}</small></div><div class="v">已用 ${escHtml(pl.usedPercent)}%</div></div>`).join('')}</div>` : ''}
-      <div class="sd-card"><div class="sd-row"><div class="k">兑换码</div><div class="v">去兑换 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-      <div class="sd-row"><div class="k">订阅记录</div><div class="v">暂无 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
-    phone: `<h3>手机号</h3><div class="sd-sub">用于登录与安全验证</div>
-      <div class="sd-card"><div class="sd-row"><div class="k">当前手机号</div><div class="v">${escHtml(p.phone || '未同步（同步后显示）')}</div></div>
-      <div class="sd-row"><div class="k">更换手机号</div><div class="v"><svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
-    devices: `<h3>登录设备管理</h3><div class="sd-sub">当前登录 ${1 + extraDevices.length} 台设备${p.demo ? '（含演示设备）' : ''}</div>
-      <div class="sd-card">${deviceRows}</div>`,
-    perm: `<h3>权限管理</h3><div class="sd-sub">控制应用可以访问的系统能力</div>
-      <div class="sd-card">${swRow('cam', '相机', '用于拍照识图与视频通话')}${swRow('mic', '麦克风', '用于语音输入与通话')}${swRow('loc', '位置', '用于本地化推荐')}</div>`,
-    'logout-acct': `<h3>注销或登录账号</h3><div class="sd-sub">切换账号或注销后数据将被清除</div>
-      <div class="sd-card"><div class="sd-row"><div class="k" style="color:#ff7b76">注销账号<small>注销后 15 天内可登录恢复</small></div><div class="v"><svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-      <div class="sd-row"><div class="k">登录其他账号</div><div class="v"><svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
-    logout: `<h3>退出登录</h3><div class="sd-sub">退出后可随时重新登录</div>
-      <button class="danger-btn" data-act="logout">退出登录</button>`,
-    voice: `<h3>声音与音乐</h3><div class="sd-sub">选择豆包的回复音色</div>
-      <div class="sd-card"><div class="voice-list">${['默认音色', '茉莉 · 温柔女声', '白桦 · 沉稳男声', '苏糖 · 活泼少女'].map((v, i) => `
-        <div class="voice-item ${s.voice === v.split(' ')[0] || (i === 0 && !s.voice) ? 'on' : ''}" data-voice="${v.split(' ')[0]}">
-          <span class="vi-play">▶</span><span class="vi-name">${v}</span><span class="vi-check">✓</span></div>`).join('')}</div></div>
-      <div class="sd-card">${swRow('voiceAuto', '通话自动播放语音', '通话结束后自动朗读回复')}</div>`,
-    theme: `<h3>主题外观</h3><div class="sd-sub">选择界面的显示风格</div>
-      <div class="sd-card"><div class="sd-row"><div class="k">外观</div>
-        <div class="seg-sm" id="theme-seg">
-          <button data-t="dark" class="${s.theme === 'dark' ? 'on' : ''}">深色</button>
-          <button data-t="light" class="${s.theme === 'light' ? 'on' : ''}">浅色</button>
-          <button data-t="auto" class="${s.theme === 'auto' ? 'on' : ''}">跟随系统</button>
-        </div></div>
-      <div class="sd-row"><div class="k">聊天气泡</div><div class="v">经典蓝 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
-    general: `<h3>通用设置</h3><div class="sd-sub">日常使用偏好</div>
-      <div class="sd-card">${swRow('enterSend', 'Enter 发送消息', '关闭后用 Ctrl + Enter 发送')}${swRow('autoSave', '自动保存对话', '对话记录保存在本机')}${swRow('startup', '启动时恢复上次会话')}<div class="sd-row"><div class="k">本地爬虫服务<small>抓取网页版数据并发起真实对话</small></div><div class="v"><span id="set-svc-state">${svc.mode ? (svc.ready ? '已连接' : '已启动·未配置') : '未启动'}</span><button class="link-btn" data-act="sync-open">去连接</button></div></div></div>
-      <div class="sd-card"><div class="sd-row"><div class="k">语言</div><div class="v">简体中文 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-      <div class="sd-row"><div class="k">快捷键</div><div class="v">Ctrl+Shift+B 浏览器 · Ctrl+N 新对话</div></div></div>`,
-    minor: `<h3>未成年人模式</h3><div class="sd-sub">开启后将限制部分功能与内容</div>
-      <div class="sd-card">${swRow('minor', '青少年模式', '22:00 - 06:00 禁用语音通话')}</div>`,
-    cache: `<h3>清理缓存</h3><div class="sd-sub">按实际本地数据占用计算（localStorage）</div>
-      <div class="sd-card"><div class="sd-row"><div class="k">本地数据（对话/设置/同步账户）<small>保存在本机浏览器存储中</small></div><div class="v" id="cache-size">${fmtMB(storageSizeMB())}</div></div>
-      <div class="sd-row"><div class="k">浏览器历史</div><div class="v">${state.history.length} 条</div></div></div>
-      <button class="btn-primary" data-act="clean">立即清理</button>`,
-    feedback: `<h3>问题反馈</h3><div class="sd-sub">遇到问题？告诉我们</div>
-      <div class="sd-card"><div class="sd-row"><div class="k">在线客服</div><div class="v">7×24 小时 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div>
-      <div class="sd-row"><div class="k">用户社群</div><div class="v">加入 <svg class="ico14 chev"><use href="#i-chev-r"/></svg></div></div></div>`,
-    privacy: `<h3>隐私政策</h3><div class="sd-sub">最后更新：2026-12-01</div>
-      <div class="sd-card" style="padding:18px;font-size:13.5px;line-height:1.9;color:var(--tx-2)">
-      本客户端为网页套壳演示项目。对话记录、浏览历史与设置均保存在本机浏览器存储中，不会上传到任何服务器。<br><br>
-      内嵌网页版与浏览器模式下的网站访问，均直接由你的设备发起，账号 Cookie 由网页版自行管理。</div>`,
-    terms: `<h3>用户协议</h3><div class="sd-sub">最后更新：2026-12-01</div>
-      <div class="sd-card" style="padding:18px;font-size:13.5px;line-height:1.9;color:var(--tx-2)">
-      本软件仅供个人学习与研究使用，界面还原仅用于 UI 学习演示，与官方豆包无关联。<br><br>
-      使用内嵌浏览器访问第三方网站时，请遵守当地法律法规与网站服务条款。</div>`,
-    about: `<h3>关于豆包</h3><div class="sd-sub">豆包 mini 客户端</div>
-      <div class="sd-card">
-        <div class="sd-row"><div class="k">版本号</div><div class="v">1.0.0 (mini)</div></div>
-        <div class="sd-row"><div class="k">内核</div><div class="v">${navigator.userAgent.includes('Chrome') ? 'Chromium' : 'WebKit'} ${navigator.userAgent.match(/(Chrome|Firefox|Safari)\/[\d.]+/)?.[1] || ''}</div></div>
-        <div class="sd-row"><div class="k">运行模式</div><div class="v">${isNative() ? '独立应用 (Neutralino)' : '浏览器预览'}</div></div>
-        <div class="sd-row"><div class="k">账户同步</div><div class="v">${p.demo ? '未同步（演示账户）' : '已同步「' + escHtml(p.name) + '」'}</div></div>
-      </div>
-      <button class="btn-primary" data-act="update">检查更新</button>`,
-  };
-  d.innerHTML = P[curSet] || P.profile;
+  const svcVal = svc.ready ? '已连接' : (svc.mode ? '已启动·未配置' : '未启动');
+  const devCount = (p.devices && p.devices.length) ? p.devices.length : (p.demo ? 4 : 1);
+  $('#acct-rows').innerHTML = `
+    <div class="s-row plain" data-acct-act="current">
+      <span class="avatar" style="width:44px;height:44px">${avatarInner(p)}</span>
+      <span class="s-label">${escHtml(p.name)}<small>${escHtml(p.plan || '免费版')} · ${escHtml(p.phone || '未绑定手机号')}</small></span>
+      <span class="ri ri-b1" style="border-radius:50%"><svg class="ico16"><use href="#i-check"/></svg></span>
+    </div>
+    ${sRow({ icon: ri('plus', 'ri-gr'), label: '添加账号', act: 'acct-add', plain: true })}
+    <div style="height:10px"></div>
+    ${sRow({ icon: ri('user', 'ri-pu'), label: '个人资料', act: 'acct-profile', plain: true })}
+    ${sRow({ icon: ri('phone', 'ri-gn'), label: '手机号', val: p.phone || '未同步', act: 'acct-profile' })}
+    ${sRow({ icon: ri('music', 'ri-gy'), label: '抖音', val: '去绑定', act: 'acct-bind' })}
+    ${sRow({ icon: ri('devices', 'ri-gn'), label: '登录设备管理', val: String(devCount), act: 'acct-logindev' })}
+    ${sRow({ icon: ri('shield', 'ri-b1'), label: '授权管理', val: '1', act: 'acct-privacy' })}
+    ${sRow({ icon: ri('desktop', 'ri-cy'), label: '本地服务（直连同步）', val: svcVal, act: 'acct-sync' })}
+    <div style="height:10px"></div>
+    ${sRow({ icon: ri('exit', 'ri-rd'), label: '注销豆包账号', act: 'acct-cancel', danger: true, plain: true })}
+    ${sRow({ icon: ri('exit', 'ri-rd'), label: '退出登录', act: 'acct-logout', danger: true })}`;
+  $('#ov-account').classList.remove('hidden');
+}
+function closeAccountSheet() { $('#ov-account').classList.add('hidden'); }
+function bindAccountSheet() {
+  $('#acct-close').onclick = closeAccountSheet;
+  $('#acct-scrim').onclick = closeAccountSheet;
+  $('#acct-manage').onclick = () => toast('账号管理（演示）');
+  $('#acct-rows').addEventListener('click', e => {
+    const row = e.target.closest('[data-acct-act]');
+    const actEl = e.target.closest('[data-act]');
+    const act = (row && row.dataset.acctAct) || (actEl && actEl.dataset.act) || '';
+    if (!act || act === 'current') { if (act === 'current') closeAccountSheet(); return; }
+    if (act === 'acct-add' || act === 'acct-sync') { closeAccountSheet(); openSync(); }
+    else if (act === 'acct-profile') { closeAccountSheet(); switchView('settings'); openSetPage('profile', true); }
+    else if (act === 'acct-logindev') { closeAccountSheet(); switchView('settings'); openSetPage('loginDevices', true); }
+    else if (act === 'acct-privacy') { closeAccountSheet(); switchView('settings'); openSetPage('privacy', true); }
+    else if (act === 'acct-bind') toast('绑定抖音账号后可同步订单与权益（演示）');
+    else if (act === 'acct-cancel') showConfirm('注销豆包账号', '注销后账号数据将被清除，15 天内可登录恢复。确定要注销吗？', '确认注销', true, () => toast('注销申请已提交（演示）'));
+    else if (act === 'acct-logout') showConfirm('退出登录', '退出后可随时重新登录。', '退出登录', true, doLogout);
+  });
+}
 
-  // 绑定
-  $$('.switch', d).forEach(b => b.onclick = () => {
-    const k = b.dataset.sw;
-    state.settings.sw[k] = !state.settings.sw[k];
-    b.classList.toggle('on', state.settings.sw[k]);
-    saveSettings();
+const SUB_TABS = {
+  free: { points: '0', cta: '继续使用免费版', grey: true, perks: ['不限次数基础模型对话和智能搜索', '不限次 AI 写作问答', '通用 Token 调用次数', 'AI PPT、AI 绘图、AI 翻译', '语音与视频通话'] },
+  standard: { points: '9,000', cta: '立即升级', plans: [['标准套餐', '68', '/月'], ['豪华套餐', '688', '/年']], perks: ['当前档位优先使用权', '可指定更多对话任务', '更快的生成速度', '套餐内可使用 Seedance 2.0 系列模型，单次最长支持 10s'] },
+  advanced: { points: '60,000', cta: '立即升级', plans: [['高级套餐', '500', '/月'], ['豪华套餐', '5098', '/年']], perks: ['当前档位优先使用权', '可指定更多对话任务', '更快的生成速度', '套餐内可使用 Seedance 2.0 系列模型，单次最长支持 10s', '专属客服与优先工单'] },
+  premium: { points: '120,000', cta: '立即升级', plans: [['豪华套餐', '5098', '/年'], ['尊享套餐', '9999', '/年']], perks: ['当前档位优先使用权', '可指定更多对话任务', '更快的生成速度', '套餐内可使用 Seedance 2.0 系列模型，单次最长支持 15s', '一对一客户经理'] },
+};
+const VOICE_DATA = {
+  '我的': ['温柔妹子（升级版）', '磁性俊才（升级版）', '阳光姐姐（升级版）', '温柔妹子（经典版）'],
+  '推荐': ['温柔妹子（升级版）', '磁性俊才（升级版）', '阳光姐姐（升级版）', '温柔妹子（经典版）', '知性小雅', '邻家女孩', '魅力苏菲'],
+  '女声': ['温柔妹子（升级版）', '阳光姐姐（升级版）', '温柔妹子（经典版）', '知性小雅', '邻家女孩', '魅力苏菲'],
+  '男声': ['磁性俊才（升级版）', '沉稳大叔', '阳光少年', '播音腔男声'],
+  '方言': ['四川话妹子', '粤语阿姐', '东北大哥'],
+  '英语': ['Lauren', 'Harmony', 'Skye', 'Daniel', 'Emily', 'Charlie', 'Snow Queen', 'Magic Stella'],
+  '角色': ['机器人小智', '古风侠客', '儿童讲故事'],
+};
+let voiceTab = '推荐';
+const VOICE_GRADS = ['linear-gradient(140deg,#f65e7a,#ff9a5a)', 'linear-gradient(140deg,#4facfe,#00f2fe)', 'linear-gradient(140deg,#a18cd1,#fbc2eb)', 'linear-gradient(140deg,#43e97b,#38f9d7)', 'linear-gradient(140deg,#f6d365,#fda085)', 'linear-gradient(140deg,#30cfd0,#330867)'];
+
+function h5Page(title, paras) {
+  return `${setHead(title)}<div class="h5-page" style="margin:0 -16px -40px"><div class="h5-body"><h1>${escHtml(title)}</h1>${paras.map(x => `<p>${x}</p>`).join('')}</div></div>`;
+}
+function radioRow(group, val, label, sub, tag) {
+  let cur = '';
+  if (group === 'defchat') cur = state.settings.defModelChat;
+  else if (group === 'defwork') cur = state.settings.defModelWork;
+  else if (group === 'msgbeh') cur = state.settings.msgBehavior;
+  else if (group === 'enterbeh') cur = state.settings.sw.enterSend !== false ? '发送' : '换行';
+  const on = cur === val;
+  return `<button class="radio-row" data-radio-group="${group}" data-radio-val="${escHtml(val)}"><span>${escHtml(label)}${sub ? `<small>${escHtml(sub)}</small>` : ''}</span>${tag ? `<span class="tag-free">${escHtml(tag)}</span>` : `<span class="radio-dot ${on ? 'on' : ''}"></span>`}</button>`;
+}
+
+const SET_PAGES = {
+  home() {
+    const p = curProfile();
+    return `<div class="set-col">
+      ${setHead('设置', `<button class="icon-btn" data-act="set-more"><svg class="ico20"><use href="#i-dots"/></svg></button>`, true)}
+      <button class="set-card user-card" data-act="acct-sheet">
+        <span class="u-av">${avatarInner(p)}</span>
+        <span class="u-meta">${escHtml(p.name)}<small>${p.demo ? '演示账户 · 登录后自动同步' : '已同步登录账户'}</small></span>
+        <span class="s-val">管理</span><svg class="ico16 chev"><use href="#i-chev-r"/></svg>
+      </button>
+      ${card(
+        sRow({ icon: ri('sparkle', 'ri-gr'), label: '订阅豆包', val: '享更多额度', nav: 'sub', plain: true }) +
+        sRow({ icon: ri('recycle', 'ri-b1'), label: '订阅与额度管理', nav: 'submanage' })
+      )}
+      ${card(
+        sRow({ icon: '<span class="ri" style="background:transparent;padding:0"><svg style="width:31px;height:31px"><use href="#i-face"/></svg></span>', label: '豆包形象', nav: 'avatar', plain: true }) +
+        sRow({ icon: ri('speaker', 'ri-pu'), label: '声音', nav: 'voice' }) +
+        sRow({ icon: ri('aa', 'ri-gr'), label: '字号与背景', nav: 'fontbg' }) +
+        sRow({ icon: ri('brain', 'ri-b1'), label: '记忆', val: () => effSw('memory') ? '已开启' : '未开启', nav: 'memory' }) +
+        sRow({ icon: ri('bell', 'ri-pu'), label: '通知设置', nav: 'notify' })
+      )}
+      ${card(
+        sRow({ icon: ri('chatplus', 'ri-b1'), label: '开启新话题', nav: 'newtopic', plain: true }) +
+        sRow({ icon: ri('search', 'ri-b1'), label: '查找聊天内容', nav: 'findchat' })
+      )}
+      ${card(
+        sRow({ icon: ri('launch', 'ri-b1'), label: '启动豆包时打开新对话', sw: 'startup', plain: true }) +
+        sRow({ icon: ri('mode', 'ri-b1'), label: '默认开启模式', val: () => state.settings.defaultMode || '对话', act: 'default-mode' }) +
+        sRow({ icon: ri('chip', 'ri-pu'), label: '新对话默认模型', nav: 'defaultmodel' }) +
+        sRow({ icon: ri('briefcase', 'ri-b1'), label: '工作模式设置', nav: 'workmode' }) +
+        sRow({ icon: ri('msglines', 'ri-gn'), label: '多条消息连续行为', val: () => state.settings.msgBehavior || '引导', nav: 'msgbehavior' }) +
+        sRow({ icon: ri('kbd', 'ri-gn'), label: '键盘回车键行为', val: () => state.settings.sw.enterSend !== false ? '发送' : '换行', nav: 'enterbehavior' }) +
+        sRow({ icon: ri('docplus', 'ri-b1'), label: '内容生成与产物设置', nav: 'contentgen' })
+      )}
+      ${card(
+        sRow({ icon: ri('shieldcheck', 'ri-gn'), label: '未成年人模式', nav: 'minor', plain: true }) +
+        sRow({ icon: ri('remind', 'ri-b1'), label: '回复展示相关提醒', sw: 'remind' }) +
+        sRow({ icon: ri('folder', 'ri-b1'), label: '资料库存储', val: () => fmtMB(storageSizeMB()), nav: 'storage' }) +
+        sRow({ icon: ri('wallet', 'ri-b1'), label: '钱包', nav: 'wallet' }) +
+        sRow({ icon: ri('cart', 'ri-b1'), label: '我的订单', nav: 'orders' })
+      )}
+      ${card(sRow({ icon: ri('archive', 'ri-gn'), label: '已归档内容', nav: 'archived', plain: true }))}
+      ${card(
+        sRow({ icon: ri('broom', 'ri-gn'), label: '清理缓存', val: () => fmtMB(storageSizeMB()), nav: 'storage', plain: true }) +
+        sRow({ icon: ri('lock', 'ri-b1'), label: '隐私与权限', nav: 'privacy', dot: true }) +
+        sRow({ icon: ri('devices', 'ri-cy'), label: '豆包可用设备', nav: 'devices' }) +
+        sRow({ icon: ri('flag', 'ri-pu'), label: '帮助与反馈', nav: 'help' }) +
+        sRow({ icon: ri('globe', 'ri-pu'), label: '豆包官网', act: 'official' }) +
+        sRow({ icon: ri('info', 'ri-b1'), label: '关于豆包', nav: 'about' }) +
+        sRow({ icon: ri('headset', 'ri-gn'), label: '我的智能设备', nav: 'smartdev' })
+      )}
+      ${card(sRow({ icon: ri('switchacct', 'ri-gr'), label: '切换账号', act: 'switch-acct', plain: true }))}
+      ${card(sRow({ icon: ri('exit', 'ri-rd'), label: '退出登录', act: 'logout', danger: true, plain: true }))}
+      <div class="set-foot">豆包 mini v1.0.0（学习演示）<br>客服热线：95112</div>
+    </div>`;
+  },
+
+  sub() {
+    const t = SUB_TABS[state.settings.subTab] || SUB_TABS.standard;
+    const tabs = [['free', '免费'], ['standard', '标准'], ['advanced', '高级'], ['premium', '豪华']];
+    return `<div class="set-col">
+      ${setHead('豆包订阅', `<button class="icon-btn" data-act="sub-menu"><svg class="ico20"><use href="#i-dots"/></svg></button>`)}
+      <div style="position:relative">
+        <div class="sub-tabs">${tabs.map(([k, l]) => `<button class="${state.settings.subTab === k ? 'on' : ''}" data-sub-tab="${k}">${l}</button>`).join('')}</div>
+        <div class="pop-menu hidden" id="sub-pop">
+          <button data-nav="subrecords">订阅记录</button>
+          <button data-nav="giftcard">购买豆包礼品卡</button>
+          <button data-nav="giftcard">兑换礼品卡</button>
+          <button data-act="sub-about">关于豆包订阅</button>
+        </div>
+      </div>
+      ${t.plans ? `<div class="plan-pair">${t.plans.map((pl, i) => `
+        <button class="plan-card ${state.settings.subPlan === i ? 'on' : ''}" data-plan-pick="${i}">
+          <span class="p-radio"></span><div class="p-name">${escHtml(pl[0])}</div>
+          <div class="p-price">¥ ${pl[1]}<small> ${pl[2]}</small></div>
+        </button>`).join('')}</div>`
+        : `<div class="plan-pair" style="grid-template-columns:1fr"><div class="plan-card on"><div class="p-name">免费版</div><div class="p-price">¥ 0</div></div></div>`}
+      <div class="plan-note">套餐变更后所享权益以此为准</div>
+      <div class="plan-points">${t.points} <small>积分</small></div>
+      <ul class="check-list">${t.perks.map(x => `<li><svg><use href="#i-check"/></svg><span>${x}</span></li>`).join('')}</ul>
+      <button class="${t.grey ? 'grey-cta' : 'blue-cta'}" data-act="sub-buy">${t.cta}</button>
+      <p class="fine-print">开通即代表同意《豆包订阅服务协议》及自动续费相关规则；如需关闭自动续费，可在订阅管理中操作。<br>当前为演示版本，暂不支持真实支付。</p>
+    </div>`;
+  },
+
+  submanage() {
+    return `<div class="set-col">
+      ${setHead('订阅与额度管理')}
+      <p class="page-title-note" style="font-family:var(--serif);font-size:16px;color:var(--tx)">豆包订阅</p>
+      ${card(
+        sRow({ icon: ri('sparkle', 'ri-gr'), label: '订阅豆包', val: '享更多特权', nav: 'sub', plain: true }) +
+        sRow({ icon: ri('wallet', 'ri-b1'), label: '购买豆包礼品卡', nav: 'giftcard' }) +
+        sRow({ icon: ri('recycle', 'ri-b1'), label: '额度消耗明细', nav: 'quotaDetail' }) +
+        sRow({ icon: ri('sparkle', 'ri-pu'), label: '业务权益', nav: 'benefits' }) +
+        sRow({ icon: ri('doc', 'ri-gr'), label: '订阅记录', nav: 'subrecords' })
+      )}
+    </div>`;
+  },
+
+  giftcard() {
+    return `<div class="set-col">
+      ${setHead('豆包礼品卡')}
+      <p class="page-title-note">购买或兑换豆包礼品卡，积分自动充值到当前账号。</p>
+      ${card(
+        sRow({ icon: ri('wallet', 'ri-pk'), label: '¥ 50 礼品卡', val: '购买', act: 'gift-buy', plain: true }) +
+        sRow({ icon: ri('wallet', 'ri-pu'), label: '¥ 100 礼品卡', val: '购买', act: 'gift-buy' }) +
+        sRow({ icon: ri('wallet', 'ri-or'), label: '¥ 500 礼品卡', val: '购买', act: 'gift-buy' })
+      )}
+      <div class="set-sec-label">兑换礼品卡</div>
+      <div class="set-card" style="padding:14px 16px">
+        <input id="gift-code" placeholder="请输入礼品卡兑换码" autocomplete="off" style="width:100%;background:var(--card2);border:none;outline:none;border-radius:10px;padding:12px 14px;font-size:15px;color:var(--tx)">
+        <button class="blue-cta" style="margin:14px 0 0;width:100%" data-act="gift-redeem">立即兑换</button>
+      </div>
+    </div>`;
+  },
+
+  quotaDetail() {
+    const pools = (state.quota && state.quota.pools) || [];
+    return `<div class="set-col">
+      ${setHead('额度消耗明细')}
+      ${pools.length ? card(pools.map(pl => `
+        <div class="spec-row"><span class="k">${escHtml(pl.name)}<small style="display:block;color:var(--tx-3);font-size:12px">${pl.endTime ? new Date(pl.endTime * 1000).toLocaleDateString('zh-CN') + ' 重置' : '网页版额度池'}</small></span><span class="v">已用 ${escHtml(pl.usedPercent)}%</span></div>`).join(''))
+        : '<div class="empty-state" style="padding-top:22vh"><p>近 30 天暂无消耗记录</p></div>'}
+    </div>`;
+  },
+
+  benefits() {
+    const li = arr => arr.map(x => `<li><svg><use href="#i-check"/></svg><span>${x}</span></li>`).join('');
+    return `<div class="set-col">
+      ${setHead('业务权益')}
+      <div class="plan-note" style="margin-top:14px">免费版权益</div>
+      <ul class="check-list">${li(SUB_TABS.free.perks)}</ul>
+      <div class="plan-note" style="margin-top:22px">订阅版权益</div>
+      <ul class="check-list">${li(SUB_TABS.standard.perks)}</ul>
+      <button class="blue-cta" data-nav="sub">去订阅</button>
+    </div>`;
+  },
+
+  subrecords() {
+    return `<div class="set-col">
+      ${setHead('订阅记录')}
+      <div class="empty-state" style="padding-top:22vh"><p>暂无订阅记录</p></div>
+    </div>`;
+  },
+
+  avatar() {
+    const pick = g => `<button class="ap-pick ${state.settings.avatarPick === g ? 'on' : ''}" data-avatar-pick="${g}" style="background:${g === 'female' ? 'linear-gradient(150deg,#f6a5c0,#8e5cf6)' : 'linear-gradient(150deg,#4facfe,#2e4be0)'}"><svg><use href="#i-face"/></svg></button>`;
+    return `<div class="set-col">
+      ${setHead('设置形象')}
+      <div class="avatar-pick">${pick('female')}${pick('male')}</div>
+      ${card(sRow({ icon: ri('user', 'ri-pu'), label: state.settings.avatarPick === 'female' ? '温柔妹子（升级版）' : '阳光少年（升级版）', val: '更换', act: 'avatar-change', plain: true }))}
+      <button class="blue-cta" data-act="avatar-save">确定</button>
+    </div>`;
+  },
+
+  voice() {
+    const tabs = ['我的', '推荐', '女声', '男声', '方言', '英语', '角色'];
+    const voices = VOICE_DATA[voiceTab] || VOICE_DATA['推荐'];
+    const row = (name, i) => {
+      const on = state.settings.voiceName === name;
+      return `<button class="voice-row" data-voice-pick="${escHtml(name)}">
+        <span class="v-av" style="background:${VOICE_GRADS[i % VOICE_GRADS.length]}">${escHtml(name[0])}</span>
+        <span class="v-meta">${escHtml(name)}${/升级版/.test(name) ? '<small>升级版音色</small>' : ''}</span>
+        ${on ? '<svg class="ico20 v-check"><use href="#i-check"/></svg>' : '<span class="v-add"><svg class="ico14"><use href="#i-plus"/></svg></span>'}
+      </button>`;
+    };
+    return `<div class="set-col">
+      ${setHead('声音', `<button class="head-txt-btn" data-act="voice-use">使用</button>`)}
+      <div class="set-sec-label">通话时</div>
+      ${card(sRow({ icon: ri('speaker', 'ri-pu'), label: '后台声音播报', sw: 'voiceBg', plain: true }))}
+      ${card(`
+        <div class="slider-row"><span class="sl-name">音高</span><input type="range" min="50" max="150" value="${state.settings.voicePitch}" data-range="voicePitch"><span class="sl-val">默认 ${state.settings.voicePitch}</span></div>
+        <div class="slider-row"><span class="sl-name">语速</span><input type="range" min="50" max="200" value="${state.settings.voiceSpeed}" data-range="voiceSpeed"><span class="sl-val">默认 ${state.settings.voiceSpeed}</span></div>`)}
+      <div class="voice-tabs">${tabs.map(t => `<button class="voice-tab ${t === voiceTab ? 'on' : ''}" data-voice-tab="${t}">${t}</button>`).join('')}</div>
+      ${card(voices.map(row).join(''))}
+      <div style="height:14px"></div>
+      <button class="clone-btn" data-act="voice-clone"><svg class="ico18"><use href="#i-mic"/></svg>克隆我的声音</button>
+    </div>`;
+  },
+
+  fontbg() {
+    const choice = (v, ic, l) => `<button class="bg-choice ${state.settings.theme === v ? 'on' : ''}" data-theme-choice="${v}"><svg class="ico24"><use href="#i-${ic}"/></svg>${l}</button>`;
+    return `<div class="set-col">
+      ${setHead('字号与背景', `<button class="head-txt-btn" data-act="font-preview">预览字大小</button>`)}
+      <div class="set-sec-label">字号调整</div>
+      ${card(`<p class="page-title-note">你可以通过拖动滑杆调整对话界面的字体大小。</p>
+        <div class="font-slider-row"><span class="fs-end">小</span><input type="range" min="0" max="2" step="1" value="${state.settings.fontScale}" data-range="fontScale"><span class="fs-end">大</span></div>`)}
+      <div class="set-sec-label">背景设置</div>
+      ${card(`<div class="bg-choice-row">${choice('auto', 'mode', '跟随系统')}${choice('light', 'sun', '浅色模式')}${choice('dark', 'moon', '深色模式')}</div>`)}
+    </div>`;
+  },
+
+  memory() {
+    return `<div class="set-col">
+      ${setHead('记忆')}
+      <p class="page-title-note">开启后，豆包会记住你在对话中提到的偏好与重要信息，在后续对话中自动应用。</p>
+      ${card(
+        sRow({ icon: ri('brain', 'ri-b1'), label: '记忆功能', sw: 'memory', plain: true }) +
+        sRow({ icon: ri('doc', 'ri-gr'), label: '记忆内容管理', val: '管理', act: 'memory-manage' }) +
+        sRow({ icon: ri('trash', 'ri-rd'), label: '清除全部记忆', act: 'memory-clear', danger: true })
+      )}
+    </div>`;
+  },
+
+  notify() {
+    return `<div class="set-col">
+      ${setHead('通知设置')}
+      <div class="set-sec-label">豆包未打开时</div>
+      ${card(sRow({ icon: ri('bell', 'ri-rd'), label: '系统推送通知', val: '去开启', act: 'notify-sys', plain: true }))}
+      <div class="set-sec-label">豆包打开时</div>
+      ${card(
+        sRow({ icon: ri('screen', 'ri-b1'), label: 'App 内横幅通知', sw: 'nBanner', plain: true }) +
+        sRow({ icon: ri('msglines', 'ri-b1'), label: '显示内容预览', sw: 'nPreview' })
+      )}
+      <div class="set-sec-label">通知类型</div>
+      ${card(
+        sRow({ icon: ri('chat', 'ri-b1'), label: '豆包对话消息', sw: 'nChat', plain: true }) +
+        sRow({ icon: ri('clock', 'ri-or'), label: '定时任务', sw: 'nTask' }) +
+        sRow({ icon: ri('sparkle', 'ri-pu'), label: '主动消息通知', sw: 'nActive' })
+      )}
+    </div>`;
+  },
+
+  newtopic() {
+    return `<div class="set-col">
+      ${setHead('开启新话题')}
+      <p class="page-title-note">新话题将开启一段全新的对话，不会携带当前对话的上下文。</p>
+      ${card(sRow({ icon: ri('chatplus', 'ri-b1'), label: '开启新话题', act: 'newtopic-go', plain: true }))}
+    </div>`;
+  },
+
+  findchat() {
+    return `<div class="set-col">
+      ${setHead('查找聊天内容')}
+      <div style="margin-top:10px"><div class="via-addr" style="margin:0"><svg class="ico16"><use href="#i-search"/></svg><input id="find-input" placeholder="搜索聊天记录" autocomplete="off"></div></div>
+      <div id="find-results"><div class="empty-state" style="padding-top:16vh"><p>输入关键词查找对话</p></div></div>
+    </div>`;
+  },
+
+  defaultmodel() {
+    return `<div class="set-col">
+      ${setHead('新对话默认模型')}
+      <div class="set-sec-label">快速</div>
+      ${card(radioRow('defchat', '记忆上次', '记忆上次', '快速') + radioRow('defchat', '专家', '专家', '深度思考'))}
+      <div class="set-sec-label">工作</div>
+      ${card(
+        radioRow('defwork', '记忆上次', '记忆上次', '智能推荐') +
+        radioRow('defwork', '自动', '自动', '智能推荐') +
+        radioRow('defwork', '豆包 2.2 Turbo', '豆包 2.2 Turbo') +
+        radioRow('defwork', 'DeepSeek V4 Flash', 'DeepSeek V4 Flash') +
+        radioRow('defwork', '豆包 2.1 Lite', '豆包 2.1 Lite') +
+        radioRow('defwork', '豆包 2.1 Pro', '豆包 2.1 Pro') +
+        radioRow('defwork', 'Kimi K2.5 Flash', 'Kimi K2.5 Flash') +
+        radioRow('defwork', 'Kimi K2.5 Pro 高速', 'Kimi K2.5 Pro 高速') +
+        radioRow('defwork', 'Kimi K2.7 Pro', 'Kimi K2.7 Pro') +
+        radioRow('defwork', 'Qwen 4 Max', 'Qwen 4 Max') +
+        radioRow('defwork', 'GLM 5.4', 'GLM 5.4')
+      )}
+    </div>`;
+  },
+
+  workmode() {
+    return `<div class="set-col">
+      ${setHead('工作模式设置')}
+      ${card(
+        sRow({ icon: ri('edit', 'ri-pu'), label: '自定义指令', val: '编辑', nav: 'custominstr', plain: true }) +
+        sRow({ icon: ri('brain', 'ri-or'), label: '工作记忆', nav: 'workmemory' })
+      )}
+    </div>`;
+  },
+
+  custominstr() {
+    return `<div class="set-col">
+      ${setHead('自定义指令')}
+      <p class="page-title-note">在工作模式下，指令将自动附加到每次对话中。</p>
+      <div class="set-card" style="padding:14px 16px">
+        <textarea id="custom-instr" rows="5" placeholder="输入自定义指令，例如：回答时优先使用表格整理要点" style="width:100%;background:var(--card2);border:none;outline:none;border-radius:10px;padding:12px 14px;font-size:15px;color:var(--tx);resize:vertical">${escHtml(state.settings.customInstr || '')}</textarea>
+      </div>
+      <button class="blue-cta" data-act="instr-save">保存</button>
+    </div>`;
+  },
+
+  workmemory() {
+    return `<div class="set-col">
+      ${setHead('工作记忆')}
+      <p class="page-title-note">工作记忆会记录你在工作模式中的项目背景与偏好，供后续任务自动引用。</p>
+      ${card(sRow({ icon: ri('brain', 'ri-or'), label: '工作记忆', sw: 'workMemory', plain: true }))}
+    </div>`;
+  },
+
+  msgbehavior() {
+    return `<div class="set-col">
+      ${setHead('多条消息连续行为')}
+      ${card(
+        radioRow('msgbeh', '引导', '引导', '连续发送多条消息时给出操作引导') +
+        radioRow('msgbeh', '连续发送', '连续发送', '按顺序逐条发送') +
+        radioRow('msgbeh', '发送前确认', '发送前确认', '合并前再次确认')
+      )}
+    </div>`;
+  },
+
+  enterbehavior() {
+    return `<div class="set-col">
+      ${setHead('键盘回车键行为')}
+      ${card(
+        radioRow('enterbeh', '发送', '发送', '回车直接发送消息') +
+        radioRow('enterbeh', '换行', '换行', '回车换行，Ctrl+回车发送')
+      )}
+    </div>`;
+  },
+
+  contentgen() {
+    return `<div class="set-col">
+      ${setHead('内容生成与产物设置')}
+      ${card(
+        sRow({ icon: ri('shieldcheck', 'ri-gn'), label: '素材合规承诺', val: state.settings.sw.compliance === true ? '已确认' : '未确认', nav: 'compliance', plain: true }) +
+        sRow({ icon: ri('doc', 'ri-b1'), label: 'AI 生成水印管理', nav: 'watermark' })
+      )}
+    </div>`;
+  },
+
+  compliance() {
+    return `<div class="set-col">
+      ${setHead('素材合规承诺')}
+      <div class="big-check">
+        <div class="bc-ic"><svg class="ico24"><use href="#i-check"/></svg></div>
+        <h3>素材合规承诺</h3>
+        <p>你承诺在使用 AI 生成图片、视频、文档等素材时，不上传、不生成违反法律法规、侵犯他人知识产权或肖像权的内容；生成内容的使用风险由你自行承担。</p>
+        <p>如发现违规内容，平台有权停止生成服务并保留相关记录。</p>
+      </div>
+      ${card(sRow({ icon: ri('shieldcheck', 'ri-gn'), label: '我已知晓并同意遵守', sw: 'compliance', plain: true }))}
+    </div>`;
+  },
+
+  watermark() {
+    return `<div class="set-col">
+      ${setHead('AI 生成水印管理')}
+      <p class="page-title-note">为符合 AI 生成内容管理要求，生成产物将按如下设置添加水印（可调整范围以正式规则为准）。</p>
+      ${card(
+        sRow({ icon: ri('doc', 'ri-b1'), label: '生成的文档、表格、PPT', val: () => state.settings.wmDoc, act: 'wm-doc', plain: true }) +
+        sRow({ icon: ri('image', 'ri-pk'), label: '生成的图片、视频', val: () => state.settings.wmImg, act: 'wm-img' })
+      )}
+    </div>`;
+  },
+
+  minor() {
+    return `<div class="set-col">
+      ${setHead('未成年人模式')}
+      <div class="cloud-hero">
+        <div class="c-ic" style="background:#12b76a"><svg class="ico24"><use href="#i-shieldcheck"/></svg></div>
+        <h3>未成年人模式</h3>
+        <p>为未成年人提供更安全的使用环境，限制部分功能与内容的使用。</p>
+      </div>
+      ${card(
+        sRow({ icon: ri('shieldcheck', 'ri-gn'), label: '未成年人模式', sw: 'minorMode', plain: true }) +
+        sRow({ icon: ri('remind', 'ri-b1'), label: '回复展示相关提醒', sw: 'minorRemind' }) +
+        sRow({ icon: ri('globe', 'ri-or'), label: '浏览第三方网页', sw: 'minorWeb' }) +
+        sRow({ icon: ri('sparkle', 'ri-pu'), label: 'AI 创作', sw: 'minorAi' }) +
+        sRow({ icon: ri('user', 'ri-rd'), label: '紧急联系人', val: '未添加', act: 'minor-contact' })
+      )}
+    </div>`;
+  },
+
+  storage() {
+    const n = state.chats.filter(c => c.id !== 'main').length;
+    return `<div class="set-col">
+      ${setHead('资料库存储')}
+      ${card(
+        sRow({ icon: ri('folder', 'ri-b1'), label: '资料库占用', val: () => fmtMB(storageSizeMB()), noChev: true, plain: true }) +
+        sRow({ icon: ri('chat', 'ri-b1'), label: '已保存对话', val: String(n), noChev: true }) +
+        sRow({ icon: ri('history', 'ri-gr'), label: '浏览器历史', val: state.history.length + ' 条', noChev: true })
+      )}
+      <button class="blue-cta" data-act="clean">清理缓存</button>
+      <p class="fine-print">本地数据（对话 / 设置 / 同步账户）保存在本机存储中，不上传到服务器。</p>
+    </div>`;
+  },
+
+  wallet() {
+    return `<div class="set-col">
+      ${setHead('钱包')}
+      <div class="set-card" style="text-align:center;padding:26px 16px">
+        <div style="color:var(--tx-3);font-size:13px">总余额（元）</div>
+        <div style="font-family:var(--serif);font-size:36px;font-weight:700;margin-top:6px">0.00</div>
+      </div>
+      ${card(
+        sRow({ icon: ri('plus', 'ri-gn'), label: '充值', act: 'wallet-toast', plain: true }) +
+        sRow({ icon: ri('doc', 'ri-gr'), label: '账单明细', act: 'wallet-toast' }) +
+        sRow({ icon: ri('lock', 'ri-b1'), label: '支付设置', act: 'wallet-toast' })
+      )}
+    </div>`;
+  },
+
+  orders() {
+    return `<div class="set-col">
+      ${setHead('我的订单')}
+      <div class="empty-state" style="padding-top:22vh"><p>暂无订单</p></div>
+    </div>`;
+  },
+
+  archived() {
+    return `<div class="set-col">
+      ${setHead('已归档内容')}
+      <div class="empty-state" style="padding-top:22vh"><p>暂无归档内容</p></div>
+    </div>`;
+  },
+
+  privacy() {
+    const permRow = (icon, cls, name, key) => sRow({ icon: ri(icon, cls), label: name, val: '去设置', act: 'perm', sub: undefined, plain: false }) ;
+    return `<div class="set-col">
+      ${setHead('隐私与权限')}
+      <div class="set-sec-label">个性化</div>
+      ${card(
+        sRow({ icon: ri('chat', 'ri-b1'), label: '已分享的对话', nav: 'archived', plain: true }) +
+        sRow({ icon: ri('sparkle', 'ri-pu'), label: '帮助模型改进效果', act: 'privacy-soon' }) +
+        sRow({ icon: ri('doc', 'ri-or'), label: '个性化内容推荐', val: '未开启', act: 'privacy-soon' }) +
+        sRow({ icon: ri('globe', 'ri-gn'), label: '远程网页界面的 Cookie', sw: 'cookieRemote' })
+      )}
+      <div class="set-sec-label" style="margin-top:22px">系统权限</div>
+      ${card(
+        sRow({ icon: ri('shield', 'ri-or'), label: '未授予权限', val: '去设置', act: 'perm', plain: true }) +
+        sRow({ icon: ri('camera', 'ri-gr'), label: '相机权限', val: '去设置', act: 'perm' }) +
+        sRow({ icon: ri('image', 'ri-gn'), label: '存储权限', val: '去设置', act: 'perm' }) +
+        sRow({ icon: ri('globe', 'ri-b1'), label: '位置权限', val: '去设置', act: 'perm' }) +
+        sRow({ icon: ri('bell', 'ri-rd'), label: '推送通知', val: '去设置', act: 'perm' }) +
+        sRow({ icon: ri('dots', 'ri-gr'), label: '更多权限', val: '去设置', act: 'perm' })
+      )}
+      ${card(sRow({ icon: ri('copy', 'ri-b1'), label: '自动读取剪贴板', sw: 'clipRead', plain: true }))}
+    </div>`;
+  },
+
+  devices() {
+    return `<div class="set-col">
+      ${setHead('设备')}
+      <p class="page-title-note">此页可以管理以下设备</p>
+      ${card(sRow({ icon: ri('cloud', 'ri-b1'), label: '云电脑', sub: '云端电脑，退出后会自动关机；', nav: 'cloudpc', plain: true }))}
+      ${card(
+        sRow({ icon: ri('desktop', 'ri-gr'), label: '电脑', val: '连接', act: 'device-connect', plain: true }) +
+        sRow({ icon: ri('cloud', 'ri-cy'), label: '专属云电脑', val: '即将推出', act: 'device-soon' })
+      )}
+    </div>`;
+  },
+
+  cloudpc() {
+    return `<div class="set-col">
+      ${setHead('云电脑')}
+      <div class="cloud-hero">
+        <div class="c-ic"><svg class="ico24"><use href="#i-cloud"/></svg></div>
+        <h3>云电脑</h3>
+        <p>云电脑是运行在云端的远程电脑，你可以在对话中直接让豆包操作它，处理文档、表格与文件等任务。</p>
+      </div>
+      ${card(`
+        <div class="spec-row"><span class="k">系统</span><span class="v">Linux</span></div>
+        <div class="spec-row"><span class="k">处理器</span><span class="v">2 vCPU</span></div>
+        <div class="spec-row"><span class="k">内存</span><span class="v">4 GB</span></div>
+        <div class="spec-row"><span class="k">存储</span><span class="v">1024 GB</span></div>`)}
+      <button class="prompt-card" data-act="cloud-prompt" data-prompt="点击一个快捷左右的弹窗，帮我找几款做个表格对比">点击一个快捷左右的弹窗，帮我找几款做个表格对比 ›</button>
+      <button class="prompt-card" data-act="cloud-prompt" data-prompt="帮我找找黄金实时金价这一年的走势，整理成文档">帮我找找黄金实时金价这一年的走势，整理成文档 ›</button>
+      <button class="blue-cta" data-act="cloud-use">在对话中使用</button>
+    </div>`;
+  },
+
+  loginDevices() {
+    const p = curProfile();
+    const thisDevice = /Windows/i.test(navigator.userAgent) ? '本机 · Windows' : /Macintosh|Mac OS/i.test(navigator.userAgent) ? '本机 · Mac' : /Android/i.test(navigator.userAgent) ? '本机 · Android' : '本机 · 当前设备';
+    const extras = (p.devices && p.devices.length) ? p.devices : (p.demo ? [
+      { name: 'Android 手机', time: '2 小时前活跃（演示）' },
+      { name: '网页版浏览器', time: '昨天活跃（演示）' },
+      { name: '平板电脑', time: '3 天前活跃（演示）' },
+    ] : []);
+    return `<div class="set-col">
+      ${setHead('登录设备管理')}
+      <p class="page-title-note">当前登录 ${1 + extras.length} 台设备</p>
+      ${card(
+        `<div class="s-row plain"><span class="s-label">${escHtml(thisDevice)}<small>刚刚活跃 · 当前设备</small></span><span class="s-val" style="color:var(--green)">当前设备</span></div>` +
+        extras.map(dv => `<div class="s-row"><span class="s-label">${escHtml(dv.name)}<small>${escHtml(dv.time || dv.lastActive || '已登录')}</small></span><button class="s-val" data-act="device-kick" style="background:none;border:none;font-size:14px">退出</button></div>`).join('')
+      )}
+    </div>`;
+  },
+
+  help() {
+    return `<div class="set-col">
+      ${setHead('帮助与反馈')}
+      ${card(
+        sRow({ icon: ri('chat', 'ri-pu'), label: '在线客服', val: '7×24 小时', act: 'help-service', plain: true }) +
+        sRow({ icon: ri('edit', 'ri-gn'), label: '意见反馈', nav: 'feedback' }) +
+        sRow({ icon: ri('info', 'ri-b1'), label: '版本信息', val: '1.0.0 (mini)', act: 'update' })
+      )}
+    </div>`;
+  },
+
+  feedback() {
+    return `<div class="set-col">
+      ${setHead('意见反馈')}
+      <div class="set-card" style="padding:14px 16px">
+        <textarea id="feedback-text" rows="6" placeholder="请描述你遇到的问题或建议…" style="width:100%;background:var(--card2);border:none;outline:none;border-radius:10px;padding:12px 14px;font-size:15px;color:var(--tx);resize:vertical"></textarea>
+      </div>
+      <button class="blue-cta" data-act="feedback-send">提交反馈</button>
+    </div>`;
+  },
+
+  about() {
+    const row = (label, nav, act) => `<div class="s-row plain" role="button" ${nav ? `data-nav="${nav}"` : ''} ${act ? `data-act="${act}"` : ''}><span class="s-label">${escHtml(label)}</span><svg class="ico16 chev"><use href="#i-chev-r"/></svg></div>`;
+    return `<div class="set-col" style="display:flex;flex-direction:column;min-height:100%">
+      ${setHead('关于豆包')}
+      ${card(
+        row('用户协议', 'h5-terms') +
+        `<div class="s-row" role="button" data-nav="h5-privacylite"><span class="s-label">隐私政策简明版</span><svg class="ico16 chev"><use href="#i-chev-r"/></svg></div>` +
+        row('隐私政策', 'h5-privacy') +
+        row('应用权限', 'h5-perm') +
+        row('使用规范', 'h5-use') +
+        row('侵权投诉指引', 'h5-complaint') +
+        row('营业执照', 'h5-license') +
+        row('ICP备案', 'h5-icp') +
+        row('关于豆包大模型', 'h5-model') +
+        row('京网文〔2024〕4578-215号', 'h5-wen') +
+        row('京B2-2024-1987', 'h5-b2') +
+        row('检查更新', null, 'update')
+      )}
+      <div class="set-foot">豆包 mini 1.0.0<br>客服热线：95112</div>
+      <div class="about-blank-zone" data-about-blank title=""></div>
+    </div>`;
+  },
+
+  smartdev() {
+    const devCard = (title, desc, grad) => `
+      <div class="set-card" style="padding:0;overflow:hidden">
+        <div style="height:150px;background:${grad};display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92)"><svg style="width:92px;height:92px"><use href="#i-headset"/></svg></div>
+        <div style="padding:16px 18px"><div style="font-size:17px;font-weight:600">${escHtml(title)}</div>
+        <div style="color:var(--tx-3);font-size:13px;line-height:1.7;margin-top:6px">${escHtml(desc)}</div></div>
+      </div>`;
+    return `<div class="set-col">
+      ${setHead('我的智能设备')}
+      ${devCard('Ola Friend', '智能耳机，连接后可通过豆包进行语音对话与实时翻译。', 'linear-gradient(140deg,#3a3f4a,#14161c)')}
+      ${devCard('其他智能硬件', '使用豆包大模型的其他硬件，如 HUAWEI FreeBuds 系列等。', 'linear-gradient(140deg,#5b8cff,#2e4be0)')}
+    </div>`;
+  },
+
+  profile() {
+    const p = curProfile();
+    return `<div class="set-col">
+      ${setHead('个人资料')}
+      ${card(`<div style="text-align:center;padding:26px 16px 20px">
+        <span class="avatar" style="width:74px;height:74px;font-size:26px;margin:0 auto">${avatarInner(p)}</span>
+        <div style="font-size:19px;font-weight:600;margin-top:12px">${escHtml(p.name)}</div>
+        <div style="color:var(--tx-3);font-size:13px;margin-top:5px">豆包号：${escHtml(p.doubaoId || '未同步')} · ${escHtml(p.plan || '')}${p.demo ? '（演示）' : ''}</div>
+      </div>`)}
+      ${card(
+        sRow({ label: '昵称', val: escHtml(p.name), noChev: true, plain: true }) +
+        sRow({ label: '头像', val: validAvatarUrl(p.avatarUrl) ? '已同步网页版头像' : '未同步', noChev: true }) +
+        sRow({ label: '手机号', val: escHtml(p.phone || '未同步'), noChev: true }) +
+        sRow({ label: '简介', val: escHtml(p.bio || '这个人很懒，什么都没写'), noChev: true }) +
+        sRow({ label: '登录状态', sub: p.demo ? '尚未同步网页版登录账户' : ('来源：' + escHtml(p.source || '同步脚本')), val: p.demo ? '未同步' : '已同步', noChev: true })
+      )}
+      <button class="blue-cta" data-act="sync-open">${p.demo ? '同步登录账户' : '重新同步'}</button>
+    </div>`;
+  },
+
+  'h5-terms': () => h5Page('用户协议', [
+    '欢迎使用豆包 mini 客户端。本软件为界面学习与演示项目，界面与功能为仿制演示，与北京字节跳动网络技术有限公司无官方关联。',
+    '你在使用本软件时，应当遵守《中华人民共和国网络安全法》等相关法律法规，不得利用本软件从事违法违规活动。',
+    '本软件提供的 AI 对话内容仅供参考，不构成医疗、法律、财务等专业建议；重要决策请咨询专业人士进行核实。',
+    '本地存储的对话、设置与同步数据仅保存在你本机设备中，不会上传到任何服务器；卸载应用将清除全部本地数据。',
+    '我们可能不定期更新本协议，更新后将在本页面公布，继续使用即视为接受更新内容。',
+  ]),
+  'h5-privacylite': () => h5Page('隐私政策简明版', [
+    '我们仅在本机保存你的对话记录、偏好设置与同步的账户信息，不会将这些数据上传到任何服务器。',
+    '连接本地服务并扫码登录后，Cookie 仅保存在本机服务配置中，用于请求网页版数据接口。',
+    '你可随时在设置中清除缓存、退出登录或删除本地数据。',
+    '完整规则请查阅《隐私政策》。',
+  ]),
+  'h5-privacy': () => h5Page('隐私政策', [
+    '我们非常重视你的个人信息保护。本政策说明本应用如何收集、使用、存储与保护你的信息。',
+    '当你使用对话、语音、图片等功能时，相关内容仅保存在本机浏览器存储中；开启本地爬虫服务后，请求将由你本机直接发往 doubao.com。',
+    '我们不会出售你的个人信息。未经你同意，不会将个人信息用于本政策以外的目的。',
+    '你有权随时访问、更正、删除你的个人信息，并可通过清除缓存或卸载应用实现删除。',
+    '如对本政策有疑问，请通过「帮助与反馈」与我们联系。',
+  ]),
+  'h5-perm': () => h5Page('应用权限申请与使用情况说明', [
+    '为保障豆包产品功能实现与安全稳定运行至目的，我们可能会申请或使用操作系统的相关权限；',
+    '为保障你的知情权，我们通过下列列表将产品可能申请、使用的相关操作系统权限进行展示，你可以根据实际需要对相关权限进行管理；',
+    '根据产品的升级，申请、使用权限的类型与目的可能会有变动，我们将及时根据这些变动对列表进行调整，以确保您及时获悉权限的申请与使用情况；',
+    '请您知悉，我们为业务与产品的功能与安全需要，我们可能会使用第三方及关联方 SDK，这些第三方也可能会申请或使用相关操作系统的权限；',
+    '相机权限：用于拍照识图、扫码与视频通话；麦克风权限：用于语音输入与语音通话；存储权限：用于保存图片、文件与缓存；位置权限：用于本地化推荐；通知权限：用于接收消息与任务提醒。',
+  ]),
+  'h5-use': () => h5Page('使用规范', [
+    '你在使用 AI 生成功能时，应遵守法律法规与平台规范，不得生成或传播违法违规内容。',
+    '不得上传侵犯他人知识产权、肖像权、名誉权等合法权益的内容。',
+    '不得利用本软件进行干扰服务运行、破坏安全等行为。',
+    '违反上述规范的，平台有权限制相关功能的使用。',
+  ]),
+  'h5-complaint': () => h5Page('侵权投诉指引', [
+    '如你认为本软件中存在侵犯你合法权益的内容，可通过「帮助与反馈」提交投诉。',
+    '投诉时请提供：权利人基本信息、权属证明、侵权内容的具体位置与链接、联系方式。',
+    '我们将在核实后及时处理，并将结果反馈给你。',
+  ]),
+  'h5-license': () => h5Page('营业执照', [
+    '北京字节跳动网络技术有限公司',
+    '统一社会信用代码：91110108MA01F2YE9L（此为录屏画面占位，正式素材由权利方提供后替换）',
+    '住所：北京市海淀区知春路63号中国卫星通信大厦B座2401号',
+  ]),
+  'h5-icp': () => h5Page('ICP备案信息', [
+    'ICP备案 / 许可证号：<span class="h5-link">京ICP备2023020373号-2A</span>',
+    '本页面为录屏画面占位，正式备案信息以工信部备案系统为准。',
+  ]),
+  'h5-model': () => h5Page('关于豆包大模型', [
+    '豆包大模型是字节跳动旗下的人工智能大模型，具备语言理解、内容创作、多模态交互等能力。',
+    '相关备案信息：京网文〔2024〕4578-215号；京B2-2024-1987。',
+    '本客户端为学习演示性质，未官方接入豆包大模型服务，正式文本以权利方提供为准。',
+  ]),
+  'h5-wen': () => h5Page('京网文〔2024〕4578-215号', [
+    '网络文化经营许可证',
+    '证号：京网文〔2024〕4578-215号',
+    '本页面为录屏画面占位，正式证照图片由权利方提供后替换。',
+  ]),
+  'h5-b2': () => h5Page('京B2-2024-1987', [
+    '增值电信业务经营许可证',
+    '证号：京B2-2024-1987',
+    '本页面为录屏画面占位，正式证照图片由权利方提供后替换。',
+  ]),
+};
+
+function renderSetPage() {
+  const host = $('#set-pages');
+  if (!host) return;
+  const id = setStack[setStack.length - 1] || 'home';
+  host.innerHTML = SET_PAGES[id] ? SET_PAGES[id]() : SET_PAGES.home();
+  host.scrollTop = 0;
+  applyFontScale();
+}
+function openSetPage(id, reset) {
+  if (reset || id === 'home') setStack = id === 'home' ? [] : [id];
+  else setStack.push(id);
+  renderSetPage();
+}
+function setBack() {
+  if (setStack.length <= 1) setStack = [];
+  else setStack.pop();
+  renderSetPage();
+}
+function renderFindResults(q) {
+  const box = $('#find-results');
+  if (!box) return;
+  const kw = (q || '').trim();
+  if (!kw) { box.innerHTML = '<div class="empty-state" style="padding-top:16vh"><p>输入关键词查找对话</p></div>'; return; }
+  const rows = [];
+  state.chats.filter(c => c.id !== 'main' && c.title.includes(kw)).forEach(c => rows.push(`<button class="s-row plain" data-open-chat="${escHtml(c.id)}"><span class="dr-conv-ic"><svg class="ico16"><use href="#i-chat"/></svg></span><span class="s-label">${escHtml(c.title)}</span><span class="s-val">本地</span></button>`));
+  state.syncedChats.filter(c => c.title.includes(kw)).forEach(c => rows.push(`<button class="s-row" data-open-svc="${escHtml(c.id)}"><span class="dr-conv-ic"><svg class="ico16"><use href="#i-chat"/></svg></span><span class="s-label">${escHtml(c.title)}</span><span class="s-val">网页版</span></button>`));
+  box.innerHTML = rows.length ? `<div class="set-card">${rows.join('')}</div>` : '<div class="empty-state" style="padding-top:16vh"><p>没有找到相关对话</p></div>';
+}
+function bindSetPageOnce() {
+  const host = $('#set-pages');
+  if (!host || host._bound) return;
+  host._bound = true;
+  host.addEventListener('click', e => {
+    const swBtn = e.target.closest('[data-sw]');
+    if (swBtn) {
+      const k = swBtn.dataset.sw;
+      setSw(k, !effSw(k));
+      swBtn.classList.toggle('on', effSw(k));
+      if (k === 'compliance') toast(effSw(k) ? '已确认素材合规承诺' : '已取消确认');
+      if (setStack[setStack.length - 1] === 'home') renderSetPage();
+      return;
+    }
+    const back = e.target.closest('[data-setback]');
+    if (back) {
+      if (setStack.length <= 1) { setStack = []; switchView('home'); }
+      else setBack();
+      return;
+    }
+    const radio = e.target.closest('[data-radio-group]');
+    if (radio) {
+      const g = radio.dataset.radioGroup, v = radio.dataset.radioVal;
+      if (g === 'defchat') state.settings.defModelChat = v;
+      else if (g === 'defwork') state.settings.defModelWork = v;
+      else if (g === 'msgbeh') state.settings.msgBehavior = v;
+      else if (g === 'enterbeh') state.settings.sw.enterSend = v === '发送';
+      saveSettings();
+      toast('已保存：' + v);
+      renderSetPage();
+      return;
+    }
+    const vtab = e.target.closest('[data-voice-tab]');
+    if (vtab) { voiceTab = vtab.dataset.voiceTab; renderSetPage(); return; }
+    const vpick = e.target.closest('[data-voice-pick]');
+    if (vpick) { state.settings.voiceName = vpick.dataset.voicePick; state.settings.voice = vpick.dataset.voicePick; saveSettings(); toast('音色已切换：' + vpick.dataset.voicePick); renderSetPage(); return; }
+    const apick = e.target.closest('[data-avatar-pick]');
+    if (apick) { state.settings.avatarPick = apick.dataset.avatarPick; saveSettings(); renderSetPage(); return; }
+    const stab = e.target.closest('[data-sub-tab]');
+    if (stab) { state.settings.subTab = stab.dataset.subTab; state.settings.subPlan = 0; saveSettings(); renderSetPage(); return; }
+    const ppick = e.target.closest('[data-plan-pick]');
+    if (ppick) { state.settings.subPlan = +ppick.dataset.planPick; saveSettings(); renderSetPage(); return; }
+    const themeC = e.target.closest('[data-theme-choice]');
+    if (themeC) { state.settings.theme = themeC.dataset.themeChoice; saveSettings(); applyTheme(); renderSetPage(); return; }
+    const openChatEl = e.target.closest('[data-open-chat]');
+    if (openChatEl) { openChat(openChatEl.dataset.openChat); return; }
+    const openSvcEl = e.target.closest('[data-open-svc]');
+    if (openSvcEl) { const c = state.syncedChats.find(x => x.id === openSvcEl.dataset.openSvc); if (c) openWebChat(c); return; }
+    const blank = e.target.closest('[data-about-blank]');
+    if (blank) { openVia('', 'settings'); return; }
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { openSetPage(nav.dataset.nav); return; }
+    const actEl = e.target.closest('[data-act]');
+    if (!actEl) return;
+    const a = actEl.dataset.act;
+    if (a === 'sethome') { setStack = []; switchView('home'); }
+    else if (a === 'set-more') toast('更多设置（演示）');
+    else if (a === 'acct-sheet') openAccountSheet();
+    else if (a === 'switch-acct') openAccountSheet();
+    else if (a === 'logout') showConfirm('退出登录', '退出后可随时重新登录。', '退出登录', true, doLogout);
+    else if (a === 'official') openExternal('https://www.doubao.com/');
+    else if (a === 'default-mode') { state.settings.defaultMode = state.settings.defaultMode === '工作' ? '对话' : '工作'; saveSettings(); renderSetPage(); }
+    else if (a === 'clean') { const freed = cleanCacheData(); toast(freed > 0.005 ? '已清理 ' + fmtMB(freed) + ' 缓存' : '没有可清理的缓存'); renderSetPage(); }
+    else if (a === 'update') toast('已是最新版本 1.0.0 (mini)');
+    else if (a === 'sync-open') openSync();
+    else if (a === 'newtopic-go') newChat();
+    else if (a === 'sub-menu') { const m = $('#sub-pop'); if (m) m.classList.toggle('hidden'); }
+    else if (a === 'sub-about') { const m = $('#sub-pop'); if (m) m.classList.add('hidden'); openSetPage('h5-model'); }
+    else if (a === 'sub-buy') toast('演示环境暂不支持真实支付');
+    else if (a === 'gift-buy') toast('演示环境暂不支持真实支付');
+    else if (a === 'gift-redeem') { const v = ($('#gift-code')?.value || '').trim(); toast(v ? '兑换码无效（演示）' : '请输入礼品卡兑换码'); }
+    else if (a === 'avatar-save') toast('形象已保存');
+    else if (a === 'avatar-change') toast('更换形象（演示）');
+    else if (a === 'voice-use') toast('已使用音色：' + state.settings.voiceName);
+    else if (a === 'voice-clone') toast('克隆我的声音（演示）：录制 10 秒音频后生成专属音色');
+    else if (a === 'font-preview') { switchView('chat'); toast('当前字号：' + ['小', '标准', '大'][state.settings.fontScale]); }
+    else if (a === 'instr-save') { state.settings.customInstr = $('#custom-instr')?.value || ''; saveSettings(); toast('自定义指令已保存'); }
+    else if (a === 'memory-manage') toast('记忆内容由对话自动积累（演示）');
+    else if (a === 'memory-clear') showConfirm('清除全部记忆', '清除后豆包将不再记住你的偏好。', '清除', true, () => { setSw('memory', false); toast('记忆已清除'); renderSetPage(); });
+    else if (a === 'notify-sys') showConfirm('系统推送通知', '去开启后，可在系统设置中允许豆包发送通知。', '去设置', false, () => toast('演示环境无法跳转系统设置'));
+    else if (a === 'privacy-soon') toast('该设置为演示项，暂无实际效果');
+    else if (a === 'perm') {
+      const label = actEl.querySelector('.s-label')?.textContent || '权限';
+      const descMap = { '相机权限': '相机权限用于拍摄照片、扫码与视频通话。关闭后，将无法使用相应拍照功能。', '存储权限': '存储权限用于保存图片、文件与缓存。', '位置权限': '位置权限用于本地化服务推荐。', '推送通知': '推送通知用于接收对话消息与定时任务提醒。' };
+      showConfirm('授权权限', descMap[label] || '关闭后，将无法使用相应功能。', '去设置', false, () => toast('演示环境无法跳转系统设置'));
+    }
+    else if (a === 'wm-doc') { state.settings.wmDoc = state.settings.wmDoc === '有水印' ? '无水印（公众账号）' : '有水印'; saveSettings(); renderSetPage(); }
+    else if (a === 'wm-img') { state.settings.wmImg = state.settings.wmImg === '有水印' ? '无水印（公众账号）' : '有水印'; saveSettings(); renderSetPage(); }
+    else if (a === 'minor-contact') toast('紧急联系人（演示）：未成年人模式下用于联系监护人');
+    else if (a === 'wallet-toast') toast('钱包功能（演示）');
+    else if (a === 'device-connect') toast('正在搜索电脑设备（演示）');
+    else if (a === 'device-soon') toast('专属云电脑即将推出');
+    else if (a === 'device-kick') showConfirm('退出该设备', '退出后该设备将无法登录当前账号。', '退出', true, () => { toast('已退出该设备（演示）'); renderSetPage(); });
+    else if (a === 'cloud-use') { newChat(); $('#input').value = '使用云电脑帮我：'; autoGrow(); }
+    else if (a === 'cloud-prompt') { newChat(); $('#input').value = actEl.dataset.prompt || ''; autoGrow(); }
+    else if (a === 'help-service') toast('在线客服 7×24 小时（演示）');
+    else if (a === 'feedback-send') { const v = ($('#feedback-text')?.value || '').trim(); toast(v ? '反馈已提交（演示）' : '请填写反馈内容'); if (v) setBack(); }
   });
-  $$('#theme-seg button', d).forEach(b => b.onclick = () => {
-    state.settings.theme = b.dataset.t; saveSettings(); applyTheme();
-    renderSetDetail(); renderSettings();
-  });
-  $$('.voice-item', d).forEach(v => v.onclick = () => {
-    state.settings.voice = v.dataset.voice; saveSettings(); renderSetDetail(); toast('音色已切换：' + v.dataset.voice);
-  });
-  $$('[data-act]', d).forEach(b => b.onclick = () => {
-    const a = b.dataset.act;
-    if (a === 'clean') { const freed = cleanCacheData(); renderSetDetail(); renderSettings(); toast(freed > 0.005 ? '已清理 ' + fmtMB(freed) + ' 缓存' : '没有可清理的缓存'); }
-    if (a === 'sync-open') openSync();
-    if (a === 'sync-web') { if (isNative()) openExternal('https://www.doubao.com/chat'); else window.open('https://www.doubao.com/chat', '_blank'); }
-    if (a === 'upgrade') toast('演示环境暂不支持支付');
-    if (a === 'logout') toast('已退出登录（演示）');
-    if (a === 'update') toast('已是最新版本 1.0.0');
+  host.addEventListener('input', e => {
+    if (e.target.id === 'find-input') renderFindResults(e.target.value);
+    const range = e.target.closest('[data-range]');
+    if (range) {
+      const k = range.dataset.range, v = +range.value;
+      state.settings[k] = v; saveSettings();
+      const valEl = range.closest('.slider-row')?.querySelector('.sl-val');
+      if (valEl) valEl.textContent = '默认 ' + v;
+      if (k === 'fontScale') applyFontScale();
+    }
   });
 }
 
@@ -995,7 +2245,7 @@ function applySyncData(raw, sourceLabel) {
   }
   renderAccount();
   renderChatList($('#sb-search-input')?.value || '');
-  if (state.view === 'settings') renderSettings(curSet);
+  if (state.view === 'settings') renderSetPage();
   const msg = '已同步「' + (prof.name || '登录账户') + '」' + (convs.length ? ('，对话 ' + convs.length + ' 条') : '');
   toast(msg); setSyncStatus(msg);
   return prof;
@@ -1005,7 +2255,7 @@ function clearSyncData() {
   state.syncedChats = []; store.set('syncedChats', []);
   state.activeSyncedId = null;
   renderAccount(); renderChatList($('#sb-search-input')?.value || '');
-  if (state.view === 'settings') renderSettings(curSet);
+  if (state.view === 'settings') renderSetPage();
   setSyncStatus('已清除同步账户，恢复显示演示账户。');
   toast('已清除同步账户');
 }
@@ -1122,7 +2372,7 @@ async function loadServiceData() {
     }
     if (quotaR.status === 'fulfilled' && quotaR.value && quotaR.value.quota && quotaR.value.quota.pools && quotaR.value.quota.pools.length) {
       state.quota = quotaR.value.quota;
-      if (state.view === 'settings') renderSettings(curSet);
+      if (state.view === 'settings') renderSetPage();
     }
   } catch {}
 }
@@ -1298,17 +2548,64 @@ async function startQrLogin() {
 }
 
 /* ---------------- 通话/相机按钮事件等 ---------------- */
+function drawerNav(nav) {
+  const closeMobile = () => {
+    if (window.innerWidth < 980) { $('#app').classList.remove('sb-open'); $('#dr-scrim').classList.add('hidden'); }
+  };
+  if (nav === 'main') openMainChat();
+  else if (nav === 'new') newChat();
+  else if (nav === 'work') { switchView('home'); setHomeMode('work'); setTimeout(() => $('#input').focus(), 60); }
+  else switchView(nav);
+  closeMobile();
+}
+
 function wire() {
-  // 侧栏
-  $('#btn-new-chat').onclick = newChat;
-  $('#btn-fold').onclick = $('#btn-menu').onclick = () => $('#app').classList.toggle('sb-off');
+  // 抽屉侧栏
+  const appEl = $('#app');
+  const closeMobileDrawer = () => {
+    if (window.innerWidth < 980) { appEl.classList.remove('sb-open'); $('#dr-scrim').classList.add('hidden'); }
+  };
+  $('#btn-menu').onclick = () => {
+    if (window.innerWidth < 980) {
+      appEl.classList.toggle('sb-open');
+      $('#dr-scrim').classList.toggle('hidden', !appEl.classList.contains('sb-open'));
+    } else {
+      appEl.classList.toggle('sb-off');
+    }
+  };
+  $('#dr-scrim').onclick = closeMobileDrawer;
+  $('#dr-search-btn').onclick = () => {
+    const r = $('#dr-searchrow');
+    r.classList.toggle('hidden');
+    if (!r.classList.contains('hidden')) $('#sb-search-input').focus();
+  };
+  $('#dr-search-close').onclick = () => {
+    $('#sb-search-input').value = '';
+    renderChatList('');
+    $('#dr-searchrow').classList.add('hidden');
+  };
   $('#sb-search-input').oninput = e => renderChatList(e.target.value);
-  $$('.sb-nav-btn').forEach(b => b.onclick = () => switchView(b.dataset.view));
-  $('#sb-account').onclick = () => switchView('settings', { setting: 'profile' });
+  $$('#dr-menu .dr-item[data-nav]').forEach(b => b.onclick = () => drawerNav(b.dataset.nav));
+  $('#dr-more-btn').onclick = () => {
+    const m = $('#dr-more');
+    m.classList.toggle('hidden');
+    $('#dr-more-label').textContent = m.classList.contains('hidden') ? '更多' : '收起';
+  };
+  $('#dr-archived-chip').onclick = () => toast('已归档内容为演示数据');
+  $('#dr-recent-more').onclick = () => toast('最近对话菜单（演示）');
+  $('#sb-account').onclick = e => {
+    if (!e.target.closest('#dr-switch') && !e.target.closest('#dr-bell') && !e.target.closest('#dr-gear')) openAccountSheet();
+  };
+  $('#dr-switch').onclick = e => { e.stopPropagation(); openAccountSheet(); };
+  $('#dr-bell').onclick = e => { e.stopPropagation(); toast('暂无新通知'); };
+  $('#dr-gear').onclick = e => { e.stopPropagation(); closeMobileDrawer(); switchView('settings'); };
   $('#btn-sync').onclick = openSync;
 
   // 顶栏
-  $('#btn-call').onclick = openCall;
+  $('#btn-call').onclick = () => openCall(false);
+  $('#btn-vcall').onclick = () => openCall(true);
+  $('#btn-new-topic').onclick = () => newChat();
+  $('#topbar-titlebtn').onclick = () => { if (state.view === 'chat') toast('选择模型（演示）'); };
   $$('.wc').forEach(b => b.onclick = () => {
     const act = b.dataset.act;
     if (isNative()) {
@@ -1321,12 +2618,7 @@ function wire() {
   });
 
   // 首页
-  $$('#seg-mode button').forEach(b => b.onclick = () => {
-    state.mode = b.dataset.mode;
-    $$('#seg-mode button').forEach(x => x.classList.toggle('on', x === b));
-    $('#greet').textContent = GREET[state.mode];
-    renderQuick();
-  });
+  $$('#seg-mode button').forEach(b => b.onclick = () => setHomeMode(b.dataset.mode));
 
   // 输入
   const input = $('#input');
@@ -1343,10 +2635,10 @@ function wire() {
   // 模式 chips
   $$('#mode-chips .mchip').forEach(c => c.onclick = () => {
     const k = c.dataset.chip;
-    if (k === 'chat') { $$('#mode-chips .mchip').forEach(x => x.classList.toggle('on', x === c)); return; }
-    if (k === 'gift') { toast('🎁 今日礼盒已领取（演示）'); return; }
+    if (k === 'chat') { switchView('home'); return; }
+    if (k === 'gift') { toast('🎁 领圣诞礼盒（演示）'); return; }
     if (k === 'rec') { openCall(); return; }
-    if (k === 'ai') { input.value = '请帮我创作：'; autoGrow(); input.focus(); }
+    if (k === 'ai') { switchView('aicreate'); return; }
   });
 
   // 附件
@@ -1371,7 +2663,6 @@ function wire() {
     if (!e.target.closest('#attach-panel') && !e.target.closest('[data-act="album"]') && !e.target.closest('[data-act="file"]') && !e.target.closest('[data-act="camera"]') && !e.target.closest('[data-act="call"]') && !e.target.closest('#attach-panel'))
       $('#attach-panel').classList.add('hidden');
     if (!e.target.closest('#emoji-pop') && !e.target.closest('#btn-emoji')) $('#emoji-pop').classList.add('hidden');
-    if (!e.target.closest('#hist-panel') && !e.target.closest('#br-hist')) $('#hist-panel').classList.add('hidden');
   });
 
   // 最近照片（演示占位）
@@ -1392,7 +2683,20 @@ function wire() {
     ep.appendChild(b);
   });
   $('#btn-emoji').onclick = e => { e.stopPropagation(); ep.classList.toggle('hidden'); $('#attach-panel').classList.add('hidden'); };
-  $('#btn-mic').onclick = () => toast('按住说话：长按输入框麦克风（演示）');
+  $('#btn-plus').onclick = e => {
+    e.stopPropagation();
+    const p = $('#attach-panel');
+    if (p.classList.contains('hidden')) openAttach();
+    else p.classList.add('hidden');
+  };
+  $('#btn-voice').onclick = () => {
+    const t = $('#input');
+    const on = t.dataset.voiceMode === '1';
+    t.dataset.voiceMode = on ? '' : '1';
+    t.placeholder = on ? '发消息或按住说话...' : '按住说话';
+    toast(on ? '已切换为文字输入' : '按住说话（演示）');
+  };
+  $('#btn-mic').onclick = () => $('#btn-voice').click();
 
   // 文件
   $('#file-album').onchange = e => {
@@ -1421,44 +2725,45 @@ function wire() {
   };
 
   // 通话
-  $('#ca-end').onclick = closeCall;
+  $('#ca-end').onclick = () => $('#ov-callend').classList.remove('hidden');
+  $('#callend-cancel').onclick = () => $('#ov-callend').classList.add('hidden');
+  $('#callend-ok').onclick = () => { $('#ov-callend').classList.add('hidden'); closeCall(); };
+  $('#call-more').onclick = () => toast('通话更多（演示）');
+  const scenePill = $('#call-scene-pill');
+  if (scenePill) scenePill.onclick = () => $('#call-scene').click();
   $('#ca-mic').onclick = toggleMic;
   $('#call-mute').onclick = toggleMic;
-  $('#ca-video').onclick = () => toast('视频画面将显示在通话中（演示）');
+  $('#ca-video').onclick = async () => {
+    const v = $('#call-video');
+    try {
+      if (!v.classList.contains('hidden')) {
+        callStream?.getVideoTracks().forEach(t => t.stop());
+        v.classList.add('hidden'); $('#orb').style.visibility = ''; $('#ca-video').classList.remove('on-white');
+      } else {
+        const vs = await navigator.mediaDevices.getUserMedia({ video: true });
+        vs.getVideoTracks().forEach(t => callStream?.addTrack(t));
+        v.srcObject = vs; v.classList.remove('hidden'); $('#orb').style.visibility = 'hidden'; $('#ca-video').classList.add('on-white');
+      }
+    } catch { toast('摄像头不可用'); }
+  };
   $('#ca-share').onclick = () => toast('共享屏幕在独立应用中可用');
   let scene = 0;
   $('#call-scene').onclick = () => {
     scene = (scene + 1) % 3;
     $('#orb').style.filter = `blur(2px) hue-rotate(${scene * 120}deg)`;
+    const pill = $('#call-scene-pill');
+    if (pill) { pill.classList.toggle('hidden', scene === 0); pill.textContent = ['▦ 选择情景', '▦ 极光情景', '▦ 落日情景'][scene]; }
     toast(['情景：默认光球', '情景：极光', '情景：落日'][scene]);
   };
 
-  // 发现
-  $('#bot-search').oninput = renderDiscover;
+  // 插件/AI创作等页面绑定在各自 bind 函数中（boot 调用）
 
-  // 浏览器
-  $('#br-go').onclick = () => brNavigate($('#br-input').value);
-  $('#br-input').onkeydown = e => { if (e.key === 'Enter') brNavigate($('#br-input').value); };
-  $('#br-back').onclick = brBack;
-  $('#br-fwd').onclick = brFwd;
-  $('#br-reload').onclick = brReload;
-  $('#br-ext').onclick = () => openExternal();
-  $('#br-ghost').onclick = () => {
-    state.ghost = !state.ghost; store.set('ghost', state.ghost);
-    $('#br-ghost').classList.toggle('on', state.ghost);
-    $('#br-status').textContent = state.ghost ? '无痕模式 · 不保存记录' : '就绪';
-    toast(state.ghost ? '无痕模式已开启' : '无痕模式已关闭');
-  };
-  $('#br-hist').onclick = e => { e.stopPropagation(); renderHistory(); $('#hist-panel').classList.toggle('hidden'); };
-  $('#hist-clear').onclick = () => { state.history = []; store.set('history', []); renderHistory(); toast('历史已清空'); };
-  $('#bb-retry').onclick = () => { $('#br-blank').classList.add('hidden'); brReload(); };
-  $('#bb-open').onclick = () => { $('#br-blank').classList.add('hidden'); openExternal(); };
-  $('.sb-right').onclick = () => $('#br-blank').classList.remove('hidden');
-  $('.sb-right').style.cursor = 'pointer';
-  $('.sb-right').title = '页面空白？点这里';
+  // 隐藏浏览器（Via）绑定在 viaInit 中
 
-  // 设置
-  $('#set-close').onclick = () => switchView('home');
+  // 设置（单栏推页）
+  bindSetPageOnce();
+  bindAccountSheet();
+  bindConfirm();
 
   // 账户同步弹窗
   $('#sync-close').onclick = closeSync;
@@ -1467,7 +2772,7 @@ function wire() {
     if (isNative()) openExternal('https://www.doubao.com/chat');
     else window.open('https://www.doubao.com/chat', '_blank');
   };
-  $('#sync-open-inapp').onclick = () => { closeSync(); switchView('browser'); setTimeout(() => brNavigate('https://www.doubao.com/chat'), 60); };
+  $('#sync-open-inapp').onclick = () => { closeSync(); openVia('https://www.doubao.com/chat'); };
   $('#sync-bookmarklet').href = 'javascript:' + encodeURIComponent(SYNC_SNIPPET);
   $('#sync-bookmarklet').onclick = e => { e.preventDefault(); toast('把这个按钮拖到浏览器书签栏，在豆包页面点它运行'); };
   $('#sync-copy').onclick = async () => {
@@ -1482,11 +2787,12 @@ function wire() {
   $('#svc-refresh').onclick = () => { probeService(); toast('正在重新检测本地服务…'); };
   $('#svc-disconnect').onclick = svcDisconnect;
   $('#svc-qr-btn').onclick = startQrLogin;
+  $('#svc-autostart').onclick = () => tryStartService(true);
 
   // 快捷键
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey) {
-      if (e.shiftKey && e.key.toLowerCase() === 'b') { e.preventDefault(); switchView('browser'); }
+      if (e.shiftKey && e.key.toLowerCase() === 'b') { e.preventDefault(); openVia(''); }
       if (e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
     }
     if (e.key === 'Escape') { closePops(); closeSync(); if ($('#ov-call').classList.contains('hidden') === false) closeCall(); if (!$('#ov-camera').classList.contains('hidden')) closeCamera(); }
@@ -1502,21 +2808,56 @@ function initNative() {
   } catch (e) { console.warn('Neutralino init:', e); }
 }
 
+/* ---------------- 本地服务自动拉起（打包版） ---------------- */
+let svcStartBusy = false;
+async function tryStartService(manual) {
+  if (svcStartBusy) return false;
+  if (!isNative()) { if (manual) toast('浏览器预览：请手动运行 node service/server.js'); return false; }
+  if (!window.Neutralino || !Neutralino.os || !Neutralino.os.execCommand) {
+    if (manual) toast('当前环境无法自动启动服务');
+    return false;
+  }
+  svcStartBusy = true;
+  try {
+    if (manual) toast('正在尝试启动本地服务…');
+    try {
+      const pr = Neutralino.os.execCommand('node service/server.js');
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch {}
+    for (let i = 0; i < 6; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      if (await probeService()) { toast('本地服务已启动并连接'); return true; }
+    }
+    if (manual) toast('自动启动失败：请确认已安装 Node.js ≥ 18，或在应用目录运行 node service/server.js');
+    else toast('本地服务未连接：点头像或齿轮同步登录');
+    return false;
+  } finally { svcStartBusy = false; }
+}
+
 /* ---------------- 启动 ---------------- */
 function boot() {
   applyTheme();
+  applyFontScale();
   renderAccount();
   renderChatList();
   renderQuick();
-  renderDiscover();
-  renderBookmarks();
-  renderSettings();
+  renderWorkPanel();
+  renderPlugins();
+  renderAiCreate();
+  renderLibrary();
+  renderProjects();
+  viaInit();
+  bindPlugins();
+  bindAiCreate();
+  bindTasks();
+  bindLibrary();
+  bindProjects();
   renderAtts();
   wire();
-  probeService();
+  probeService().then(ok => { if (!ok && isNative()) setTimeout(() => tryStartService(false), 1500); });
   autoGrow();
-  $('#br-ghost').classList.toggle('on', state.ghost);
   initNative();
+  ensureMainChat();
   switchView('home');
 }
 document.addEventListener('DOMContentLoaded', boot);
