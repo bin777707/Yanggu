@@ -1,0 +1,38 @@
++ javac -encoding UTF-8 --release 8 -cp /usr/local/lib/android/sdk/platforms/android-38.0-beta1/android.jar -d /tmp/yanggu_v10_4pg037zl/dex/classes /home/runner/work/Yanggu/Yanggu/repack_v10/src/com/yanggu/office/CrashInitProvider.java /home/runner/work/Yanggu/Yanggu/repack_v10/src/com/yanggu/office/CrashLogger.java /home/runner/work/Yanggu/Yanggu/repack_v10/src/com/yanggu/office/CrashReportActivity.java /home/runner/work/Yanggu/Yanggu/repack_v10/src/com/yanggu/office/SafeApplication.java
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
++ /usr/local/lib/android/sdk/build-tools/37.0.0/d8 --min-api 14 --output /tmp/yanggu_v10_4pg037zl/dex /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashInitProvider.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashLogger$1.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashLogger.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity$1.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity$2.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity$3.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity$4.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity$5.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/SafeApplication$SafeLifecycleCallback.class /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/SafeApplication.class
+Warning in /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashInitProvider.class:
+Type `android.content.ContentProvider` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CrashInitProvider`
+Warning in /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity$2.class:
+Type `android.view.View$OnClickListener` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CrashReportActivity$2`
+Warning in /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashLogger$1.class:
+Type `java.lang.Thread$UncaughtExceptionHandler` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CrashLogger$1`
+Warning in /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/CrashReportActivity.class:
+Type `android.app.Activity` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.CrashReportActivity`
+Warning in /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/SafeApplication.class:
+Type `android.app.Application` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.SafeApplication`
+Warning in /tmp/yanggu_v10_4pg037zl/dex/classes/com/yanggu/office/SafeApplication$SafeLifecycleCallback.class:
+Type `android.app.Application$ActivityLifecycleCallbacks` was not found, it is required for default or static interface methods desugaring of `com.yanggu.office.SafeApplication$SafeLifecycleCallback`
+[manifest] {'package': 'cn.wps.moffice_eng', 'perms_removed': 13, 'components_removed': 98, 'scheme_filters_removed': 1, 'exported_backfilled': 7, 'target_sdk': 28, 'shared_user_removed': True, 'safe_application_set': True}
+[arsc] locales slimmed: 173 chunks dropped, strings 113622 -> 16121, saved 8,599,664 B (11,378,220 -> 2,778,556)
+[zip] kept 6250 entries (54,342,326 B), dropped 99 entries (2,682,768 B), so_recompressed=5, dex=javac+d8 (25,380 B)
++ /usr/local/lib/android/sdk/build-tools/37.0.0/zipalign -f -p 4 /tmp/yanggu_v10_4pg037zl/staged.apk /tmp/yanggu_v10_4pg037zl/aligned.apk
++ keytool -genkeypair -v -keystore /tmp/yanggu_v10_4pg037zl/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname CN=YangguOffice,O=Offline,C=CN
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 10,000 days
+	for: CN=YangguOffice, O=Offline, C=CN
+[Storing /tmp/yanggu_v10_4pg037zl/debug.keystore]
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner sign --ks /tmp/yanggu_v10_4pg037zl/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --out dist/Office-10.3.3-Modern.apk /tmp/yanggu_v10_4pg037zl/aligned.apk
++ /usr/local/lib/android/sdk/build-tools/37.0.0/apksigner verify --verbose dist/Office-10.3.3-Modern.apk
+Verifies
+Verified using v1 scheme (JAR signing): true
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+
+SUCCESS: dist/Office-10.3.3-Modern.apk (26,666,978 B / 26.67 MB)
+SHA-256: 3beee7996785da0408652603a000a50c805d85a871f1b4c04883f5f66bed942a

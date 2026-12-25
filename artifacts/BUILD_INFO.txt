@@ -1,0 +1,6 @@
+name=Office-10.3.3-Modern.apk
+size=26666978
+sha256=3beee7996785da0408652603a000a50c805d85a871f1b4c04883f5f66bed942a
+run_id=51729101396
+commit=4c6ae5dd27143245626a6b03aca00c85dac9b0ef
+release_url=https://github.com/bin777707/Yanggu/releases/download/office-10.3.3-modern/Office-10.3.3-Modern.apk
