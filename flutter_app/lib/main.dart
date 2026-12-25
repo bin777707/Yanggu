@@ -135,14 +135,19 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
         bottom: false,
         child: Stack(
           children: [
+            // 页面区域：底部内边距 = 悬浮栏高度 + 系统导航栏，页面内容的 barSpace 据此留出空白，
+            // 因此内容可以叠在悬浮栏下方透出，最后一条仍能完整滑到栏的上方
+            Positioned.fill(
+              child: Builder(
+                builder: (ctx) {
+                  final mq = MediaQuery.of(ctx);
+                  return MediaQuery(
+                    data: mq.copyWith(padding: mq.padding.copyWith(bottom: BottomBar.height + mq.padding.bottom)),
+                    child: Stack(
+                      children: [
             // 所有页面常驻（保留滚动位置与内部状态），仅切换透明度与位移
             for (var i = 0; i < pages.length; i++)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                // 页面止于悬浮栏上沿：列表最底部的内容可以完整滑到栏的上方
-                bottom: BottomBar.height + MediaQuery.paddingOf(context).bottom,
+              Positioned.fill(
                 child: AnimatedOpacity(
                   opacity: i == tab ? 1 : 0,
                   duration: kMid,
@@ -158,6 +163,12 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
             // 悬浮底栏：位于系统手势区之上
             Positioned(
               left: 0,
