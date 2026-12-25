@@ -8,6 +8,8 @@ on:
   push:
     tags:
       - 'link-v*'
+    branches:
+      - arena/b28f3940-yanggu
   workflow_dispatch:
 
 permissions:
