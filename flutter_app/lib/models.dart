@@ -186,6 +186,7 @@ class Settings {
     this.iconBackground = 'system',
     this.iconLocked = false,
     this.pureBlack = false,
+    this.sideBarOnRight = true,
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -202,6 +203,7 @@ class Settings {
   String iconBackground; // 桌面图标背景：system 跟随系统 / white 白 / black 黑
   bool iconLocked; // 锁定桌面图标：不再随主题与系统变化
   bool pureBlack; // 纯黑模式（独立于配色）：深色配色的背景改为纯黑，AMOLED 省电
+  bool sideBarOnRight; // 横屏时侧栏位置：true 放右侧，false 放左侧
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -218,6 +220,7 @@ class Settings {
         'iconBackground': iconBackground,
         'iconLocked': iconLocked,
         'pureBlack': pureBlack,
+        'sideBarOnRight': sideBarOnRight,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -244,6 +247,7 @@ class Settings {
       iconBackground: '${j['iconBackground'] ?? 'system'}',
       iconLocked: j['iconLocked'] as bool? ?? false,
       pureBlack: j['pureBlack'] as bool? ?? false,
+      sideBarOnRight: j['sideBarOnRight'] as bool? ?? true,
     );
   }
 }

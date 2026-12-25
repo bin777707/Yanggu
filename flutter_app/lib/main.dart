@@ -165,19 +165,20 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
             // 横屏（宽大于高）：底栏竖向放到左侧，以细线与内容分隔，并显示时间与电量
             final landscape = c.maxWidth > c.maxHeight;
             if (landscape) {
+              final right = store.data.settings.sideBarOnRight;
+              final side = SizedBox(
+                width: SideBar.width,
+                child: SafeArea(
+                  left: !right,
+                  right: right,
+                  bottom: false,
+                  child: SideBar(tab: tab, onTab: (i) => setState(() => tab = i), onWrite: onWriteFrom),
+                ),
+              );
+              final divider = Container(width: 1, color: pal.soft);
+              final content = Expanded(child: pageArea(0));
               return Row(
-                children: [
-                  SizedBox(
-                    width: SideBar.width,
-                    child: SafeArea(
-                      right: false,
-                      bottom: false,
-                      child: SideBar(tab: tab, onTab: (i) => setState(() => tab = i), onWrite: onWriteFrom),
-                    ),
-                  ),
-                  Container(width: 1, color: pal.soft),
-                  Expanded(child: pageArea(0)),
-                ],
+                children: right ? [content, divider, side] : [side, divider, content],
               );
             }
             return Stack(

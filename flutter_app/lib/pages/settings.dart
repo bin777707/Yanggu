@@ -349,6 +349,11 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 4),
+                      _fontSlot('横屏侧栏位置', '横屏时底栏竖排在左侧或右侧', [
+                        choiceChip('左侧', !s.sideBarOnRight, () => _setIcon(() => s.sideBarOnRight = false)),
+                        choiceChip('右侧', s.sideBarOnRight, () => _setIcon(() => s.sideBarOnRight = true)),
+                      ]),
                     ],
                   ),
                 ),
