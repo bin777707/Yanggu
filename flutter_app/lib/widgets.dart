@@ -43,7 +43,10 @@ class _PressScaleState extends State<PressScale> {
   @override
   Widget build(BuildContext context) {
     final tappable = widget.onTap != null;
-    return GestureDetector(
+    // 桌面端（Windows）：可点击元素悬停时显示手型光标；移动端无影响
+    return MouseRegion(
+      cursor: tappable ? SystemMouseCursors.click : MouseCursor.defer,
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: tappable ? (_) => setState(() => _down = true) : null,
       onTapUp: tappable
@@ -58,6 +61,7 @@ class _PressScaleState extends State<PressScale> {
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: widget.child,
+      ),
       ),
     );
   }

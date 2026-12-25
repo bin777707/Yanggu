@@ -10,6 +10,10 @@ on:
         description: '同时构建原生 Android APK'
         type: boolean
         default: false
+      build_windows:
+        description: '构建 Windows 桌面版（x64，Windows 10 及以上）'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -195,3 +199,33 @@ jobs:
             shuyi-flutter-v3.3.0-demo.apk
             flutter_build.log
           if-no-files-found: warn
+
+  windows-desktop:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: 生成 Windows 工程并构建（复用 Flutter 源码与资源）
+        shell: bash
+        run: |
+          set -e
+          rm -rf build/flutter_win
+          flutter create --org app.shuyi --project-name journal --platforms windows build/flutter_win
+          cp -r flutter_app/lib flutter_app/assets flutter_app/pubspec.yaml build/flutter_win/
+          cd build/flutter_win
+          rm -rf test
+          flutter pub get
+          flutter build windows --release --build-name=3.3.0 --build-number=38
+      - name: 打包为 zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build/flutter_win/build/windows/x64/runner/Release/*" -DestinationPath "shuyi-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shuyi-windows-x64
+          path: shuyi-windows-x64.zip
+          if-no-files-found: error

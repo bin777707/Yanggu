@@ -47,6 +47,8 @@ class ShuyiApp extends StatefulWidget {
 class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
   Store get store => widget.store;
   int tab = 0;
+  // 全局导航键：快捷键（桌面端）需要在没有 BuildContext 的回调里打开编辑器与搜索
+  final _navKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -99,6 +101,7 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
       ),
     );
     return MaterialApp(
+      navigatorKey: _navKey,
       debugShowCheckedModeBanner: false,
       title: '书忆',
       // 滚动到边界：去掉安卓原生光晕，改为应用内回弹反馈
@@ -158,7 +161,28 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
 
     void onWriteFrom(BuildContext ctx) => openEditor(ctx, store, changed);
 
-    return Scaffold(
+    // 桌面端快捷键（Windows 键盘）：Ctrl+N 新建日记，Ctrl+F 搜索，Ctrl+1~4 切换标签，Ctrl+, 设定
+    // 移动端外接键盘同样可用，不影响触屏操作
+    BuildContext? nav() => _navKey.currentContext;
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true): () {
+          final c = nav();
+          if (c != null) openEditor(c, store, changed);
+        },
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+          final c = nav();
+          if (c != null) Navigator.push(c, slideRoute(SearchPage(store: store, changed: changed)));
+        },
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () => setState(() => tab = 0),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () => setState(() => tab = 1),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () => setState(() => tab = 2),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => setState(() => tab = 3),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true): () => setState(() => tab = 3),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
       backgroundColor: pal.bg,
       body: SafeArea(
         bottom: false,
@@ -253,6 +277,8 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
               ),
             );
           },
+        ),
+      ),
         ),
       ),
     );
