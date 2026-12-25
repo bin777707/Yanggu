@@ -143,7 +143,8 @@ Palette pureBlackOf(Palette p) {
 }
 
 final Map<String, Palette> palettes = {
-  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palNight, palMidnight, palGraphite, palPeach, palDusk, palForest, palEmber, palSlate, palCoal])
+  // 亮色在前，暗色在后（设定页与配色面板按此顺序展示）
+  for (final p in [palShuyi, palAutumn, palMist, palSakura, palMatcha, palMorandi, palLavender, palOcean, palLatte, palPure, palPeach, palNight, palMidnight, palGraphite, palDusk, palForest, palEmber, palSlate, palCoal])
     p.id: p,
 };
 

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Color;
 import 'package:flutter/services.dart';
 
 import 'models.dart';
@@ -11,6 +12,19 @@ class LauncherIcon {
   LauncherIcon._();
 
   static const _channel = MethodChannel('shuyi/launcher_icon');
+
+  /// 把当前配色的背景色交给原生层：应用启动时，在 Flutter 绘制第一帧之前先用这个颜色作为窗口背景，
+  /// 避免启动后先闪出系统默认底色。（Android 12+ 的系统启动页颜色在安装时已固定，无法随主题变化。）
+  static Future<void> setWindowBackground(Color bg) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod('setWindowBackground', {'color': bg.value});
+    } on PlatformException {
+      // 原生层不可用时忽略
+    } on MissingPluginException {
+      // 非 Android 平台没有该通道
+    }
+  }
 
   static Future<void> sync(Settings s, Brightness platformBrightness) async {
     if (defaultTargetPlatform != TargetPlatform.android || s.iconLocked) return;

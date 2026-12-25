@@ -21,44 +21,7 @@ class _CalendarPageState extends State<CalendarPage> {
   late int year;
   late int month;
   late String selected;
-  int _dir = 0; // 标题翻页方向：1 向后（下个月），-1 向前
-  final _pager = GlobalKey<SwipePagerState>();
-
-  /// 相对当前显示月份偏移 delta 个月后的 (年, 月)
-  (int, int) _addMonth(int delta) {
-    var y = year, m = month + delta;
-    while (m < 1) {
-      m += 12;
-      y--;
-    }
-    while (m > 12) {
-      m -= 12;
-      y++;
-    }
-    return (y, m);
-  }
-
-  /// 一个月的网格：固定 6 行，翻月时高度不变
-  Widget _monthGrid(int y, int m, Map<String, List<Diary>> byDay) {
-    final offset = DateTime(y, m, 1).weekday % 7; // 周日为第一列
-    final daysInMonth = DateTime(y, m + 1, 0).day;
-    final cells = <Widget>[];
-    for (var i = 0; i < offset; i++) {
-      cells.add(const SizedBox());
-    }
-    for (var day = 1; day <= daysInMonth; day++) {
-      final key = '$y-${two(m)}-${two(day)}';
-      cells.add(_dayCell(day, key, byDay[key] ?? const []));
-    }
-    while (cells.length < 42) {
-      cells.add(const SizedBox());
-    }
-    final rows = <Widget>[];
-    for (var i = 0; i < 42; i += 7) {
-      rows.add(Row(children: [for (var j = 0; j < 7; j++) Expanded(child: SizedBox(height: 58, child: cells[i + j]))]));
-    }
-    return Column(key: ValueKey('$y-$m'), children: rows);
-  }
+  int _dir = 0; // 翻页方向：1 向后（下个月），-1 向前
 
   @override
   void initState() {
@@ -89,6 +52,25 @@ class _CalendarPageState extends State<CalendarPage> {
     for (final d in widget.store.data.diaries) {
       byDay.putIfAbsent(d.date, () => []).add(d);
     }
+    final first = DateTime(year, month, 1);
+    final offset = first.weekday % 7; // 周日为第一列
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final cells = <Widget>[];
+    for (var i = 0; i < offset; i++) {
+      cells.add(const SizedBox());
+    }
+    for (var day = 1; day <= daysInMonth; day++) {
+      final key = '$year-${two(month)}-${two(day)}';
+      cells.add(_dayCell(day, key, byDay[key] ?? const []));
+    }
+    while (cells.length % 7 != 0) {
+      cells.add(const SizedBox());
+    }
+    final rows = <Widget>[];
+    for (var i = 0; i < cells.length; i += 7) {
+      rows.add(Row(children: [for (var j = 0; j < 7; j++) Expanded(child: SizedBox(height: 58, child: cells[i + j]))]));
+    }
+
     final dayList = byDay[selected] ?? const <Diary>[];
     return Container(
       color: pal.bg,
@@ -99,14 +81,21 @@ class _CalendarPageState extends State<CalendarPage> {
             child: ListView(
               padding: barSpace(context),
               children: [
-                cardBox(
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragEnd: (d) {
+                    final v = d.primaryVelocity ?? 0;
+                    if (v < -250) _shift(1);
+                    if (v > 250) _shift(-1);
+                  },
+                  child: cardBox(
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          iconTap(Icons.chevron_left_rounded, () => _pager.currentState?.go(-1), size: 26),
+                          iconTap(Icons.chevron_left_rounded, () => _shift(-1), size: 26),
                           Expanded(child: Center(child: _monthTitle())),
-                          iconTap(Icons.chevron_right_rounded, () => _pager.currentState?.go(1), size: 26),
+                          iconTap(Icons.chevron_right_rounded, () => _shift(1), size: 26),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -117,17 +106,9 @@ class _CalendarPageState extends State<CalendarPage> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      // 跟手翻月：手指拖动时月网格跟着移动，松手吸附（与时光足迹切换共用 SwipePager）
-                      SwipePager(
-                        key: _pager,
-                        height: 6 * 58.0,
-                        onShift: _shift,
-                        page: (delta) {
-                          final ym = _addMonth(delta);
-                          return _monthGrid(ym.$1, ym.$2, byDay);
-                        },
-                      ),
+                      _slideSwitch(Column(children: rows), '$year-$month'),
                     ],
+                  ),
                   ),
                 ),
                 const SizedBox(height: 14),

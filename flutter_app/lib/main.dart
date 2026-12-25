@@ -73,6 +73,7 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
   /// 同步桌面图标意图（真正切换在退出应用时由原生层完成）
   void _syncIcon() {
     LauncherIcon.sync(store.data.settings, WidgetsBinding.instance.platformDispatcher.platformBrightness);
+    LauncherIcon.setWindowBackground(pal.bg);
   }
 
   void _applySettings() => applyStoreSettings(store.data.settings);

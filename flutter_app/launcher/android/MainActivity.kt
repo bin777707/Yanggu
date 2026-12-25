@@ -3,6 +3,8 @@ package app.shuyi.journal
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -11,6 +13,14 @@ import io.flutter.plugin.common.MethodChannel
 /// 通过启用对应的 activity-alias（Icon_<配色>_<明暗>，都指向本 Activity）并停用旧的。启动页不随图标变化。
 class MainActivity : FlutterActivity() {
     private val prefs by lazy { getSharedPreferences("launcher_icon", Context.MODE_PRIVATE) }
+
+    // 启动第一帧：用上次保存的主题背景色作为窗口底色（Flutter 绘制前即可见），避免先闪出默认颜色
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (prefs.contains("window_bg")) {
+            window.setBackgroundDrawable(ColorDrawable(prefs.getInt("window_bg", 0)))
+        }
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,6 +35,11 @@ class MainActivity : FlutterActivity() {
                             prefs.edit().putString("pending", v).apply()
                             result.success(true)
                         }
+                    }
+                    "setWindowBackground" -> {
+                        val c = call.argument<Number>("color")
+                        if (c != null) prefs.edit().putInt("window_bg", c.toInt()).apply()
+                        result.success(true)
                     }
                     else -> result.notImplemented()
                 }

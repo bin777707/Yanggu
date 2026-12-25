@@ -19,7 +19,7 @@ class TimelinePage extends StatefulWidget {
 
 class _TimelinePageState extends State<TimelinePage> {
   int mode = 0; // 0 时光足迹（时间线）  1 日记卡片（两列）
-  final _pager = GlobalKey<SwipePagerState>();
+  int _dir = 1; // 切换方向：1 向右（进入日记卡片），-1 向左
   String? moodFilter;
 
   List<Diary> _sorted() {
@@ -119,32 +119,41 @@ class _TimelinePageState extends State<TimelinePage> {
           const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: segmented(const ['时光足迹', '日记卡片'], mode, (i) => _pager.currentState?.go(i - mode)),
+            child: segmented(const ['时光足迹', '日记卡片'], mode, (i) => _switchMode(i)),
           ),
           const SizedBox(height: 14),
-          // 跟手翻页：左滑进入日记卡片，右滑回到时光足迹；与日历翻月是同一种动效
+          // 左右滑动切换（与以前日历翻页同一种动效：松手后按距离/速度判断，内容按方向滑入）
           Expanded(
-            child: SwipePager(
-              key: _pager,
-              onShift: (delta) => setState(() => mode += delta),
-              canShift: (delta) => mode + delta >= 0 && mode + delta <= 1,
-              page: (delta) {
-                final m = mode + delta;
-                final body = _content(list, m);
-                final child = delta == 0
-                    ? WaterfallIn(trigger: '$mode-${moodFilter ?? ''}-${list.length}', children: body)
-                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
-                return KeyedSubtree(
-                  key: ValueKey('mode-$m'),
-                  // 底部多留一段余量：足迹最后一条可以完整滑到悬浮底栏上方
-                  child: ListView(padding: barSpace(context).add(const EdgeInsets.only(bottom: 24)), children: [child]),
-                );
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragEnd: (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() < 300) return;
+                _switchMode(v < 0 ? 1 : 0);
               },
+              child: slideSwitcher(
+                key: mode,
+                dir: _dir,
+                child: ListView(
+                  key: ValueKey('mode-$mode'),
+                  padding: barSpace(context),
+                  children: _content(list, mode),
+                ),
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// 切换 时光足迹(0) / 日记卡片(1)，并记录方向供动效使用
+  void _switchMode(int next) {
+    if (next == mode || next < 0 || next > 1) return;
+    setState(() {
+      _dir = next > mode ? 1 : -1;
+      mode = next;
+    });
   }
 
   Widget _timelineGroup(String day, List<Diary> items) {

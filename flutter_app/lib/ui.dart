@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'script_text.dart';
+import 'widgets.dart';
 import 'theme.dart';
 
 /// 书忆自绘界面组件：弹窗、底部面板、提示、开关、输入框、日期选择。
@@ -378,8 +379,20 @@ class _DatePanelState extends State<_DatePanel> {
     return !day.isBefore(f) && !day.isAfter(l);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  int _dir = 0; // 翻月方向：1 向后，-1 向前（与日历页翻月动效一致）
+
+  bool get _canPrev => DateTime(_month.year, _month.month - 1, 1).isAfter(DateTime(widget.first.year, widget.first.month - 1, 1));
+  bool get _canNext => DateTime(_month.year, _month.month + 1, 1).isBefore(DateTime(widget.last.year, widget.last.month + 1, 1));
+
+  void _shift(int delta) {
+    if (delta < 0 ? !_canPrev : !_canNext) return;
+    setState(() {
+      _dir = delta;
+      _month = DateTime(_month.year, _month.month + delta);
+    });
+  }
+
+  Widget _grid() {
     final first = DateTime(_month.year, _month.month, 1);
     final days = DateTime(_month.year, _month.month + 1, 0).day;
     final lead = first.weekday % 7; // 周日为 0
@@ -401,22 +414,44 @@ class _DatePanelState extends State<_DatePanel> {
         ),
       ));
     }
-    final canPrev = DateTime(_month.year, _month.month - 1, 1).isAfter(DateTime(widget.first.year, widget.first.month - 1, 1));
-    final canNext = DateTime(_month.year, _month.month + 1, 1).isBefore(DateTime(widget.last.year, widget.last.month + 1, 1));
+    // 固定 6 行：翻月时高度不变，动效只体现在内容滑动上
+    while (cells.length < 42) {
+      cells.add(const SizedBox());
+    }
+    return GridView.count(
+      key: ValueKey('${_month.year}-${_month.month}'),
+      crossAxisCount: 7,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 4,
+      crossAxisSpacing: 4,
+      children: cells,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final monthKey = '${_month.year}-${_month.month}';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(children: [
           _Press(
-            onTap: canPrev ? () => setState(() => _month = DateTime(_month.year, _month.month - 1)) : () {},
-            child: Icon(Icons.chevron_left_rounded, color: canPrev ? pal.ink : pal.muted.withOpacity(0.3)),
+            onTap: () => _shift(-1),
+            child: Icon(Icons.chevron_left_rounded, color: _canPrev ? pal.ink : pal.muted.withOpacity(0.3)),
           ),
           Expanded(
-            child: Center(child: ScriptText('${_month.year}年${_month.month}月', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink))),
+            child: Center(
+              child: slideSwitcher(
+                key: monthKey,
+                dir: _dir,
+                child: ScriptText('${_month.year}年${_month.month}月', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink)),
+              ),
+            ),
           ),
           _Press(
-            onTap: canNext ? () => setState(() => _month = DateTime(_month.year, _month.month + 1)) : () {},
-            child: Icon(Icons.chevron_right_rounded, color: canNext ? pal.ink : pal.muted.withOpacity(0.3)),
+            onTap: () => _shift(1),
+            child: Icon(Icons.chevron_right_rounded, color: _canNext ? pal.ink : pal.muted.withOpacity(0.3)),
           ),
         ]),
         const SizedBox(height: 8),
@@ -425,13 +460,15 @@ class _DatePanelState extends State<_DatePanel> {
             Expanded(child: Center(child: ScriptText(w, style: TextStyle(fontSize: 12, color: pal.muted)))),
         ]),
         const SizedBox(height: 4),
-        GridView.count(
-          crossAxisCount: 7,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 4,
-          crossAxisSpacing: 4,
-          children: cells,
+        // 左右滑动翻月：松手后按距离/速度判断，与日历页的翻月动效一致
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: (d) {
+            final v = d.primaryVelocity ?? 0;
+            if (v < -250) _shift(1);
+            if (v > 250) _shift(-1);
+          },
+          child: slideSwitcher(key: monthKey, dir: _dir, child: _grid()),
         ),
         const SizedBox(height: 8),
       ],
