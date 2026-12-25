@@ -230,9 +230,16 @@ jobs:
           name: shuyi-windows-x64
           path: shuyi-windows-x64.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows-build-log
-          path: win_build.log
-          if-no-files-found: warn
+      - name: 构建失败时将日志寄存到当前分支（便于排查，与原生构建日志同一做法）
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp win_build.log "ci-win-build-$(date +%s).log"
+          git add -f ci-win-build-*.log
+          git commit -m "chore: 临时寄存 Windows 构建日志" || true
+          git pull -q --rebase origin "$GITHUB_REF_NAME" || true
+          git push origin "HEAD:$GITHUB_REF_NAME"
