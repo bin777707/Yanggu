@@ -214,11 +214,10 @@ class Preview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 不使用 LayoutBuilder：卡片位于 IntrinsicHeight 内，LayoutBuilder 不支持固有尺寸计算，
+    // 会导致列表高度异常、滑到底部时整屏空白。省略号交给 maxLines + ellipsis 处理。
     final style = bodyStyle(size: size, color: color);
-    return LayoutBuilder(builder: (context, c) {
-      final shown = fitText(text, style, c.maxWidth, lines);
-      return ScriptText(shown, style: style, maxLines: lines, overflow: TextOverflow.ellipsis);
-    });
+    return ScriptText(text, style: style, maxLines: lines, overflow: TextOverflow.ellipsis);
   }
 }
 

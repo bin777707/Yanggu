@@ -162,45 +162,91 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, c) {
-            // 横屏（宽大于高）：底栏竖向放到左侧，以细线与内容分隔，并显示时间与电量
             final landscape = c.maxWidth > c.maxHeight;
-            if (landscape) {
-              final right = store.data.settings.sideBarOnRight;
-              final side = SizedBox(
-                width: SideBar.width,
-                child: SafeArea(
-                  left: !right,
-                  right: right,
-                  bottom: false,
-                  child: SideBar(tab: tab, onTab: (i) => setState(() => tab = i), onWrite: onWriteFrom),
-                ),
-              );
-              final divider = Container(width: 1, color: pal.soft);
-              final content = Expanded(child: pageArea(0));
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: right ? [content, divider, side] : [side, divider, content],
-              );
-            }
-            return Stack(
-              children: [
-                Positioned.fill(child: pageArea(BottomBar.height)),
-                // 悬浮底栏：位于系统手势区之上
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: SafeArea(
-                    top: false,
-                    child: BottomBar(
-                      tab: tab,
-                      onTab: (i) => setState(() => tab = i),
-                      // 注意：这里的回调拿到的是 BottomBar 子树内的 context（位于 Navigator 之下）
-                      onWrite: (ctx) => openEditor(ctx, store, changed),
-                    ),
-                  ),
-                ),
-              ],
+            final right = store.data.settings.sideBarOnRight;
+            const sideW = SideBar.width;
+            const h = BottomBar.height;
+            const dur = Duration(milliseconds: 420);
+            const curve = Curves.easeInOutCubic;
+            // t：横屏程度（0 竖屏，1 横屏）；s：侧栏位置（0 左，1 右）。两者都做插值动画，切换方向或旋转时平滑过渡
+            return TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: landscape ? 1.0 : 0.0),
+              duration: dur,
+              curve: curve,
+              builder: (context, t, _) => TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: right ? 1.0 : 0.0),
+                duration: dur,
+                curve: curve,
+                builder: (context, s, _) {
+                  final w = c.maxWidth;
+                  final pageLeft = sideW * t * (1 - s);
+                  final pageRight = sideW * t * s;
+                  final sideXLeft = -sideW * (1 - t);
+                  final sideXRight = w - sideW * t;
+                  final sideX = sideXLeft + (sideXRight - sideXLeft) * s;
+                  final dividerXLeft = pageLeft - 1;
+                  final dividerXRight = w - pageRight;
+                  final dividerX = dividerXLeft + (dividerXRight - dividerXLeft) * s;
+                  return Stack(
+                    children: [
+                      // 页面区域：竖屏时底部留出悬浮栏高度，横屏时让出侧栏宽度
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: pageLeft,
+                        right: pageRight,
+                        child: pageArea(h * (1 - t)),
+                      ),
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: dividerX,
+                        width: 1,
+                        child: Opacity(opacity: t, child: Container(color: pal.soft)),
+                      ),
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: sideX,
+                        width: sideW,
+                        child: IgnorePointer(
+                          ignoring: t < 0.5,
+                          child: Opacity(
+                            opacity: t,
+                            child: SafeArea(
+                              left: !right,
+                              right: right,
+                              bottom: false,
+                              child: SideBar(tab: tab, onTab: (i) => setState(() => tab = i), onWrite: onWriteFrom),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 底部悬浮栏：竖屏时在底部，横屏时向下滑出
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: -h * t,
+                        child: IgnorePointer(
+                          ignoring: t > 0.5,
+                          child: Opacity(
+                            opacity: 1 - t,
+                            child: SafeArea(
+                              top: false,
+                              child: BottomBar(
+                                tab: tab,
+                                onTab: (i) => setState(() => tab = i),
+                                // 注意：这里的回调拿到的是 BottomBar 子树内的 context（位于 Navigator 之下）
+                                onWrite: (ctx) => openEditor(ctx, store, changed),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             );
           },
         ),
