@@ -2823,16 +2823,6 @@ function wire() {
   $('#btn-vcall').onclick = () => openCall(true);
   $('#btn-new-topic').onclick = () => newChat();
   $('#topbar-titlebtn').onclick = () => { if (state.view === 'chat') toast('选择模型（演示）'); };
-  $$('.wc').forEach(b => b.onclick = () => {
-    const act = b.dataset.act;
-    if (isNative()) {
-      if (act === 'min') Neutralino.window.minimize();
-      if (act === 'max') Neutralino.window.toggleMaximize();
-      if (act === 'close') Neutralino.window.close();
-    } else if (act === 'max') {
-      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
-    } else toast('该功能在独立应用中可用');
-  });
 
   // 首页
   $$('#seg-mode button').forEach(b => b.onclick = () => setHomeMode(b.dataset.mode));

@@ -98,17 +98,23 @@ jobs:
           assert t2.count('@mipmap/ic_launcher_orange') == 3
           t2 = t2.replace('@mipmap/ic_launcher_orange', '@mipmap/ic_launcher_doubao')
           open(plus_p, 'w', encoding='utf-8').write(t2)
-          print('manifests patched: mini launcher on, lightning alias off, app label set')
+          gradle_p = 'lightning-src/app/build.gradle.kts'
+          g = open(gradle_p, encoding='utf-8').read()
+          pat_g = re.compile(r'(named\("release"\) \{)(\n\s*)(isMinifyEnabled)')
+          g2, ng = pat_g.subn(lambda m: m.group(1) + m.group(2) + 'signingConfig = signingConfigs.getByName("debug")' + m.group(2) + m.group(3), g)
+          assert ng == 1, ng
+          open(gradle_p, 'w', encoding='utf-8').write(g2)
+          print('manifests patched: mini launcher on, lightning alias off, app label set, app icon doubao, release signing=debug')
           PYEOF
 
       - name: Build single APK (Lightning source + embedded host)
         run: |
           cd lightning-src
           chmod +x gradlew
-          ./gradlew :app:assembleLightningPlusDebug --no-daemon > /tmp/lightning.log 2>&1 || { grep -A8 "What went wrong" /tmp/lightning.log | head -25 | while IFS= read -r l; do echo "::error::$l"; done; grep -E "^e: |error:|Caused by" /tmp/lightning.log | head -12 | while IFS= read -r l; do echo "::error::$l"; done; tail -50 /tmp/lightning.log; exit 1; }
-          ls -la app/build/outputs/apk/lightningPlus/debug/
+          ./gradlew :app:assembleLightningPlusRelease --no-daemon > /tmp/lightning.log 2>&1 || { grep -A8 "What went wrong" /tmp/lightning.log | head -25 | while IFS= read -r l; do echo "::error::$l"; done; grep -E "^e: |error:|Caused by" /tmp/lightning.log | head -12 | while IFS= read -r l; do echo "::error::$l"; done; tail -50 /tmp/lightning.log; exit 1; }
+          ls -la app/build/outputs/apk/lightningPlus/release/
           mkdir -p /tmp/apkout
-          cp app/build/outputs/apk/lightningPlus/debug/*.apk /tmp/apkout/doubao-mini.apk
+          cp app/build/outputs/apk/lightningPlus/release/*.apk /tmp/apkout/doubao-mini.apk
           ls -la /tmp/apkout/
 
       - name: Publish GitHub Release (APK)
@@ -124,7 +130,7 @@ jobs:
           - 打开路径不变：设置 → 关于豆包 → 点列表下方空白区，即打开应用内的完整浏览器（多标签、无痕、历史、书签、桌面版切换齐全）
           - 附件 demo.html 为同一界面的单文件演示版，浏览器里打开即用
 
-          构建信息：Lightning Browser（源码 pin 48b027b）整包编译 + 内置 MiniMainActivity 入口，commit ${{ github.sha }}
+          构建信息：Lightning Browser（源码 pin 48b027b）Release 整包编译（调试证书签名，无调试组件）+ 内置 MiniMainActivity 入口，commit ${{ github.sha }}
           EOF
           gh release create "$TAG" \
             /tmp/apkout/doubao-mini.apk \

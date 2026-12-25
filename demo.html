@@ -187,11 +187,6 @@ html[data-theme="light"] .dr-backmain{background:#fff;color:#111;border-color:#e
 .tb-center{position:absolute;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
 .tb-titlebtn{pointer-events:auto;font-family:var(--serif);font-size:19px;font-weight:700;display:inline-flex;align-items:center;gap:2px;color:var(--tx)}
 #topbar-sub{font-size:10.5px;color:var(--tx-3);margin-top:1px}
-.win-controls{display:flex;align-items:center;margin-left:6px}
-.wc{width:38px;height:26px;display:inline-flex;align-items:center;justify-content:center;color:var(--tx-2);border-radius:5px}
-.wc svg{width:10px;height:10px}
-.wc:hover{background:rgba(127,127,135,.2)}
-.wc-close:hover{background:#e81123;color:#fff}
 
 /* ---------------- 视图列 ---------------- */
 .view{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
@@ -814,11 +809,6 @@ kbd{background:#3a3a3e;padding:1px 6px;border-radius:5px;font-size:11px}
         <button class="icon-btn hidden" id="btn-sync" title="同步登录账户"><svg class="ico20"><use href="#i-user"/></svg></button>
         <button class="icon-btn" id="btn-call" title="语音通话"><svg class="ico20"><use href="#i-phone"/></svg></button>
         <button class="icon-btn" id="btn-vcall" title="视频通话"><svg class="ico20"><use href="#i-vcall"/></svg></button>
-        <div class="win-controls" id="win-controls">
-          <button class="wc" data-act="min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg></button>
-          <button class="wc" data-act="max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
-          <button class="wc wc-close" data-act="close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10" stroke="currentColor" stroke-width="1"/></svg></button>
-        </div>
       </div>
     </header>
 
@@ -4009,16 +3999,6 @@ function wire() {
   $('#btn-vcall').onclick = () => openCall(true);
   $('#btn-new-topic').onclick = () => newChat();
   $('#topbar-titlebtn').onclick = () => { if (state.view === 'chat') toast('选择模型（演示）'); };
-  $$('.wc').forEach(b => b.onclick = () => {
-    const act = b.dataset.act;
-    if (isNative()) {
-      if (act === 'min') Neutralino.window.minimize();
-      if (act === 'max') Neutralino.window.toggleMaximize();
-      if (act === 'close') Neutralino.window.close();
-    } else if (act === 'max') {
-      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
-    } else toast('该功能在独立应用中可用');
-  });
 
   // 首页
   $$('#seg-mode button').forEach(b => b.onclick = () => setHomeMode(b.dataset.mode));
