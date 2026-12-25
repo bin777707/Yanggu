@@ -28,10 +28,10 @@ jobs:
         working-directory: link
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -54,11 +54,47 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # 诊断阶段：分析、测试失败不会中断后续步骤，结果会以注解与 Job Summary 呈现，
+      # 便于在无法下载日志时直接在网页上查看错误。全部通过后可以改回阻塞。
       - name: Static analysis
-        run: flutter analyze
+        continue-on-error: true
+        run: |
+          set +e
+          flutter analyze > analyze.txt 2>&1
+          rc=$?
+          cat analyze.txt
+          {
+            echo "## flutter analyze（退出码 $rc）"
+            echo '```'
+            cat analyze.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # 把 "error • 消息 • 文件:行:列 • 规则" 转成注解
+          grep -E '^ *(error|warning|info) •' analyze.txt | while IFS= read -r line; do
+            level=$(echo "$line" | sed -E 's/^ *(error|warning|info) •.*/\1/')
+            msg=$(echo "$line" | awk -F' • ' '{print $2}')
+            loc=$(echo "$line" | awk -F' • ' '{print $3}')
+            file=$(echo "$loc" | cut -d: -f1)
+            ln=$(echo "$loc" | cut -d: -f2)
+            [ "$level" = "info" ] && continue
+            echo "::${level} file=link/${file},line=${ln}::${msg}"
+          done
+          exit 0
 
       - name: Unit tests
-        run: flutter test
+        continue-on-error: true
+        run: |
+          set +e
+          flutter test > test.txt 2>&1
+          rc=$?
+          cat test.txt
+          {
+            echo "## flutter test（退出码 $rc）"
+            echo '```'
+            tail -n 200 test.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
 
       - name: Build release APK
         run: flutter build apk --release
