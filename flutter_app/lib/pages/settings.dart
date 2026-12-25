@@ -172,6 +172,13 @@ class _SettingsPageState extends State<SettingsPage> {
       allowedExtensions: exts,
       bytes: bytes,
     );
+    // 桌面端（Windows/macOS/Linux）saveFile 只返回路径，不写入 bytes，需要自行写文件；移动端已由插件写入
+    final desktop = defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.linux;
+    if (path != null && desktop) {
+      await File(path).writeAsBytes(bytes, flush: true);
+    }
     await widget.store.purgeTemp();
     if (mounted) toast(context, path == null ? '已取消导出' : done);
   }

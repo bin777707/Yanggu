@@ -11,6 +11,9 @@ import 'models.dart';
 import 'theme.dart';
 
 /// 本地存储：全部数据为应用私有目录中的一个 JSON 文件，不上传任何账户或统计。
+/// 取文件名（同时兼容 Windows 的 \\ 与 Android 的 / 路径分隔符）
+String baseName(String p) => p.split(RegExp(r'[\\/]')).last;
+
 class Store {
   AppData data = AppData();
   late Directory dir;
@@ -233,7 +236,7 @@ class Store {
       ..remove('webdavUser')
       ..remove('webdavPass');
     j['settings'] = s;
-    String pathOf(String p) => (portable && !p.startsWith('asset:')) ? 'media/${p.split('/').last}' : p;
+    String pathOf(String p) => (portable && !p.startsWith('asset:')) ? 'media/${baseName(p)}' : p;
     j['diaries'] = [for (final d in data.diaries) (d.toJson()..['images'] = d.images.map(pathOf).toList())];
     j['capsules'] = [for (final c in data.capsules) (c.toJson()..['images'] = c.images.map(pathOf).toList())];
     return j;
@@ -252,7 +255,7 @@ class Store {
       final f = File(paths[i]);
       if (await f.exists()) {
         final b = await f.readAsBytes();
-        archive.addFile(ArchiveFile('media/${paths[i].split('/').last}', b.length, b));
+        archive.addFile(ArchiveFile('media/${baseName(paths[i])}', b.length, b));
       }
       onProgress?.call(0.02 + 0.6 * (i + 1) / paths.length, '打包照片 ${i + 1}/${paths.length}');
     }
