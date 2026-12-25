@@ -205,6 +205,8 @@
     <!-- ---- 对话 ---- -->
     <section class="view hidden" id="view-chat">
       <div class="msgs" id="msgs"><!-- js --></div>
+      <button class="scrolldown-btn hidden" id="btn-scrolldown" title="回到底部"><svg class="ico18"><use href="#i-chev-d"/></svg></button>
+      <button class="shuayi-pill" id="btn-shuayi">书忆</button>
       <div class="dock-slot" id="dock-slot-chat"></div>
     </section>
 
@@ -370,15 +372,20 @@
       <div class="emoji-pop hidden" id="emoji-pop"></div>
 
       <div class="mode-chips" id="mode-chips">
-        <button class="mchip on" data-chip="chat"><svg class="ico14"><use href="#i-chat"/></svg>对话<svg class="ico12"><use href="#i-chev-r"/></svg></button>
-        <button class="mchip mchip-red" data-chip="gift">🎁 领圣诞礼盒<span class="dot"></span></button>
+        <button class="mchip on" data-chip="mode" id="chip-mode"><svg class="ico14" id="chip-mode-ico"><use href="#i-sparkle"/></svg><span id="chip-mode-label">快速</span><svg class="ico12"><use href="#i-chev-d"/></svg></button>
         <button class="mchip" data-chip="rec"><svg class="ico14"><use href="#i-mic"/></svg>录音转写</button>
-        <button class="mchip" data-chip="ai"><svg class="ico14"><use href="#i-sparkle"/></svg>AI 创作</button>
+        <button class="mchip" data-chip="ai"><svg class="ico14"><use href="#i-sparkbox"/></svg>AI 创作</button>
+        <button class="mchip" data-chip="call"><svg class="ico14"><use href="#i-phone"/></svg>打电话</button>
+      </div>
+      <div class="mode-menu hidden" id="mode-menu">
+        <button class="mm-item" data-modepick="fast"><span class="mm-ico"><svg class="ico20"><use href="#i-sparkle"/></svg></span><span class="mm-meta"><b>快速</b><small>快速获取答案</small></span><span class="mm-check"><svg class="ico18"><use href="#i-check"/></svg></span></button>
+        <button class="mm-item" data-modepick="expert"><span class="mm-ico"><svg class="ico20"><use href="#i-chip"/></svg></span><span class="mm-meta"><b>专家<span class="mm-badge">即将升级到工作模式</span></b><small>研究级智能模型</small></span><span class="mm-check"><svg class="ico18"><use href="#i-check"/></svg></span></button>
+        <button class="mm-item" data-modepick="worklite"><span class="mm-ico"><svg class="ico20"><use href="#i-briefcase"/></svg></span><span class="mm-meta"><b>工作任务 Lite</b><small>执行 agent 任务 - 2.1 Lite</small></span><span class="mm-check"><svg class="ico18"><use href="#i-check"/></svg></span></button>
       </div>
 
       <div class="input-card" id="input-card">
         <div class="att-thumbs hidden" id="att-thumbs"></div>
-        <textarea id="input" rows="1" placeholder="发消息或按住说话..."></textarea>
+        <textarea id="input" rows="1" placeholder="发消息或接住电话..."></textarea>
         <div class="input-row">
           <div class="in-left">
             <button class="icon-btn" data-act="camera" title="拍照"><svg class="ico20"><use href="#i-camera"/></svg></button>
@@ -458,68 +465,11 @@
             <button class="btn-ghost" id="native-import-btn">导入浏览器 Cookie</button>
           </div>
         </div>
-        <div class="svc-box">
-          <div class="svc-head"><b>本地服务（电脑端直连网页版）</b><span class="acc-badge" id="svc-badge">未检测</span></div>
-          <p>本地服务直接抓取网页版数据接口，并把发送/查看历史/删除对接到原网页。打包版点下面按钮尝试自动启动（需本机装有 Node.js ≥ 18）；手动方式：<code>node service/server.js</code>。</p>
-          <div class="svc-status" id="svc-status">正在检测本地服务…</div>
-          <div class="ss-row">
-            <button class="btn-primary" id="svc-autostart">启动本地服务</button>
-            <button class="btn-ghost" id="svc-refresh">重新检测</button>
-          </div>
-          <div class="qr-box">
-            <div class="qr-head"><b>扫码登录（自动获取 Cookie）</b><span class="qr-status" id="svc-qr-status">未开始</span></div>
-            <div class="qr-row">
-              <img id="svc-qr-img" class="hidden" alt="登录二维码">
-              <div class="qr-side">
-                <p>点按钮获取二维码，用豆包 App 扫码确认。成功后服务自动保存完整 Cookie 并连接（二维码约 60 秒过期，过期自动换新）。</p>
-                <button class="btn-primary" id="svc-qr-btn">获取二维码</button>
-              </div>
-            </div>
-          </div>
-          <p class="svc-alt">或手动粘贴 Cookie（需含 sessionid 等 8 项）：</p>
-          <textarea id="svc-cookie" rows="3" placeholder="粘贴 doubao.com 登录 Cookie（完整 Cookie 头）…"></textarea>
-          <div class="ss-row">
-            <button class="btn-primary" id="svc-save">保存并连接</button>
-            <button class="btn-ghost" id="svc-disconnect">断开并清除 Cookie</button>
-          </div>
-        </div>
-        <div class="sync-steps">
-          <div class="sync-step">
-            <span class="ss-n">1</span>
-            <div class="ss-body">
-              <b>打开网页版并登录</b>
-              <div class="ss-row">
-                <button class="btn-primary" id="sync-open">打开 doubao.com 登录</button>
-                <button class="btn-ghost" id="sync-open-inapp">在应用内浏览器打开</button>
-              </div>
-            </div>
-          </div>
-          <div class="sync-step">
-            <span class="ss-n">2</span>
-            <div class="ss-body">
-              <b>在豆包页面运行同步脚本</b>
-              <p>方式 A：把下面按钮拖到浏览器书签栏，然后在豆包页面点一下它；方式 B：点复制脚本，粘到豆包页面按 <kbd>F12</kbd> 打开控制台运行。</p>
-              <div class="ss-row">
-                <a class="btn-ghost bmlet" id="sync-bookmarklet" href="#" title="拖到书签栏">🔗 豆包mini同步（拖到书签栏）</a>
-                <button class="btn-ghost" id="sync-copy">复制脚本</button>
-                <button class="btn-ghost" id="sync-auto">尝试一键自动获取</button>
-              </div>
-            </div>
-          </div>
-          <div class="sync-step">
-            <span class="ss-n">3</span>
-            <div class="ss-body">
-              <b>粘贴同步数据（自动回传失败时用）</b>
-              <textarea id="sync-paste" rows="4" placeholder="脚本运行后会把 JSON 复制到剪贴板，粘贴到这里后点应用…"></textarea>
-              <div class="ss-row">
-                <button class="btn-primary" id="sync-apply">应用同步数据</button>
-                <button class="btn-ghost" id="sync-clear">清除已同步账户</button>
-              </div>
-            </div>
-          </div>
+        <div class="ss-row" style="margin-bottom:14px">
+          <button class="btn-ghost" id="sync-clear">清除已同步账户</button>
         </div>
         <div class="sync-status" id="sync-status"></div>
-        <div class="sync-note">若通过本应用「打开 doubao.com」并以书签方式运行脚本，数据会经 postMessage 自动回传到本页。受浏览器同源策略限制，应用无法在后台静默读取豆包登录态——这一步绕不开，请按步骤操作。</div>
+        <div class="sync-note">登录完成后 Cookie 自动导入，并同步头像、昵称与对话列表；发送、历史、删除均直连网页版账号数据。数据只保存在本机。</div>
       </div>
     </div>
 
