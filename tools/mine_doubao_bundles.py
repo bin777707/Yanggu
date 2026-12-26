@@ -170,6 +170,8 @@ def main():
             (r'stage:"fileMerge"', "fileMerge stage ctx", 900, 1500, 3),
             (r"uploadmode", "uploadmode all", 300, 500, 5),
             (r"upload_id", "upload_id response parse", 300, 500, 4),
+            (r"isVolcengine", "isVolcengine flag sites", 500, 500, 6),
+            (r"serviceType", "service resolver", 200, 600, 4),
         ]:
             lines.append(f"#### {label}")
             shown = 0
@@ -182,6 +184,45 @@ def main():
             if shown == 0:
                 lines.append("- (none)")
         lines.append("")
+
+    # ---- Wrapper upload-auth token field names ----
+    def ctx_section(title, sel, pats, cap=8):
+        lines.append(title)
+        lines.append("")
+        picked = [(p, t) for p, t in files if sel(t)]
+        if not picked:
+            lines.append("- (no files)")
+            lines.append("")
+            return
+        for path, text in picked[:cap]:
+            lines.append(f"### `{short(path)}` ({len(text)} bytes) file={os.path.basename(path)}")
+            for pat, label, before, after, maxhits in pats:
+                lines.append(f"#### {label}")
+                shown = 0
+                for m in re.finditer(pat, text):
+                    seg = text[max(0, m.start() - before):m.start() + after].replace("\n", " ")
+                    lines.append(f"- ...{seg}...")
+                    shown += 1
+                    if shown >= maxhits:
+                        break
+                if shown == 0:
+                    lines.append("- (none)")
+            lines.append("")
+
+    ctx_section("## Wrapper upload-auth token fields", lambda t: "refreshSTSToken" in t and "_refreshSTSToken" not in t and len(t) < 200000, [
+        (r"access_key", "access_key fields", 250, 350, 4),
+        (r"secret_access|secret_key", "secret fields", 250, 350, 4),
+        (r"session_token|SessionToken", "token fields", 250, 350, 4),
+        (r"current_time|CurrentTime", "current_time fields", 200, 300, 3),
+        (r"upload_info|upload_host|service_id", "upload info fields", 250, 350, 4),
+        (r"stsToken", "stsToken build", 300, 500, 4),
+    ])
+    ctx_section("## Profile brief field reads", lambda t: "profile_brief" in t, [
+        (r"avatar", "avatar reads", 200, 350, 6),
+        (r"user_id_str", "user_id_str reads", 250, 300, 4),
+        (r"tenant_info", "tenant_info reads", 200, 400, 3),
+        (r"nick_name|nickname", "nickname reads", 200, 300, 3),
+    ])
 
     # ---- IM factory endpoints (url + cmd) ----
     lines.append("## IM factory endpoints (url -> cmd expr)")

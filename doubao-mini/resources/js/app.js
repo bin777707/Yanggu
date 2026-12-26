@@ -3602,7 +3602,7 @@ async function dbxTopUpload(bytes, att, prep) {
   const finErr = tosCodeErr('TOS 合并', rf);
   if (finErr) throw new Error(finErr);
   // ---- 4) CommitImageUpload ----
-  const commitParams = { Action: 'CommitImageUpload', Version: '2018-08-01', ServiceId: serviceId, 'X-Amz-Expires': '604800' };
+  const commitParams = { Action: 'CommitImageUpload', Version: '2018-08-01', ServiceId: serviceId };
   const commitBody = JSON.stringify({ SessionKey: sessionKey });
   const commitHeaders = await dbxVolcSign({ method: 'POST', pathname: '/top/v1', query: commitParams, bodyStr: commitBody, ak, sk, token, region, service: svc, now: serverMs || Date.now() });
   commitHeaders['Content-Type'] = 'application/json';
