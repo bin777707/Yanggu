@@ -84,6 +84,8 @@ with `flutter_run` / `windows_run`; release assets never expire, unlike artifact
 | `Aether-flutter-android.apk` | Flutter UI Android (release) |
 | `Aether-flutter-windows.zip` | Flutter UI Windows desktop (portable) |
 | `Aether-desktop-fat.jar` | Desktop prototype fat jar (`java -jar`, `--check` self-test) |
+| `Aether-source-2026-12-22-fix16.zip` | Pre-Flutter Android source paired with the r17 APK (tag v2026.12.22-fix16) |
+| `Aether-source-2026-12-26-fix17.zip` | Pre-Flutter Android source, latest fix17 snapshot (the tree this repo was reconstructed from) |
 
 ## License
 
