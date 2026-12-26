@@ -80,11 +80,11 @@ class Store {
       } catch (_) {
         // 文件损坏时保留一份副本，再以示例数据启动，避免用户数据被静默覆盖
         await _file.copy('${dir.path}/$fileName.broken-${DateTime.now().millisecondsSinceEpoch}');
-        data = AppData.initial();
+        data = AppData();
         await save();
       }
     } else {
-      data = AppData.initial();
+      data = AppData();
       await save();
     }
     await loadFonts();
@@ -300,7 +300,7 @@ class Store {
       ..remove('webdavUser')
       ..remove('webdavPass');
     j['settings'] = s;
-    String pathOf(String p) => (portable && !p.startsWith('asset:')) ? 'media/${baseName(p)}' : p;
+    String pathOf(String p) => portable ? 'media/${baseName(p)}' : p;
     j['diaries'] = [for (final d in data.diaries) (d.toJson()..['images'] = d.images.map(pathOf).toList())];
     j['capsules'] = [for (final c in data.capsules) (c.toJson()..['images'] = c.images.map(pathOf).toList())];
     return j;
@@ -322,7 +322,7 @@ class Store {
   /// 读取所有照片（去重、跳过内置素材），逐张回报进度
   Future<List<(String, Uint8List)>> _readPhotos(ProgressCb? onProgress, double from, double to) async {
     final seen = <String>{};
-    final paths = [for (final p in _allImagePaths()) if (!p.startsWith('asset:') && seen.add(p)) p];
+    final paths = [for (final p in _allImagePaths()) if (seen.add(p)) p];
     final files = <(String, Uint8List)>[];
     for (var i = 0; i < paths.length; i++) {
       final f = File(paths[i]);

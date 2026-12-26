@@ -25,9 +25,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/demo/demo-drink.jpg
-    - assets/demo/demo-rain.jpg
-    - assets/demo/demo-sunset.jpg
     - assets/emoji/
     - assets/quotes/quotes.json
   fonts:

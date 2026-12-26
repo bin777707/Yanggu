@@ -1,9 +1,6 @@
 import 'theme.dart';
 
 /// 日记
-/// 演示版构建开关：flutter build apk --dart-define=SHUYI_DEMO=true
-const bool kDemoMode = bool.fromEnvironment('SHUYI_DEMO');
-
 class Diary {
   Diary({
     required this.id,
@@ -30,7 +27,7 @@ class Diary {
   String weather;
   String category;
   List<String> tags;
-  List<String> images; // 本地文件路径，或 asset:文件名（示例数据）
+  List<String> images; // 本地文件路径
   bool favorite;
   String location;
   int updatedAt;
@@ -333,64 +330,6 @@ class AppData {
     }
   }
 
-  /// 首次启动的初始数据：正式版为空白；演示版（--dart-define=SHUYI_DEMO=true）写入示例内容
-  factory AppData.initial() => kDemoMode ? AppData.demo() : AppData();
-
-  /// 首次启动的示例数据（仅演示版使用，与原版截图一致的文案与配图）
-  factory AppData.demo() {
-    final now = DateTime.now();
-    final t = now.millisecondsSinceEpoch;
-    return AppData(
-      diaries: [
-        Diary(
-          id: 'demo-1',
-          date: dayKey(now),
-          time: '21:05',
-          content: '买到喜欢的冷饮，耳机里循环喜欢的歌。\n生活的幸福感，从来都是这些不起眼的小事拼凑起来的。',
-          mood: 'happy',
-          weather: 'cloudy',
-          category: '日常',
-          tags: ['冷饮', '音乐'],
-          images: ['asset:demo-drink.jpg'],
-          favorite: true,
-          updatedAt: t,
-        ),
-        Diary(
-          id: 'demo-2',
-          date: dayKey(now.subtract(const Duration(days: 1))),
-          time: '19:40',
-          content: '傍晚吹着晚风散步，路边的树影子软软的。\n没有繁杂琐事的一天，安安静静属于自己。\n把落日和影子都收进今天的小口袋里，慢慢走回家。',
-          mood: 'happy',
-          weather: 'sunny',
-          category: '生活',
-          tags: ['散步', '晚风'],
-          images: ['asset:demo-sunset.jpg'],
-          updatedAt: t,
-        ),
-        Diary(
-          id: 'demo-3',
-          date: dayKey(now.subtract(const Duration(days: 4))),
-          time: '16:12',
-          content: '窗外下起细细的雨，泡了一杯热茶，翻几页旧书。\n不赶时间，也不急着成为谁，只是安静地待着。',
-          mood: 'calm',
-          weather: 'rainy',
-          category: '日常',
-          tags: ['雨天', '读书'],
-          images: ['asset:demo-rain.jpg'],
-          updatedAt: t,
-        ),
-      ],
-      capsules: [
-        Capsule(id: 'cap-1', content: '给一年后的自己：记得保持这份温柔。', createdAt: t, unlockAt: '2027-06-01'),
-      ],
-      wishes: [
-        Wish(id: 'wish-1', title: '今年的小愿望', items: [WishItem(text: '去海边看一次日出', done: true), WishItem(text: '学会做一道新菜'), WishItem(text: '读完三本旧书')]),
-      ],
-      leaves: [
-        Leaf(id: 'leaf-1', legacyText: '有些话，想悄悄放进树洞里。', createdAt: t),
-      ],
-    );
-  }
 }
 
 /// 解析窗口记忆 [x, y, 宽, 高]；格式不对时返回 null

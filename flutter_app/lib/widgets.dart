@@ -437,7 +437,7 @@ Widget filledButton(String label, VoidCallback onTap, {bool ghost = false, bool 
   );
 }
 
-/// 图片：示例图使用 asset:，用户照片为本地文件。默认点按可放大查看全貌（viewable）
+/// 图片：用户照片为本地文件。默认点按可放大查看全貌（viewable）
 Widget diaryImage(String src, {double? height, BoxFit fit = BoxFit.cover, double radius = 12, bool viewable = true}) {
   final body = ClipRRect(
     borderRadius: BorderRadius.circular(radius),
@@ -448,9 +448,6 @@ Widget diaryImage(String src, {double? height, BoxFit fit = BoxFit.cover, double
 }
 
 Widget _rawImage(String src, BoxFit fit, double? height) {
-  if (src.startsWith('asset:')) {
-    return Image.asset('assets/demo/${src.substring(6)}', fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
-  }
   return Image.file(File(src), fit: fit, height: height, width: double.infinity, errorBuilder: (c, e, s) => _broken());
 }
 
