@@ -1,0 +1,19 @@
+# 参考原件与下载缓存（不进入版本库，原件寄存 Google Drive 日记目录）
+google_drive/
+work/
+node_modules/
+dist/
+*.zip
+*.apk
+.DS_Store
+
+# 单文件成品（寄存 Drive 日记/产物，仓库不重复存二进制成品）
+书忆-单文件版-*.html
+
+artifacts/
+data/
+build_native.log
+
+.cache/
+
+ci-build-native-*.log

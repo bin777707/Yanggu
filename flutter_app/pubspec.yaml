@@ -1,0 +1,45 @@
+name: journal
+description: 书忆 — 私有的本地日记应用（无账号、无统计）。
+publish_to: 'none'
+version: 3.3.0+38
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  path_provider: ^2.1.4
+  image_picker: ^1.1.2
+  http: ^1.2.2
+  flutter_svg: ^2.0.10+1
+  file_picker: ^8.1.6
+  cryptography: ^2.7.0
+  archive: ^3.6.1
+  image: ^4.2.0
+  window_manager: ^0.4.3
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/demo/demo-drink.jpg
+    - assets/demo/demo-rain.jpg
+    - assets/demo/demo-sunset.jpg
+    - assets/emoji/
+    - assets/quotes/quotes.json
+  fonts:
+    - family: ZCOOLXiaoWei
+      fonts:
+        - asset: assets/fonts/ZCOOLXiaoWei-Regular.ttf
+    - family: MaShanZheng
+      fonts:
+        - asset: assets/fonts/MaShanZheng-Regular.ttf
+    - family: ZCOOLKuaiLe
+      fonts:
+        - asset: assets/fonts/ZCOOLKuaiLe-Regular.ttf
+    - family: LongCang
+      fonts:
+        - asset: assets/fonts/LongCang-Regular.ttf
