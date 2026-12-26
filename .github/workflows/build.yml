@@ -214,7 +214,10 @@ jobs:
           set -o pipefail
           exec > >(tee "$GITHUB_WORKSPACE/win_build.log") 2>&1
           rm -rf build/flutter_win
-          flutter create --org app.shuyi --project-name journal --platforms windows build/flutter_win
+          flutter create --org app.shuyi --project-name shuyi --platforms windows build/flutter_win
+          # 窗口标题显示为「书忆」（UTF-16 码点 书=4E66、忆=5FC6）
+          sed -i 's/L"shuyi"/L"\\u4e66\\u5fc6"/g' build/flutter_win/windows/runner/main.cpp
+          grep -n 'u4e66' build/flutter_win/windows/runner/main.cpp || true
           cp -r flutter_app/lib flutter_app/assets flutter_app/pubspec.yaml build/flutter_win/
           # 应用图标：exe 与窗口/任务栏图标（白底绿芽）
           cp flutter_app/launcher/windows/app_icon.ico build/flutter_win/windows/runner/resources/app_icon.ico
@@ -239,7 +242,7 @@ jobs:
           & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /resource:payload.zip,payload.zip /win32icon:flutter_app/launcher/windows/app_icon.ico /out:shuyi-windows-x64.exe build-launcher.cs
           if ($LASTEXITCODE -ne 0) { throw "csc 编译失败" }
           Write-Host ("exe 大小: " + (Get-Item shuyi-windows-x64.exe).Length)
-      - name: 冒烟测试：启动器应解压出 shuyi\journal.exe
+      - name: 冒烟测试：启动器应解压出 shuyi\shuyi.exe
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -248,11 +251,11 @@ jobs:
           New-Item -ItemType Directory -Path $dir | Out-Null
           Copy-Item "shuyi-windows-x64.exe" $dir
           Start-Process -FilePath (Join-Path $dir "shuyi-windows-x64.exe")
-          $main = Join-Path $dir "shuyi\journal.exe"
+          $main = Join-Path $dir "shuyi\shuyi.exe"
           for ($i = 0; $i -lt 90 -and -not (Test-Path $main); $i++) { Start-Sleep -Seconds 1 }
-          if (-not (Test-Path $main)) { throw "启动器未解压出 journal.exe" }
+          if (-not (Test-Path $main)) { throw "启动器未解压出 shuyi.exe" }
           Start-Sleep -Seconds 3
-          Get-Process -Name journal -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process -Name shuyi -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host "冒烟测试通过"
       - uses: actions/upload-artifact@v4
         with:

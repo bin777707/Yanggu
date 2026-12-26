@@ -583,6 +583,38 @@ class _SettingsPageState extends State<SettingsPage> {
                     child: _row('一键复原默认比例', '竖屏 9:16、横屏 16:9，并回到屏幕中央。手动调整后的大小与位置会自动记住', () => _resetWindow()),
                   ),
                   const SizedBox(height: 14),
+                  _section('键盘与鼠标'),
+                  cardBox(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final line in const [
+                          ['← →', '日历翻月；时光页切换时光足迹 / 日记卡片'],
+                          ['↑ ↓', '日历移动选中日（一周）；时光页滚动'],
+                          ['PageUp / PageDown', '日历翻月；时光页翻页'],
+                          ['Home / End', '日历回到今天；时光页到顶 / 到底'],
+                          ['鼠标侧键', '后退 / 前进，同 ← →'],
+                          ['按住拖动', '列表与卡片可用鼠标拖动，左右滑动同触屏'],
+                          ['Ctrl + 1 ~ 4', '切换四个标签'],
+                          ['Ctrl + Tab', '下一个标签（加 Shift 为上一个）'],
+                          ['Ctrl + N / F', '新建日记 / 搜索'],
+                          ['Ctrl + ,', '打开设定'],
+                          ['Esc', '返回上一页'],
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(width: 130, child: ScriptText(line[0], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: pal.ink))),
+                                Expanded(child: ScriptText(line[1], style: TextStyle(fontSize: 13, color: pal.muted))),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                 ],
                 _section('关于'),
                 cardBox(

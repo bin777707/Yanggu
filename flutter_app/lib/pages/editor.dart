@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models.dart';
@@ -190,7 +191,12 @@ class _EditorPageState extends State<EditorPage> {
       border: Border.all(color: pal.primary.withOpacity(0.35), width: 1),
     );
     // Scaffold 提供 Material 祖先（去掉文字下划线警告）并处理顶部安全区
-    return Scaffold(
+    // 电脑版快捷键：Ctrl+S 保存（文本框获得焦点时也生效）
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
+      },
+      child: Scaffold(
       backgroundColor: pal.bg,
       body: SafeArea(
         bottom: false,
@@ -338,6 +344,7 @@ class _EditorPageState extends State<EditorPage> {
             ),
           ),
         ],
+      ),
       ),
       ),
     );

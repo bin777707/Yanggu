@@ -1,5 +1,5 @@
 // 书忆 Windows 单文件启动器：exe 内嵌完整程序（payload.zip），首次运行时解压到同目录的 shuyi 文件夹，
-// 之后直接启动 shuyi\journal.exe。数据保存在 shuyi\data，整个文件夹可整体拷走。
+// 之后直接启动 shuyi\shuyi.exe。数据保存在 shuyi\data，整个文件夹可整体拷走。
 // 解压只覆盖程序文件，不会触碰 data 目录。构建时 __BUILD_ID__ 会被替换为每次构建的唯一值，
 // 新版本启动时会自动重新解压。
 using System;
@@ -14,7 +14,8 @@ internal static class Program
     private const string BuildId = "__BUILD_ID__";
     private const string PayloadName = "payload.zip";
     private const string AppFolder = "shuyi";
-    private const string MainExe = "journal.exe";
+    private const string MainExe = "shuyi.exe";
+    private const string OldMainExe = "journal.exe"; // 旧版程序名，升级时清理
     private const string StampFile = ".build-id";
 
     [STAThread]
@@ -53,6 +54,14 @@ internal static class Program
     private static void Extract(string appDir)
     {
         Directory.CreateDirectory(appDir);
+        // 升级：删除旧版留下的 journal.exe（只删程序文件，不触碰 data 目录）
+        try
+        {
+            string old = Path.Combine(appDir, OldMainExe);
+            if (File.Exists(old)) File.Delete(old);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
         string fullAppDir = Path.GetFullPath(appDir);
         using (Stream payload = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName))
         {

@@ -14,13 +14,44 @@ class TimelinePage extends StatefulWidget {
   final VoidCallback changed;
 
   @override
-  State<TimelinePage> createState() => _TimelinePageState();
+  State<TimelinePage> createState() => TimelinePageState();
 }
 
-class _TimelinePageState extends State<TimelinePage> {
+/// 时光页状态（公开，供桌面端快捷键切换视图与滚动）
+class TimelinePageState extends State<TimelinePage> {
   int mode = 0; // 0 时光足迹（时间线）  1 日记卡片（两列）
   int _dir = 1; // 切换方向：1 向右（进入日记卡片），-1 向左
   String? moodFilter;
+  // 每种视图各自的滚动控制器：切换时新旧列表同时存在，共用一个会冲突
+  final List<ScrollController> _scrolls = [ScrollController(), ScrollController()];
+
+  @override
+  void dispose() {
+    for (final c in _scrolls) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// 键盘：←→ 在两种视图之间切换
+  void switchBy(int delta) => _switchMode((mode + delta).clamp(0, 1).toInt());
+
+  /// 键盘：↑↓ 与 PageUp/PageDown 滚动当前列表
+  void scrollBy(double px) {
+    final c = _scrolls[mode];
+    if (!c.hasClients) return;
+    final p = c.position;
+    _animateTo((p.pixels + px).clamp(p.minScrollExtent, p.maxScrollExtent).toDouble());
+  }
+
+  /// 键盘：Home / End 回到顶部或底部
+  void scrollToEdge({required bool top}) {
+    final c = _scrolls[mode];
+    if (!c.hasClients) return;
+    _animateTo(top ? c.position.minScrollExtent : c.position.maxScrollExtent);
+  }
+
+  void _animateTo(double target) => _scrolls[mode].animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
 
   List<Diary> _sorted() {
     final list = widget.store.data.diaries.where((d) => moodFilter == null || d.mood == moodFilter).toList();
@@ -110,6 +141,7 @@ class _TimelinePageState extends State<TimelinePage> {
                 dir: _dir,
                 child: ListView(
                   key: ValueKey('mode-$mode'),
+                  controller: _scrolls[mode],
                   padding: barSpace(context),
                   children: [
                     ..._content(list, mode),

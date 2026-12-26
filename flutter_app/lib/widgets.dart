@@ -12,6 +12,11 @@ export 'script_text.dart';
 const Duration kFast = Duration(milliseconds: 180);
 const Duration kMid = Duration(milliseconds: 280);
 
+/// 电脑版（Windows/macOS/Linux）：动效只用位移，不做透明度叠加、模糊等需要离屏缓冲的效果，
+/// 大窗口下每帧逐像素合成很耗时，是掉帧的主要来源。
+final bool kDesktopUi = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+const Duration kDesktopMid = Duration(milliseconds: 220);
+
 /// Fluent Emoji（Microsoft，flat 风格）矢量图标，文件位于 assets/emoji
 class Emo extends StatelessWidget {
   const Emo(this.name, {super.key, this.size = 18});
@@ -88,6 +93,26 @@ Route<T> slideRoute<T>(Widget page) {
 
 /// 方向感知的翻页切换（与日历翻月一致）：dir 为 1 时新内容从右侧进入，-1 时从左侧进入；高度平滑过渡
 Widget slideSwitcher({required Object key, required int dir, required Widget child}) {
+  // 电脑版：只平移（每个子树单独的 RepaintBoundary，滑动时不重绘整页），去掉淡入淡出的离屏叠加
+  if (kDesktopUi) {
+    return AnimatedSwitcher(
+      duration: kDesktopMid,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (c, a) {
+        final incoming = c.key == ValueKey(key);
+        final from = (incoming ? dir : -dir) * 0.12;
+        return RepaintBoundary(
+          child: SlideTransition(position: Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).animate(a), child: c),
+        );
+      },
+      child: KeyedSubtree(key: ValueKey(key), child: child),
+    );
+  }
   return AnimatedSwitcher(
       duration: kMid,
       switchInCurve: Curves.easeOutCubic,

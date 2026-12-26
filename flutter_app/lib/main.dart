@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter, FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/gestures.dart' show kBackMouseButton, kForwardMouseButton;
 import 'package:flutter/services.dart';
 
 import 'pages/backpack.dart';
@@ -119,6 +120,9 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
   int tab = 0;
   // 全局导航键：快捷键（桌面端）需要在没有 BuildContext 的回调里打开编辑器与搜索
   final _navKey = GlobalKey<NavigatorState>();
+  // 页面状态键：桌面端快捷键需要调用日历翻月、时光页切换与滚动
+  final _calKey = GlobalKey<CalendarPageState>();
+  final _timeKey = GlobalKey<TimelinePageState>();
 
   @override
   void initState() {
@@ -189,8 +193,8 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
 
   Widget _shell() {
     final pages = <Widget>[
-      TimelinePage(store: store, changed: changed),
-      CalendarPage(store: store, changed: changed),
+      TimelinePage(key: _timeKey, store: store, changed: changed),
+      CalendarPage(key: _calKey, store: store, changed: changed),
       BackpackPage(store: store, changed: changed),
       SettingsPage(store: store, changed: changed),
     ];
@@ -204,6 +208,15 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
                 children: [
                   // 所有页面常驻（保留滚动位置与内部状态），仅切换透明度与位移
                   for (var i = 0; i < pages.length; i++)
+                    if (kDesktopUi)
+                      // 电脑版：切换标签不做透明度淡入淡出（离屏叠加在大窗口下掉帧），非当前页直接不绘制、保留状态
+                      Positioned.fill(
+                        child: Offstage(
+                          offstage: i != tab,
+                          child: TickerMode(enabled: i == tab, child: RepaintBoundary(child: pages[i])),
+                        ),
+                      )
+                    else
                     Positioned.fill(
                       child: AnimatedOpacity(
                         opacity: i == tab ? 1 : 0,
@@ -231,7 +244,43 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
     // 桌面端快捷键（Windows 键盘）：Ctrl+N 新建日记，Ctrl+F 搜索，Ctrl+1~4 切换标签，Ctrl+, 设定
     // 移动端外接键盘同样可用，不影响触屏操作
     BuildContext? nav() => _navKey.currentContext;
-    return CallbackShortcuts(
+    // 方向键与翻页键（与鼠标拖动互补，翻月、切换视图比划动更快）：
+    //   日历：←→ 或 PageUp/PageDown 翻月，↑↓ 移动选中日（一周），Home 回到今天
+    //   时光页：←→ 切换「时光足迹 / 日记卡片」，↑↓ 与 PageUp/PageDown 滚动，Home/End 到顶/到底
+    void horizontal(int d) {
+      if (tab == 1) _calKey.currentState?.shiftMonth(d);
+      if (tab == 0) _timeKey.currentState?.switchBy(d);
+    }
+
+    void vertical(int d) {
+      if (tab == 1) _calKey.currentState?.moveDay(7 * d);
+      if (tab == 0) _timeKey.currentState?.scrollBy(120.0 * d);
+    }
+
+    void page(int d) {
+      if (tab == 1) {
+        _calKey.currentState?.shiftMonth(d);
+      } else if (tab == 0) {
+        final h = nav() != null ? MediaQuery.sizeOf(nav()!).height : 700.0;
+        _timeKey.currentState?.scrollBy(d * h * 0.8);
+      }
+    }
+
+    void cycleTab(int d) => setState(() => tab = (tab + d + 4) % 4);
+
+    void pop() {
+      final c = nav();
+      if (c != null) Navigator.maybePop(c);
+    }
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      // 鼠标侧键：后退 / 前进 与 ←→ 相同（翻月或切换视图）
+      onPointerDown: (e) {
+        if (e.buttons & kBackMouseButton != 0) horizontal(-1);
+        if (e.buttons & kForwardMouseButton != 0) horizontal(1);
+      },
+      child: CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): () {
           final c = nav();
@@ -246,6 +295,25 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
         const SingleActivator(LogicalKeyboardKey.digit3, control: true): () => setState(() => tab = 2),
         const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => setState(() => tab = 3),
         const SingleActivator(LogicalKeyboardKey.comma, control: true): () => setState(() => tab = 3),
+        const SingleActivator(LogicalKeyboardKey.tab, control: true): () => cycleTab(1),
+        const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () => cycleTab(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => horizontal(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => horizontal(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => vertical(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => vertical(1),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => page(-1),
+        const SingleActivator(LogicalKeyboardKey.pageDown): () => page(1),
+        const SingleActivator(LogicalKeyboardKey.home): () {
+          if (tab == 1) {
+            _calKey.currentState?.goToday();
+          } else if (tab == 0) {
+            _timeKey.currentState?.scrollToEdge(top: true);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.end): () {
+          if (tab == 0) _timeKey.currentState?.scrollToEdge(top: false);
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): pop,
       },
       child: Focus(
         autofocus: true,
@@ -347,6 +415,7 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
         ),
       ),
         ),
+      ),
       ),
     );
   }
@@ -559,12 +628,35 @@ class _SideBarState extends State<SideBar> {
   }
 }
 
+/// 底栏背景模糊：电脑版不做（大窗口下每帧模糊耗时，是掉帧来源），改用更不透明的纯色
+class _GlassBlur extends StatelessWidget {
+  const _GlassBlur({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => kDesktopUi
+      ? child
+      : BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: child);
+}
+
 /// 应用内滚动反馈：无原生光晕，到边界时内容回弹
 class ShuyiScrollBehavior extends MaterialScrollBehavior {
   const ShuyiScrollBehavior();
 
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+
+  // 电脑版允许按住鼠标拖动列表（默认只有触摸、手写笔可以拖动）
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.unknown,
+      };
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
@@ -662,8 +754,7 @@ class _BottomBarState extends State<BottomBar> {
             height: 64,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: _GlassBlur(
                 child: Stack(
                   children: [
                   // 背景只负责绘制，不拦截触摸：手指落在栏附近时，滑动会传给下面的列表
@@ -671,7 +762,7 @@ class _BottomBarState extends State<BottomBar> {
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: pal.card.withOpacity(0.78),
+                          color: pal.card.withOpacity(kDesktopUi ? 0.96 : 0.78),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: pal.soft, width: 1),
                           boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 14, offset: Offset(0, 4))],

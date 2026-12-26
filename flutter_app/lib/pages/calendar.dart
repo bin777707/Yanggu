@@ -14,10 +14,11 @@ class CalendarPage extends StatefulWidget {
   final VoidCallback changed;
 
   @override
-  State<CalendarPage> createState() => _CalendarPageState();
+  State<CalendarPage> createState() => CalendarPageState();
 }
 
-class _CalendarPageState extends State<CalendarPage> {
+/// 日历页状态（公开，便于桌面端快捷键调用：←→ 翻月、↑↓ 移动选中日、Home 回到今天）
+class CalendarPageState extends State<CalendarPage> {
   late int year;
   late int month;
   late String selected;
@@ -44,6 +45,42 @@ class _CalendarPageState extends State<CalendarPage> {
         month = 1;
         year++;
       }
+    });
+  }
+
+  /// 键盘：翻月（delta 为 ±1）
+  void shiftMonth(int delta) => _shift(delta);
+
+  /// 键盘：选中日前后移动若干天（±7 即上下一周），跨月时自动翻到对应月份
+  void moveDay(int days) {
+    final p = selected.split('-');
+    final cur = DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
+    final next = cur.add(Duration(days: days));
+    final key = dayKey(next);
+    final monthChanged = next.year != year || next.month != month;
+    setState(() {
+      _listDir = key.compareTo(selected) >= 0 ? 1 : -1;
+      if (monthChanged) {
+        _dir = (next.year * 12 + next.month) > (year * 12 + month) ? 1 : -1;
+        year = next.year;
+        month = next.month;
+      }
+      selected = key;
+    });
+  }
+
+  /// 键盘：回到今天
+  void goToday() {
+    final now = DateTime.now();
+    final key = dayKey(now);
+    final target = now.year * 12 + now.month;
+    final current = year * 12 + month;
+    setState(() {
+      _listDir = key.compareTo(selected) >= 0 ? 1 : -1;
+      _dir = target == current ? 0 : (target > current ? 1 : -1);
+      year = now.year;
+      month = now.month;
+      selected = key;
     });
   }
 
@@ -108,17 +145,19 @@ class _CalendarPageState extends State<CalendarPage> {
                       ),
                       const SizedBox(height: 4),
                       // 行数变化（5/6 行）时高度平滑伸缩，下方列表随之方向性滑动，不瞬间跳动
-                      TweenAnimationBuilder<double>(
-                        tween: Tween<double>(end: rows.length * 58.0),
-                        duration: const Duration(milliseconds: 380),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, h, child) => SizedBox(
-                          height: h,
-                          child: ClipRect(
-                            child: OverflowBox(alignment: Alignment.topCenter, minHeight: 0, maxHeight: double.infinity, child: child),
+                      RepaintBoundary(
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: rows.length * 58.0),
+                          duration: const Duration(milliseconds: 380),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, h, child) => SizedBox(
+                            height: h,
+                            child: ClipRect(
+                              child: OverflowBox(alignment: Alignment.topCenter, minHeight: 0, maxHeight: double.infinity, child: child),
+                            ),
                           ),
+                          child: _slideSwitch(Column(children: rows), '$year-$month'),
                         ),
-                        child: _slideSwitch(Column(children: rows), '$year-$month'),
                       ),
                     ],
                   ),
