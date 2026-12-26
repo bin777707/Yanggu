@@ -656,8 +656,7 @@ const scrollMsgs = () => { const b = $('#msgs'); b.scrollTop = b.scrollHeight; }
 let replying = false;
 function setReplying(v) {
   replying = v;
-  const b = document.getElementById('btn-send');
-  if (b) b.classList.toggle('busy', v);
+  try { const b = $('#btn-send'); if (b) b.classList.toggle('busy', v); } catch {}
 }
 function sendMsg() {
   const input = $('#input');
