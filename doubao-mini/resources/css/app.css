@@ -668,8 +668,8 @@ html[data-theme="light"] .scrolldown-btn{background:#fff;color:#333}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes fadeSlideL{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 @keyframes toastUp{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
-@keyframes setPush{from{opacity:.35;transform:translateX(44px)}to{opacity:1;transform:none}}
-@keyframes setPop{from{opacity:.35;transform:translateX(-44px)}to{opacity:1;transform:none}}
+@keyframes setPush{from{opacity:.35;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes setPop{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes setFade{from{opacity:.4}to{opacity:1}}
 .view.view-in{animation:viewIn .22s ease}
 .set-pages.anim-push>*{animation:setPush .24s cubic-bezier(.32,.72,.35,1)}
@@ -776,7 +776,7 @@ body.attach-on .toast{bottom:400px}
 @media (max-height:680px){ .home-hero{padding-top:7vh} }
 @media (min-width:700px){ .pk-grid{grid-template-columns:repeat(6,1fr)} }
 .msg.msg-in{animation:fadeUp .24s ease both}
-.dr-item2-in{animation:fadeSlideL .22s ease both}
+.dr-item2-in{animation:fadeUp .24s ease both}
 .suggest-grid .sug{animation:fadeUp .28s ease both}
 .suggest-grid .sug:nth-child(2){animation-delay:.05s}
 .suggest-grid .sug:nth-child(3){animation-delay:.1s}
@@ -814,3 +814,11 @@ html[data-theme="dark"] .dr-theme-btn .th-moon{display:none}
 html[data-theme="light"] .acc-badge{background:#e8e8ec;color:#55575c}
 html[data-theme="light"] .acc-badge.ok{background:#d9f2e4;color:#146c43}
 html[data-theme="light"] .switch{background:#d4d4da}
+
+/* ---- 本轮补充：最近列表归档/删除按钮触达区与刷新旋转 ---- */
+.dr-item2 .arch,.dr-item2 .del{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:var(--tx-3)}
+.dr-item2 .arch:hover{background:rgba(127,127,135,.16);color:var(--tx)}
+.dr-item2 .del:hover{background:rgba(255,59,48,.14);color:var(--red)}
+.dr-refresh-btn{flex:none}
+.dr-refresh-btn.spin svg{animation:drRot .7s linear infinite}
+@keyframes drRot{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}

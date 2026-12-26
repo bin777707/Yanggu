@@ -265,6 +265,13 @@ let drArchivedMode = false;
 let drManageMode = false;
 let drExpanded = false;
 let drSearchText = '';
+let archivedSyncedIds = new Set((store.get('archivedSyncedIds', []) || []).map(String));
+let deletedSyncedIds = new Set((store.get('deletedSyncedIds', []) || []).map(String));
+let drListSig = '';
+function persistSyncedMarks() {
+  store.set('archivedSyncedIds', [...archivedSyncedIds]);
+  store.set('deletedSyncedIds', [...deletedSyncedIds]);
+}
 
 function syncDrawerChrome() {
   const searching = !!drSearchText.trim();
@@ -290,8 +297,15 @@ function setManageMode(on) {
 }
 
 function toggleArchiveChat(kind, c) {
-  c.archived = !c.archived;
-  if (kind === 'local') saveChats();
+  if (kind === 'synced') {
+    const sid = String(c.id);
+    if (archivedSyncedIds.has(sid)) archivedSyncedIds.delete(sid); else archivedSyncedIds.add(sid);
+    c.archived = archivedSyncedIds.has(sid);
+    persistSyncedMarks();
+  } else {
+    c.archived = !c.archived;
+    saveChats();
+  }
   toast(c.archived ? '已归档' : '已取消归档');
   renderChatList(drSearchText);
   syncDrawerChrome();
@@ -311,6 +325,13 @@ function renderChatList(filter = '') {
   const f = drSearchText.trim();
   const searching = !!f;
   const archivedView = drArchivedMode && !searching;
+  for (const c of state.syncedChats) c.archived = archivedSyncedIds.has(String(c.id));
+  const sigParts = [archivedView ? 'A' : 'R', f, String(state.activeSyncedId || ''), String(state.activeId || '')];
+  for (const c of state.syncedChats) sigParts.push('s' + c.id + ':' + (c.title || '') + ':' + (c.archived ? 1 : 0));
+  for (const c of state.chats) { if (c.id !== 'main') sigParts.push('l' + c.id + ':' + (c.title || '') + ':' + (c.archived ? 1 : 0)); }
+  const sig = sigParts.join('|');
+  if (sig === drListSig && box.children && box.children.length) { syncDrawerChrome(); return; }
+  drListSig = sig;
   let any = false;
   box.innerHTML = '';
   const mk = (kind, c, tag) => {
@@ -339,7 +360,7 @@ function renderChatList(filter = '') {
     el.addEventListener('contextmenu', e => { e.preventDefault(); toggleArchiveChat(k2, c); });
     box.appendChild(el);
   };
-  for (const c of state.syncedChats) mk('synced', c, '网页');
+  for (const c of state.syncedChats) mk('synced', c, '');
   for (const c of state.chats) { if (c.id !== 'main') mk('local', c, ''); }
   if (!any) box.innerHTML = searching ? '<div class="dr-empty">没有匹配的对话</div>' : (archivedView ? '' : '<div class="dr-empty">暂无对话</div>');
   syncDrawerChrome();
@@ -523,7 +544,7 @@ function addAtt(a) {
 /* 演示回复脑 */
 function brain(text, atts) {
   if (atts && atts.some(a => a.type !== 'file'))
-    return '我看到了你发送的图片。**演示模式**下我无法真正识别图片内容 —— 通过抽屉右下角齿轮进入「关于豆包」，点底部空白区打开内置浏览器进入网页版豆包，就能上传图片获得完整的视觉理解能力。';
+    return '我看到了你发送的图片。**演示模式**下我无法真正识别图片内容 —— 通过抽屉右下角齿轮进入「关于豆包」→「关于豆包大模型」，在该页底部空白处打开内置浏览器进入网页版豆包，就能上传图片获得完整的视觉理解能力。';
   if (atts && atts.some(a => a.type === 'file'))
     return '文件已收到。在网页版豆包中我可以直接解析文档内容（PDF / Word / 表格都可以），本地演示模式暂不支持读取文件。';
   const t = text.toLowerCase();
@@ -534,7 +555,7 @@ function brain(text, atts) {
   if (has('代码', 'python', '脚本', 'code')) return '这是一个批量重命名文件的 Python 示例：\n\n```python\nfrom pathlib import Path\n\nfor i, p in enumerate(sorted(Path(".").glob("*.jpg")), 1):\n    p.rename(p.with_name(f"img_{i:03d}{p.suffix}"))\n```\n\n把 `Path(".")` 换成你的目录即可运行。';
   if (has('画', '图像', '柴犬', '图片生成')) return '🎨 图像生成已就绪（演示）：\n\n「一只戴红色围巾的柴犬，吉卜力动画风格，冬日雪景」\n\n在网页版中点击输入框的 **✨ AI创作** 即可生成真实图片。';
   if (has('搜索', '新闻', '大事')) return '🔍 AI 搜索（演示）：本周行业热点摘要 —\n\n1. 多模态智能体正在从「对话」转向「干活」\n2. 端侧小模型 + 云端大模型混合架构成为主流\n3. 浏览器形态的 AI 客户端重新受到关注\n\n完整实时搜索请接入网页版。';
-  if (has('你是谁', '介绍', '能做什么')) return '我是 **豆包** —— 一个网页套壳 + 高仿 UI 的轻量客户端：\n\n- 🎯 高仿豆包 App 界面（首页 / 对话 / 通话 / 设置）\n- 🌐 应用内浏览器登录后直连网页版账号\n- 🕶️ 「关于豆包」底部空白藏有内置浏览器，支持无痕浏览\n- 📦 独立打包，体积只有几 MB';
+  if (has('你是谁', '介绍', '能做什么')) return '我是 **豆包** —— 一个网页套壳 + 高仿 UI 的轻量客户端：\n\n- 🎯 高仿豆包 App 界面（首页 / 对话 / 通话 / 设置）\n- 🌐 应用内浏览器登录后直连网页版账号\n- 🕶️ 「关于豆包大模型」页面底部空白处藏有内置浏览器，支持无痕浏览\n- 📦 独立打包，体积只有几 MB';
   if (has('谢谢', '感谢', '3q')) return '不客气，随时找我～ 😄';
   if (has('再见', '拜拜', 'bye')) return '再见！保持联系 👋';
   return `我收到了你的消息：「${text.slice(0, 40)}${text.length > 40 ? '…' : ''}」\n\n这是**本地演示回复**。登录你的豆包账号后，这里会是真正的豆包在回答 —— 点侧栏头像或设置里的「同步登录账户」试试。`;
@@ -2652,7 +2673,6 @@ const SET_PAGES = {
         row('检查更新', null, 'update')
       )}
       <div class="set-foot">豆包 17.0.0<br>客服热线：957126</div>
-      <div class="about-blank-zone" data-about-blank title=""></div>
     </div>`;
   },
 
@@ -2743,7 +2763,7 @@ const SET_PAGES = {
     '豆包大模型由北京春田知韵科技有限公司开发，提供文生文、搜索等能力。官方公示页面：www.doubao.com/legal/instructions',
     '算法备案：网信算备110108823483901230031号（豆包大模型算法，应用场景包括今日头条、抖音、剪映、番茄小说、西瓜视频、飞书、豆包等）。',
     '模型备案：Beijing-YunQue-20230821（豆包大模型）。其他模型：Beijing-FuLuGua-20231205（豆包文生图）、Beijing-DouBaoShiPinShengCheng-202503180061（视频生成）、Beijing-DouBaoYinYue-202503180063（音乐）。',
-  ]),
+  ]) + '<div class="about-blank-zone" data-about-blank title=""></div>',
   'h5-wen': () => h5Page('京网文〔2024〕4578-215号', [
     '网络文化经营许可证',
     '证号：京网文〔2024〕4578-215号',
@@ -4489,7 +4509,7 @@ function applySyncData(raw, sourceLabel) {
   if (devs && devs.length) prof.devices = devs;
   state.profile = prof; store.set('profile', prof);
   const convs = normalizeConversations(data.conversations || data.chats || data.chatList || data.sessions || data.session_list);
-  if (convs.length) { state.syncedChats = convs; store.set('syncedChats', convs); state.activeSyncedId = null; }
+  if (convs.length) { const kept = convs.filter(c => !deletedSyncedIds.has(String(c.id))); kept.forEach(c => { c.archived = archivedSyncedIds.has(String(c.id)); }); state.syncedChats = kept; store.set('syncedChats', kept); state.activeSyncedId = null; }
   // 页面桥接抓到的当前对话历史: 落到本地卡片 (serviceId 关联, 服务模式发送可续接)
   const curConv = data.currentConversation;
   if (curConv && curConv.id && Array.isArray(curConv.messages) && curConv.messages.length) {
@@ -4510,6 +4530,7 @@ function applySyncData(raw, sourceLabel) {
 function clearSyncData() {
   state.profile = null; store.set('profile', null);
   state.syncedChats = []; store.set('syncedChats', []);
+  archivedSyncedIds.clear(); deletedSyncedIds.clear(); persistSyncedMarks();
   state.activeSyncedId = null;
   renderAccount(); renderChatList($('#sb-search-input')?.value || '');
   if (state.view === 'settings') renderSetPage();
@@ -4595,6 +4616,9 @@ function deleteSyncedChat(c) {
   } else {
     toast('已移除（仅本地）');
   }
+  deletedSyncedIds.add(String(c.id));
+  archivedSyncedIds.delete(String(c.id));
+  persistSyncedMarks();
   state.syncedChats = state.syncedChats.filter(x => x.id !== c.id);
   store.set('syncedChats', state.syncedChats);
   if (state.activeSyncedId === c.id) state.activeSyncedId = null;
@@ -4654,6 +4678,16 @@ function wire() {
   $('#dr-archived-chip').onclick = () => { drArchivedMode = false; setManageMode(false); renderChatList(drSearchText); syncDrawerChrome(); };
   const recentMenu = $('#dr-recent-menu');
   const closeRecentMenu = () => recentMenu.classList.add('hidden');
+  const drRefreshBtn = $('#dr-refresh-btn');
+  if (drRefreshBtn) drRefreshBtn.onclick = async () => {
+    if (drRefreshBtn.classList.contains('spin')) return;
+    drRefreshBtn.classList.add('spin');
+    try {
+      const ok = await syncDirect();
+      if (!ok) toast(hasDirectCookie() ? '同步失败，请检查网络后重试' : '未检测到登录，请先同步登录账户');
+    } catch { toast('同步失败，请检查网络后重试'); }
+    finally { drRefreshBtn.classList.remove('spin'); }
+  };
   $('#dr-recent-more').onclick = e => {
     e.stopPropagation();
     if (recentMenu.classList.contains('hidden')) {

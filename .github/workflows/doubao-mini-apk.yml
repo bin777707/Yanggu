@@ -130,6 +130,34 @@ jobs:
           assert nc == 1, nc
           open(gradle_p, 'w', encoding='utf-8').write(g2)
           print('manifests patched: mini launcher on, lightning alias off, app label set, app icon doubao, release signing=debug, versionName=17.0.0 versionCode=170000, media permissions + camera FileProvider added')
+          pres_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
+          pt = open(pres_p, encoding='utf-8').read()
+          old_all = '''            BrowserContract.CloseTabEvent.CLOSE_ALL -> {
+                model.deleteAllTabs()
+                state.updateSelf { updateTabViewState() }
+                navigator.closeBrowser()
+            }'''
+          assert pt.count(old_all) == 1, pt.count(old_all)
+          pt = pt.replace(old_all, '''            BrowserContract.CloseTabEvent.CLOSE_ALL -> {
+                model.deleteAllTabs()
+                state.updateSelf { updateTabViewState() }
+                val homeTab = model.createTab(homePageInitializer)
+                selectTab(model.selectTab(homeTab.id))
+            }''')
+          old_last = '''            } ?: run {
+                selectTab(tabModel = null)
+                navigator.closeBrowser()
+            }'''
+          assert pt.count(old_last) == 1, pt.count(old_last)
+          pt = pt.replace(old_last, '''            } ?: run {
+                selectTab(tabModel = null)
+            }
+            if (nextTab == null) {
+                val homeTab = model.createTab(homePageInitializer)
+                selectTab(model.selectTab(homeTab.id))
+            }''')
+          open(pres_p, 'w', encoding='utf-8').write(pt)
+          print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 
       - name: Build single APK (Lightning source + embedded host)
@@ -152,7 +180,7 @@ jobs:
           单体应用：界面就是入口，Lightning 开源浏览器源码已内嵌进同一个 APK。装上这一个文件就能用，不再需要另行安装浏览器。
 
           - **doubao-mini.apk**：直接安装（允许安装未知来源应用）
-          - 打开路径不变：设置 → 关于豆包 → 点列表下方空白区，即打开应用内的完整浏览器（多标签、无痕、历史、书签、桌面版切换齐全）
+          - 打开路径不变：设置 → 关于豆包 → 「关于豆包大模型」页面底部空白区，即打开应用内的完整浏览器（多标签、无痕、历史、书签、桌面版切换齐全）
           - 附件 demo.html 为同一界面的单文件演示版，浏览器里打开即用
 
           构建信息：Lightning Browser（源码 pin 48b027b）Release 整包编译（调试证书签名，无调试组件）+ 内置 MiniMainActivity 入口，commit ${{ github.sha }}

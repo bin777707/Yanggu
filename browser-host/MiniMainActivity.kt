@@ -52,6 +52,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.ActivityOptionsCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,6 +105,8 @@ class MiniMainActivity : ComponentActivity() {
     private var chatCropBitmap: Bitmap? = null
     private var chatCropTemp: File? = null
     private var chatCropOpen = false
+    private var appThemeDark = false
+    private var themeReloadGuard = ""
 
     private val chatFileLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -212,7 +215,13 @@ class MiniMainActivity : ComponentActivity() {
                     runOnUiThread { deliverPerms() }
                 } else if (obj.optString("action") == "shellTheme") {
                     val dark = obj.optBoolean("dark")
-                    runOnUiThread { applyShellChromeTheme(dark) }
+                    runOnUiThread {
+                        appThemeDark = dark
+                        themeReloadGuard = ""
+                        applyShellChromeTheme(dark)
+                        applyWebForceDark(dark)
+                        if (chatOpen) forceWebTheme(dark)
+                    }
                 } else if (obj.optString("action") == "openAppSettings") {
                     runOnUiThread { openAppSettings() }
                 } else if (obj.optString("action") == "fetchImages") {
@@ -355,6 +364,7 @@ class MiniMainActivity : ComponentActivity() {
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             injectCleanScript()
+            forceWebTheme(appThemeDark)
             Handler(Looper.getMainLooper()).postDelayed({ detectChatPageTheme() }, 900)
             // 原生加载层撤下：网页自身的 loading 画面不直接展示给用户
             Handler(Looper.getMainLooper()).postDelayed({ hideChatLoading() }, 450)
@@ -380,7 +390,7 @@ class MiniMainActivity : ComponentActivity() {
             allowFileAccess = true
             allowContentAccess = true
             databaseEnabled = true
-            cacheMode = WebSettings.LOAD_DEFAULT
+            cacheMode = WebSettings.LOAD_NO_CACHE
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             setSupportZoom(false)
             builtInZoomControls = false
@@ -553,6 +563,7 @@ class MiniMainActivity : ComponentActivity() {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         chatWebView = wv
+        applyWebForceDark(appThemeDark)
         root.addView(wv)
         // 浮动小药丸：半透明白底细边框，贴近网页自身视觉；只跟随输入法上浮，不设原生顶栏
         val pillBg = GradientDrawable().apply {
@@ -763,6 +774,29 @@ class MiniMainActivity : ComponentActivity() {
         } catch (t: Throwable) { }
     }
 
+    private fun applyWebForceDark(dark: Boolean) {
+        val wv = chatWebView ?: return
+        try {
+            val cls = Class.forName("androidx.webkit.WebSettingsCompat")
+            val m = cls.getMethod("setForceDarkBehavior", android.webkit.WebSettings::class.java, Int::class.javaPrimitiveType)
+            val off = try { cls.getField("FORCE_DARK_BEHAVIOR_FORCE_DARK_OFF").getInt(null) } catch (t: Throwable) { 0 }
+            val on = try { cls.getField("FORCE_DARK_BEHAVIOR_FORCE_DARK_ON").getInt(null) } catch (t: Throwable) { 1 }
+            m.invoke(null, wv.settings, if (dark) on else off)
+        } catch (t: Throwable) { }
+    }
+
+    // 让网页版跟随应用主题：纠偏网页自身的主题标记与已存偏好；明暗仍不一致时由检测流程重载一次
+    private fun forceWebTheme(dark: Boolean) {
+        val wv = chatWebView ?: return
+        val js = "(function(){try{var dark=" + dark + ";var root=document.documentElement;" +
+            "if(root)root.style.colorScheme=dark?'dark':'light';" +
+            "[root,document.body].forEach(function(el){if(!el)return;var c=String(el.className||'');" +
+            "if(/(^|\\s)(dark|light|theme-dark|theme-light)(\\s|$)/.test(c)){el.classList.toggle('dark',dark);el.classList.toggle('light',!dark);el.classList.toggle('theme-dark',dark);el.classList.toggle('theme-light',!dark);}});" +
+            "try{['theme','color-theme','doubao-theme','appearance','colorMode'].forEach(function(k){if(window.localStorage&&localStorage.getItem(k)!=null)localStorage.setItem(k,dark?'dark':'light')})}catch(e){}" +
+            "}catch(e){}})()"
+        wv.evaluateJavascript(js, null)
+    }
+
     private fun detectChatPageTheme() {
         val wv = chatWebView ?: return
         val js = "(function(){try{var b=document.body||document.documentElement;if(!b)return'';" +
@@ -770,9 +804,20 @@ class MiniMainActivity : ComponentActivity() {
             "if(!m||m.length<3)return'';var r=parseFloat(m[0]),g=parseFloat(m[1]),bl=parseFloat(m[2]);" +
             "return (0.2126*r+0.7152*g+0.0722*bl)<100?'dark':'light'}catch(e){return''}})()"
         wv.evaluateJavascript(js) { r ->
-            when (r) {
-                "\"dark\"" -> applyShellChromeTheme(true)
-                "\"light\"" -> applyShellChromeTheme(false)
+            val detected: Boolean? = when (r) {
+                "\"dark\"" -> true
+                "\"light\"" -> false
+                else -> null
+            }
+            if (detected != null) {
+                applyShellChromeTheme(detected)
+                val want = if (appThemeDark) "dark" else "light"
+                val got = if (detected) "dark" else "light"
+                if (got != want && themeReloadGuard != want) {
+                    themeReloadGuard = want
+                    forceWebTheme(appThemeDark)
+                    try { wv.reload() } catch (t: Throwable) { }
+                }
             }
         }
     }
@@ -1626,8 +1671,9 @@ class MiniMainActivity : ComponentActivity() {
             setPackage(packageName)
             addCategory(Intent.CATEGORY_BROWSABLE)
         }
+        val fadeOpts = ActivityOptionsCompat.makeCustomAnimation(this, android.R.anim.fade_in, android.R.anim.fade_out)
         try {
-            startActivity(implicit)
+            startActivity(implicit, fadeOpts.toBundle())
             return
         } catch (t: Throwable) {
             Log.w(TAG, "implicit browser intent failed, fallback explicit", t)
@@ -1636,7 +1682,7 @@ class MiniMainActivity : ComponentActivity() {
             component = ComponentName(packageName, "acr.browser.lightning.DefaultBrowserActivity")
         }
         try {
-            startActivity(explicit)
+            startActivity(explicit, fadeOpts.toBundle())
         } catch (t: Throwable) {
             Log.w(TAG, "explicit browser intent failed", t)
         }
