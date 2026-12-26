@@ -229,6 +229,17 @@ jobs:
           name: shuyi-windows-x64
           path: shuyi-windows-x64.zip
           if-no-files-found: error
+      - name: 发布为 GitHub Release（可直接下载 zip）
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release create "win-test-${GITHUB_RUN_NUMBER}" shuyi-windows-x64.zip \
+            --target "$GITHUB_SHA" \
+            --title "书忆 Windows 测试版（构建 ${GITHUB_RUN_NUMBER}）" \
+            --notes "Windows 10 及以上 x64。解压后运行 journal.exe。未签名，可能出现未知发布者提示。" \
+            --prerelease
       - name: 构建失败时将日志寄存到当前分支（便于排查，与原生构建日志同一做法）
         if: failure()
         env:
