@@ -132,30 +132,14 @@ jobs:
           print('manifests patched: mini launcher on, lightning alias off, app label set, app icon doubao, release signing=debug, versionName=17.0.0 versionCode=170000, media permissions + camera FileProvider added')
           pres_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
           pt = open(pres_p, encoding='utf-8').read()
-          old_all = '''            BrowserContract.CloseTabEvent.CLOSE_ALL -> {
-                model.deleteAllTabs()
-                state.updateSelf { updateTabViewState() }
-                navigator.closeBrowser()
-            }'''
+          old_all = "            BrowserContract.CloseTabEvent.CLOSE_ALL -> {\n                model.deleteAllTabs()\n                state.updateSelf { updateTabViewState() }\n                navigator.closeBrowser()\n            }"
           assert pt.count(old_all) == 1, pt.count(old_all)
-          pt = pt.replace(old_all, '''            BrowserContract.CloseTabEvent.CLOSE_ALL -> {
-                model.deleteAllTabs()
-                state.updateSelf { updateTabViewState() }
-                val homeTab = model.createTab(homePageInitializer)
-                selectTab(model.selectTab(homeTab.id))
-            }''')
-          old_last = '''            } ?: run {
-                selectTab(tabModel = null)
-                navigator.closeBrowser()
-            }'''
+          new_all = "            BrowserContract.CloseTabEvent.CLOSE_ALL -> {\n                model.deleteAllTabs()\n                state.updateSelf { updateTabViewState() }\n                val homeTab = model.createTab(homePageInitializer)\n                selectTab(model.selectTab(homeTab.id))\n            }"
+          pt = pt.replace(old_all, new_all)
+          old_last = "            } ?: run {\n                selectTab(tabModel = null)\n                navigator.closeBrowser()\n            }"
           assert pt.count(old_last) == 1, pt.count(old_last)
-          pt = pt.replace(old_last, '''            } ?: run {
-                selectTab(tabModel = null)
-            }
-            if (nextTab == null) {
-                val homeTab = model.createTab(homePageInitializer)
-                selectTab(model.selectTab(homeTab.id))
-            }''')
+          new_last = "            } ?: run {\n                selectTab(tabModel = null)\n            }\n            if (nextTab == null) {\n                val homeTab = model.createTab(homePageInitializer)\n                selectTab(model.selectTab(homeTab.id))\n            }"
+          pt = pt.replace(old_last, new_last)
           open(pres_p, 'w', encoding='utf-8').write(pt)
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
