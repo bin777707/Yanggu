@@ -92,6 +92,30 @@ def main():
         lines.append("- (none)")
     lines.append("")
 
+    # ---- TOP upload SDK analysis ----
+    lines.append("## TOP upload SDK analysis")
+    lines.append("")
+    top_files = [(p, t) for p, t in files if "refreshSTSToken" in t or "/top/v1" in t]
+    if not top_files:
+        lines.append("- (no file contains refreshSTSToken or /top/v1)")
+    for path, text in top_files:
+        fields = sorted(set(re.findall(r"\.append\(['\"]([^'\"]+)['\"]", text)) | set(re.findall(r"\.set\(['\"]([^'\"]+)['\"]", text)))
+        lines.append(f"### `{short(path)}` ({len(text)} bytes)")
+        lines.append(f"- FormData fields: {', '.join(fields) if fields else '(none)'}")
+        for pat, label in [(r"/top/v1", "/top/v1 build"), (r"refreshSTSToken", "refreshSTSToken"),
+                           (r"Authorization", "Authorization"), (r"\bsign\b", "sign"),
+                           (r"hmac|sha256|sha1|md5|HMAC", "hash")]:
+            shown = 0
+            for m in re.finditer(pat, text):
+                seg = text[max(0, m.start() - 200):m.start() + 380].replace("\n", " ")
+                lines.append(f"  - [{label}] ...{seg[:580]}...")
+                shown += 1
+                if shown >= 2:
+                    break
+            if shown == 0:
+                lines.append(f"  - [{label}] (none)")
+        lines.append("")
+
     # ---- IM factory endpoints (url + cmd) ----
     lines.append("## IM factory endpoints (url -> cmd expr)")
     lines.append("")
