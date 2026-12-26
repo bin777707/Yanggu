@@ -178,9 +178,15 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
       // 滚动到边界：去掉安卓原生光晕，改为应用内回弹反馈
       scrollBehavior: const ShuyiScrollBehavior(),
       // 根级默认文字样式：无下划线。Flutter 在缺少 DefaultTextStyle 时会给文字加黄色双下划线（写日记页曾出现）
-      builder: (context, child) => DefaultTextStyle(
-        style: const TextStyle(decoration: TextDecoration.none),
-        child: child ?? const SizedBox.shrink(),
+      // Esc 返回上一页：放在导航器之上，推入的页面（书包页内各项等）里按 Esc 同样有效
+      builder: (context, child) => CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): () => _navKey.currentState?.maybePop(),
+        },
+        child: DefaultTextStyle(
+          style: const TextStyle(decoration: TextDecoration.none),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       theme: ThemeData(
         useMaterial3: false,
@@ -245,33 +251,13 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
     // 移动端外接键盘同样可用，不影响触屏操作
     BuildContext? nav() => _navKey.currentContext;
     // 方向键与翻页键（与鼠标拖动互补，翻月、切换视图比划动更快）：
-    //   日历：←→ 或 PageUp/PageDown 翻月，↑↓ 移动选中日（一周），Home 回到今天
-    //   时光页：←→ 切换「时光足迹 / 日记卡片」，↑↓ 与 PageUp/PageDown 滚动，Home/End 到顶/到底
+    //   日历：←→ 翻月；时光页：←→ 切换「时光足迹 / 日记卡片」
     void horizontal(int d) {
       if (tab == 1) _calKey.currentState?.shiftMonth(d);
       if (tab == 0) _timeKey.currentState?.switchBy(d);
     }
 
-    void vertical(int d) {
-      if (tab == 1) _calKey.currentState?.moveDay(7 * d);
-      if (tab == 0) _timeKey.currentState?.scrollBy(120.0 * d);
-    }
-
-    void page(int d) {
-      if (tab == 1) {
-        _calKey.currentState?.shiftMonth(d);
-      } else if (tab == 0) {
-        final h = nav() != null ? MediaQuery.sizeOf(nav()!).height : 700.0;
-        _timeKey.currentState?.scrollBy(d * h * 0.8);
-      }
-    }
-
     void cycleTab(int d) => setState(() => tab = (tab + d + 4) % 4);
-
-    void pop() {
-      final c = nav();
-      if (c != null) Navigator.maybePop(c);
-    }
 
     return Listener(
       behavior: HitTestBehavior.translucent,
@@ -299,21 +285,6 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
         const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () => cycleTab(-1),
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () => horizontal(-1),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => horizontal(1),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => vertical(-1),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => vertical(1),
-        const SingleActivator(LogicalKeyboardKey.pageUp): () => page(-1),
-        const SingleActivator(LogicalKeyboardKey.pageDown): () => page(1),
-        const SingleActivator(LogicalKeyboardKey.home): () {
-          if (tab == 1) {
-            _calKey.currentState?.goToday();
-          } else if (tab == 0) {
-            _timeKey.currentState?.scrollToEdge(top: true);
-          }
-        },
-        const SingleActivator(LogicalKeyboardKey.end): () {
-          if (tab == 0) _timeKey.currentState?.scrollToEdge(top: false);
-        },
-        const SingleActivator(LogicalKeyboardKey.escape): pop,
       },
       child: Focus(
         autofocus: true,

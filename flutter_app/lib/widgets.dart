@@ -94,23 +94,26 @@ Route<T> slideRoute<T>(Widget page) {
 /// 方向感知的翻页切换（与日历翻月一致）：dir 为 1 时新内容从右侧进入，-1 时从左侧进入；高度平滑过渡
 Widget slideSwitcher({required Object key, required int dir, required Widget child}) {
   // 电脑版：只平移（每个子树单独的 RepaintBoundary，滑动时不重绘整页），去掉淡入淡出的离屏叠加
+  // 整宽轮播：旧内容整体滑出、新内容从另一侧整体滑入，两者在裁剪框内不叠加（不透明的内容叠在一起会显得错乱）
   if (kDesktopUi) {
-    return AnimatedSwitcher(
-      duration: kDesktopMid,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previous, if (current != null) current],
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: kDesktopMid,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, if (current != null) current],
+        ),
+        transitionBuilder: (c, a) {
+          final incoming = c.key == ValueKey(key);
+          final from = (incoming ? dir : -dir).toDouble();
+          return RepaintBoundary(
+            child: SlideTransition(position: Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).animate(a), child: c),
+          );
+        },
+        child: KeyedSubtree(key: ValueKey(key), child: child),
       ),
-      transitionBuilder: (c, a) {
-        final incoming = c.key == ValueKey(key);
-        final from = (incoming ? dir : -dir) * 0.12;
-        return RepaintBoundary(
-          child: SlideTransition(position: Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).animate(a), child: c),
-        );
-      },
-      child: KeyedSubtree(key: ValueKey(key), child: child),
     );
   }
   return AnimatedSwitcher(
@@ -512,35 +515,36 @@ Future<String?> askPassword(BuildContext context, String title, {bool confirm = 
   final ok = await showShuyiDialog<bool>(
     context,
     (ctx) => StatefulBuilder(
-      builder: (ctx, refresh) => ShuyiDialog(
+      builder: (ctx, refresh) {
+        // 确定（按钮或键盘 Enter 均走这里）
+        void submit() {
+          if (c1.text.isEmpty) {
+            refresh(() => err = '请输入密码');
+          } else if (confirm && c1.text != c2.text) {
+            refresh(() => err = '两次输入不一致');
+          } else {
+            Navigator.pop(ctx, true);
+          }
+        }
+
+        return ShuyiDialog(
         title: title,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: ScriptText(hint, style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.5))),
-            shuyiField(controller: c1, hint: '密码', obscure: true, autofocus: true),
-            if (confirm) ...[const SizedBox(height: 8), shuyiField(controller: c2, hint: '再次输入', obscure: true)],
+            shuyiField(controller: c1, hint: '密码', obscure: true, autofocus: true, onSubmitted: (_) => submit()),
+            if (confirm) ...[const SizedBox(height: 8), shuyiField(controller: c2, hint: '再次输入', obscure: true, onSubmitted: (_) => submit())],
             if (err != null) Padding(padding: const EdgeInsets.only(top: 8), child: ScriptText(err!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFE25454)))),
           ],
         ),
         actions: [
           ShuyiDialogAction(label: '取消', onTap: () => Navigator.pop(ctx, false)),
-          ShuyiDialogAction(
-            label: '确定',
-            primary: true,
-            onTap: () {
-              if (c1.text.isEmpty) {
-                refresh(() => err = '请输入密码');
-              } else if (confirm && c1.text != c2.text) {
-                refresh(() => err = '两次输入不一致');
-              } else {
-                Navigator.pop(ctx, true);
-              }
-            },
-          ),
+          ShuyiDialogAction(label: '确定', primary: true, onTap: submit),
         ],
-      ),
+      );
+      },
     ),
   );
   // 不手动 dispose：对话框退场动画期间输入框仍可能引用控制器

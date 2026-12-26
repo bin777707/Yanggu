@@ -590,9 +590,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         for (final line in const [
                           ['← →', '日历翻月；时光页切换时光足迹 / 日记卡片'],
-                          ['↑ ↓', '日历移动选中日（一周）；时光页滚动'],
-                          ['PageUp / PageDown', '日历翻月；时光页翻页'],
-                          ['Home / End', '日历回到今天；时光页到顶 / 到底'],
                           ['鼠标侧键', '后退 / 前进，同 ← →'],
                           ['按住拖动', '列表与卡片可用鼠标拖动，左右滑动同触屏'],
                           ['Ctrl + 1 ~ 4', '切换四个标签'],

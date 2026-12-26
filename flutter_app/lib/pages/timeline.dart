@@ -17,95 +17,13 @@ class TimelinePage extends StatefulWidget {
   State<TimelinePage> createState() => TimelinePageState();
 }
 
-/// 时光页状态（公开，供桌面端快捷键切换视图与滚动）
+/// 时光页状态（公开，供桌面端快捷键 ←→ 切换视图）
 class TimelinePageState extends State<TimelinePage> {
   int mode = 0; // 0 时光足迹（时间线）  1 日记卡片（两列）
   int _dir = 1; // 切换方向：1 向右（进入日记卡片），-1 向左
   String? moodFilter;
-  // 每种视图各自的滚动控制器：切换时新旧列表同时存在，共用一个会冲突
-  final List<ScrollController> _scrolls = [ScrollController(), ScrollController()];
-
-  @override
-  void dispose() {
-    for (final c in _scrolls) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
   /// 键盘：←→ 在两种视图之间切换
   void switchBy(int delta) => _switchMode((mode + delta).clamp(0, 1).toInt());
-
-  /// 键盘：↑↓ 与 PageUp/PageDown 滚动当前列表
-  void scrollBy(double px) {
-    final c = _scrolls[mode];
-    if (!c.hasClients) return;
-    final p = c.position;
-    _animateTo((p.pixels + px).clamp(p.minScrollExtent, p.maxScrollExtent).toDouble());
-  }
-
-  /// 键盘：Home / End 回到顶部或底部
-  void scrollToEdge({required bool top}) {
-    final c = _scrolls[mode];
-    if (!c.hasClients) return;
-    _animateTo(top ? c.position.minScrollExtent : c.position.maxScrollExtent);
-  }
-
-  void _animateTo(double target) => _scrolls[mode].animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
-
-  List<Diary> _sorted() {
-    final list = widget.store.data.diaries.where((d) => moodFilter == null || d.mood == moodFilter).toList();
-    list.sort((a, b) {
-      final byDate = b.date.compareTo(a.date);
-      return byDate != 0 ? byDate : b.time.compareTo(a.time);
-    });
-    return list;
-  }
-
-  /// 当前显示的内容（view：0 时光足迹，1 日记卡片）
-  List<Widget> _content(List<Diary> list, int view) {
-    final out = <Widget>[];
-    if (moodFilter != null) {
-      final m = moodOf(moodFilter!);
-      out.add(Row(
-        children: [
-          PressScale(
-            onTap: () => setState(() => moodFilter = null),
-            child: softPill('${m.label}  ×', bg: m.color.withOpacity(0.15), fg: m.color, size: 12.5),
-          ),
-        ],
-      ));
-      out.add(const SizedBox(height: 12));
-    }
-    if (list.isEmpty) {
-      out.add(emptyState('seedling', '还没有日记', '写下第一篇，慢慢收藏生活里的小温柔', action: '开始记录', onAction: () => openEditor(context, widget.store, widget.changed)));
-    } else if (view == 0) {
-      final groups = <String, List<Diary>>{};
-      for (final d in list) {
-        groups.putIfAbsent(d.date, () => []).add(d);
-      }
-      for (final e in groups.entries) {
-        out.add(_timelineGroup(e.key, e.value));
-        out.add(const SizedBox(height: 14));
-      }
-    } else {
-      final left = <Widget>[];
-      final right = <Widget>[];
-      for (var i = 0; i < list.length; i++) {
-        (i.isEven ? left : right).add(_cardTile(list[i]));
-        (i.isEven ? left : right).add(const SizedBox(height: 12));
-      }
-      out.add(Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: Column(children: left)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(children: right)),
-        ],
-      ));
-    }
-    return out;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +59,6 @@ class TimelinePageState extends State<TimelinePage> {
                 dir: _dir,
                 child: ListView(
                   key: ValueKey('mode-$mode'),
-                  controller: _scrolls[mode],
                   padding: barSpace(context),
                   children: [
                     ..._content(list, mode),

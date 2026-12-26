@@ -320,6 +320,7 @@ Widget shuyiField({
   int? maxLines = 1,
   int? maxLength,
   ValueChanged<String>? onChanged,
+  ValueChanged<String>? onSubmitted,
 }) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -331,6 +332,7 @@ Widget shuyiField({
       maxLines: obscure ? 1 : maxLines,
       maxLength: maxLength,
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
       cursorColor: pal.primary,
       style: bodyStyle(size: 15, color: pal.ink),
       decoration: InputDecoration(

@@ -17,7 +17,7 @@ class CalendarPage extends StatefulWidget {
   State<CalendarPage> createState() => CalendarPageState();
 }
 
-/// 日历页状态（公开，便于桌面端快捷键调用：←→ 翻月、↑↓ 移动选中日、Home 回到今天）
+/// 日历页状态（公开，便于桌面端快捷键 ←→ 翻月）
 class CalendarPageState extends State<CalendarPage> {
   late int year;
   late int month;
@@ -50,39 +50,6 @@ class CalendarPageState extends State<CalendarPage> {
 
   /// 键盘：翻月（delta 为 ±1）
   void shiftMonth(int delta) => _shift(delta);
-
-  /// 键盘：选中日前后移动若干天（±7 即上下一周），跨月时自动翻到对应月份
-  void moveDay(int days) {
-    final p = selected.split('-');
-    final cur = DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
-    final next = cur.add(Duration(days: days));
-    final key = dayKey(next);
-    final monthChanged = next.year != year || next.month != month;
-    setState(() {
-      _listDir = key.compareTo(selected) >= 0 ? 1 : -1;
-      if (monthChanged) {
-        _dir = (next.year * 12 + next.month) > (year * 12 + month) ? 1 : -1;
-        year = next.year;
-        month = next.month;
-      }
-      selected = key;
-    });
-  }
-
-  /// 键盘：回到今天
-  void goToday() {
-    final now = DateTime.now();
-    final key = dayKey(now);
-    final target = now.year * 12 + now.month;
-    final current = year * 12 + month;
-    setState(() {
-      _listDir = key.compareTo(selected) >= 0 ? 1 : -1;
-      _dir = target == current ? 0 : (target > current ? 1 : -1);
-      year = now.year;
-      month = now.month;
-      selected = key;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
