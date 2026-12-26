@@ -654,6 +654,11 @@ function renderMsgs() {
 const scrollMsgs = () => { const b = $('#msgs'); b.scrollTop = b.scrollHeight; };
 
 let replying = false;
+function setReplying(v) {
+  replying = v;
+  const b = document.getElementById('btn-send');
+  if (b) b.classList.toggle('busy', v);
+}
 function sendMsg() {
   const input = $('#input');
   const text = input.value.trim();
@@ -678,7 +683,7 @@ function sendMsg() {
   box.appendChild(msgEl(msg)); scrollMsgs();
 
   // 打字中
-  replying = true;
+  setReplying(true);
   const typing = document.createElement('div');
   typing.className = 'msg bot';
   typing.innerHTML = `<div class="m-av"><img src="${botAvatar()}" alt=""></div>
@@ -701,7 +706,7 @@ function sendMsg() {
       target.textContent = reply.slice(0, i);
       scrollMsgs();
       if (i < reply.length) setTimeout(tick, 16);
-      else { target.innerHTML = md(reply); replying = false; scrollMsgs(); }
+      else { target.innerHTML = md(reply); setReplying(false); scrollMsgs(); }
     };
     tick();
   }, 650 + Math.random() * 500);
@@ -2916,8 +2921,7 @@ function dbxAvatarUrl(j) {
   return find(j, 0);
 }
 function dbxExtractProfile(j) {
-  const name = dbxDeepPick(j, ['nickname', 'nick_name', 'nickName', 'screen_name', 'show_name', 'user_name', 'userName', 'display_name', 'user_display_name', 'name']);
-  if (!name) return null;
+  const name = dbxDeepPick(j, ['nickname', 'nick_name', 'nickName', 'nick', 'user_nickname', 'screen_name', 'show_name', 'user_name', 'userName', 'display_name', 'displayName', 'user_display_name', 'name']);
   const avatarUrl = dbxAvatarUrl(j);
   const phone = dbxDeepPick(j, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
   const userId = dbxDeepPick(j, ['user_id', 'user_id_str', 'uid', 'sec_uid', 'doubao_id', 'doubaoId']);
@@ -2925,13 +2929,14 @@ function dbxExtractProfile(j) {
   let plan = dbxDeepPick(j, ['plan_name', 'plan', 'subscription_type', 'sub_name', 'vip_type', 'member_type']);
   if (!plan) { const blob = JSON.stringify(j).slice(0, 8000); if (/专业版|pro版/i.test(blob)) plan = '专业版'; else if (/免费版/.test(blob)) plan = '免费版'; }
   if (/专业|pro/i.test(plan) && !/免费/.test(plan)) plan = '专业版'; else if (/免费/.test(plan)) plan = '免费版';
-  const out = { name };
+  const out = {};
+  if (name) out.name = name;
   if (/^https?:\/\//.test(avatarUrl || '') || /^data:image\//.test(avatarUrl || '')) out.avatarUrl = avatarUrl;
   if (phone) out.phone = phone;
   if (userId) out.doubaoId = String(userId);
   if (bio) out.bio = bio;
   if (plan) out.plan = plan;
-  return out;
+  return (out.name || out.avatarUrl || out.phone || out.doubaoId) ? out : null;
 }
 async function dbxAlicePost(path, body) {
   const r = await nativeApi(DBX_UP + path, { method: 'POST', headers: dbxImHeaders(), body: JSON.stringify(body || {}) });
@@ -2958,7 +2963,7 @@ async function dbxGetProfile() {
       }
     } catch {}
   }
-  if (merged && merged.name) return merged;
+  if (merged && (merged.name || merged.avatarUrl || merged.phone)) return merged;
   try {
     const pref = await dbxPostIm('/samantha/user/preference/get', {});
     const p1 = dbxExtractProfile(pref);
@@ -3571,7 +3576,7 @@ async function sendDirect(c, text, typingEl, atts) {
     saveChats();
     toast('直连网页版失败：' + e.message);
   }
-  } finally { replying = false; }
+  } finally { setReplying(false); }
 }
 async function dbxOpenConversation(id) {
   const [msgs, info] = await Promise.all([
@@ -3584,7 +3589,7 @@ async function syncDirect() {
   if (!hasDirectCookie()) return false;
   try {
     const prof = await dbxGetProfile().catch(() => null);
-    if (prof && prof.name) applySyncData({ profile: prof }, '浏览器登录');
+    if (prof && (prof.name || prof.avatarUrl || prof.phone)) applySyncData({ profile: prof }, '浏览器登录');
     const convs = await dbxRecentConversations(40).catch(() => null);
     if (convs && convs.length) {
       applySyncData({ conversations: convs }, '浏览器登录');
@@ -4067,6 +4072,7 @@ function boot() {
   wire();
   autoGrow();
   initNative();
+  if (hasDirectCookie()) syncDirect().catch(() => {});
   ensureMainChat();
   switchView('home');
 }

@@ -79,19 +79,23 @@ jobs:
           id2hash = {}
           name2ids = {}
           for s in texts:
-              for k, v in re.findall(r'"([A-Za-z0-9_-]{1,40})"\s*:\s*"([a-f0-9]{8,20})"', s):
+              for k, v in re.findall(r'"?([A-Za-z0-9_-]{1,40})"?\s*:\s*"([a-f0-9]{8,20})"', s):
                   id2hash[k] = v
               for name, ids in re.findall(r'"([A-Za-z0-9_-]{1,80})"\s*:\s*\{\s*"chunkIds"\s*:\s*\[([^\]]*)\]', s):
                   name2ids[name] = re.findall(r'"([^"]+)"', ids)
           base = 'https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/chat/static/js/async/'
+          base2 = 'https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/chat/static/js/'
           tagged = []
           for name, ids in name2ids.items():
+              prio = -1 if 'upload' in name else 0
               for cid in ids:
                   h = id2hash.get(cid)
                   if h:
-                      tagged.append((0, f'{base}{name}.{h}.js'))
+                      tagged.append((prio, f'{base}{name}.{h}.js'))
+                      tagged.append((2, f'{base2}{name}.{h}.js'))
           for cid, h in id2hash.items():
               tagged.append((1, f'{base}{cid}.{h}.js'))
+              tagged.append((3, f'{base2}{cid}.{h}.js'))
           urls = [u for _, u in sorted(set(tagged))]
           open('probe/scripts2.txt', 'w').write('\n'.join(urls))
           print('chunk candidates:', len(urls), 'names:', len(name2ids), 'ids:', len(id2hash))
