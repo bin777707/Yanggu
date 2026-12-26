@@ -116,6 +116,39 @@ def main():
                 lines.append(f"  - [{label}] (none)")
         lines.append("")
 
+    # ---- TOP SDK deep dive (definition files only) ----
+    sdk_files = [(p, t) for p, t in files if "_refreshSTSToken" in t or 'key:"refreshSTSToken"' in t]
+    lines.append("## TOP SDK deep dive")
+    lines.append("")
+    if not sdk_files:
+        lines.append("- (no SDK definition file found)")
+    for path, text in sdk_files:
+        lines.append(f"### `{short(path)}` ({len(text)} bytes)")
+        lines.append(f"- url file: {os.path.basename(path)}")
+        for pat, label, before, after, maxhits in [
+            (r"ApplyImageUpload", "ApplyImageUpload", 900, 1100, 3),
+            (r"CommitImageUpload", "CommitImageUpload", 700, 900, 3),
+            (r"addAuthorization", "addAuthorization", 300, 1600, 3),
+            (r"Authorization", "Authorization hdr", 250, 700, 4),
+            (r"proxyStsToken", "proxyStsToken", 350, 550, 3),
+            (r"crc32", "crc32", 250, 450, 4),
+            (r"\.open\(", "xhr open", 200, 350, 5),
+            (r"FormData", "FormData", 250, 500, 5),
+            (r"uploadId|UploadId|storeUri|StoreUri|sessionKey|SessionKey", "upload session keys", 250, 450, 4),
+            (r"imageHost", "imageHost", 250, 450, 4),
+        ]:
+            lines.append(f"#### {label}")
+            shown = 0
+            for m in re.finditer(pat, text):
+                seg = text[max(0, m.start() - before):m.start() + after].replace("\n", " ")
+                lines.append(f"- ...{seg}...")
+                shown += 1
+                if shown >= maxhits:
+                    break
+            if shown == 0:
+                lines.append("- (none)")
+        lines.append("")
+
     # ---- IM factory endpoints (url + cmd) ----
     lines.append("## IM factory endpoints (url -> cmd expr)")
     lines.append("")
