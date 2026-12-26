@@ -1,4 +1,6 @@
+import 'dart:io' show Platform;
 import 'dart:math';
+import 'dart:ui' show PlatformDispatcher;
 
 /// 群聊的会话 / 目标 ID。与 LanChat 保持一致，LanChat 设备能识别它。
 const String kGroupId = 'group:lan';
@@ -77,22 +79,33 @@ class Device {
   /// 仅通过 IP 探测到、尚不知道对方身份的 LanChat 设备。
   bool get isPlaceholder => id.startsWith('ip:');
 
-  String get protocolLabel {
-    switch (protocol) {
-      case kProtoLink:
-        return 'Link';
-      case kProtoLanChat:
-        return 'LanChat';
-      default:
-        return 'LocalSend';
-    }
-  }
+  String get protocolLabel => protocolBadge(protocol);
 
   /// 只有 Link 与 LanChat 支持文字消息；LocalSend 只用于传输文件。
   bool get supportsChat => protocol != kProtoLocalSend;
 
   bool isOnline(DateTime now) =>
       pinned || now.difference(lastSeen) < const Duration(seconds: 30);
+}
+
+/// Link 协议的显示名：Android 系统语言为中文时显示“涟”，其余情况显示 “Link”。
+String linkBrandName() {
+  if (Platform.isAndroid && PlatformDispatcher.instance.locale.languageCode == 'zh') {
+    return '涟';
+  }
+  return 'Link';
+}
+
+/// 协议徽标文字（同一设备只显示一个徽标）。
+String protocolBadge(String protocol) {
+  switch (protocol) {
+    case kProtoLink:
+      return linkBrandName();
+    case kProtoLanChat:
+      return 'LanChat';
+    default:
+      return 'LocalSend';
+  }
 }
 
 class ChatMessage {
@@ -213,8 +226,11 @@ class TransferRecord {
 
   final String id;
   final TransferDirection direction;
-  final String peerKey;
+  String peerKey;
   final String peerName;
+
+  /// 实际使用的协议（kProtoLink / kProtoLanChat / kProtoLocalSend）。
+  String protocol = '';
   final String fileName;
   int totalBytes;
 
@@ -247,6 +263,7 @@ class TransferRecord {
         'id': id,
         'direction': direction.name,
         'peerKey': peerKey,
+        'protocol': protocol,
         'peerName': peerName,
         'fileName': fileName,
         'totalBytes': totalBytes,
@@ -269,6 +286,7 @@ class TransferRecord {
       fileName: j['fileName'] as String? ?? 'file',
       totalBytes: j['totalBytes'] as int? ?? 0,
     );
+    r.protocol = j['protocol'] as String? ?? '';
     r.doneBytes = j['doneBytes'] as int? ?? 0;
     r.state = _enumByName(TransferState.values, j['state'] as String?) ?? TransferState.failed;
     r.error = j['error'] as String?;

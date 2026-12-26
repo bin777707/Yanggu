@@ -111,6 +111,8 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                       child: _DeviceCard(
                         device: devices[i],
                         online: devices[i].isOnline(now),
+                        options: _c.protocolOptionsFor(devices[i]),
+                        onSelected: (p) => _c.setPreferredProtocol(devices[i].ip, p),
                         onTap: devices[i].isOnline(now) ? () => _sendTo(devices[i]) : null,
                       ),
                     ),
@@ -272,10 +274,18 @@ Future<void> showManualConnectDialog(BuildContext context, LinkController c) asy
 }
 
 class _DeviceCard extends StatelessWidget {
-  const _DeviceCard({required this.device, required this.online, this.onTap});
+  const _DeviceCard({
+    required this.device,
+    required this.online,
+    required this.options,
+    required this.onSelected,
+    this.onTap,
+  });
 
   final Device device;
   final bool online;
+  final List<Device> options;
+  final ValueChanged<String> onSelected;
   final VoidCallback? onTap;
 
   @override
@@ -300,7 +310,7 @@ class _DeviceCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
-                ProtocolChip(protocol: device.protocol),
+                ProtocolPicker(current: device, options: options, onSelected: onSelected),
                 if (!online)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),

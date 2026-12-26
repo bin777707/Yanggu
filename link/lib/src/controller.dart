@@ -328,6 +328,56 @@ class LinkController extends ChangeNotifier implements LinkHost {
     }());
   }
 
+  /// 同一 IP 的多个协议条目合并为一个“对等设备”；这里记录每个 IP 偏好的协议。
+  final Map<String, String> _preferred = {};
+
+  /// 会话 key：同一台机器（IP）只有一个会话。
+  String peerKeyOf(Device d) => 'peer:${d.ip}';
+
+  String _ipOfPeer(String conv) => conv.substring('peer:'.length);
+
+  /// 把旧的 protocol:id 会话 key 统一转换为 peer:ip。
+  String _normConv(String key) {
+    if (key == kGroupId || key.startsWith('peer:')) return key;
+    final d = _devices[key];
+    return d == null ? key : peerKeyOf(d);
+  }
+
+  /// 同一 IP 下可用的协议条目，排序：在线优先，其次偏好协议，其次 Link > LocalSend > LanChat。
+  List<Device> candidatesFor(String ip) {
+    final now = DateTime.now();
+    final pref = _preferred[ip];
+    int rank(String p) => p == kProtoLink ? 0 : (p == kProtoLocalSend ? 1 : 2);
+    final list = _devices.values
+        .where((d) => d.ip == ip && (!d.isPlaceholder || d.pinned))
+        .toList()
+      ..sort((a, b) {
+        final oa = a.isOnline(now) ? 0 : 1;
+        final ob = b.isOnline(now) ? 0 : 1;
+        if (oa != ob) return oa.compareTo(ob);
+        final pa = a.protocol == pref ? 0 : 1;
+        final pb = b.protocol == pref ? 0 : 1;
+        if (pa != pb) return pa.compareTo(pb);
+        return rank(a.protocol).compareTo(rank(b.protocol));
+      });
+    return list;
+  }
+
+  /// 当前选中的协议（用于徽标显示与默认发送）。
+  Device? primaryFor(String ip) {
+    final list = candidatesFor(ip);
+    return list.isEmpty ? null : list.first;
+  }
+
+  /// 用户手动选择某台设备使用的协议。
+  void setPreferredProtocol(String ip, String protocol) {
+    _preferred[ip] = protocol;
+    notifyListeners();
+  }
+
+  /// 同一台机器的所有可选协议（用于协议选择器）。
+  List<Device> protocolOptionsFor(Device d) => candidatesFor(d.ip);
+
   // ---------------------------------------------------------------- LinkHost
 
   @override
@@ -363,18 +413,29 @@ class LinkController extends ChangeNotifier implements LinkHost {
       for (final p in placeholders) {
         _devices.remove(p.key);
         if (p.pinned) device.pinned = true;
-        _migrateConversation(p.key, device.key);
+        _migrateConversation(p.key, peerKeyOf(device));
       }
     }
     _devices[device.key] = device;
+    if (_migrated.add(device.key)) {
+      _migrateConversation(device.key, peerKeyOf(device));
+    }
     notifyListeners();
   }
+
+  final Set<String> _migrated = {};
 
   void _migrateConversation(String from, String to) {
     for (final m in _messages) {
       if (m.conv == from) {
         m.conv = to;
         _history?.updateMessage(m);
+      }
+    }
+    for (final r in _transfers) {
+      if (r.peerKey == from) {
+        r.peerKey = to;
+        _history?.saveTransfer(r);
       }
     }
     final count = _unread.remove(from);
@@ -393,6 +454,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
   @override
   void onChatMessage(ChatMessage message, Device from) {
     if (!_seenMessageIds.add(message.id)) return;
+    if (message.conv != kGroupId) message.conv = peerKeyOf(from);
     _addMessage(message, notify: false);
     if (message.conv != selectedConversation) {
       _unread[message.conv] = (_unread[message.conv] ?? 0) + 1;
@@ -402,12 +464,19 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   @override
   Future<bool> askAccept(IncomingOffer offer) async {
+    final peer = peerKeyOf(offer.from);
+    // 收到非 Link 协议的请求时，把该设备的偏好切换为该协议。
+    _preferred[offer.from.ip] = offer.from.protocol;
+    for (final r in offer.records) {
+      r.peerKey = peer;
+      r.protocol = offer.from.protocol;
+    }
     _insertTransfers(offer.records);
     for (final r in offer.records) {
       _addMessage(
         ChatMessage(
           id: randomId(8),
-          conv: offer.from.key,
+          conv: peer,
           senderId: offer.from.id,
           senderName: offer.from.alias,
           targetId: identity.id,
@@ -419,8 +488,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
         ),
         notify: false,
       );
-      if (offer.from.key != selectedConversation) {
-        _unread[offer.from.key] = (_unread[offer.from.key] ?? 0) + 1;
+      if (peer != selectedConversation) {
+        _unread[peer] = (_unread[peer] ?? 0) + 1;
       }
     }
     final completer = Completer<bool>();
@@ -463,7 +532,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
   void cancelTransfer(String id) {
     final r = transferById(id);
     if (r == null || r.direction != TransferDirection.send || !r.active) return;
-    final protocol = _devices[r.peerKey]?.protocol ?? kProtoLanChat;
+    final protocol = r.protocol.isEmpty ? kProtoLanChat : r.protocol;
     _engineFor(protocol).cancelTransfer(r);
     notifyListeners();
   }
@@ -496,6 +565,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   void _addMessage(ChatMessage message, {bool notify = true}) {
     _seenMessageIds.add(message.id);
+    message.conv = _normConv(message.conv);
     _messages.add(message);
     if (_messages.length > _maxMemoryMessages) {
       _messages.removeRange(0, _messages.length - _maxMemoryMessages);
@@ -504,7 +574,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     if (notify) notifyListeners();
   }
 
-  /// 发送文字。conv 为 kGroupId（群聊，广播给所有在线的文字设备）或设备 key（私聊）。
+  /// 发送文字。conv 为 kGroupId（群聊，广播给所有在线的文字设备）或 peer:ip（私聊）。
   Future<void> sendText(String conv, String text) async {
     final body = text.trim();
     if (body.isEmpty) return;
@@ -540,14 +610,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
       return;
     }
 
-    final d = _devices[conv];
-    if (d == null) return;
+    final primary = deviceByKey(conv);
+    if (primary == null) return;
     final msg = ChatMessage(
       id: randomId(8),
-      conv: conv,
+      conv: peerKeyOf(primary),
       senderId: identity.id,
       senderName: identity.alias,
-      targetId: d.id,
+      targetId: primary.id,
       type: 'text',
       createdAt: now,
       text: body,
@@ -555,31 +625,36 @@ class LinkController extends ChangeNotifier implements LinkHost {
       delivery: 'sending',
     );
     _addMessage(msg);
-    try {
-      if (!d.supportsChat) throw StateError('该设备仅支持文件传输');
+    // 按优先级依次尝试各协议，失败则自动回退到下一个。
+    var sent = false;
+    for (final d in candidatesFor(primary.ip)) {
+      if (!d.supportsChat) continue;
       final engine = _engineFor(d.protocol);
-      if (!engine.running) throw StateError('引擎未运行');
-      await engine.sendChat(d, msg);
-      msg.delivery = 'sent';
-    } catch (_) {
-      msg.delivery = 'failed';
+      if (!engine.running) continue;
+      try {
+        await engine.sendChat(d, msg);
+        sent = true;
+        break;
+      } catch (_) {}
     }
+    msg.delivery = sent ? 'sent' : 'failed';
     _history?.updateMessage(msg);
     notifyListeners();
   }
 
-  /// 向某个设备发送文件。发送结果通过 transfers 与聊天气泡展示。
+  /// 向某台设备发送文件。按协议优先级发送；若请求在传输开始前失败，自动换下一个协议重试。
   Future<void> sendFiles(Device d, List<OutgoingFile> files) async {
-    final engine = _engineFor(d.protocol);
-    if (!engine.running) {
-      throw StateError('${d.protocolLabel} 引擎未运行，请在设置中开启');
+    final candidates = candidatesFor(d.ip).where((c) => _engineFor(c.protocol).running).toList();
+    if (candidates.isEmpty) {
+      throw StateError('没有可用的连接方式，请在设置中检查引擎是否开启');
     }
+    final peer = peerKeyOf(d);
     final records = [
       for (final f in files)
         TransferRecord(
           id: randomId(8),
           direction: TransferDirection.send,
-          peerKey: d.key,
+          peerKey: peer,
           peerName: d.alias,
           fileName: f.name,
           totalBytes: f.size,
@@ -591,7 +666,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       _addMessage(
         ChatMessage(
           id: randomId(8),
-          conv: d.key,
+          conv: peer,
           senderId: identity.id,
           senderName: identity.alias,
           targetId: d.id,
@@ -606,16 +681,51 @@ class LinkController extends ChangeNotifier implements LinkHost {
       );
     }
     notifyListeners();
-    unawaited(engine.sendFiles(d, records));
+    unawaited(_runFileSend(candidates, records));
+  }
+
+  Future<void> _runFileSend(List<Device> candidates, List<TransferRecord> records) async {
+    for (var i = 0; i < candidates.length; i++) {
+      final c = candidates[i];
+      final engine = _engineFor(c.protocol);
+      for (final r in records) {
+        r.protocol = c.protocol;
+      }
+      await engine.sendFiles(c, records);
+      final failedEarly = records.every((r) =>
+          r.state == TransferState.failed && r.doneBytes == 0 && !r.cancelRequested);
+      if (!failedEarly || i == candidates.length - 1) break;
+      // 请求阶段就失败（连接不上等）：换下一个协议重试。
+      for (final r in records) {
+        r.state = TransferState.waiting;
+        r.error = null;
+      }
+      notifyListeners();
+    }
+    for (final r in records) {
+      if (r.state == TransferState.waiting) {
+        r.state = TransferState.failed;
+        r.error = '所有连接方式均失败';
+        _history?.saveTransfer(r);
+      }
+    }
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------- 查询
 
-  /// 在线设备优先，其次按名称排序。
+  /// 每台机器（IP）只显示一项，协议由 primaryFor 决定。
+  /// 未确认身份的占位设备（只有 IP）不显示，避免误发文件；手动添加的除外。
   List<Device> get devices {
+    final ips = <String>{
+      for (final d in _devices.values)
+        if (!d.isPlaceholder || d.pinned) d.ip,
+    };
     final now = DateTime.now();
-    // 未确认身份的占位设备（只有 IP）不显示，避免误发文件；手动添加的除外。
-    final list = _devices.values.where((d) => !d.isPlaceholder || d.pinned).toList();
+    final list = [
+      for (final ip in ips)
+        if (primaryFor(ip) != null) primaryFor(ip)!,
+    ];
     list.sort((a, b) {
       final oa = a.isOnline(now) ? 0 : 1;
       final ob = b.isOnline(now) ? 0 : 1;
@@ -625,7 +735,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
     return list;
   }
 
-  Device? deviceByKey(String key) => _devices[key];
+  /// conv 为 peer:ip 时返回该机器当前选中的协议条目。
+  Device? deviceByKey(String key) {
+    if (key.startsWith('peer:')) return primaryFor(_ipOfPeer(key));
+    return _devices[key];
+  }
+
+  /// 当前某台设备的偏好协议（无偏好时为 null）。
+  String? preferredProtocolOf(String ip) => _preferred[ip];
 
   List<ChatMessage> messagesFor(String conv) => _messages.where((m) => m.conv == conv).toList();
 

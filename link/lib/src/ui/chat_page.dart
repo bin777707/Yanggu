@@ -20,7 +20,7 @@ class ChatPage extends StatelessWidget {
         void open(String conv) {
           controller.selectConversation(conv);
           if (wide) return;
-          Navigator.of(context).push(MaterialPageRoute<void>(
+          Navigator.of(context).push(LinkRoute<void>(
             builder: (_) => Scaffold(
               body: SafeArea(
                 child: ChatRoomView(controller: controller, conv: conv, showBack: true),
@@ -85,11 +85,15 @@ class _ConversationList extends StatelessWidget {
         for (final d in devices)
           _tile(
             context,
-            conv: d.key,
+            conv: c.peerKeyOf(d),
             leading: DeviceAvatar(type: d.deviceType, online: d.isOnline(now), size: 40),
             title: d.alias,
-            subtitle: _preview(d.key, '${d.ip} · ${d.protocolLabel}'),
-            trailing: ProtocolChip(protocol: d.protocol),
+            subtitle: _preview(c.peerKeyOf(d), d.ip),
+            trailing: ProtocolPicker(
+              current: d,
+              options: c.protocolOptionsFor(d),
+              onSelected: (p) => c.setPreferredProtocol(d.ip, p),
+            ),
           ),
         if (devices.isEmpty)
           Padding(
@@ -125,7 +129,9 @@ class _ConversationList extends StatelessWidget {
     final unread = c.unreadFor(conv);
     final selected = c.selectedConversation == conv;
     final scheme = Theme.of(context).colorScheme;
-    return ListTile(
+    return PressScale(
+      onTap: () => onOpen(conv),
+      child: ListTile(
       selected: selected,
       selectedTileColor: kBrand.withValues(alpha: 0.08),
       leading: leading,
@@ -150,7 +156,7 @@ class _ConversationList extends StatelessWidget {
             trailing,
         ],
       ),
-      onTap: () => onOpen(conv),
+      ),
     );
   }
 }
@@ -273,7 +279,12 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                       ],
                     ),
                   ),
-                  if (!_isGroup) ProtocolChip(protocol: device!.protocol),
+                  if (!_isGroup)
+                    ProtocolPicker(
+                      current: device!,
+                      options: _c.protocolOptionsFor(device!),
+                      onSelected: (p) => _c.setPreferredProtocol(device!.ip, p),
+                    ),
                 ],
               ),
             ),

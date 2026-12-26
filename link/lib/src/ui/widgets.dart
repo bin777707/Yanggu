@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
 
 import '../model.dart';
 import '../theme.dart';
@@ -178,16 +180,173 @@ class ProtocolChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        isLink ? 'Link' : 'LanChat',
+        protocolBadge(protocol),
         style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
 }
 
+/// 协议选择器：点击徽标，在底部弹出同一台机器的可用协议列表（Link 默认）。
+class ProtocolPicker extends StatelessWidget {
+  const ProtocolPicker({
+    super.key,
+    required this.current,
+    required this.options,
+    required this.onSelected,
+  });
+
+  /// 当前使用的协议条目。
+  final Device current;
+
+  /// 同一台机器的全部协议条目。
+  final List<Device> options;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = ProtocolChip(protocol: current.protocol);
+    if (options.length <= 1) return chip;
+    return PressScale(
+      scale: 0.94,
+      onTap: () => showAppSheet<void>(
+        context: context,
+        builder: (ctx) => _ProtocolSheet(
+          current: current,
+          options: options,
+          onSelected: (p) {
+            Navigator.of(ctx).pop();
+            onSelected(p);
+          },
+        ),
+      ),
+      child: chip,
+    );
+  }
+}
+
+class _ProtocolSheet extends StatelessWidget {
+  const _ProtocolSheet({required this.current, required this.options, required this.onSelected});
+
+  final Device current;
+  final List<Device> options;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final now = DateTime.now();
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(current.alias, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            Text('${current.ip} · 选择连接方式', style: TextStyle(fontSize: 12, color: scheme.outline)),
+            const SizedBox(height: 8),
+            for (final d in options)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  d.protocol == current.protocol
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: d.protocol == current.protocol ? kBrand : scheme.outline,
+                ),
+                title: Text(d.protocolLabel),
+                subtitle: Text(
+                  d.isOnline(now) ? '在线' : '离线',
+                  style: TextStyle(color: d.isOnline(now) ? kBrand : scheme.outline),
+                ),
+                onTap: () => onSelected(d.protocol),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 底部弹出面板：淡入 + 自下而上 0.12 位移，进入 260ms，退出 200ms（与 书忆 一致）。
+Future<T?> showAppSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black38,
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (ctx, _, _) => Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.86),
+        child: Material(
+          color: scheme.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: SingleChildScrollView(child: builder(ctx)),
+        ),
+      ),
+    ),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// 页面切换：320ms 进入、260ms 退出，淡入加右侧滑入。
+class LinkRoute<T> extends PageRouteBuilder<T> {
+  LinkRoute({required WidgetBuilder builder})
+      : super(
+          transitionDuration: const Duration(milliseconds: 320),
+          reverseTransitionDuration: const Duration(milliseconds: 260),
+          pageBuilder: (ctx, _, _) => builder(ctx),
+          transitionsBuilder: (ctx, anim, _, child) {
+            final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero)
+                    .animate(curved),
+                child: child,
+              ),
+            );
+          },
+        );
+}
+
 /// 传输记录卡片（发送 / 接收共用）。
 /// 等待对方确认的最长时间（秒）。LanChat 为 120 秒，Link / LocalSend 为 90 秒。
-int acceptWaitSeconds(TransferRecord r) => r.peerKey.startsWith('lanchat') ? 120 : 90;
+int acceptWaitSeconds(TransferRecord r) => r.protocol == kProtoLanChat ? 120 : 90;
 
 class TransferTile extends StatefulWidget {
   const TransferTile({super.key, required this.record, this.onCancel});
@@ -249,9 +408,14 @@ class _TransferTileState extends State<TransferTile> {
         ? (isSend ? '等待对方确认 · 剩余 ${left}s' : '等待确认')
         : transferStateLabel(r);
 
+    // 已完成的接收记录可点击，用系统默认应用打开文件（与 LocalSend 一致）。
+    final openable = !isSend && r.state == TransferState.done && r.savedPath != null;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+       onTap: openable ? () => openReceivedFile(context, r.savedPath!) : null,
+       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
@@ -291,8 +455,22 @@ class _TransferTileState extends State<TransferTile> {
               ),
           ],
         ),
+       ),
       ),
     );
+  }
+}
+
+/// 用系统默认应用打开已接收的文件；文件被移走时给出提示。
+Future<void> openReceivedFile(BuildContext context, String path) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (!File(path).existsSync()) {
+    messenger?.showSnackBar(const SnackBar(content: Text('文件已不存在，可能被移动或删除')));
+    return;
+  }
+  final result = await OpenFilex.open(path);
+  if (result.type != ResultType.done) {
+    messenger?.showSnackBar(SnackBar(content: Text('无法打开文件：${result.message}')));
   }
 }
 
