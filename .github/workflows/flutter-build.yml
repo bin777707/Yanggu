@@ -97,11 +97,14 @@ jobs:
             $release = Get-ChildItem $buildRoot -Recurse -Directory -Filter Release -ErrorAction Stop |
               Select-Object -First 1
             if (-not $release) { throw "No Release directory under $buildRoot" }
+            $files = Get-ChildItem $release.FullName -Recurse -File
+            if (-not $files) { throw "Release directory is empty: $($release.FullName)" }
             $zip = Join-Path $appDir 'aether-flutter-windows.zip'
             if (Test-Path $zip) { Remove-Item $zip -Force }
-            Compress-Archive -Path (Join-Path $release.FullName '*') -DestinationPath $zip -Force
-            if (-not (Test-Path $zip)) { throw "Zip missing after Compress-Archive: $zip" }
-            Write-Host ("::notice title=zip ok::{0} bytes from {1}" -f (Get-Item $zip).Length, $release.FullName)
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [System.IO.Compression.ZipFile]::CreateFromDirectory($release.FullName, $zip)
+            if (-not (Test-Path $zip)) { throw "Zip missing after CreateFromDirectory: $zip" }
+            Write-Host ("::notice title=zip ok::{0} files, {1} bytes, from {2}" -f $files.Count, (Get-Item $zip).Length, $release.FullName)
           } catch {
             $msg = ($_.Exception.Message -replace '\s+', ' ')
             if ($msg.Length -gt 400) { $msg = $msg.Substring(0, 400) }

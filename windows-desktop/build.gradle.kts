@@ -44,6 +44,11 @@ dependencies {
 	// resolved through the composite build declared in settings.gradle.kts.
 	implementation("app.aether:aether-parsers")
 
+	// parsers declares okhttp as `implementation` (not api), so the desktop
+	// module must declare it explicitly to see okhttp3/okio types
+	// (DesktopMangaLoaderContext, MangaParser extends Interceptor).
+	implementation("com.squareup.okhttp3:okhttp:5.1.0")
+
 	// Parsers use androidx.annotation (@CallSuper etc.). The JVM variant
 	// of this artefact is a plain jar, safe to put on a desktop classpath.
 	implementation("androidx.annotation:annotation:1.9.1")
