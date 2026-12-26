@@ -49,7 +49,23 @@ jobs:
         run: python3 tools/mine_doubao_bundles.py probe/bundles probe/report.md
 
       - name: Report head
-        run: head -120 probe/report.md || true
+        run: |
+          head -80 probe/report.md || true
+          echo '===== key grep ====='
+          grep -n "top/v1\|refreshSTSToken\|prepare_upload\|file_info\|file_meta" probe/report.md | head -80 || true
+
+      - name: Commit report back to branch
+        shell: bash
+        run: |
+          mkdir -p probe-reports
+          ts=$(date -u +%Y%m%d-%H%M%SZ)
+          cp probe/report.md "probe-reports/report-$ts.md"
+          git config user.name "doubao-probe[bot]"
+          git config user.email "doubao-probe@users.noreply.github.com"
+          git add probe-reports
+          git commit -m "probe: doubao bundle mining report $ts" || true
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}" || echo "push report failed"
 
       - uses: actions/upload-artifact@v4
         with:
