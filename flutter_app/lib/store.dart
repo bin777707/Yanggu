@@ -93,10 +93,9 @@ class Store {
   }
 
   /// 修复照片路径：数据里保存的是照片的绝对路径。程序目录被移动、重装或路径不同时，
-  /// 原路径会失效，但 media 件仍然存在。找到同名文件就改指向它，图片即可恢复显示。
+  /// 原路径会失效，但 media 目录里的同名文件仍然存在。找到同名文件就改指向它，图片即可恢复显示。
   Future<void> _repairImagePaths() async {
     final mediaPath = '${dir.path}/media';
-    va.path}/media';
     var repaired = false;
     Future<String> fixOne(String p) async {
       if (p.isEmpty || await File(p).exists()) return p;
@@ -119,8 +118,35 @@ class Store {
     if (repaired) await save();
   }
 
+  /// 保存：照片在数据文件中只记相对路径 media/文件名（相对于数据目录），
+  /// 程序目录移动、重装后仍然有效；内存中仍使用绝对路径（读取时展开）。
   Future<void> save() async {
-    await _file.writeAsString(jsonEncode(data.toJson()), flush: true);
+    final j = data.toJson();
+    for (final d in (j['diaries'] as List).cast<Map<String, dynamic>>()) {
+      d['images'] = [for (final p in (d['images'] as List).cast<String>()) _toRelative(p)];
+    }
+    for (final c in (j['capsules'] as List).cast<Map<String, dynamic>>()) {
+      c['images'] = [for (final p in (c['images'] as List).cast<String>()) _toRelative(p)];
+    }
+    await _file.writeAsString(jsonEncode(j), flush: true);
+  }
+
+  /// 绝对路径 → 相对路径（media/文件名）；空串不变
+  static String _toRelative(String p) => p.isEmpty ? p : 'media/${baseName(p)}';
+
+  /// 相对路径 → 当前数据目录下的绝对路径；旧版本保存的绝对路径保持不变（由 _repairImagePaths 修复）
+  void _expandImages() {
+    String expand(String p) {
+      final isRelative = p.startsWith('media/') || p.startsWith('media\\');
+      return isRelative ? '${dir.path}/media/${baseName(p)}' : p;
+    }
+
+    for (final d in data.diaries) {
+      d.images = [for (final p in d.images) expand(p)];
+    }
+    for (final c in data.capsules) {
+      c.images = [for (final p in c.images) expand(p)];
+    }
   }
 
   /// 将选中的照片压缩后复制到应用私有目录（不依赖原始路径，Android/Windows 统一压缩）
@@ -199,11 +225,12 @@ class Store {
         }
         final kept = <File>[];
         for (final f in group) {
-          final b =��胶囊引用的照片、清空临时缓存。
-  /// 返回释放的字节数（只统计照片文件）。
-  Future<int> cleanupStorage() async {
-    var freed = 0;
-    varbreak;
+          final b = await f.readAsBytes();
+          File? same;
+          for (final k in kept) {
+            if (_sameBytes(await k.readAsBytes(), b)) {
+              same = k;
+              break;
             }
           }
           if (same == null) {
@@ -282,36 +309,6 @@ class Store {
       if (!await file.exists()) continue;
       try {
         await _registerFont(f.id, file);
-        keep.add(f);
-      } catch (_) {
-        // 字体文件损坏：跳过注册，保留列表项以便用户删除
-        keep.add(f);
-      }
-    }
-    s.fonts = keep;
-  }
-
-  /// 导入字体文件（ttf/otf），复制到应用私有目录并注册，返回新字体
-  Future<FontEntry> importFont(String srcPath, String label) async {
-    final fontsDir = Directory('${dir.path}/fonts');
-    if (!await fontsDir.exists()) await fontsDir.create(recursive: true);
-    final id = DateTime.now().microsecondsSinceEpoch.toString();
-    final ext = srcPath.toLowerCase().endsWith('.otf') ? 'otf' : 'ttf';
-    final target = File('${fontsDir.path}/font-$id.$ext');
-    await File(srcPath).copy(target.path);
-    await _registerFont(id, target);
-    final entry = FontEntry(id: id, label: label, path: target.path);
-    data.settings.fonts.add(entry);
-    return entry;
-  }
-
-  /// 删除字体：文件与列表项一并删除；正在使用的槽位回退到系统默认或跟随
-  Future<void> removeFont(String id) async {
-    final s = data.settings;
-    final entry = s.fonts.where((f) => f.id == id).toList();
-    for (final f in entry) {
-      final file = File(f.path);
-      if (await file.exists()) await file.delete     await _registerFont(f.id, file);
         keep.add(f);
       } catch (_) {
         // 字体文件损坏：跳过注册，保留列表项以便用户删除
