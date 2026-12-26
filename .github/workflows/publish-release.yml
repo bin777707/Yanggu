@@ -1,0 +1,110 @@
+name: Publish release bundle
+
+# Collects the build artifacts from green runs and attaches them to a GitHub
+# release on this branch, so the binaries outlive the 14-day artifact
+# retention. Dispatched manually after a green build:
+#   gh workflow run publish-release.yml \
+#     -f android_run=<id> -f flutter_run=<id> -f windows_run=<id>
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to create (tag points at this branch head)
+        required: false
+        default: 'fix17-build-20261226'
+      android_run:
+        description: Android build run id (aether-debug-apk + aether-release-apk)
+        required: true
+      flutter_run:
+        description: Flutter UI run id (aether-flutter-apk + aether-flutter-windows)
+        required: true
+      windows_run:
+        description: Windows prototype run id (aether-windows-fat-jar)
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Collect artifacts and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Download Android APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl/android/debug dl/android/release
+          gh run download "${{ inputs.android_run }}" --repo "$GITHUB_REPOSITORY" \
+            -n aether-debug-apk -D dl/android/debug
+          gh run download "${{ inputs.android_run }}" --repo "$GITHUB_REPOSITORY" \
+            -n aether-release-apk -D dl/android/release
+
+      - name: Download Flutter artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl/flutter/apk dl/flutter/windows
+          gh run download "${{ inputs.flutter_run }}" --repo "$GITHUB_REPOSITORY" \
+            -n aether-flutter-apk -D dl/flutter/apk
+          gh run download "${{ inputs.flutter_run }}" --repo "$GITHUB_REPOSITORY" \
+            -n aether-flutter-windows -D dl/flutter/windows
+
+      - name: Download desktop fat jar artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl/jar
+          gh run download "${{ inputs.windows_run }}" --repo "$GITHUB_REPOSITORY" \
+            -n aether-windows-fat-jar -D dl/jar
+
+      - name: Collect and rename release assets
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          cp "$(find dl/android/debug -name '*.apk' | head -n 1)" assets/Aether-android-debug.apk
+          cp "$(find dl/android/release -name '*.apk' | head -n 1)" assets/Aether-android-release.apk
+          cp "$(find dl/flutter/apk -name '*.apk' | head -n 1)" assets/Aether-flutter-android.apk
+          cp "$(find dl/flutter/windows -name '*.zip' | head -n 1)" assets/Aether-flutter-windows.zip
+          cp "$(find dl/jar -name '*fat*.jar' | head -n 1)" assets/Aether-desktop-fat.jar
+          ls -la assets/
+
+      - name: Create release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          {
+            echo "Aether fix17 CI snapshot builds from branch \`arena/54fc2994-yanggu\` (commit ${GITHUB_SHA::8})."
+            echo
+            echo "| 资产 | 说明 |"
+            echo "|---|---|"
+            echo "| Aether-android-release.apk | 原生 Android 版（fix17，R8 压缩，CI 临时密钥签名） |"
+            echo "| Aether-android-debug.apk | 原生 Android 调试版（可覆盖安装调试链） |"
+            echo "| Aether-flutter-android.apk | Flutter 全局 UI Android 版（release） |"
+            echo "| Aether-flutter-windows.zip | Flutter 全局 UI Windows 桌面版（免安装，解压即用） |"
+            echo "| Aether-desktop-fat.jar | 桌面原型 fat jar（需本机 Java，\`java -jar\` 运行，\`--check\` 冒烟自检） |"
+            echo
+            echo "> 注意：release 包由 CI 临时密钥签名（CN=Aether Test Build），与正式签名的历史版本互相不能覆盖安装。"
+          } > /tmp/notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" assets/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Aether fix17 CI builds (Android + Windows + Flutter)" \
+              --notes-file /tmp/notes.md
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json url,assets \
+            --jq '"release: \(.url)", (.assets[] | "\(.name)  \(.size) bytes  \(.browser_download_url)")' \
+            >> "$GITHUB_STEP_SUMMARY"
