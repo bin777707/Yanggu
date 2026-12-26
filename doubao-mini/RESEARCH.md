@@ -70,9 +70,11 @@
   ImageX SigV4 签名（算法 `HMAC-SHA256`、scope `date8/cn-north-1/imagex/request`、密钥链 `HMAC(sk,date8)→region→service→request` 无前缀、
   头 `X-Date`/`x-security-token`/`X-Content-Sha256`，host 与 content-type 不签，payload hash 为体 SHA-256/空串 SHA-256）→
   `Result.UploadAddress{SessionKey, StoreInfos[{StoreId,UploadID,Auth,StoreUri}], UploadHosts[0], UploadHeader}`；
-  ② TOS 直传 `POST {UploadHosts[0]域名}/upload/v1/{oid}?uploadid={UploadID}&part_number=1&phase=transfer`（二进制体），
-  头 `Authorization: StoreInfos[0].Auth`、`Content-CRC32: <crc32hex>`、`X-Storage-U: encodeURIComponent(userId)` + 合并 UploadHeader；
-  ③ `POST /top/v1?Action=CommitImageUpload&Version=2018-08-01&ServiceId&X-Amz-Expires=604800`，body `{"SessionKey":...}` →
+  ② TOS 初始化 `POST https://{UploadHosts[0]}/upload/v1/{StoreInfos[0].StoreUri}?uploadmode=part&phase=init` →
+  `{code:2000, data:{uploadid}}`；③ TOS 直传 `POST .../upload/v1/{StoreUri}?uploadid={uploadid}&part_number=1&phase=transfer`（二进制体），
+  头 `Authorization: StoreInfos[0].Auth`、`Content-CRC32: <crc32hex>`、`X-Storage-U: encodeURIComponent(userId)` + 合并 UploadHeader（剔除 X-Storage-Mode）；
+  ④ TOS 合并 `POST ...?uploadmode=part&phase=finish&uploadid={uploadid}`，body `1:<crc32hex>`；
+  ⑤ `POST /top/v1?Action=CommitImageUpload&Version=2018-08-01&ServiceId&X-Amz-Expires=604800`，body `{"SessionKey":...}` →
   `Result.Uri` 即注册用 uri（亦等于 StoreInfos[0].StoreUri）；
   注册 `/alice/resource/register`，`resource_list[{uri, resource_type, meta:{image_meta:{data:{identifier},parse_extra:{},image_info:{file_name,width,height,size,format}}, target_meta?}}]` → `data[uri].resource_id`；
   签名 `/alice/message/get_file_url` `{uris, type, format, expire_second}` → `data.file_urls[].main_url`。

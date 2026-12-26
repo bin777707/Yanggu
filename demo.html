@@ -3927,7 +3927,7 @@ window.__apiChunk = (id, chunk, done, status) => {
   if (chunk) smp.onChunk(chunk);
   if (done) { __apiStreams.delete(id); smp.onDone(status); }
 };
-function nativeApi(url, { method = 'GET', headers = {}, body = null, bodyB64 = null, stream = false, onChunk = null } = {}) {
+function nativeApi(url, { method = 'GET', headers = {}, body = null, bodyB64 = null, stream = false, onChunk = null, timeoutMs = 45000 } = {}) {
   return new Promise(resolve => {
     if (!(window.MiniBridge && window.MiniBridge.postMessage)) { resolve({ status: 0, body: '' }); return; }
     const id = 'a' + (++__apiSeq) + '_' + Date.now().toString(36);
@@ -3935,7 +3935,7 @@ function nativeApi(url, { method = 'GET', headers = {}, body = null, bodyB64 = n
       __apiStreams.set(id, { onChunk: onChunk || (() => {}), onDone: st => resolve({ status: st, body: '' }) });
     } else {
       __apiPending.set(id, resolve);
-      setTimeout(() => { if (__apiPending.delete(id)) resolve({ status: 0, body: '' }); }, 45000);
+      setTimeout(() => { if (__apiPending.delete(id)) resolve({ status: 0, body: '' }); }, timeoutMs);
     }
     try { window.MiniBridge.postMessage(JSON.stringify({ action: 'api', id, url, method, headers, body, bodyB64, stream })); }
     catch { resolve({ status: 0, body: '' }); }
@@ -4651,24 +4651,196 @@ async function dbxSignFileUrl(uri, type, format) {
     return f.main_url || f.back_url || '';
   } catch { return ''; }
 }
+function dbxCrc32Hex(bytes) {
+  let table = dbxCrc32Hex._t;
+  if (!table) {
+    table = dbxCrc32Hex._t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      table[n] = c >>> 0;
+    }
+  }
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (((crc ^ 0xFFFFFFFF) >>> 0).toString(16).padStart(8, '0'));
+}
+function dbxHexOf(bytes) {
+  return [...bytes].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function dbxHmacSha256(key, msg) {
+  const enc = new TextEncoder();
+  const kb = typeof key === 'string' ? enc.encode(key) : key;
+  const mb = typeof msg === 'string' ? enc.encode(msg) : msg;
+  const ck = await crypto.subtle.importKey('raw', kb, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', ck, mb));
+}
+function dbxQueryString(params) {
+  return Object.keys(params).sort()
+    .map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
+    .join('&');
+}
+function dbxParseServerTime(v) {
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number') return v < 1e12 ? v * 1000 : v;
+  const n = Number(v);
+  if (!isNaN(n) && n > 0) return n < 1e12 ? n * 1000 : n;
+  const t = Date.parse(v);
+  return isNaN(t) ? 0 : t;
+}
+// 火山引擎 SigV4 签名（与网页 TOP SDK signer 完全一致，CI 探针从 cd chunk 挖到）：
+// 常量 algorithm=HMAC-SHA256, v4Identifier=request, dateHeader=X-Date,
+// tokenHeader=x-security-token, contentSha256Header=X-Content-Sha256, kDatePrefix=""
+// 签名头集合仅含 x-date/x-security-token/x-content-sha256（host/content-type 不签，
+// canonicalHeaders 只遍历 request.headers 中 signable 的头）。
+// HMAC-SHA256 Credential=ak/date8/region/service/request, SignedHeaders=..., Signature=...
+async function dbxVolcSign(o) {
+  const enc = new TextEncoder();
+  const dt = new Date(o.now).toISOString().replace(/[:\-]|\.\d{3}/g, '');
+  const date8 = dt.substr(0, 8);
+  const headers = { 'x-date': dt };
+  if (o.token) headers['x-security-token'] = o.token;
+  let payloadHash;
+  if (o.bodyStr != null) {
+    payloadHash = await dbxSha256Hex(enc.encode(o.bodyStr));
+    headers['x-content-sha256'] = payloadHash;
+  } else {
+    payloadHash = await dbxSha256Hex(new Uint8Array(0));
+  }
+  const signedKeys = Object.keys(headers).sort();
+  const canonVal = v => String(v).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  const canonHeaders = signedKeys.map(k => k + ':' + canonVal(headers[k]) + '\n').join('');
+  const canonical = [String(o.method).toUpperCase(), o.pathname, dbxQueryString(o.query || {}), canonHeaders, signedKeys.join(';'), payloadHash].join('\n');
+  const scope = date8 + '/' + o.region + '/' + o.service + '/request';
+  const stringToSign = ['HMAC-SHA256', dt, scope, await dbxSha256Hex(enc.encode(canonical))].join('\n');
+  let k = await dbxHmacSha256(o.sk, date8);
+  k = await dbxHmacSha256(k, o.region);
+  k = await dbxHmacSha256(k, o.service);
+  k = await dbxHmacSha256(k, 'request');
+  const sig = dbxHexOf(await dbxHmacSha256(k, stringToSign));
+  const out = { 'X-Date': headers['x-date'] };
+  if (headers['x-security-token']) out['x-security-token'] = headers['x-security-token'];
+  if (headers['x-content-sha256']) out['X-Content-Sha256'] = headers['x-content-sha256'];
+  out.Authorization = 'HMAC-SHA256 Credential=' + o.ak + '/' + scope + ', SignedHeaders=' + signedKeys.join(';') + ', Signature=' + sig;
+  return out;
+}
 async function dbxTopUpload(bytes, att, prep) {
-  // 官方网页版用私有上传 SDK 直传字节到 TOP 网关（/top/v1，STS 签名），
-  // 其协议在网页 bundle 中未完整暴露（CI 探针持续挖掘中）。当前回退到服务端
-  // base64 上传接口 /alice/upload/file，拿到资源 uri 后走官方 register+sign 流程；
-  // 若服务端拒绝，错误信息会原样抛出便于定位。
-  const isImg = !!(att && att.mime && att.mime.indexOf('image/') === 0);
-  const body = {
-    file_type: isImg ? 'image' : 'file',
-    biz_type: 'chat',
-    data: dbxBytesB64(bytes),
+  // 官方网页版 TOP SDK 协议（CI 探针从网页 bundle cd chunk 逐段确证）：
+  // 1) GET /top/v1?Action=ApplyImageUpload（ImageX SigV4 + STS）→ SessionKey + StoreInfos[{UploadID,Auth,StoreUri}] + UploadHosts[0]
+  // 2) TOS 初始化：POST {host}/upload/v1/{StoreUri}?uploadmode=part&phase=init → {code:2000,data:{uploadid}}
+  // 3) TOS 直传：POST .../upload/v1/{StoreUri}?uploadid=..&part_number=1&phase=transfer（二进制，头 Authorization=Auth/Content-CRC32/X-Storage-U）
+  // 3.5) TOS 合并：POST ...?uploadmode=part&phase=finish&uploadid=..，body "1:<crc32>"
+  // 4) POST /top/v1?Action=CommitImageUpload，body {"SessionKey":...} → Result.Uri
+  const auth = (prep && prep.auth) || {};
+  const ak = auth.access_key_id || auth.access_key || dbxDeepPick(prep, ['access_key_id', 'AccessKeyId', 'access_key', 'AccessKey']) || '';
+  const sk = auth.secret_access_key || auth.secret_key || dbxDeepPick(prep, ['secret_access_key', 'SecretAccessKey', 'secret_key', 'SecretKey']) || '';
+  const token = auth.session_token || dbxDeepPick(prep, ['session_token', 'SessionToken']) || '';
+  const serviceId = dbxDeepPick(prep, ['service_id', 'serviceId']) || '';
+  if (!ak || !sk || !serviceId) throw new Error('上传凭证不完整（prepare_upload 未返回 auth/service_id）');
+  const region = 'cn-north-1';
+  const svc = 'imagex';
+  const base = 'https://www.doubao.com/top/v1';
+  const serverMs = dbxParseServerTime(auth.current_time) || dbxParseServerTime(dbxDeepPick(prep, ['current_time', 'CurrentTime']));
+  const mime = (att && att.mime) || '';
+  let ext = (((att && att.name) || '').split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!ext || ext === ((att && att.name) || '')) ext = (mime.split('/')[1] || '').toLowerCase().replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+  const profNow = (() => { try { return curProfile() || {}; } catch { return {}; } })();
+  const userId = dbxDeepPick(prep, ['user_id', 'userId', 'uid']) || profNow.userId || profNow.doubaoId || '';
+  const errOf = j => {
+    try {
+      const e = (j && j.ResponseMetadata && j.ResponseMetadata.Error) || {};
+      return e.Message || e.Code || JSON.stringify(j).slice(0, 200);
+    } catch { return JSON.stringify(j).slice(0, 200); }
   };
-  const r = await nativeApi(DBX_UP + '/alice/upload/file', { method: 'POST', headers: dbxImHeaders(), body: JSON.stringify(body) });
-  let j = null;
-  try { j = JSON.parse(r.body); } catch {}
-  if (!j) throw new Error('上传接口 HTTP ' + (r && r.status) + '：' + String((r && r.body) || '').slice(0, 160));
-  const codeBad = j.code !== undefined && String(j.code) !== '0';
-  const uri = dbxDeepPick(j, ['uri', 'file_uri', 'tos_uri', 'url', 'key', 'path']) || '';
-  if (codeBad || !uri) throw new Error('上传被拒：' + JSON.stringify(j).slice(0, 200));
+  // ---- 1) ApplyImageUpload ----
+  const applyParams = {
+    Action: 'ApplyImageUpload', Version: '2018-08-01', ServiceId: serviceId,
+    FileSize: bytes.length, NeedFallback: 'true', 'X-Amz-Expires': '604800',
+    s: Math.random().toString(36).substring(2),
+  };
+  if (ext) applyParams.FileExtension = ext;
+  const applyHeaders = await dbxVolcSign({ method: 'GET', pathname: '/top/v1', query: applyParams, ak, sk, token, region, service: svc, now: serverMs || Date.now() });
+  const ra = await nativeApi(base + '?' + dbxQueryString(applyParams), { method: 'GET', headers: applyHeaders, timeoutMs: 60000 });
+  let ja = null;
+  try { ja = JSON.parse(ra.body); } catch {}
+  if (!ja) throw new Error('ApplyImageUpload 无响应（HTTP ' + (ra && ra.status) + '）：' + String((ra && ra.body) || '').slice(0, 120));
+  const ua = ja.Result && ja.Result.UploadAddress;
+  if (!ua) throw new Error('ApplyImageUpload 被拒：' + errOf(ja));
+  const sessionKey = ua.SessionKey || '';
+  const stores = ua.StoreInfos || ua.store_infos || [];
+  const st0 = stores[0] || {};
+  let uploadId = st0.UploadID || st0.UploadId || st0.upload_id || '';
+  const tosAuth = st0.Auth || st0.auth || '';
+  const storeUri = st0.StoreUri || st0.store_uri || '';
+  // SDK 上下文赋值确证：oid = StoreInfos[0].StoreUri，tosDomain = "https://" + UploadHosts[0]（字符串域名）
+  const hostObj = (Array.isArray(ua.UploadHosts) && ua.UploadHosts[0]) || ua.UploadHost || '';
+  const tosDomain = (typeof hostObj === 'string' ? hostObj
+    : (hostObj.Name || hostObj.name || hostObj.Host || hostObj.host || hostObj.Domain || hostObj.domain || '')) || '';
+  const oid = storeUri;
+  if (!sessionKey || !tosAuth || !oid || !tosDomain)
+    throw new Error('ApplyImageUpload 返回缺少关键字段：' + JSON.stringify(ja).slice(0, 280));
+  const tos = 'https://' + String(tosDomain).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const upHeader = (ua.UploadHeader && typeof ua.UploadHeader === 'object') ? ua.UploadHeader : {};
+  const tosBaseHeaders = () => {
+    const h = {};
+    if (tosAuth) h.Authorization = tosAuth;
+    h['X-Storage-U'] = encodeURIComponent(String(userId || ''));
+    Object.keys(upHeader).forEach(k => { if (k.toLowerCase() !== 'x-storage-mode') h[k] = upHeader[k]; });
+    return h;
+  };
+  const tosCodeErr = (stage, r) => {
+    if (!r || !r.status) return stage + '无响应（网络不可达）';
+    if (r.status >= 400) return stage + '被拒（HTTP ' + r.status + '）：' + String(r.body || '').slice(0, 200);
+    try {
+      const j = JSON.parse(r.body);
+      if (j && j.code !== undefined && String(j.code) !== '2000' && String(j.code) !== '0')
+        return stage + '被拒（code ' + j.code + '）：' + String(j.message || j.msg || r.body).slice(0, 200);
+    } catch {}
+    return '';
+  };
+  // ---- 2) TOS 初始化（SDK initUpload 阶段）：创建分片上传会话，响应 {code:2000,data:{uploadid}} ----
+  const initUrl = tos + '/upload/v1/' + oid + '?uploadmode=part&phase=init';
+  const ri = await nativeApi(initUrl, { method: 'POST', headers: tosBaseHeaders(), timeoutMs: 60000 });
+  const initErr = tosCodeErr('TOS 初始化', ri);
+  if (initErr) throw new Error(initErr);
+  try {
+    const ji = JSON.parse(ri.body);
+    const initId = (ji && ji.data && (ji.data.uploadid || ji.data.upload_id)) || dbxDeepPick(ji, ['uploadid', 'upload_id', 'UploadID', 'UploadId']);
+    if (initId) uploadId = initId;
+    else if (ji && String(ji.code) === '2000') throw new Error('TOS 初始化响应缺少 uploadid：' + String(ri.body).slice(0, 200));
+  } catch (e) {
+    if (e && e.message && e.message.indexOf('TOS 初始化响应缺少') === 0) throw e;
+    // init 响应非 JSON 时沿用 Apply 返回的 UploadID
+  }
+  // ---- 3) TOS 直传（单分片，与 SDK slice uploader 相同的 URL/头）----
+  const crcHex = dbxCrc32Hex(bytes);
+  const upUrl = tos + '/upload/v1/' + oid
+    + '?uploadid=' + encodeURIComponent(uploadId) + '&part_number=1&phase=transfer';
+  const upHeaders = tosBaseHeaders();
+  upHeaders['Content-Type'] = 'application/octet-stream';
+  upHeaders['Content-CRC32'] = crcHex;
+  upHeaders['Content-Disposition'] = 'attachment; filename="' + encodeURI((att && att.name) || 'file') + '"';
+  const ru = await nativeApi(upUrl, { method: 'POST', headers: upHeaders, bodyB64: dbxBytesB64(bytes), timeoutMs: 180000 });
+  const upErr = tosCodeErr('TOS 直传', ru);
+  if (upErr) throw new Error(upErr);
+  // ---- 3.5) TOS 合并（SDK mergeFile/fileMerge 阶段）：body = "1:<crc32>" ----
+  const finUrl = tos + '/upload/v1/' + oid + '?uploadmode=part&phase=finish&uploadid=' + encodeURIComponent(uploadId);
+  const finHeaders = tosBaseHeaders();
+  finHeaders['Content-Type'] = 'text/plain;charset=UTF-8';
+  const rf = await nativeApi(finUrl, { method: 'POST', headers: finHeaders, body: '1:' + crcHex, timeoutMs: 60000 });
+  const finErr = tosCodeErr('TOS 合并', rf);
+  if (finErr) throw new Error(finErr);
+  // ---- 4) CommitImageUpload ----
+  const commitParams = { Action: 'CommitImageUpload', Version: '2018-08-01', ServiceId: serviceId, 'X-Amz-Expires': '604800' };
+  const commitBody = JSON.stringify({ SessionKey: sessionKey });
+  const commitHeaders = await dbxVolcSign({ method: 'POST', pathname: '/top/v1', query: commitParams, bodyStr: commitBody, ak, sk, token, region, service: svc, now: serverMs || Date.now() });
+  commitHeaders['Content-Type'] = 'application/json';
+  const rc = await nativeApi(base + '?' + dbxQueryString(commitParams), { method: 'POST', headers: commitHeaders, body: commitBody, timeoutMs: 60000 });
+  let jc = null;
+  try { jc = JSON.parse(rc.body); } catch {}
+  if (!jc) throw new Error('CommitImageUpload 无响应（HTTP ' + (rc && rc.status) + '）：' + String((rc && rc.body) || '').slice(0, 120));
+  const uri = ((jc.Result && (jc.Result.Uri || jc.Result.uri)) || dbxDeepPick(jc.Result || jc, ['Uri', 'uri', 'StoreUri', 'store_uri']) || storeUri || '');
+  if (!uri) throw new Error('CommitImageUpload 被拒：' + errOf(jc));
   return uri;
 }
 async function dbxUploadChatAtt(att) {
