@@ -494,29 +494,121 @@ function attsHTML(atts = []) {
   }).join('');
 }
 
-function msgEl(m) {
+function msgEl(m, opts = {}) {
   const el = document.createElement('div');
   el.className = 'msg ' + (m.role === 'me' ? 'me' : 'bot');
   if (m.role === 'bot') {
     el.innerHTML = `<div class="m-av"><img src="${botAvatar()}" alt=""></div>
       <div class="m-body"><div class="m-bubble">${attsHTML(m.atts)}<div class="m-text"></div></div>
-      <div class="m-acts"><button class="act-copy">复制</button><button class="act-speak">朗读</button></div></div>`;
+      <div class="m-acts"><button class="act-copy">复制</button><button class="act-speak">朗读</button><button class="act-like ${m.feedback === 1 ? 'on' : ''}" title="点赞"><svg class="ico16"><use href="#i-like"/></svg></button><button class="act-dislike ${m.feedback === 2 ? 'on' : ''}" title="点踩"><svg class="ico16"><use href="#i-unlike"/></svg></button>${opts.lastBot ? '<button class="act-regen"><svg class="ico14"><use href="#i-refresh"/></svg>重新生成</button>' : ''}<button class="act-share"><svg class="ico14"><use href="#i-share"/></svg>分享</button><button class="act-del" title="删除这条消息"><svg class="ico14"><use href="#i-trash"/></svg></button></div></div>`;
     el.querySelector('.m-text').innerHTML = md(m.text);
-    el.querySelector('.act-copy').onclick = () => { navigator.clipboard?.writeText(m.text); toast('已复制'); };
-    el.querySelector('.act-speak').onclick = () => speakText(m.text);
+    el.querySelector('.act-copy').onclick = async () => { await copyText(m.text); toast('已复制'); };
+    const speakBtn = el.querySelector('.act-speak');
+    speakBtn.onclick = () => {
+      if (speakingBtn === speakBtn) { try { speechSynthesis.cancel(); } catch {} speakingBtn.textContent = '朗读'; speakingBtn = null; return; }
+      if (speakingBtn) speakingBtn.textContent = '朗读';
+      speakingBtn = speakBtn; speakBtn.textContent = '停止';
+      speakText(m.text, () => { if (speakingBtn === speakBtn) { speakBtn.textContent = '朗读'; speakingBtn = null; } });
+    };
+    const likeBtn = el.querySelector('.act-like'), dislikeBtn = el.querySelector('.act-dislike');
+    const setFeedbackUI = () => { likeBtn.classList.toggle('on', m.feedback === 1); dislikeBtn.classList.toggle('on', m.feedback === 2); };
+    likeBtn.onclick = async () => { const t = m.feedback === 1 ? 0 : 1; m.feedback = t; setFeedbackUI(); saveChats(); const ok = await msgFeedback(m, t); toast(t === 0 ? '已取消反馈' : ok ? '已点赞' : '已点赞（仅本地，未同步网页版）'); };
+    dislikeBtn.onclick = async () => { const t = m.feedback === 2 ? 0 : 2; m.feedback = t; setFeedbackUI(); saveChats(); const ok = await msgFeedback(m, t); toast(t === 0 ? '已取消反馈' : ok ? '已点踩' : '已点踩（仅本地，未同步网页版）'); };
+    const regenBtn = el.querySelector('.act-regen'); if (regenBtn) regenBtn.onclick = () => msgRegenerate(m);
+    el.querySelector('.act-share').onclick = async () => {
+      const c = activeChat();
+      const link = c && c.serviceId ? ('https://www.doubao.com/chat/' + c.serviceId) : m.text;
+      await copyText(link); toast(c && c.serviceId ? '对话链接已复制' : '内容已复制，可分享');
+    };
+    el.querySelector('.act-del').onclick = () => showConfirm('删除这条消息', '删除后将从对话中移除。', '删除', true, async () => {
+      const c = activeChat(); if (!c) return;
+      await msgDelete(m);
+      const i = c.msgs.indexOf(m); if (i >= 0) c.msgs.splice(i, 1);
+      saveChats(); renderMsgs(); toast('已删除');
+    });
   } else {
     el.innerHTML = `<div class="m-body"><div class="m-bubble">${attsHTML(m.atts)}<div class="m-text"></div></div></div>`;
     el.querySelector('.m-text').innerHTML = md(m.text);
   }
   return el;
 }
-function speakText(text) {
+function speakText(text, onend) {
+  const done = () => { if (onend) onend(); };
   try {
-    const u = new SpeechSynthesisUtterance(String(text).replace(/[#*`>-]/g, '').slice(0, 400));
+    const u = new SpeechSynthesisUtterance(String(text).replace(/[#*`>~-]/g, '').slice(0, 2000));
     u.lang = 'zh-CN';
+    u.onend = done; u.onerror = done;
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
-  } catch { toast('当前环境不支持朗读'); }
+  } catch { toast('当前环境不支持朗读'); done(); }
+}
+
+let speakingBtn = null;
+function dbxIMPost(pathname, cmd, uplinkKey, body) {
+  return dbxPostIm(pathname, { cmd, uplink_body: { [uplinkKey]: body }, sequence_id: dbxUuid(), channel: 2, version: '1' });
+}
+async function msgFeedback(m, type) {
+  const c = activeChat();
+  const convId = c && c.serviceId ? String(c.serviceId) : '';
+  if (!m.mid || !convId || !hasDirectCookie()) return false;
+  try {
+    await dbxIMPost('/im/message/feedback_msg', 2220, 'feedback_msg_uplink_body', {
+      conversation_id: convId, message_id: String(m.mid), conversation_type: 3,
+      feedback_source: 0, feedback_type: type, feedback_detail_types: [],
+    });
+    return true;
+  } catch { return false; }
+}
+async function msgDelete(m) {
+  const c = activeChat();
+  const convId = c && c.serviceId ? String(c.serviceId) : '';
+  if (!m.mid || !convId || !hasDirectCookie()) return false;
+  try {
+    await dbxIMPost('/im/message/batch_update_status', 2210, 'batch_update_msg_status_uplink_body', {
+      conversation_id: convId, conversation_type: 3,
+      message_body_list: [{ message_id: String(m.mid), status: 5, local_message_id: String(m.mid) }],
+    });
+    return true;
+  } catch { return false; }
+}
+async function msgRegenerate(m) {
+  const c = activeChat();
+  if (!c || replying) return;
+  if (m.mid && m.replyId && c.serviceId && hasDirectCookie()) {
+    try {
+      await dbxIMPost('/im/message/switch_regenerate', 2232, 'switch_regenerate_msg_uplink_body', { message_id: String(m.mid), reply_id: String(m.replyId) });
+      toast('已重新生成');
+      await refreshDirectChat(c);
+      return;
+    } catch { /* 回落为重发上一问 */ }
+  }
+  const idx = c.msgs.indexOf(m);
+  let q = '';
+  for (let i = idx - 1; i >= 0; i--) { if (c.msgs[i].role === 'me') { q = c.msgs[i].text; break; } }
+  if (!q) { toast('没有找到对应的问题'); return; }
+  const inp = $('#input');
+  inp.value = q; autoGrow();
+  sendMsg();
+}
+function startSpeechInput(targetEl, after) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('当前环境不支持语音识别，请使用输入框旁的语音按钮'); return; }
+  let rec;
+  try { rec = new SR(); } catch { toast('语音识别不可用'); return; }
+  rec.lang = 'zh-CN'; rec.interimResults = true; rec.maxAlternatives = 1;
+  const base = targetEl.value || '';
+  rec.onresult = e => {
+    let t = '';
+    for (const r of e.results) t += r[0].transcript;
+    targetEl.value = base + t;
+    if (after) after();
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('麦克风权限未开启');
+    else if (e.error === 'no-speech') toast('没有听到声音');
+    else if (e.error !== 'aborted') toast('语音识别失败（' + e.error + '）');
+  };
+  try { rec.start(); toast('正在聆听，说完即停…'); } catch { toast('语音识别启动失败'); }
 }
 
 function heroHTML() {
@@ -551,7 +643,9 @@ function renderMsgs() {
     box.innerHTML = '<div class="msg-note">发送消息开始新对话</div>';
     return;
   }
-  c.msgs.forEach(m => box.appendChild(msgEl(m)));
+  let lastBot = -1;
+  c.msgs.forEach((m, i) => { if (m.role === 'bot') lastBot = i; });
+  c.msgs.forEach((m, i) => box.appendChild(msgEl(m, { lastBot: i === lastBot })));
   scrollMsgs();
 }
 const scrollMsgs = () => { const b = $('#msgs'); b.scrollTop = b.scrollHeight; };
@@ -594,7 +688,7 @@ function sendMsg() {
     typing.remove();
     const rm = { role: 'bot', text: reply };
     c.msgs.push(rm); saveChats();
-    const el = msgEl(rm);
+    const el = msgEl(rm, { lastBot: true });
     const target = el.querySelector('.m-text');
     target.textContent = '';
     box.appendChild(el); scrollMsgs();
@@ -611,14 +705,29 @@ function sendMsg() {
 }
 
 /* ---------------- 附件 / 相机 / 通话 ---------------- */
-const GRADS = [
-  'linear-gradient(160deg,#ff9a5a,#ff5e7a)', 'linear-gradient(160deg,#43e97b,#38f9d7)',
-  'linear-gradient(160deg,#4facfe,#00f2fe)', 'linear-gradient(160deg,#f6d365,#fda085)',
-  'linear-gradient(160deg,#a18cd1,#fbc2eb)', 'linear-gradient(160deg,#30cfd0,#330867)',
-];
 
-function openAttach() { $('#attach-panel').classList.remove('hidden'); $('#emoji-pop').classList.add('hidden'); }
-function closePops() { $('#attach-panel').classList.add('hidden'); $('#emoji-pop').classList.add('hidden'); }
+function renderAttachRecent() {
+  const rec = $('#ap-recent'); if (!rec) return;
+  rec.innerHTML = '';
+  const seen = new Set();
+  const imgs = [];
+  (state.chats || []).forEach(c => (c.msgs || []).forEach(m => ((m.atts || []).forEach(a => {
+    if (a.type === 'img' && a.src && !seen.has(a.src)) { seen.add(a.src); imgs.push(a.src); }
+  }))));
+  const head = document.querySelector('.ap-recent-head');
+  const show = imgs.length > 0;
+  if (head) head.classList.toggle('hidden', !show);
+  rec.classList.toggle('hidden', !show);
+  imgs.slice(-12).forEach(src => {
+    const d = document.createElement('div');
+    d.className = 'ap-ph';
+    d.innerHTML = '<img src="' + escHtml(src) + '" alt="">';
+    d.onclick = () => { addAtt({ type: 'img', src }); closePops(); };
+    rec.appendChild(d);
+  });
+}
+function openAttach() { $('#attach-panel').classList.remove('hidden'); $('#emoji-pop').classList.add('hidden'); document.body.classList.add('attach-on'); renderAttachRecent(); }
+function closePops() { $('#attach-panel').classList.add('hidden'); $('#emoji-pop').classList.add('hidden'); document.body.classList.remove('attach-on'); }
 
 async function openCamera() {
   closePops();
@@ -729,7 +838,7 @@ const PLUGS = [
   ['系统清理助手', '设备清理与优化建议', '已使用 4.6万 次', '#19b5c9', '清', '效率工具', 'skill'],
   ['可视化图表', '把数据变成专业图表', '已使用 7.1万 次', '#2b7fff', '图', '金融', 'skill'],
 ];
-let plugTab = 'plug', plugCat = '精选';
+let plugTab = 'plug', plugCat = '精选', plugQuery = '';
 const plugState = {};
 function renderPlugins() {
   const cats = $('#plug-cats');
@@ -744,7 +853,7 @@ function renderPlugins() {
   $('#plug-sec-label').textContent = plugCat === '精选' ? '大家都在用' : plugCat;
   const list = $('#plug-list');
   list.innerHTML = '';
-  PLUGS.filter(x => x[6] === plugTab && (plugCat === '精选' || x[5] === plugCat || x[5] === '精选')).forEach(([name, desc, uses, color, letter]) => {
+  PLUGS.filter(x => x[6] === plugTab && (plugCat === '精选' || x[5] === plugCat || x[5] === '精选') && (!plugQuery || (x[0] + ' ' + x[1]).toLowerCase().includes(plugQuery))).forEach(([name, desc, uses, color, letter]) => {
     const on = !!plugState[name];
     const row = document.createElement('div');
     row.className = 'plug-row';
@@ -761,7 +870,7 @@ function renderPlugins() {
     };
     list.appendChild(row);
   });
-  if (!list.children.length) list.innerHTML = '<div class="empty-state">该分类暂无插件</div>';
+  if (!list.children.length) list.innerHTML = '<div class="empty-state">' + (plugQuery ? '没有找到相关插件' : '该分类暂无插件') + '</div>';
 }
 function bindPlugins() {
   $$('#plug-tabs button').forEach(b => b.onclick = () => {
@@ -769,22 +878,29 @@ function bindPlugins() {
     $$('#plug-tabs button').forEach(x => x.classList.toggle('on', x === b));
     renderPlugins();
   });
-  $('#plug-search-btn').onclick = () => toast('搜索插件（演示）');
+  $('#plug-search-btn').onclick = () => {
+    const row = $('#plug-searchrow');
+    const nowHidden = row.classList.toggle('hidden');
+    if (!nowHidden) { const inp = $('#plug-search-input'); if (inp && inp.focus) inp.focus(); }
+    else { plugQuery = ''; const inp = $('#plug-search-input'); if (inp) inp.value = ''; renderPlugins(); }
+  };
+  const psi = $('#plug-search-input');
+  if (psi) psi.oninput = () => { plugQuery = psi.value.trim().toLowerCase(); renderPlugins(); };
 }
 
 /* ---------------- AI 创作 ---------------- */
 const AI_CATS = ['推荐', '视频', 'P图', '萌宠', '宝可梦', '动漫'];
 const AI_WORKS = [
-  ['linear-gradient(150deg,#f6d365,#fda085)', '小满', '328', '动漫'],
-  ['linear-gradient(150deg,#a18cd1,#fbc2eb)', 'Luna', '517', '动漫'],
-  ['linear-gradient(150deg,#ff5e7a,#ff9a5a)', '阿桔', '164', 'P图'],
-  ['linear-gradient(150deg,#43e97b,#38f9d7)', 'momo', '209', '萌宠'],
-  ['linear-gradient(150deg,#4facfe,#00f2fe)', '晚风', '432', '视频'],
-  ['linear-gradient(150deg,#fbc2eb,#a6c1ee)', '星野', '286', '宝可梦'],
-  ['linear-gradient(150deg,#30cfd0,#330867)', 'Kira', '118', '视频'],
-  ['linear-gradient(150deg,#fddb92,#d1fdff)', '团子', '764', '萌宠'],
-  ['linear-gradient(150deg,#9890e3,#b0f3cd)', '白昼', '193', 'P图'],
-  ['linear-gradient(150deg,#f6d365,#ffa18e)', '橘子汽水', '541', '宝可梦'],
+  ['linear-gradient(150deg,#f6d365,#fda085)', '小满', '328', '动漫', '夏日动漫风景', 'i-image'],
+  ['linear-gradient(150deg,#a18cd1,#fbc2eb)', 'Luna', '517', '动漫', '梦幻少女插画', 'i-sparkle'],
+  ['linear-gradient(150deg,#ff5e7a,#ff9a5a)', '阿桔', '164', 'P图', '城市夜景P图', 'i-image'],
+  ['linear-gradient(150deg,#43e97b,#38f9d7)', 'momo', '209', '萌宠', '治愈萌宠瞬间', 'i-smile'],
+  ['linear-gradient(150deg,#4facfe,#00f2fe)', '晚风', '432', '视频', '短视频封面图', 'i-play'],
+  ['linear-gradient(150deg,#fbc2eb,#a6c1ee)', '星野', '286', '宝可梦', '宝可梦风格插画', 'i-star'],
+  ['linear-gradient(150deg,#30cfd0,#330867)', 'Kira', '118', '视频', '霓虹人像视频', 'i-video'],
+  ['linear-gradient(150deg,#fddb92,#d1fdff)', '团子', '764', '萌宠', '团子表情包', 'i-face'],
+  ['linear-gradient(150deg,#9890e3,#b0f3cd)', '白昼', '193', 'P图', '春日清新P图', 'i-camera'],
+  ['linear-gradient(150deg,#f6d365,#ffa18e)', '橘子汽水', '541', '宝可梦', '橘子汽水海报', 'i-sparkbox'],
 ];
 let aiCat = '推荐';
 function renderAiCreate() {
@@ -802,13 +918,21 @@ function renderAiCreate() {
   const chips = $('#ai-dock-chips');
   chips.innerHTML = ['生图', '做视频', '照片动起来', '创意扩图'].map(c => `<button class="mchip" data-aichip="${c}">${c}</button>`).join('');
   $$('[data-aichip]', chips).forEach(b => b.onclick = () => { $('#ai-input').value = b.dataset.aichip + '：'; $('#ai-input').focus(); });
-  AI_WORKS.filter(w => aiCat === '推荐' || w[3] === aiCat).forEach(([grad, author, likes]) => {
+  AI_WORKS.filter(w => aiCat === '推荐' || w[3] === aiCat).forEach(([grad, author, likes, , title, icon]) => {
     const el = document.createElement('button');
     el.className = 'ai-card';
-    el.innerHTML = `<div class="ai-thumb" style="background:${grad}"></div>
-      <div class="ai-card-meta"><span class="a-av" style="background:${grad}">${escHtml(author[0])}</span><span class="a-name"></span><span class="a-like">♥ ${likes}</span></div>`;
+    el.innerHTML = `<div class="ai-thumb" style="background:${grad}"><svg class="ico40"><use href="#${icon || 'i-image'}"/></svg><div class="ai-title"></div></div>
+      <div class="ai-card-meta"><span class="a-av" style="background:${grad}">${escHtml(author[0])}</span><span class="a-name"></span><span class="a-like" title="喜欢">♥ ${likes}</span></div>`;
     el.querySelector('.a-name').textContent = author;
-    el.onclick = () => { $('#ai-input').value = '参考这张作品进行创作：'; $('#ai-input').focus(); };
+    el.querySelector('.ai-title').textContent = title || '';
+    el.querySelector('.a-like').onclick = ev => {
+      ev.stopPropagation();
+      const lab = ev.currentTarget;
+      const n = parseInt(lab.textContent.replace(/\D/g, ''), 10) || 0;
+      if (lab.classList.toggle('on')) lab.textContent = '♥ ' + (n + 1);
+      else lab.textContent = '♥ ' + Math.max(0, n - 1);
+    };
+    el.onclick = () => { const inp = $('#ai-input'); inp.value = '参考作品「' + (title || '') + '」进行创作：'; inp.focus(); };
     grid.appendChild(el);
   });
   if (!grid.children.length) grid.innerHTML = '<div class="empty-state">该分类暂无作品</div>';
@@ -818,13 +942,19 @@ function bindAiCreate() {
     const v = $('#ai-input').value.trim();
     if (!v) { toast('先描述你想创作的内容'); return; }
     $('#ai-input').value = '';
-    toast('已提交创作（演示），生成中…');
+    switchView('chat');
+    const inp = $('#input');
+    inp.value = v; autoGrow();
+    if (!replying) sendMsg(); else toast('上一条还在回复中，稍后再试');
   };
   $('#ai-input').onkeydown = e => { if (e.key === 'Enter') send(); };
   $('#ai-plus').onclick = () => $('#file-album').click();
   $('#ai-cam').onclick = openCamera;
-  $('#ai-mic').onclick = () => toast('语音输入（演示）');
-  $('#ai-dots').onclick = () => toast('AI 创作设置（演示）');
+  $('#ai-mic').onclick = () => startSpeechInput($('#ai-input'));
+  $('#ai-dots').onclick = e => showPopMenu(e.currentTarget, [
+    { icon: 'i-chip', label: '选择模型', fn: () => openModelSheet() },
+    { icon: 'i-history', label: '在对话中继续', fn: () => switchView('chat') },
+  ]);
 }
 
 /* ---------------- 定时任务 / 资料库 / 项目 ---------------- */
@@ -1333,6 +1463,25 @@ function applyFontScale() {
   ['#view-home', '#view-chat'].forEach(sel => { const el = $(sel); if (el) el.style.zoom = z; });
 }
 
+/* 选择模型弹层（对话页点头像标题 / AI 创作菜单） */
+function renderModelRows() {
+  const names = ['自动', '快速', '专家', '豆包 2.1 Pro', '豆包 2.2 Turbo', '豆包 2.1 Lite', 'DeepSeek V4.1 Flash', 'Kimi K3.2 Flash', 'Kimi K3.1 Pro 高速', 'Kimi K3.1 Pro', 'Qwen 4 Max', 'GLM 5.4', 'DeepSeek V4 Pro', 'Kimi K3', 'GLM 5.3', 'GLM 5.3 Flash', 'Qwen 3.8 Max', 'Qwen 3.8 Flash', 'MiniMax M4', 'MiniMax M4 高速', 'MiMo V2.6 Pro', 'MiMo V2.6 Flash', 'Step 5'];
+  const cur = state.settings.defModelWork || '';
+  $('#model-rows').innerHTML = names.map(n => `<button class="s-row plain" data-model-pick="${escHtml(n)}">${ri('chip', 'ri-pu')}<span class="s-label">${escHtml(n)}</span>${n === cur ? '<svg class="ico18" style="color:var(--blue)"><use href="#i-check"/></svg>' : ''}</button>`).join('');
+  $$('#model-rows [data-model-pick]').forEach(b => b.onclick = () => pickModel(b.dataset.modelPick));
+}
+function pickModel(name) {
+  state.settings.defModelWork = name;
+  if (name === '快速') state.settings.inputMode = 'fast';
+  else if (name === '专家') state.settings.inputMode = 'expert';
+  else if (name === '自动') state.settings.inputMode = '';
+  saveSettings(); syncModeChip();
+  renderModelRows();
+  toast('已切换为「' + name + '」，下一条消息生效');
+}
+function openModelSheet() { renderModelRows(); $('#ov-model').classList.remove('hidden'); }
+function closeModelSheet() { $('#ov-model').classList.add('hidden'); }
+
 /* 确认框 */
 let cfCallback = null;
 function showConfirm(title, desc, okText, danger, cb) {
@@ -1388,7 +1537,9 @@ function closeAccountSheet() { $('#ov-account').classList.add('hidden'); }
 function bindAccountSheet() {
   $('#acct-close').onclick = closeAccountSheet;
   $('#acct-scrim').onclick = closeAccountSheet;
-  $('#acct-manage').onclick = () => toast('账号管理（演示）');
+  $('#acct-manage').onclick = () => { closeAccountSheet(); switchView('settings'); openSetPage('profile', true); };
+  $('#model-close').onclick = closeModelSheet;
+  $('#model-scrim').onclick = closeModelSheet;
   $('#acct-rows').addEventListener('click', e => {
     const row = e.target.closest('[data-acct-act]');
     const actEl = e.target.closest('[data-act]');
@@ -1398,7 +1549,7 @@ function bindAccountSheet() {
     else if (act === 'acct-profile') { closeAccountSheet(); switchView('settings'); openSetPage('profile', true); }
     else if (act === 'acct-logindev') { closeAccountSheet(); switchView('settings'); openSetPage('loginDevices', true); }
     else if (act === 'acct-privacy') { closeAccountSheet(); switchView('settings'); openSetPage('privacy', true); }
-    else if (act === 'acct-bind') toast('绑定抖音账号后可同步订单与权益（演示）');
+    else if (act === 'acct-bind') { closeAccountSheet(); openVia('https://www.doubao.com/chat/'); }
     else if (act === 'acct-cancel') showConfirm('注销豆包账号', '注销后账号数据将被清除，15 天内可登录恢复。确定要注销吗？', '确认注销', true, () => toast('注销申请已提交（演示）'));
     else if (act === 'acct-logout') showConfirm('退出登录', '退出后可随时重新登录。', '退出登录', true, doLogout);
   });
@@ -1460,7 +1611,7 @@ const SET_PAGES = {
         sRow({ icon: ri('recycle', 'ri-b1'), label: '订阅与额度管理', nav: 'submanage' })
       )}
       ${card(
-        sRow({ icon: '<span class="ri" style="background:transparent;padding:0;border-radius:50%;overflow:hidden"><img src="${botAvatar()}" alt=""></span>', label: '豆包形象', nav: 'avatar', plain: true }) +
+        sRow({ icon: '<span class="ri" style="background:transparent;padding:0;border-radius:50%;overflow:hidden"><img src="' + botAvatar() + '" alt=""></span>', label: '豆包形象', nav: 'avatar', plain: true }) +
         sRow({ icon: ri('speaker', 'ri-pu'), label: '声音', nav: 'voice' }) +
         sRow({ icon: ri('aa', 'ri-gr'), label: '字号与背景', nav: 'fontbg' }) +
         sRow({ icon: ri('brain', 'ri-b1'), label: '记忆', val: () => effSw('memory') ? '已开启' : '未开启', nav: 'memory' }) +
@@ -1648,6 +1799,20 @@ const SET_PAGES = {
         sRow({ icon: ri('doc', 'ri-gr'), label: '记忆内容管理', val: '管理', act: 'memory-manage' }) +
         sRow({ icon: ri('trash', 'ri-rd'), label: '清除全部记忆', act: 'memory-clear', danger: true })
       )}
+    </div>`;
+  },
+
+  memorylist() {
+    const items = [];
+    (state.chats || []).forEach(c => (c.msgs || []).forEach(m => {
+      if (m.role === 'me' && m.text && /(记住|记一下|我叫|我是|我喜欢|我爱|我住|我家|职业|生日)/.test(m.text)) items.push(m.text.trim());
+    }));
+    const uniq = [...new Set(items)].slice(-20).reverse();
+    return `<div class="set-col">
+      ${setHead('记忆内容管理')}
+      <p class="page-title-note">以下来自你对话中主动提到的偏好与个人信息，由本机从对话记录中提取，不上传。</p>
+      ${uniq.length ? card(uniq.map(t => `<div class="s-row plain" style="cursor:default"><span class="s-label">${escHtml(t)}</span></div>`).join('')) : card('<div class="s-row plain" style="cursor:default"><span class="s-label">暂无记录，去对话里告诉豆包「记住：……」试试</span></div>')}
+      ${card(sRow({ icon: ri('trash', 'ri-rd'), label: '清除全部记忆', act: 'memory-clear', danger: true, plain: true }))}
     </div>`;
   },
 
@@ -2141,6 +2306,7 @@ window.__miniBack = () => {
   if (vis('#ov-sync')) { closeSync(); return true; }
   if (vis('#ov-camera')) { closeCamera(); return true; }
   if (vis('#ov-account')) { closeAccountSheet(); return true; }
+  if (vis('#ov-model')) { closeModelSheet(); return true; }
   const sbEl = $('#sidebar');
   if (sbEl && sbEl.classList.contains('dr-searching')) {
     const inp = $('#sb-search-input'); if (inp) inp.value = '';
@@ -2252,7 +2418,7 @@ function bindSetPageOnce() {
     else if (a === 'voice-clone') toast('克隆我的声音（演示）：录制 10 秒音频后生成专属音色');
     else if (a === 'font-preview') { switchView('chat'); toast('当前字号：' + ['小', '标准', '大'][state.settings.fontScale]); }
     else if (a === 'instr-save') { state.settings.customInstr = $('#custom-instr')?.value || ''; saveSettings(); toast('自定义指令已保存'); }
-    else if (a === 'memory-manage') toast('记忆内容由对话自动积累（演示）');
+    else if (a === 'memory-manage') openSetPage('memorylist');
     else if (a === 'memory-clear') showConfirm('清除全部记忆', '清除后豆包将不再记住你的偏好。', '清除', true, () => { setSw('memory', false); toast('记忆已清除'); renderSetPage(); });
     else if (a === 'notify-sys') showConfirm('系统推送通知', '去开启后，可在系统设置中允许豆包发送通知。', '去设置', false, () => toast('演示环境无法跳转系统设置'));
     else if (a === 'privacy-soon') toast('该设置为演示项，暂无实际效果');
@@ -2320,7 +2486,7 @@ const SYNC_SNIPPET = `(async()=>{
       if(!resp.ok)continue;
       var jj=await resp.json();
       var nm=pick(jj,['nickname','nick_name','user_name','display_name','name']);
-      var av=pick(jj,['avatar_url','avatarUrl','avatar','head_img','headImg']);
+      var av=pick(jj,['avatar_url','avatarUrl','avatar_image_url','head_url','avatar','head_img','headImg','profile_image_url','portrait_url']);
       var ph=pick(jj,['phone','mobile','phone_number','mobile_phone']);
       var uid=pick(jj,['user_id','uid','doubao_id']);
       if(nm)out.profile.name=nm;
@@ -2606,6 +2772,7 @@ function dbxParseImMessage(msg) {
   const blocks = Array.isArray(msg.content_block) ? msg.content_block : [];
   const result = {
     messageId: String(msg.message_id || ''),
+    replyId: String(msg.reply_id || ''),
     role: Number(msg.user_type) === 1 ? 'user' : 'assistant',
     text: '', images: [], ts: Number(msg.create_time || 0) || 0,
   };
@@ -2725,10 +2892,30 @@ function dbxDeepPick(obj, keys, depth) {
   for (const v of Object.values(obj)) { const r = dbxDeepPick(v, keys, depth + 1); if (r) return r; }
   return '';
 }
+function dbxAvatarUrl(j) {
+  const okUrl = u => typeof u === 'string' && (/^https?:\/\//.test(u) || /^data:image\//.test(u));
+  const keys = ['avatar_url', 'avatarUrl', 'avatar_image_url', 'avatar_thumb_url', 'avatar_thumb', 'head_url', 'head_img', 'headImg', 'profile_image_url', 'profile_photo_url', 'portrait_url', 'icon_url', 'user_avatar_url', 'mini_avatar_url', 'avatar'];
+  const direct = dbxDeepPick(j, keys);
+  if (okUrl(direct)) return direct;
+  const find = (o, d) => {
+    if (!o || typeof o !== 'object' || d > 6) return '';
+    if (Array.isArray(o)) { for (const v of o) { const r = find(v, d + 1); if (r) return r; } return ''; }
+    for (const k of ['avatar', 'head_img', 'avatar_info', 'user_avatar']) {
+      const v = o[k];
+      if (v && typeof v === 'object') {
+        const u = dbxDeepPick(v, ['url', 'src', 'uri', 'https_url', 'image_url']);
+        if (okUrl(u)) return u;
+      }
+    }
+    for (const v of Object.values(o)) { const r = find(v, d + 1); if (r) return r; }
+    return '';
+  };
+  return find(j, 0);
+}
 function dbxExtractProfile(j) {
-  const name = dbxDeepPick(j, ['nickname', 'nick_name', 'user_name', 'display_name', 'name']);
+  const name = dbxDeepPick(j, ['nickname', 'nick_name', 'nickName', 'screen_name', 'show_name', 'user_name', 'userName', 'display_name', 'user_display_name', 'name']);
   if (!name) return null;
-  const avatarUrl = dbxDeepPick(j, ['avatar_url', 'avatarUrl', 'avatar', 'head_img', 'headImg', 'profile_image_url']);
+  const avatarUrl = dbxAvatarUrl(j);
   const phone = dbxDeepPick(j, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
   const userId = dbxDeepPick(j, ['user_id', 'uid', 'doubao_id', 'doubaoId']);
   const bio = dbxDeepPick(j, ['bio', 'description', 'signature', 'intro']);
@@ -3150,7 +3337,7 @@ async function sendDirect(c, text, typingEl) {
   const rm = { role: 'bot', text: '' };
   c.msgs.push(rm);
   const box = $('#msgs');
-  const el = msgEl(rm);
+  const el = msgEl(rm, { lastBot: true });
   const target = el.querySelector('.m-text');
   box.appendChild(el); scrollMsgs();
   const sendLimit = await dbxCheckSendLimit();
@@ -3175,8 +3362,8 @@ async function sendDirect(c, text, typingEl) {
       model: dbxResolveSendModel(),
       onEvent: ev => {
         if (ev.type === 'delta') { full += ev.text || ''; target.textContent = full; scrollMsgs(); }
-        else if (ev.type === 'meta' && ev.conversationId) { convId = String(ev.conversationId); }
-        else if (ev.type === 'done') { if (ev.conversationId) convId = String(ev.conversationId); if (ev.text) full = ev.text; }
+        else if (ev.type === 'meta' && ev.conversationId) { convId = String(ev.conversationId); if (ev.answerMessageId) rm.mid = String(ev.answerMessageId); }
+        else if (ev.type === 'done') { if (ev.conversationId) convId = String(ev.conversationId); if (ev.text) full = ev.text; if (ev.answerMessageId) rm.mid = String(ev.answerMessageId); }
       },
     });
     if (!convId && st && st.conversationId) convId = String(st.conversationId);
@@ -3259,9 +3446,9 @@ function applySyncData(raw, sourceLabel) {
   const data = unwrapSync(raw);
   const profIn = (data.profile && typeof data.profile === 'object') ? data.profile : {};
   const merged = { ...profIn, ...data };
-  const name = deepPick(profIn, ['nickname', 'nick_name', 'user_name', 'username', 'display_name', 'name'])
+  const name = deepPick(profIn, ['nickname', 'nick_name', 'nickName', 'screen_name', 'show_name', 'user_name', 'userName', 'username', 'display_name', 'name'])
     || deepPick(data, ['nickname', 'nick_name', 'user_name', 'display_name']);
-  const avatarUrl = deepPick(merged, ['avatar_url', 'avatarUrl', 'avatar', 'head_img', 'headImg', 'profile_image_url']);
+  const avatarUrl = dbxAvatarUrl(merged);
   const phone = deepPick(merged, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
   const userId = deepPick(profIn, ['user_id', 'uid', 'doubao_id', 'doubaoId']) || deepPick(data, ['user_id', 'uid']);
   const bio = deepPick(merged, ['bio', 'description', 'signature', 'intro']);
@@ -3329,6 +3516,22 @@ window.addEventListener('message', e => {
   closeSync();
 });
 
+function directMsgsMap(list) {
+  return (list || []).map(m => ({
+    role: m.role === 'user' ? 'me' : 'bot',
+    text: m.text || '',
+    atts: (m.images || []).map(u => ({ type: 'img', src: u })),
+    mid: m.messageId || '', replyId: m.replyId || '',
+  }));
+}
+async function refreshDirectChat(c) {
+  if (!c.serviceId) return;
+  try {
+    const data = await dbxOpenConversation(String(c.serviceId));
+    const msgs = directMsgsMap(data.messages || []);
+    if (msgs.length) { c.msgs = msgs; saveChats(); renderMsgs(); }
+  } catch (e) { toast('刷新对话失败：' + e.message); }
+}
 async function openDirectChat(c) {
   let chat = state.chats.find(x => x.serviceId === c.id);
   if (!chat) {
@@ -3348,11 +3551,7 @@ async function openDirectChat(c) {
   try {
     const data = await dbxOpenConversation(c.id);
     loading.remove();
-    const msgs = (data.messages || []).map(m => ({
-      role: m.role === 'user' ? 'me' : 'bot',
-      text: m.text || '',
-      atts: (m.images || []).map(u => ({ type: 'img', src: u })),
-    }));
+    const msgs = directMsgsMap(data.messages || []);
     if (msgs.length) { chat.msgs = msgs; saveChats(); renderMsgs(); }
     if (data.conversation && data.conversation.title) {
       chat.title = data.conversation.title; c.title = data.conversation.title;
@@ -3453,7 +3652,7 @@ function wire() {
   $('#btn-call').onclick = () => openCall(false);
   $('#btn-vcall').onclick = () => openCall(true);
   $('#btn-new-topic').onclick = () => newChat();
-  $('#topbar-titlebtn').onclick = () => { if (state.view === 'chat') toast('选择模型（演示）'); };
+  $('#topbar-titlebtn').onclick = () => { if (state.view === 'chat') openModelSheet(); };
 
   // 首页
   $$('#seg-mode button').forEach(b => b.onclick = () => setHomeMode(b.dataset.mode));
@@ -3480,7 +3679,7 @@ function wire() {
   $$('#mode-chips .mchip').forEach(c => c.onclick = () => {
     const k = c.dataset.chip;
     if (k === 'mode') { const mm = $('#mode-menu'); if (mm) mm.classList.toggle('hidden'); return; }
-    if (k === 'rec') { toast('录音转写（演示）'); return; }
+    if (k === 'rec') { startSpeechInput($('#input'), autoGrow); return; }
     if (k === 'ai') { switchView('aicreate'); return; }
     if (k === 'call') { openCall(); return; }
   });
@@ -3525,19 +3724,15 @@ function wire() {
   });
   // 点击 dock 外部关闭浮层
   document.addEventListener('click', e => {
-    if (!e.target.closest('#attach-panel') && !e.target.closest('[data-act="album"]') && !e.target.closest('[data-act="file"]') && !e.target.closest('[data-act="camera"]') && !e.target.closest('[data-act="call"]') && !e.target.closest('#attach-panel'))
+    if (!e.target.closest('#attach-panel') && !e.target.closest('[data-act="album"]') && !e.target.closest('[data-act="file"]') && !e.target.closest('[data-act="camera"]') && !e.target.closest('[data-act="call"]') && !e.target.closest('#attach-panel')) {
       $('#attach-panel').classList.add('hidden');
+      document.body.classList.remove('attach-on');
+    }
     if (!e.target.closest('#emoji-pop') && !e.target.closest('#btn-emoji')) $('#emoji-pop').classList.add('hidden');
   });
 
-  // 最近照片（演示占位）
-  const rec = $('#ap-recent');
-  GRADS.forEach(g => {
-    const d = document.createElement('div');
-    d.className = 'ap-ph'; d.style.background = g;
-    d.onclick = () => { addAtt({ type: 'grad', css: g }); closePops(); };
-    rec.appendChild(d);
-  });
+  // 最近照片：真实历史图片（无则整区隐藏）
+  renderAttachRecent();
 
   // 表情
   const emojis = ['😀','😄','😂','🥰','😍','🤔','😅','😭','👍','👏','🙏','💪','🎉','❤️','🔥','✨','🌙','☀️','🍀','🌈','☕','🍔','⚽','🎵','📚','💻','🧠','🚀','🐱','🐶','🌸','⭐'];

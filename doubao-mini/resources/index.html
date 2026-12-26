@@ -103,6 +103,7 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V9" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.87l11-7.2a1 1 0 0 0 0-1.74l-11-7.2A1 1 0 0 0 7 4.8Z" fill="currentColor"/></symbol>
     <symbol id="i-like" viewBox="0 0 24 24"><path d="M7 20.5V11M7 11l4.2-7.2a2 2 0 0 1 3.9 1L14.6 11H20a1.5 1.5 0 0 1 1.5 1.9L20.3 18A2 2 0 0 1 18.4 19.5H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-unlike" viewBox="0 0 24 24"><g transform="scale(-1 1) translate(-24 0)"><path d="M7 20.5V11M7 11l4.2-7.2a2 2 0 0 1 3.9 1L14.6 11H20a1.5 1.5 0 0 1 1.5 1.9L20.3 18A2 2 0 0 1 18.4 19.5H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="6.2" cy="18.5" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.2" cy="15.5" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8l-5-5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 13h6M9 16.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -216,6 +217,7 @@
         <div class="sub-seg" id="plug-tabs"><button class="on" data-pt="plug">插件</button><button data-pt="skill">技能</button></div>
         <button class="icon-btn" id="plug-search-btn"><svg class="ico20"><use href="#i-search"/></svg></button>
       </div>
+      <div class="lib-searchrow hidden" id="plug-searchrow"><svg class="ico16"><use href="#i-search"/></svg><input id="plug-search-input" placeholder="搜索插件 / 技能" autocomplete="off"></div>
       <div class="sub-scroll">
         <div class="cat-row" id="plug-cats"></div>
         <div class="plug-sec-label" id="plug-sec-label">大家都在用</div>
@@ -483,6 +485,19 @@
           <button class="sheet-link" id="acct-manage">管理</button>
         </div>
         <div id="acct-rows"><!-- js --></div>
+      </div>
+    </div>
+
+    <!-- ============ 选择模型弹层 ============ -->
+    <div class="sheet-wrap hidden" id="ov-model">
+      <div class="sheet-scrim" id="model-scrim"></div>
+      <div class="sheet" id="model-sheet">
+        <div class="sheet-head">
+          <button class="sheet-link" id="model-close">取消</button>
+          <div class="sheet-title">选择模型</div>
+          <span class="sheet-link" style="visibility:hidden">取消</span>
+        </div>
+        <div id="model-rows"><!-- js --></div>
       </div>
     </div>
 

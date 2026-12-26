@@ -275,7 +275,7 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 .m-thumbs{margin-bottom:8px}
 .m-thumbs img{max-width:220px;border-radius:12px}
 .m-thumbs .f{background:var(--card2);padding:10px 14px;border-radius:10px;display:inline-block;font-size:13.5px}
-.m-acts{display:flex;gap:6px;margin-top:8px}
+.m-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .m-acts button{font-size:12px;color:var(--tx-3);padding:4px 10px;border-radius:8px;background:var(--card)}
 .m-acts button:hover{color:var(--tx)}
 .msg-note{text-align:center;color:var(--tx-3);font-size:12.5px;padding:14px 0 20px}
@@ -297,6 +297,8 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 /* ---------------- 通用子页头 ---------------- */
 .sub-head{flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;gap:8px;position:relative}
 #view-library .sub-seg{position:absolute;left:50%;transform:translateX(-50%)}
+#view-library .sub-head{justify-content:flex-start}
+#view-library #lib-search-btn{margin-left:auto}
 .sub-title{font-family:var(--serif);font-size:18px;font-weight:700}
 .sub-head-ph{width:34px}
 .sub-seg{display:inline-flex;background:var(--card2);border-radius:999px;padding:3px}
@@ -326,7 +328,9 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 /* ---------------- AI 创作 ---------------- */
 #view-aicreate .ai-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 12px 10px;align-content:start;min-height:0}
 .ai-card{border-radius:14px;overflow:hidden;background:var(--card);text-align:left;padding:0}
-.ai-thumb{aspect-ratio:3/3.4;background-size:cover;background-position:center;position:relative}
+.ai-thumb{height:176px;background-size:cover;background-position:center;position:relative;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92)}
+.ai-thumb .ai-title{position:absolute;left:0;right:0;bottom:0;padding:28px 10px 9px;background:linear-gradient(transparent,rgba(0,0,0,.5));color:#fff;font-size:13px;font-weight:600;text-align:left}
+.ai-card-meta .a-like.on{color:#ff5e7a}
 .ai-card-meta{display:flex;align-items:center;gap:7px;padding:8px 10px;font-size:12px;color:var(--tx-2)}
 .ai-card-meta .a-av{width:20px;height:20px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700}
 .ai-card-meta .a-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -678,3 +682,18 @@ body.dock-on .toast{bottom:196px}
   .mode-menu:not(.hidden),.attach-panel:not(.hidden),.emoji-pop:not(.hidden),
   .lib-menu:not(.hidden),.dr-pop:not(.hidden),.pop-menu,.set-pop,.cf-card{animation:none!important}
 }
+
+/* 消息动作按钮 / 按压反馈 / 文本选择收敛 */
+.m-acts button{display:inline-flex;align-items:center;gap:4px}
+.m-acts button.on{color:var(--blue)}
+.m-acts button.on svg path{fill:currentColor}
+.m-acts button:active{transform:scale(.94)}
+*{ -webkit-tap-highlight-color:transparent; }
+body{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+input,textarea{ -webkit-user-select:text; user-select:text; }
+button:focus{outline:none}
+.icon-btn,.round-btn,.mchip{transition:transform .12s ease,background .15s ease}
+.icon-btn:active,.round-btn:active,.mchip:active{transform:scale(.94)}
+.s-row:active{background:rgba(127,127,135,.14)}
+.ap-ph img{width:100%;height:100%;object-fit:cover;display:block}
+body.attach-on .toast{bottom:400px}

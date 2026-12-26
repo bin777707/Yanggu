@@ -50,6 +50,12 @@
   消息结构 `parseImMessage`：`content_type=9999` 时走 `content_block[]`
   （10000 文本 / 10040 思考 / 10052 附件 / 2074 生成图），否则 `content` JSON 的 `text` / `images`。
 - 删除：`/im/conversation/batch_del_user_conv`，`cmd=4171`。
+- 消息反馈（2026-12-26 据 chat bundle 确证）：`/im/message/feedback_msg`，`cmd=2220`，
+  `feedback_msg_uplink_body{conversation_id, message_id, conversation_type:3, feedback_source:0, feedback_type(1赞/2踩/0取消), feedback_detail_types:[]}`。
+- 消息删除：`/im/message/batch_update_status`，`cmd=2210`，
+  `batch_update_msg_status_uplink_body{conversation_id, conversation_type:3, message_body_list:[{message_id, status:5(已删除), local_message_id}]}`。
+- 切换重新生成：`/im/message/switch_regenerate`，`cmd=2232`，
+  `switch_regenerate_msg_uplink_body{message_id, reply_id}`（在已有候选间切换；无候选时客户端以 `ext.regen=1` 重发）。
 
 ## 3. 扫码登录：passport 三端点
 
