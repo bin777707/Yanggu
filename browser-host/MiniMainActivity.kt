@@ -276,7 +276,7 @@ class MiniMainActivity : ComponentActivity() {
                 conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     requestMethod = method
                     connectTimeout = 15000
-                    readTimeout = if (stream) 120000 else 30000
+                    readTimeout = if (stream) 120000 else 60000
                     instanceFollowRedirects = true
                 }
                 val ck = try { CookieManager.getInstance().getCookie(urlStr) ?: "" } catch (t: Throwable) { "" }
