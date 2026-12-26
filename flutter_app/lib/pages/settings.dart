@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../crypto.dart';
 import '../orientation.dart';
+import '../window_keeper.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -100,6 +101,24 @@ class _SettingsPageState extends State<SettingsPage> {
   void _setIcon(VoidCallback change) {
     change();
     widget.changed();
+  }
+
+  /// 切换屏幕方向；电脑版同时切换到该方向上次的窗口大小
+  void _setOrientation(String mode) {
+    _setIcon(() => widget.store.data.settings.orientation = mode);
+    final keeper = gWindowKeeper;
+    if (keeper != null && mode != 'auto') keeper.switchTo(mode);
+  }
+
+  Future<void> _resetWindow() async {
+    final keeper = gWindowKeeper;
+    if (keeper == null) {
+      toast(context, '当前无法调整窗口');
+      return;
+    }
+    await keeper.resetToDefault();
+    widget.changed();
+    if (mounted) toast(context, '已复原默认比例');
   }
 
   Future<void> _removeFont(FontEntry f) async {
@@ -412,9 +431,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       const SizedBox(height: 4),
                       _fontSlot('屏幕方向', '横屏、竖屏锁定；跟随则由设备传感器决定', [
-                        choiceChip('跟随', s.orientation == 'auto', () => _setIcon(() => s.orientation = 'auto')),
-                        choiceChip('横屏', s.orientation == 'landscape', () => _setIcon(() => s.orientation = 'landscape')),
-                        choiceChip('竖屏', s.orientation == 'portrait', () => _setIcon(() => s.orientation = 'portrait')),
+                        choiceChip('跟随', s.orientation == 'auto', () => _setOrientation('auto')),
+                        choiceChip('横屏', s.orientation == 'landscape', () => _setOrientation('landscape')),
+                        choiceChip('竖屏', s.orientation == 'portrait', () => _setOrientation('portrait')),
                       ]),
                       const SizedBox(height: 12),
                       _fontSlot('横屏侧栏位置', '横屏时底栏竖排在左侧或右侧', [
@@ -558,6 +577,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (WindowKeeper.supported) ...[
+                  _section('窗口'),
+                  cardBox(
+                    child: _row('一键复原默认比例', '竖屏 9:16、横屏 16:9，并回到屏幕中央。手动调整后的大小与位置会自动记住', () => _resetWindow()),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _section('关于'),
                 cardBox(
                   child: Column(

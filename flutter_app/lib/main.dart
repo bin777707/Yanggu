@@ -16,6 +16,7 @@ import 'orientation.dart';
 import 'models.dart';
 import 'quotes.dart';
 import 'store.dart';
+import 'window_keeper.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -42,6 +43,18 @@ class _DesktopBoot extends StatefulWidget {
   State<_DesktopBoot> createState() => _DesktopBootState();
 }
 
+/// 恢复上次的窗口大小与位置（失败时保持系统默认窗口，不影响启动）
+Future<void> _initWindow(Store store) async {
+  if (!WindowKeeper.supported) return;
+  try {
+    final keeper = WindowKeeper(store.data.settings, store.save);
+    gWindowKeeper = keeper;
+    await keeper.start();
+  } catch (_) {
+    gWindowKeeper = null;
+  }
+}
+
 class _DesktopBootState extends State<_DesktopBoot> {
   Store? _store;
   Object? _error;
@@ -57,6 +70,7 @@ class _DesktopBootState extends State<_DesktopBoot> {
       final store = Store();
       await Future.wait([store.load(), loadQuotes()]);
       applyStoreSettings(store.data.settings);
+      await _initWindow(store);
       if (mounted) setState(() => _store = store);
     } catch (e) {
       if (mounted) setState(() => _error = e);

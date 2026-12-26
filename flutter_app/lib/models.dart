@@ -188,6 +188,9 @@ class Settings {
     this.pureBlack = false,
     this.sideBarOnRight = true,
     this.orientation = 'auto',
+    this.winLandscape,
+    this.winPortrait,
+    this.winLastMode = 'portrait',
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -206,9 +209,16 @@ class Settings {
   bool pureBlack; // 纯黑模式（独立于配色）：深色配色的背景改为纯黑，AMOLED 省电
   bool sideBarOnRight; // 横屏时侧栏位置：true 放右侧，false 放左侧
   String orientation; // 屏幕方向：auto 跟随 / landscape 横屏 / portrait 竖屏
+  // 电脑版窗口记忆：[x, y, 宽, 高]；null 表示使用默认比例
+  List<int>? winLandscape;
+  List<int>? winPortrait;
+  String winLastMode; // 上次使用的窗口方向：landscape / portrait
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
+        'winLandscape': winLandscape,
+        'winPortrait': winPortrait,
+        'winLastMode': winLastMode,
         'font': font,
         'latinFont': latinFont,
         'digitFont': digitFont,
@@ -252,6 +262,9 @@ class Settings {
       pureBlack: j['pureBlack'] as bool? ?? false,
       sideBarOnRight: j['sideBarOnRight'] as bool? ?? true,
       orientation: const ['auto', 'landscape', 'portrait'].contains(j['orientation']) ? '${j['orientation']}' : 'auto',
+      winLandscape: _rectOf(j['winLandscape']),
+      winPortrait: _rectOf(j['winPortrait']),
+      winLastMode: j['winLastMode'] == 'landscape' ? 'landscape' : 'portrait',
     );
   }
 }
@@ -378,4 +391,16 @@ class AppData {
       ],
     );
   }
+}
+
+/// 解析窗口记忆 [x, y, 宽, 高]；格式不对时返回 null
+List<int>? _rectOf(Object? v) {
+  if (v is! List || v.length != 4) return null;
+  final out = <int>[];
+  for (final e in v) {
+    if (e is! num) return null;
+    out.add(e.round());
+  }
+  if (out[2] < 200 || out[3] < 200) return null;
+  return out;
 }
