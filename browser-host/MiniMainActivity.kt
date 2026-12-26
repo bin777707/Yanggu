@@ -625,14 +625,14 @@ class MiniMainActivity : ComponentActivity() {
                     indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#B9BEC6"))
                 }
             } catch (t: Throwable) { }
-            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER_HORIZONTAL)
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { gravity = Gravity.CENTER_HORIZONTAL }
         }
         val tip = TextView(this).apply {
             text = "加载中"
             textSize = 12f
             setTextColor(Color.parseColor("#9AA0A6"))
             gravity = Gravity.CENTER
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL }
             lp.topMargin = dp(10)
             layoutParams = lp
         }
