@@ -223,7 +223,10 @@ jobs:
       - name: 打包为 zip
         shell: pwsh
         run: |
-          Compress-Archive -Path "build/flutter_win/build/windows/x64/runner/Release/*" -DestinationPath "shuyi-windows-x64.zip"
+          # 便携结构：shuyi\journal.exe，数据首次运行时生成在 shuyi\data\，整个 shuyi 文件夹可直接拷走
+          New-Item -ItemType Directory -Path "staging/shuyi" -Force | Out-Null
+          Copy-Item -Path "build/flutter_win/build/windows/x64/runner/Release/*" -Destination "staging/shuyi" -Recurse
+          Compress-Archive -Path "staging/shuyi" -DestinationPath "shuyi-windows-x64.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: shuyi-windows-x64

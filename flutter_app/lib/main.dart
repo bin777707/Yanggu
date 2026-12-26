@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter, FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 
 import 'pages/backpack.dart';
@@ -55,10 +56,7 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _syncIcon();
-    // 后台整理存储：合并重复照片、清理无人引用的照片与临时文件
-    store.cleanupStorage().then((freed) {
-      if (mounted && freed > 0) setState(() {});
-    });
+    // 注意：存储整理不在启动时自动执行（会读取全部照片，拖慢启动），改为在设定页手动触发
   }
 
   @override
@@ -327,12 +325,17 @@ class _SideBarState extends State<SideBar> {
     super.dispose();
   }
 
+  /// 电量仅在安卓显示；电脑版不读取也不显示
+  bool get _showBattery => defaultTargetPlatform == TargetPlatform.android;
+
   Future<void> _refresh() async {
     int? level;
-    try {
-      level = await _channel.invokeMethod<int>('batteryLevel');
-    } catch (_) {
-      level = null;
+    if (_showBattery) {
+      try {
+        level = await _channel.invokeMethod<int>('batteryLevel');
+      } catch (_) {
+        level = null;
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -445,15 +448,18 @@ class _SideBarState extends State<SideBar> {
               children: [
                 Text(time, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: pal.ink, fontFeatures: const [FontFeature.tabularFigures()])),
                 const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.battery_std_rounded, size: 14, color: pal.muted),
-                    const SizedBox(width: 3),
-                    Text(_battery == null ? '--' : '$_battery%', style: TextStyle(fontSize: 12, color: pal.muted)),
-                  ],
-                ),
-                const SizedBox(height: 18),
+                if (_showBattery) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.battery_std_rounded, size: 14, color: pal.muted),
+                      const SizedBox(width: 3),
+                      Text(_battery == null ? '--' : '$_battery%', style: TextStyle(fontSize: 12, color: pal.muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                ] else
+                  const SizedBox(height: 14),
                 Builder(
                   builder: (btnContext) => PressScale(
                     scale: 0.9,

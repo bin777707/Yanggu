@@ -53,8 +53,47 @@ class Store {
 
   static const String fileName = 'shuyi-journal.json';
 
+  /// 数据目录：Windows 为主程序所在目录下的 data 子目录（整个文件夹可整体拷走）；
+  /// 其他平台使用应用文档目录。Windows 目录不可写时回退到文档目录。
+  Future<Directory> _resolveDataDir() async {
+    if (!Platform.isWindows) return getApplicationDocumentsDirectory();
+    final portable = Directory('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}data');
+    try {
+      await portable.create(recursive: true);
+      final probe = File('${portable.path}${Platform.pathSeparator}.write-test');
+      await probe.writeAsString('ok', flush: true);
+      await probe.delete();
+    } catch (_) {
+      return getApplicationDocumentsDirectory();
+    }
+    // 首次进入便携目录时，把旧版（文档目录）里的数据迁移过来
+    final portableFile = File('${portable.path}${Platform.pathSeparator}$fileName');
+    if (!await portableFile.exists()) {
+      final old = await getApplicationDocumentsDirectory();
+      if (await File('${old.path}${Platform.pathSeparator}$fileName').exists()) {
+        await _copyDir(old, portable);
+      }
+    }
+    return portable;
+  }
+
+  /// 递归复制目录（仅用于一次性数据迁移）；已存在的文件不覆盖
+  static Future<void> _copyDir(Directory from, Directory to) async {
+    await to.create(recursive: true);
+    await for (final e in from.list(recursive: true)) {
+      final rel = e.path.substring(from.path.length);
+      final target = '${to.path}$rel';
+      if (e is Directory) {
+        await Directory(target).create(recursive: true);
+      } else if (e is File && !await File(target).exists()) {
+        await Directory(File(target).parent.path).create(recursive: true);
+        await e.copy(target);
+      }
+    }
+  }
+
   Future<void> load() async {
-    dir = await getApplicationDocumentsDirectory();
+    dir = await _resolveDataDir();
     _file = File('${dir.path}/$fileName');
     await purgeTemp();
     if (await _file.exists()) {
@@ -106,6 +145,8 @@ class Store {
 
   /// 清理临时文件：选图、选文件、导出时系统会在缓存目录留下副本，用完即可删除
   Future<void> purgeTemp() async {
+    // Windows 的临时目录是整个系统 %TEMP%，与其他程序共用，不能清空
+    if (Platform.isWindows) return;
     try {
       final tmp = await getTemporaryDirectory();
       await for (final e in tmp.list()) {
@@ -328,7 +369,7 @@ class Store {
     final data = await _file.exists() ? await _file.length() : 0;
     var temp = 0;
     try {
-      temp = await sizeOf(await getTemporaryDirectory());
+      if (!Platform.isWindows) temp = await sizeOf(await getTemporaryDirectory());
     } catch (_) {
       // 缓存目录不可用时按 0 计
     }
