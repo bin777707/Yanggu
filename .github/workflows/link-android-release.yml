@@ -139,27 +139,6 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "dist/link-android-${name}.apk"
           ls -la dist
 
-      - name: 导出产物到当前分支（仅提交信息含 [export-apk] 时；便于取回后上传 Drive）
-        if: contains(github.event.head_commit.message, '[export-apk]') && !startsWith(github.ref, 'refs/tags/')
-        run: |
-          set -x
-          ls -la dist
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist/*.apk
-          git commit -q -m "chore(link): 导出Android 安装包 APK构建产物 [skip ci]"
-          for i in 1 2 3 4 5; do
-            git fetch -q origin "$GITHUB_REF_NAME"
-            if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
-              exit 0
-            fi
-            echo "push attempt $i failed; status:"
-            git status | head -n 20
-            git rebase --abort 2>/dev/null || true
-            sleep $((i * 3))
-          done
-          exit 1
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -244,23 +223,6 @@ jobs:
           Get-Process -Name link -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host "冒烟测试通过"
 
-      - name: 导出产物到当前分支（仅提交信息含 [export-apk] 时；便于取回后上传 Drive）
-        if: contains(github.event.head_commit.message, '[export-apk]') && !startsWith(github.ref, 'refs/tags/')
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist/link-windows-x64.exe
-          git commit -q -m "chore(link): 导出Windows exe构建产物 [skip ci]"
-          for i in 1 2 3 4 5; do
-            git fetch -q origin "$GITHUB_REF_NAME"
-            if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
-              exit 0
-            fi
-            git rebase --abort 2>/dev/null || true
-            sleep $((i * 3))
-          done
-          exit 1
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -284,6 +246,45 @@ jobs:
             if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
               exit 0
             fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 3))
+          done
+          exit 1
+
+  # 仅当提交信息含 [export-apk] 时：把两个构建产物一次性提交回当前分支（单一推送者，避免竞争），
+  # 便于在无法下载 Actions 产物的环境中取回。[skip ci] 避免循环触发。
+  export:
+    needs: [build-android, build-windows]
+    if: contains(github.event.head_commit.message, '[export-apk]') && !startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          pattern: link-*
+          path: link/dist
+          merge-multiple: true
+
+      - name: 提交并推送（带重试）
+        working-directory: link
+        run: |
+          set -x
+          ls -la dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist/*.apk dist/*.exe
+          git commit -q -m "chore(link): 导出 Android APK 与 Windows exe 构建产物 [skip ci]"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            git status | head -n 20
             git rebase --abort 2>/dev/null || true
             sleep $((i * 3))
           done
