@@ -63,7 +63,17 @@
   快速预检 `/alice/resource/pre_check_fast_upload`（`fingerprint_meta` 含 SHA-256 的 `origin_hash`、`biz_domain:"bot_chat"`、`upload_scene:"CHAT_DIRECT_IMAGE"`，命中后用 `target_uri/target_resource_id` 注册）；
   准备 `/alice/resource/prepare_upload` `{resource_type}`（File=1/Image=2/Audio=3/Video=4）返回
   `upload_auth_token{access_key,secret_key,session_token,current_time,expired_time}`、`service_id`、`upload_host`；
-  字节经官方上传 SDK（`refreshSTSToken`/`setOption{imageHost}`）直传 `https://www.doubao.com/top/v1`，SDK 内部协议未在已抓 bundle 中暴露；
+  字节经官方上传 SDK（`refreshSTSToken`/`setOption{imageHost}`）直传 `https://www.doubao.com/top/v1`；
+  SDK 本体在 async chunk `cd.*.js`（火山 ImageX/TOS 上传 SDK），协议已由 CI 探针深挖确证：
+  STS 形状 `{CurrentTime,ExpiredTime,SessionToken,AccessKeyId,SecretAccessKey}`（源 `auth.{current_time,expired_time,session_token,access_key_id,secret_access_key}`）；
+  ① `GET /top/v1?Action=ApplyImageUpload&Version=2018-08-01&ServiceId&FileSize&FileExtension&NeedFallback=true&s=<rand>&X-Amz-Expires=604800`，
+  ImageX SigV4 签名（算法 `HMAC-SHA256`、scope `date8/cn-north-1/imagex/request`、密钥链 `HMAC(sk,date8)→region→service→request` 无前缀、
+  头 `X-Date`/`x-security-token`/`X-Content-Sha256`，host 与 content-type 不签，payload hash 为体 SHA-256/空串 SHA-256）→
+  `Result.UploadAddress{SessionKey, StoreInfos[{StoreId,UploadID,Auth,StoreUri}], UploadHosts[0], UploadHeader}`；
+  ② TOS 直传 `POST {UploadHosts[0]域名}/upload/v1/{oid}?uploadid={UploadID}&part_number=1&phase=transfer`（二进制体），
+  头 `Authorization: StoreInfos[0].Auth`、`Content-CRC32: <crc32hex>`、`X-Storage-U: encodeURIComponent(userId)` + 合并 UploadHeader；
+  ③ `POST /top/v1?Action=CommitImageUpload&Version=2018-08-01&ServiceId&X-Amz-Expires=604800`，body `{"SessionKey":...}` →
+  `Result.Uri` 即注册用 uri（亦等于 StoreInfos[0].StoreUri）；
   注册 `/alice/resource/register`，`resource_list[{uri, resource_type, meta:{image_meta:{data:{identifier},parse_extra:{},image_info:{file_name,width,height,size,format}}, target_meta?}}]` → `data[uri].resource_id`；
   签名 `/alice/message/get_file_url` `{uris, type, format, expire_second}` → `data.file_urls[].main_url`。
 - 发送附件块：`block_type=10052` 排在文本块之前；图片附件 `{type:1(AttachmentTypeImage), identifier, image:{image_ori:{url,width,height,format,url_formats:{}}, image_thumb:{...}}, parse_state:1, review_state:1, upload_status:1, progress:100}`（枚举 ParseState_Success=1、ReviewState_Access=1、UploadStatusSuccess=1）。

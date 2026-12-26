@@ -165,6 +165,11 @@ def main():
             (r"getInfoFromSelectRoute", "host object shape", 200, 1200, 2),
             (r"Object\.assign\(this\.currFileCtx", "ctx assign", 100, 1200, 3),
             (r"fileMerge", "fileMerge all", 300, 1200, 3),
+            (r"phase=init", "initUpload full method", 400, 2600, 2),
+            (r"phase=(finish|merge|complete)", "merge phase request", 600, 900, 3),
+            (r'stage:"fileMerge"', "fileMerge stage ctx", 900, 1500, 3),
+            (r"uploadmode", "uploadmode all", 300, 500, 5),
+            (r"upload_id", "upload_id response parse", 300, 500, 4),
         ]:
             lines.append(f"#### {label}")
             shown = 0
