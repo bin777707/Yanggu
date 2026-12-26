@@ -72,6 +72,19 @@ Note: `windows-desktop` must declare OkHttp explicitly (`parsers` keeps it
 test runs on the ubuntu runner for toolchain stability — only the optional
 jpackage packaging step needs a Windows host.
 
+### Permanent release (recommended download)
+
+Release **`fix17-build-20261226`** — <https://github.com/bin777707/Yanggu/releases/tag/fix17-build-20261226>
+(tag on this branch, published via `android-build.yml` → `publish_github_release=true`
+with `flutter_run` / `windows_run`; release assets never expire, unlike artifacts):
+
+| Asset | Content |
+|---|---|
+| `Aether-android-release.apk` | Native Android (fix17, R8, CI temp-key signed) |
+| `Aether-flutter-android.apk` | Flutter UI Android (release) |
+| `Aether-flutter-windows.zip` | Flutter UI Windows desktop (portable) |
+| `Aether-desktop-fat.jar` | Desktop prototype fat jar (`java -jar`, `--check` self-test) |
+
 ## License
 
 Licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
