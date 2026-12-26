@@ -92,18 +92,25 @@ jobs:
         shell: pwsh
         run: |
           $appDir = Join-Path $env:GITHUB_WORKSPACE 'flutter_app'
-          $release = Get-ChildItem (Join-Path $appDir 'build/windows') -Recurse -Directory -Filter Release |
-            Select-Object -First 1
-          if (-not $release) {
-            Get-ChildItem (Join-Path $appDir 'build') -Recurse -Depth 4 |
-              Select-Object -ExpandProperty FullName | ForEach-Object { Write-Host "::error title=zip debug::$_" }
-            throw "No Release output directory under flutter_app/build/windows"
+          try {
+            $buildRoot = Join-Path $appDir 'build/windows'
+            $release = Get-ChildItem $buildRoot -Recurse -Directory -Filter Release -ErrorAction Stop |
+              Select-Object -First 1
+            if (-not $release) { throw "No Release directory under $buildRoot" }
+            $zip = Join-Path $appDir 'aether-flutter-windows.zip'
+            if (Test-Path $zip) { Remove-Item $zip -Force }
+            Compress-Archive -Path (Join-Path $release.FullName '*') -DestinationPath $zip -Force
+            if (-not (Test-Path $zip)) { throw "Zip missing after Compress-Archive: $zip" }
+            Write-Host ("::notice title=zip ok::{0} bytes from {1}" -f (Get-Item $zip).Length, $release.FullName)
+          } catch {
+            $msg = ($_.Exception.Message -replace '\s+', ' ')
+            if ($msg.Length -gt 400) { $msg = $msg.Substring(0, 400) }
+            Write-Host "::error title=zip step::$msg"
+            Get-ChildItem (Join-Path $appDir 'build') -Recurse -Depth 4 -ErrorAction SilentlyContinue |
+              Select-Object -First 60 -ExpandProperty FullName |
+              ForEach-Object { Write-Host "::error title=zip debug::$_" }
+            exit 1
           }
-          $zip = Join-Path $appDir 'aether-flutter-windows.zip'
-          if (Test-Path $zip) { Remove-Item $zip -Force }
-          Compress-Archive -Path (Join-Path $release.FullName '*') -DestinationPath $zip -Force
-          if (-not (Test-Path $zip)) { throw "Zip step did not produce $zip" }
-          Write-Host "Created $zip ($((Get-Item $zip).Length) bytes) from $($release.FullName)"
 
       - uses: actions/upload-artifact@v7
         if: success()
