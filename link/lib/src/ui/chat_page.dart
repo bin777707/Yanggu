@@ -281,9 +281,9 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                   ),
                   if (!_isGroup)
                     ProtocolPicker(
-                      current: device!,
-                      options: _c.protocolOptionsFor(device!),
-                      onSelected: (p) => _c.setPreferredProtocol(device!.ip, p),
+                      current: device,
+                      options: _c.protocolOptionsFor(device),
+                      onSelected: (p) => _c.setPreferredProtocol(device.ip, p),
                     ),
                 ],
               ),
