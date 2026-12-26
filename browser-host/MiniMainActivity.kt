@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
 import android.util.Log
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
@@ -266,6 +267,7 @@ class MiniMainActivity : ComponentActivity() {
         val method = obj.optString("method", "GET").uppercase()
         val stream = obj.optBoolean("stream", false)
         val bodyStr = if (obj.has("body") && !obj.isNull("body")) obj.optString("body") else null
+        val bodyB64 = if (obj.has("bodyB64") && !obj.isNull("bodyB64")) obj.optString("bodyB64") else null
         val hdrs = obj.optJSONObject("headers")
         Thread {
             var status = 0
@@ -291,7 +293,10 @@ class MiniMainActivity : ComponentActivity() {
                     }
                 }
                 if (!hasAcceptEnc) conn.setRequestProperty("Accept-Encoding", "identity")
-                if (bodyStr != null) {
+                if (!bodyB64.isNullOrEmpty()) {
+                    conn.doOutput = true
+                    conn.outputStream.use { it.write(Base64.decode(bodyB64, Base64.DEFAULT)) }
+                } else if (bodyStr != null) {
                     conn.doOutput = true
                     conn.outputStream.use { it.write(bodyStr.toByteArray(Charsets.UTF_8)) }
                 }

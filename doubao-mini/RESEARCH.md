@@ -56,6 +56,18 @@
   `batch_update_msg_status_uplink_body{conversation_id, conversation_type:3, message_body_list:[{message_id, status:5(已删除), local_message_id}]}`。
 - 切换重新生成：`/im/message/switch_regenerate`，`cmd=2232`，
   `switch_regenerate_msg_uplink_body{message_id, reply_id}`（在已有候选间切换；无候选时客户端以 `ext.regen=1` 重发）。
+- 资料（2026-12-26 bundle 确证）：`POST /alice/profile/self_brief` `{avatar_format:"png"}`、
+  `POST /alice/profile/self` `{visit_id, avatar_format}`（响应 `data.profile_brief` 为资料主体）、
+  `POST /alice/user/get_account_info`（空体）。旧猜测端点 `/api/user/info` 等均无效。
+- 资源上传（聊天附件，2026-12-26 bundle 确证）：租户/场景固定 `tenant_id:"5", scene_id:"5"`；
+  快速预检 `/alice/resource/pre_check_fast_upload`（`fingerprint_meta` 含 SHA-256 的 `origin_hash`、`biz_domain:"bot_chat"`、`upload_scene:"CHAT_DIRECT_IMAGE"`，命中后用 `target_uri/target_resource_id` 注册）；
+  准备 `/alice/resource/prepare_upload` `{resource_type}`（File=1/Image=2/Audio=3/Video=4）返回
+  `upload_auth_token{access_key,secret_key,session_token,current_time,expired_time}`、`service_id`、`upload_host`；
+  字节经官方上传 SDK（`refreshSTSToken`/`setOption{imageHost}`）直传 `https://www.doubao.com/top/v1`，SDK 内部协议未在已抓 bundle 中暴露；
+  注册 `/alice/resource/register`，`resource_list[{uri, resource_type, meta:{image_meta:{data:{identifier},parse_extra:{},image_info:{file_name,width,height,size,format}}, target_meta?}}]` → `data[uri].resource_id`；
+  签名 `/alice/message/get_file_url` `{uris, type, format, expire_second}` → `data.file_urls[].main_url`。
+- 发送附件块：`block_type=10052` 排在文本块之前；图片附件 `{type:1(AttachmentTypeImage), identifier, image:{image_ori:{url,width,height,format,url_formats:{}}, image_thumb:{...}}, parse_state:1, review_state:1, upload_status:1, progress:100}`（枚举 ParseState_Success=1、ReviewState_Access=1、UploadStatusSuccess=1）。
+- 接口探针：`.github/workflows/doubao-probe.yml` 在 GitHub Actions 上抓取 doubao 网页与全部 async chunk（经 SSR HTML 的 name→chunkIds→hash 清单展开并行下载），用 `tools/mine_doubao_bundles.py` 挖掘端点，报告回推到分支 `probe-reports/`。
 
 ## 3. 扫码登录：passport 三端点
 

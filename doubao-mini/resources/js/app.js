@@ -44,13 +44,16 @@ function seedChats() {
   store.set('chats', c);
   return c;
 }
-const saveChats = () => store.set('chats', state.chats);
+const saveChats = () => store.set('chats', state.chats.map(ch => ({
+  ...ch,
+  msgs: (ch.msgs || []).map(m => m && m.atts ? { ...m, atts: m.atts.map(a => a && a.type === 'file' ? { type: 'file', name: a.name, size: a.size } : a) } : m),
+})));
 const saveSettings = () => store.set('settings', state.settings);
 
 /* ---------------- 账户（跟随网页版登录账户同步，未同步时用演示账户） ---------------- */
 const DEMO_PROFILE = {
-  name: '用户', plan: '免费版', phone: '+86 138****0000',
-  doubaoId: 'db_mini_2026', bio: '这个人很懒，什么都没写', demo: true,
+  name: '用户', plan: '免费版', phone: '',
+  doubaoId: '', bio: '', demo: true,
 };
 const curProfile = () => state.profile || DEMO_PROFILE;
 
@@ -682,7 +685,7 @@ function sendMsg() {
     <div class="m-body"><div class="m-bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
   box.appendChild(typing); scrollMsgs();
 
-  if (hasDirectCookie()) { sendDirect(c, text, typing); return; }
+  if (hasDirectCookie()) { sendDirect(c, text, typing, atts); return; }
   const reply = brain(text, atts);
   setTimeout(() => {
     typing.remove();
@@ -2171,7 +2174,7 @@ const SET_PAGES = {
         sRow({ label: '昵称', val: escHtml(p.name), noChev: true, plain: true }) +
         sRow({ label: '头像', val: validAvatarUrl(p.avatarUrl) ? '已同步网页版头像' : '未同步', noChev: true }) +
         sRow({ label: '手机号', val: escHtml(p.phone || '未同步'), noChev: true }) +
-        sRow({ label: '简介', val: escHtml(p.bio || '这个人很懒，什么都没写'), noChev: true }) +
+        sRow({ label: '简介', val: escHtml(p.bio || '未填写'), noChev: true }) +
         sRow({ label: '登录状态', sub: p.demo ? '尚未同步网页版登录账户' : ('来源：' + escHtml(p.source || '同步脚本')), val: p.demo ? '未同步' : '已同步', noChev: true })
       )}
       <button class="blue-cta" data-act="sync-open">${p.demo ? '同步登录账户' : '重新同步'}</button>
@@ -2691,7 +2694,7 @@ window.__apiChunk = (id, chunk, done, status) => {
   if (chunk) smp.onChunk(chunk);
   if (done) { __apiStreams.delete(id); smp.onDone(status); }
 };
-function nativeApi(url, { method = 'GET', headers = {}, body = null, stream = false, onChunk = null } = {}) {
+function nativeApi(url, { method = 'GET', headers = {}, body = null, bodyB64 = null, stream = false, onChunk = null } = {}) {
   return new Promise(resolve => {
     if (!(window.MiniBridge && window.MiniBridge.postMessage)) { resolve({ status: 0, body: '' }); return; }
     const id = 'a' + (++__apiSeq) + '_' + Date.now().toString(36);
@@ -2701,7 +2704,7 @@ function nativeApi(url, { method = 'GET', headers = {}, body = null, stream = fa
       __apiPending.set(id, resolve);
       setTimeout(() => { if (__apiPending.delete(id)) resolve({ status: 0, body: '' }); }, 45000);
     }
-    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'api', id, url, method, headers, body, stream })); }
+    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'api', id, url, method, headers, body, bodyB64, stream })); }
     catch { resolve({ status: 0, body: '' }); }
   });
 }
@@ -2917,7 +2920,7 @@ function dbxExtractProfile(j) {
   if (!name) return null;
   const avatarUrl = dbxAvatarUrl(j);
   const phone = dbxDeepPick(j, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
-  const userId = dbxDeepPick(j, ['user_id', 'uid', 'doubao_id', 'doubaoId']);
+  const userId = dbxDeepPick(j, ['user_id', 'user_id_str', 'uid', 'sec_uid', 'doubao_id', 'doubaoId']);
   const bio = dbxDeepPick(j, ['bio', 'description', 'signature', 'intro']);
   let plan = dbxDeepPick(j, ['plan_name', 'plan', 'subscription_type', 'sub_name', 'vip_type', 'member_type']);
   if (!plan) { const blob = JSON.stringify(j).slice(0, 8000); if (/专业版|pro版/i.test(blob)) plan = '专业版'; else if (/免费版/.test(blob)) plan = '免费版'; }
@@ -2930,7 +2933,32 @@ function dbxExtractProfile(j) {
   if (plan) out.plan = plan;
   return out;
 }
+async function dbxAlicePost(path, body) {
+  const r = await nativeApi(DBX_UP + path, { method: 'POST', headers: dbxImHeaders(), body: JSON.stringify(body || {}) });
+  if (!r || r.status < 200 || r.status >= 300) throw new Error(path + ' HTTP ' + (r && r.status));
+  return JSON.parse(r.body);
+}
 async function dbxGetProfile() {
+  // 官方网页版资料接口（chat bundle ProfileApiService 确证）：
+  // POST /alice/profile/self_brief {avatar_format} 与 /alice/profile/self {visit_id, avatar_format}
+  // 响应 data.profile_brief 为资料主体；另有 /alice/user/get_account_info。
+  let merged = null;
+  const tries = [
+    ['/alice/profile/self_brief', { avatar_format: 'png' }],
+    ['/alice/profile/self', { visit_id: '', avatar_format: 'png' }],
+    ['/alice/user/get_account_info', {}],
+  ];
+  for (const [path, body] of tries) {
+    try {
+      const j = await dbxAlicePost(path, body);
+      const p = j && dbxExtractProfile(j);
+      if (p) {
+        merged = merged ? Object.assign(merged, p) : p;
+        if (merged.name && merged.avatarUrl && merged.phone) break;
+      }
+    } catch {}
+  }
+  if (merged && merged.name) return merged;
   try {
     const pref = await dbxPostIm('/samantha/user/preference/get', {});
     const p1 = dbxExtractProfile(pref);
@@ -3042,10 +3070,21 @@ function dbxResolveSendModel() {
   if (byName) return byName;
   return dbxResolveMode(state.mode === 'work' ? 'doubao-auto' : 'doubao-fast');
 }
-function dbxBuildEnvelope(text, mode, conversationID) {
+function dbxBuildEnvelope(text, mode, conversationID, attachments) {
   const localConvID = 'local_' + Date.now() * 1000;
   const nowMs = Date.now();
   const mk = mode.modelItemKey;
+  const blocks = [];
+  if (attachments && attachments.length) blocks.push({
+    block_type: 10052,
+    content: { attachment_block: { attachments }, pc_event_block: '' },
+    block_id: '', parent_id: '', meta_info: [], extra_info: {}, append_fields: [],
+  });
+  if (text) blocks.push({
+    block_type: 10000,
+    content: { text_block: { text: String(text || ''), icon_url: '', icon_url_dark: '', summary: '' }, pc_event_block: '' },
+    block_id: dbxUuid(), parent_id: '', meta_info: [], extra_info: {}, append_fields: [],
+  });
   return {
     client_meta: {
       local_conversation_id: localConvID,
@@ -3060,11 +3099,7 @@ function dbxBuildEnvelope(text, mode, conversationID) {
     },
     messages: [{
       local_message_id: dbxUuid(),
-      content_block: [{
-        block_type: 10000,
-        content: { text_block: { text: String(text || ''), icon_url: '', icon_url_dark: '', summary: '' }, pc_event_block: '' },
-        block_id: dbxUuid(), parent_id: '', meta_info: [], extra_info: {}, append_fields: [],
-      }],
+      content_block: blocks,
       message_status: 0,
     }],
     option: {
@@ -3179,11 +3214,11 @@ function dbxProcessEvent(ev, data, st) {
   }
   return out;
 }
-async function dbxStreamDesktop({ text, conversationId = '', mode = 'doubao-fast', model = null, onEvent }) {
+async function dbxStreamDesktop({ text, conversationId = '', mode = 'doubao-fast', model = null, onEvent, attachments = null }) {
   const missing = dbxMissingCookies();
   if (missing.length) throw new Error('Cookie 缺少必需项: ' + missing.join(', '));
   const m = model || dbxResolveMode(mode);
-  const envelope = dbxBuildEnvelope(text, m, conversationId ? String(conversationId) : '');
+  const envelope = dbxBuildEnvelope(text, m, conversationId ? String(conversationId) : '', attachments);
   const url = DBX_UP + '/chat/completion?' + dbxDesktopQuery();
   const headers = {
     'content-type': 'application/json',
@@ -3332,14 +3367,163 @@ async function dbxStreamChat(args) {
     await dbxStreamSamantha(args);
   }
 }
-async function sendDirect(c, text, typingEl) {
+function dbxDataUrlBytes(src) {
+  const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(src || '');
+  if (!m) return null;
+  const mime = m[1] || 'application/octet-stream';
+  if (m[2]) {
+    const bin = atob(m[3]);
+    const b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return { bytes: b, mime };
+  }
+  return { bytes: new TextEncoder().encode(decodeURIComponent(m[3])), mime };
+}
+async function dbxSha256Hex(bytes) {
+  const h = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function dbxImgDims(bytes, mime) {
+  return new Promise(res => {
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); res({ width: im.naturalWidth || 0, height: im.naturalHeight || 0 }); };
+    im.onerror = () => { URL.revokeObjectURL(url); res({ width: 0, height: 0 }); };
+    im.src = url;
+  });
+}
+function dbxBytesB64(bytes) {
+  let s = '';
+  const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(s);
+}
+async function dbxRegisterResource(uri, resourceType, meta) {
+  const j = await dbxAlicePost('/alice/resource/register', {
+    tenant_id: '5', scene_id: '5',
+    resource_list: [{ uri, resource_type: resourceType, meta: meta || {} }],
+    extra: '',
+  });
+  if (j && j.code !== undefined && String(j.code) !== '0')
+    throw new Error('资源注册被拒: ' + (j.msg || j.message || j.code));
+  const data = (j && j.data) || {};
+  const item = data[uri] || data;
+  return (item && (item.resource_id || item.resourceId)) || '';
+}
+async function dbxSignFileUrl(uri, type, format) {
+  try {
+    const j = await dbxAlicePost('/alice/message/get_file_url', { uris: [uri], type: type || 'image', format: format || '', expire_second: 3600 });
+    const list = (j && ((j.data && j.data.file_urls) || j.file_urls)) || [];
+    const f = list[0] || {};
+    return f.main_url || f.back_url || '';
+  } catch { return ''; }
+}
+async function dbxTopUpload(bytes, att, prep) {
+  // 官方网页版用私有上传 SDK 直传字节到 TOP 网关（/top/v1，STS 签名），
+  // 其协议在网页 bundle 中未完整暴露（CI 探针持续挖掘中）。当前回退到服务端
+  // base64 上传接口 /alice/upload/file，拿到资源 uri 后走官方 register+sign 流程；
+  // 若服务端拒绝，错误信息会原样抛出便于定位。
+  const isImg = !!(att && att.mime && att.mime.indexOf('image/') === 0);
+  const body = {
+    file_type: isImg ? 'image' : 'file',
+    biz_type: 'chat',
+    data: dbxBytesB64(bytes),
+  };
+  const r = await nativeApi(DBX_UP + '/alice/upload/file', { method: 'POST', headers: dbxImHeaders(), body: JSON.stringify(body) });
+  let j = null;
+  try { j = JSON.parse(r.body); } catch {}
+  if (!j) throw new Error('上传接口 HTTP ' + (r && r.status) + '：' + String((r && r.body) || '').slice(0, 160));
+  const codeBad = j.code !== undefined && String(j.code) !== '0';
+  const uri = dbxDeepPick(j, ['uri', 'file_uri', 'tos_uri', 'url', 'key', 'path']) || '';
+  if (codeBad || !uri) throw new Error('上传被拒：' + JSON.stringify(j).slice(0, 200));
+  return uri;
+}
+async function dbxUploadChatAtt(att) {
+  const parsed = dbxDataUrlBytes(att.src);
+  if (!parsed) throw new Error('附件数据不可用');
+  const { bytes, mime } = parsed;
+  if (bytes.length > 12 * 1024 * 1024) throw new Error('附件过大（超过 12MB）');
+  const isImg = att.type === 'img';
+  const name = att.name || (isImg ? 'image.jpg' : 'file');
+  const fmt = (mime.split('/')[1] || '').toLowerCase().replace('jpeg', 'jpeg').replace(/[^a-z0-9]/g, '');
+  const identifier = dbxUuid();
+  let uri = '', targetMeta = null;
+  const sha = await dbxSha256Hex(bytes).catch(() => '');
+  if (isImg) {
+    try {
+      const pre = await dbxAlicePost('/alice/resource/pre_check_fast_upload', {
+        tenant_id: '5', scene_id: '5',
+        fingerprint_meta: { origin_hash: sha, file_size: bytes.length, data_type: 'image', biz_domain: 'bot_chat', upload_scene: 'CHAT_DIRECT_IMAGE', mime_type: mime, file_name: name },
+      });
+      const d = (pre && pre.data) || {};
+      if (d && d.hit === true && d.target_uri) {
+        uri = d.register_uri || d.target_uri;
+        targetMeta = { target_uri: d.target_uri, target_resource_id: d.target_resource_id || '' };
+      }
+    } catch {}
+  }
+  if (!uri) {
+    let prep = {};
+    try {
+      const prepJ = await dbxAlicePost('/alice/resource/prepare_upload', { tenant_id: '5', scene_id: '5', resource_type: isImg ? 2 : 1 });
+      prep = (prepJ && (prepJ.data || prepJ)) || {};
+    } catch {}
+    uri = await dbxTopUpload(bytes, { name, mime, size: bytes.length }, prep);
+  }
+  if (!uri) throw new Error('上传未返回资源地址');
+  if (isImg) {
+    const dims = await dbxImgDims(bytes, mime);
+    const meta = { image_meta: { data: { identifier }, parse_extra: {}, image_info: { file_name: name, width: dims.width, height: dims.height, size: bytes.length, format: fmt } } };
+    if (targetMeta) meta.target_meta = targetMeta;
+    const resourceId = await dbxRegisterResource(uri, 2, meta);
+    const signed = await dbxSignFileUrl(uri, 'image', fmt);
+    return {
+      type: 1, identifier,
+      image: {
+        image_ori: { url: signed, width: dims.width, height: dims.height, format: fmt, url_formats: {} },
+        image_thumb: { url: signed, width: 0, height: 0, format: fmt, url_formats: {} },
+      },
+      parse_state: 1, review_state: 1, upload_status: 1, progress: 100,
+      _resourceId: resourceId, _uri: uri,
+    };
+  }
+  const meta = { file_meta: { file_name: name, identifier, size: bytes.length } };
+  const resourceId = await dbxRegisterResource(uri, 1, meta);
+  const signed = await dbxSignFileUrl(uri, 'file', fmt);
+  return {
+    type: 3, identifier,
+    file: { url: signed, name, size: String(bytes.length) },
+    parse_state: 1, review_state: 1, upload_status: 1, progress: 100,
+    _resourceId: resourceId, _uri: uri,
+  };
+}
+async function sendDirect(c, text, typingEl, atts) {
   typingEl.remove();
   const rm = { role: 'bot', text: '' };
   c.msgs.push(rm);
   const box = $('#msgs');
   const el = msgEl(rm, { lastBot: true });
   const target = el.querySelector('.m-text');
+  const setStatus = st => { target.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>' + (st ? '<span class="m-status"> ' + escHtml(st) + '</span>' : ''); };
+  setStatus('');
   box.appendChild(el); scrollMsgs();
+  try {
+    const wireAtts = [];
+    const srcAtts = (atts || []).filter(a => a && a.src);
+    for (let i = 0; i < srcAtts.length; i++) {
+      setStatus('上传附件 ' + (i + 1) + '/' + srcAtts.length + ' …');
+      try { wireAtts.push(await dbxUploadChatAtt(srcAtts[i])); }
+      catch (e) {
+        const note = '（附件上传失败：' + e.message + '。图片/文件与文本均未发送，可去掉附件后重试。）';
+        rm.text = note;
+        target.innerHTML = md(note);
+        saveChats(); scrollMsgs();
+        toast('附件上传失败：' + e.message);
+        return;
+      }
+    }
+    const cleanAtts = wireAtts.map(a => { const o = { ...a }; delete o._resourceId; delete o._uri; return o; });
+    setStatus('');
   const sendLimit = await dbxCheckSendLimit();
   if (sendLimit && sendLimit.isLimit) {
     let note = sendLimit.limitTips || '发送过于频繁，请稍后再试。';
@@ -3357,11 +3541,11 @@ async function sendDirect(c, text, typingEl) {
   let full = '', convId = c.serviceId ? String(c.serviceId) : '';
   try {
     const st = await dbxStreamChat({
-      text, conversationId: convId,
+      text, conversationId: convId, attachments: cleanAtts.length ? cleanAtts : null,
       mode: state.mode === 'work' ? 'doubao-auto' : 'doubao-fast',
       model: dbxResolveSendModel(),
       onEvent: ev => {
-        if (ev.type === 'delta') { full += ev.text || ''; target.textContent = full; scrollMsgs(); }
+        if (ev.type === 'delta') { full += ev.text || ''; if (full) { target.textContent = full; target.classList.add('streaming'); } scrollMsgs(); }
         else if (ev.type === 'meta' && ev.conversationId) { convId = String(ev.conversationId); if (ev.answerMessageId) rm.mid = String(ev.answerMessageId); }
         else if (ev.type === 'done') { if (ev.conversationId) convId = String(ev.conversationId); if (ev.text) full = ev.text; if (ev.answerMessageId) rm.mid = String(ev.answerMessageId); }
       },
@@ -3370,6 +3554,7 @@ async function sendDirect(c, text, typingEl) {
     if (!full && st && st.parts) full = st.parts.join('');
     if (!full) full = '（网页版未返回内容，可打开网页版对话查看。）';
     rm.text = full;
+    target.classList.remove('streaming');
     target.innerHTML = md(full);
     if (convId) {
       c.serviceId = convId;
@@ -3386,6 +3571,7 @@ async function sendDirect(c, text, typingEl) {
     saveChats();
     toast('直连网页版失败：' + e.message);
   }
+  } finally { replying = false; }
 }
 async function dbxOpenConversation(id) {
   const [msgs, info] = await Promise.all([
@@ -3450,12 +3636,15 @@ function applySyncData(raw, sourceLabel) {
     || deepPick(data, ['nickname', 'nick_name', 'user_name', 'display_name']);
   const avatarUrl = dbxAvatarUrl(merged);
   const phone = deepPick(merged, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
-  const userId = deepPick(profIn, ['user_id', 'uid', 'doubao_id', 'doubaoId']) || deepPick(data, ['user_id', 'uid']);
+  const userId = deepPick(profIn, ['user_id', 'user_id_str', 'uid', 'sec_uid', 'doubao_id', 'doubaoId']) || deepPick(data, ['user_id', 'user_id_str', 'uid']);
   const bio = deepPick(merged, ['bio', 'description', 'signature', 'intro']);
   let plan = deepPick(merged, ['plan_name', 'plan', 'subscription_type', 'sub_name', 'vip_type', 'member_type']);
   if (!plan) { const blob = JSON.stringify(data).slice(0, 8000); if (/专业版|pro版/i.test(blob)) plan = '专业版'; else if (/免费版/.test(blob)) plan = '免费版'; }
   if (/专业|pro/i.test(plan) && !/免费/.test(plan)) plan = '专业版'; else if (/免费/.test(plan)) plan = '免费版'; else if (plan) plan = plan.slice(0, 20);
   const prof = { ...(state.profile || { ...DEMO_PROFILE }), demo: false, source: sourceLabel || data.source || '同步脚本', syncedAt: data.syncedAt || new Date().toISOString() };
+  if (prof.phone === '+86 138****0000') prof.phone = '';
+  if (prof.doubaoId === 'db_mini_2026') prof.doubaoId = '';
+  if (!bio && prof.bio === '这个人很懒，什么都没写') prof.bio = '';
   if (name) prof.name = name;
   if (validAvatarUrl(avatarUrl)) prof.avatarUrl = avatarUrl;
   if (phone) prof.phone = formatPhone(phone);
@@ -3765,14 +3954,14 @@ function wire() {
   $('#file-album').onchange = e => {
     [...e.target.files].slice(0, 6).forEach(f => {
       const r = new FileReader();
-      r.onload = () => addAtt({ type: 'img', src: r.result });
+      r.onload = () => addAtt({ type: 'img', src: r.result, name: f.name, size: f.size });
       r.readAsDataURL(f);
     });
     e.target.value = '';
   };
   $('#file-doc').onchange = e => {
     const f = e.target.files[0];
-    if (f) addAtt({ type: 'file', name: f.name });
+    if (f) { const r = new FileReader(); r.onload = () => addAtt({ type: 'file', name: f.name, size: f.size, src: r.result }); r.readAsDataURL(f); }
     e.target.value = '';
   };
 
@@ -3783,7 +3972,7 @@ function wire() {
     const c = document.createElement('canvas');
     c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
     c.getContext('2d').drawImage(v, 0, 0);
-    addAtt({ type: 'img', src: c.toDataURL('image/jpeg', .85) });
+    addAtt({ type: 'img', src: c.toDataURL('image/jpeg', .85), name: '相机照片.jpg' });
     closeCamera(); toast('照片已添加');
   };
 

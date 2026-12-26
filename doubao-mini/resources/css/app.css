@@ -282,6 +282,8 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 .typing{display:inline-flex;gap:5px;padding:6px 0}
 .typing i{width:7px;height:7px;border-radius:50%;background:var(--tx-3);animation:tp 1s infinite}
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.m-status{color:var(--tx-3);font-size:13px}
+.m-text.streaming::after{content:'▍';color:var(--tx-3);margin-left:1px;animation:tp .8s steps(1) infinite}
 @keyframes tp{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 
 /* 主对话空状态 */
