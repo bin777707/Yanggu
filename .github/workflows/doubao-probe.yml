@@ -47,7 +47,9 @@ jobs:
           du -sh probe/bundles || true
 
       - name: Mine endpoints from bundles
-        run: python3 tools/mine_doubao_bundles.py probe/bundles probe/report.md
+        run: |
+          python3 tools/mine_doubao_bundles.py probe/bundles probe/report.md
+          { echo; echo '## Fetch diagnostics'; echo '```'; cat probe/fetch-info.txt; echo '```'; } >> probe/report.md
 
       - name: Report head
         run: |
