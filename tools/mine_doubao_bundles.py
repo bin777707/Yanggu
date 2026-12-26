@@ -36,6 +36,11 @@ KEY_PATTERNS = [
     ("BREAK_MSG cmd", r"BREAK_MSG:?\s*\d+|BREAK_MSG\s*=\s*\d+"),
     ("file_info/file_meta", r"file_info|file_meta"),
     ("FormData append", r"\.append\(['\"][^'\"]+['\"]"),
+    ("creation_block stream", r"creation_block"),
+    ("patch_object enum", r"patch_object"),
+    ("creations image_raw", r"image_raw"),
+    ("video_raw creation", r"video_raw"),
+    ("creation_asset create body", r"CreateCreationAsset|creation_asset/create"),
 ]
 
 

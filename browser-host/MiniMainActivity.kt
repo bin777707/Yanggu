@@ -6,8 +6,14 @@ import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.util.Base64
 import android.util.Log
 import android.webkit.ConsoleMessage
@@ -30,7 +36,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -48,6 +57,33 @@ class MiniMainActivity : ComponentActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastLoginHash = 0
     private var lastMsToken: String = ""
+    private var photoFile: File? = null
+    // 权限被授予后要自动继续的动作：camera / picker
+    private var pendingPermAction: String = ""
+
+    private val cameraLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val f = photoFile
+            photoFile = null
+            if (result.resultCode == Activity.RESULT_OK && f != null && f.exists() && f.length() > 0) {
+                Thread {
+                    try {
+                        val bmp = decodeSampledFile(f, 2048) ?: throw IllegalStateException("decode")
+                        val rotated = applyExifFile(f, bmp)
+                        val url = bitmapToDataUrl(rotated, 88)
+                        val name = f.name
+                        f.delete()
+                        runOnUiThread { deliverPhoto(url, name) }
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "camera photo failed", t)
+                        runOnUiThread { deliverPhoto(null, "error") }
+                    }
+                }.start()
+            } else {
+                f?.delete()
+                deliverPhoto(null, "cancel")
+            }
+        }
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -69,7 +105,15 @@ class MiniMainActivity : ComponentActivity() {
             try {
                 val obj = JSONObject(message)
                 if (obj.optString("action") == "mediaPerms") {
-                    runOnUiThread { requestMediaPermissions() }
+                    runOnUiThread { requestMediaPermissions("") }
+                } else if (obj.optString("action") == "takePhoto") {
+                    runOnUiThread { takePhoto() }
+                } else if (obj.optString("action") == "listImages") {
+                    runOnUiThread { listImages() }
+                } else if (obj.optString("action") == "fetchImages") {
+                    val ids = obj.optJSONArray("ids") ?: JSONArray()
+                    val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
+                    Thread { fetchImages(wanted) }.start()
                 } else if (obj.optString("action") == "openLogin") {
                     val target = obj.optString("url").ifEmpty { "https://www.doubao.com/chat/" }
                     runOnUiThread { openBrowser(target) }
@@ -222,17 +266,274 @@ class MiniMainActivity : ComponentActivity() {
         })
     }
 
-    private fun requestMediaPermissions() {
+    private fun hasPerm(p: String): Boolean =
+        checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    // 照片访问：Android 13+ READ_MEDIA_IMAGES（或部分访问），更早 READ_EXTERNAL_STORAGE
+    private fun hasPhotosPerm(): Boolean {
+        return if (Build.VERSION.SDK_INT >= 33) {
+            hasPerm("android.permission.READ_MEDIA_IMAGES") ||
+                hasPerm("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+        } else {
+            hasPerm(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun permStatusJson(): JSONObject {
+        return JSONObject()
+            .put("camera", hasPerm(Manifest.permission.CAMERA))
+            .put("mic", hasPerm(Manifest.permission.RECORD_AUDIO))
+            .put("photos", hasPhotosPerm())
+    }
+
+    private fun deliverPerms() {
+        if (!::webView.isInitialized) return
+        val js = "window.__nativePerms&&window.__nativePerms(" + permStatusJson().toString() + ")"
+        webView.evaluateJavascript(js, null)
+    }
+
+    /**
+     * @param after 权限拿到后自动继续的动作："camera" / "picker" / ""（仅请求并回传状态）
+     */
+    private fun requestMediaPermissions(after: String) {
+        pendingPermAction = after
         val need = mutableListOf<String>()
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            need.add(Manifest.permission.CAMERA)
+        if (!hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA)
+        if (!hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO)
+        if (!hasPhotosPerm()) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                need.add("android.permission.READ_MEDIA_IMAGES")
+                if (Build.VERSION.SDK_INT >= 34) need.add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+            } else if (Build.VERSION.SDK_INT >= 23) {
+                need.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
         }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            need.add(Manifest.permission.RECORD_AUDIO)
-        }
-        if (need.isNotEmpty()) {
+        if (need.isEmpty()) {
+            deliverPerms()
+            runPendingPermAction()
+        } else {
             requestPermissions(need.toTypedArray(), 7)
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 7) return
+        deliverPerms()
+        runPendingPermAction()
+    }
+
+    private fun runPendingPermAction() {
+        val act = pendingPermAction
+        pendingPermAction = ""
+        when (act) {
+            "camera" -> if (hasPerm(Manifest.permission.CAMERA)) launchCamera() else deliverPhoto(null, "denied")
+            "picker" -> if (hasPhotosPerm()) Thread { listImagesImpl() }.start() else deliverImageList(JSONArray(), true)
+        }
+    }
+
+    private fun deliverPhoto(dataUrl: String?, name: String) {
+        if (!::webView.isInitialized) return
+        val js = "window.__nativePhoto&&window.__nativePhoto(" +
+            (if (dataUrl == null) "null" else JSONObject.quote(dataUrl)) + "," + JSONObject.quote(name) + ")"
+        webView.evaluateJavascript(js, null)
+    }
+
+    private fun takePhoto() {
+        if (hasPerm(Manifest.permission.CAMERA)) {
+            launchCamera()
+        } else {
+            requestMediaPermissions("camera")
+        }
+    }
+
+    private fun launchCamera() {
+        try {
+            val dir = File(cacheDir, "miniphoto").apply { mkdirs() }
+            val f = File(dir, "IMG_" + System.currentTimeMillis() + ".jpg")
+            photoFile = f
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.miniphoto", f)
+            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            if (intent.resolveActivity(packageManager) == null) {
+                photoFile = null
+                deliverPhoto(null, "nocamera")
+                return
+            }
+            cameraLauncher.launch(intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "launch camera failed", t)
+            photoFile = null
+            deliverPhoto(null, "error")
+        }
+    }
+
+    private fun listImages() {
+        if (hasPhotosPerm()) {
+            Thread { listImagesImpl() }.start()
+        } else {
+            requestMediaPermissions("picker")
+        }
+    }
+
+    private fun deliverImageList(items: JSONArray, done: Boolean) {
+        if (!::webView.isInitialized) return
+        val payload = items.toString()
+        val js = "window.__nativeImageList&&window.__nativeImageList(" +
+            JSONObject.quote(payload) + "," + done + ")"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(js, null) }
+    }
+
+    private fun listImagesImpl() {
+        val items = JSONArray()
+        try {
+            val coll = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val proj = arrayOf(
+                MediaStore.Images.Media._ID,
+                MediaStore.Images.Media.DISPLAY_NAME,
+                MediaStore.Images.Media.WIDTH,
+                MediaStore.Images.Media.HEIGHT
+            )
+            val cursor = contentResolver.query(coll, proj, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC")
+            var pending: JSONObject? = null
+            var count = 0
+            cursor?.use { c ->
+                while (c.moveToNext() && count < 90) {
+                    val id = c.getLong(0)
+                    val name = c.getString(1) ?: ("IMG_" + id + ".jpg")
+                    val w = if (c.getColumnCount() > 2) c.getInt(2) else 0
+                    val h = if (c.getColumnCount() > 3) c.getInt(3) else 0
+                    val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI.buildUpon().appendPath(id.toString()).build()
+                    val thumbBmp = try { decodeSampledUri(uri, 200) } catch (t: Throwable) { null }
+                    val thumb = if (thumbBmp != null) bitmapToDataUrl(thumbBmp, 200, 62) else ""
+                    val item = JSONObject()
+                        .put("id", id).put("name", name).put("w", w).put("h", h).put("thumb", thumb)
+                    if (pending != null) items.put(pending)
+                    pending = item
+                    count++
+                    // 分块回传，避免单次 evaluateJavascript 字符串过大
+                    if (items.length() >= 12) {
+                        deliverImageList(items, false)
+                        items.remove(0)
+                        while (items.length() > 0) items.remove(0)
+                    }
+                }
+            }
+            if (pending != null) items.put(pending)
+        } catch (t: Throwable) {
+            Log.w(TAG, "list images failed", t)
+        } finally {
+            runOnUiThread { deliverImageList(items, true) }
+        }
+    }
+
+    private fun fetchImages(ids: List<Long>) {
+        for (id in ids) {
+            var payload: String? = null
+            try {
+                val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI.buildUpon().appendPath(id.toString()).build()
+                var name = "IMG_" + id + ".jpg"
+                contentResolver.query(uri, arrayOf(MediaStore.Images.Media.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0)?.let { name = it }
+                }
+                val bmp = decodeSampledUri(uri, 2048)
+                val url = if (bmp != null) bitmapToDataUrl(applyExifUri(uri, bmp), 88) else ""
+                payload = JSONObject().put("id", id).put("name", name).put("url", url).toString()
+            } catch (t: Throwable) {
+                Log.w(TAG, "fetch image $id failed", t)
+                payload = JSONObject().put("id", id).put("name", "").put("url", "").toString()
+            }
+            if (payload != null) {
+                val p = payload
+                runOnUiThread {
+                    if (::webView.isInitialized) {
+                        webView.evaluateJavascript("window.__nativeImageFile&&window.__nativeImageFile(" + JSONObject.quote(p) + ")", null)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun sampleSize(w: Int, h: Int, maxDim: Int): Int {
+        var s = 1
+        var cw = w
+        var ch = h
+        while (cw > maxDim || ch > maxDim) {
+            cw /= 2; ch /= 2; s *= 2
+        }
+        if (maxDim == 200) {
+            // 缩略图：按边长比例采样到 ~200px
+            val m = maxOf(w, h)
+            if (m > 200) {
+                var v = 1
+                while (m / (v * 2) >= 200) v *= 2
+                s = maxOf(s, v)
+            }
+        }
+        return s
+    }
+
+    private fun decodeSampledFile(f: File, maxDim: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxDim)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeFile(f.absolutePath, opts)
+    }
+
+    private fun decodeSampledUri(uri: Uri, maxDim: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxDim)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    }
+
+    private fun rotated(bmp: Bitmap, degrees: Float): Bitmap {
+        if (degrees == 0f) return bmp
+        val m = Matrix().apply { postRotate(degrees) }
+        val out = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        if (out !== bmp) bmp.recycle()
+        return out
+    }
+
+    private fun applyExifFile(f: File, bmp: Bitmap): Bitmap {
+        return try {
+            val ex = ExifInterface(f.absolutePath)
+            when (ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> rotated(bmp, 90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> rotated(bmp, 180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> rotated(bmp, 270f)
+                else -> bmp
+            }
+        } catch (t: Throwable) { bmp }
+    }
+
+    private fun applyExifUri(uri: Uri, bmp: Bitmap): Bitmap {
+        return try {
+            val ex = contentResolver.openInputStream(uri)?.use { ExifInterface(it) } ?: return bmp
+            when (ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> rotated(bmp, 90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> rotated(bmp, 180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> rotated(bmp, 270f)
+                else -> bmp
+            }
+        } catch (t: Throwable) { bmp }
+    }
+
+    private fun bitmapToDataUrl(bmp: Bitmap, quality: Int): String {
+        val baos = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+        if (bmp.width > 400) bmp.recycle()
+        return "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
     }
 
     private fun deliverLogin(force: Boolean) {

@@ -58,7 +58,7 @@ jobs:
           cp /tmp/demo.html lightning-src/app/src/main/assets/demo.html
           cp browser-host/MiniMainActivity.kt lightning-src/app/src/main/java/acr/browser/lightning/MiniMainActivity.kt
           cp -r browser-host/icon/res/* lightning-src/app/src/main/res/
-          ls lightning-src/app/src/main/res/mipmap-xxxhdpi-v4/ic_launcher_doubao.png lightning-src/app/src/main/res/mipmap-xxxhdpi-v4/ic_launcher_doubao_foreground.png lightning-src/app/src/main/res/mipmap-anydpi-v26/ic_launcher_doubao.xml
+          ls lightning-src/app/src/main/res/mipmap-xxxhdpi-v4/ic_launcher_doubao.png lightning-src/app/src/main/res/mipmap-xxxhdpi-v4/ic_launcher_doubao_foreground.png lightning-src/app/src/main/res/mipmap-anydpi-v26/ic_launcher_doubao.xml lightning-src/app/src/main/res/xml/mini_photo_paths.xml
           ls -la lightning-src/app/src/main/assets/demo.html lightning-src/app/src/main/java/acr/browser/lightning/MiniMainActivity.kt
           python3 - <<'PYEOF'
           import re
@@ -83,8 +83,29 @@ jobs:
                       </intent-filter>
                   </activity>
                   '''
+          prov = '''
+                  <provider
+                      android:name="androidx.core.content.FileProvider"
+                      android:authorities="${applicationId}.miniphoto"
+                      android:exported="false"
+                      android:grantUriPermissions="true">
+                      <meta-data
+                          android:name="android.support.FILE_PROVIDER_PATHS"
+                          android:resource="@xml/mini_photo_paths" />
+                  </provider>
+                  '''
           assert s.count('</application>') == 1
-          s = s.replace('</application>', act + '    </application>', 1)
+          s = s.replace('</application>', act + prov + '    </application>', 1)
+          perms = '''
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+          '''
+          s, np = re.subn(r'(<manifest[^>]*>)', lambda m: m.group(1) + perms, s, count=1)
+          assert np == 1, np
           assert s.count('android:label="@string/app_name"') == 1
           s = s.replace('android:label="@string/app_name"', 'android:label="' + label + '"', 1)
           assert s.count('@mipmap/ic_launcher_orange') == 2
@@ -108,7 +129,7 @@ jobs:
           g2, nc = re.subn(r'val commonVersionCode = \d+', 'val commonVersionCode = 170000', g2)
           assert nc == 1, nc
           open(gradle_p, 'w', encoding='utf-8').write(g2)
-          print('manifests patched: mini launcher on, lightning alias off, app label set, app icon doubao, release signing=debug, versionName=17.0.0 versionCode=170000')
+          print('manifests patched: mini launcher on, lightning alias off, app label set, app icon doubao, release signing=debug, versionName=17.0.0 versionCode=170000, media permissions + camera FileProvider added')
           PYEOF
 
       - name: Build single APK (Lightning source + embedded host)

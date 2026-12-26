@@ -514,12 +514,59 @@
       </div>
     </div>
 
+    <!-- ============ 内置图片选择器（多选，来自本机相册） ============ -->
+    <div class="sheet-wrap hidden" id="ov-picker">
+      <div class="sheet-scrim" id="picker-scrim"></div>
+      <div class="sheet pk-sheet">
+        <div class="sheet-head">
+          <button class="sheet-link" id="picker-close">取消</button>
+          <div class="sheet-title">选择图片</div>
+          <span class="sheet-link" style="visibility:hidden">取消</span>
+        </div>
+        <div class="pk-grid" id="picker-grid"><div class="empty-state">加载中…</div></div>
+        <div class="pk-foot">
+          <button class="btn-ghost pk-sys" id="picker-sys"><svg class="ico16"><use href="#i-folder"/></svg>系统文件选择</button>
+          <button class="btn-ghost" id="picker-crop" disabled>裁剪添加</button>
+          <button class="btn-primary" id="picker-add" disabled>添加</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 图片裁剪编辑器 ============ -->
+    <div class="overlay hidden crop-ov" id="ov-crop">
+      <div class="crop-head">
+        <button class="icon-btn" id="crop-cancel" title="取消"><svg class="ico20"><use href="#i-x"/></svg></button>
+        <div class="crop-title">裁剪图片</div>
+        <button class="crop-ok" id="crop-ok">确定</button>
+      </div>
+      <div class="crop-aspects" id="crop-aspects">
+        <button data-aspect="" class="on">自由</button>
+        <button data-aspect="1">1:1</button>
+        <button data-aspect="0.75">4:3</button>
+        <button data-aspect="1.3333">3:4</button>
+        <button data-aspect="1.7778">16:9</button>
+        <button data-aspect="0.5625">9:16</button>
+        <button data-aspect="1.5">3:2</button>
+      </div>
+      <div class="crop-stage" id="crop-stage">
+        <div class="crop-wrap" id="crop-wrap">
+          <img id="crop-img" alt="">
+          <div class="crop-box" id="crop-box"><span class="crop-handle" id="crop-handle"></span></div>
+        </div>
+      </div>
+      <div class="crop-foot">
+        <button class="btn-ghost" id="crop-rotate"><svg class="ico16"><use href="#i-refresh"/></svg>旋转 90°</button>
+        <button class="btn-ghost" id="crop-skip">跳过裁剪，直接添加</button>
+      </div>
+      <div class="crop-tip">拖动裁剪框移动，拖右下角手柄调整大小</div>
+    </div>
+
     <div class="toast" id="toast"></div>
   </main>
 </div>
 
 <input type="file" id="file-album" accept="image/*" multiple hidden>
-<input type="file" id="file-doc" hidden>
+<input type="file" id="file-doc" multiple hidden>
 
 <script src="js/neutralino.js" onerror="window.__NEU_MISSING=1"></script>
 <script src="js/app.js"></script>
