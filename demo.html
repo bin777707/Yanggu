@@ -4862,9 +4862,32 @@ async function dbxTopUpload(bytes, att, prep) {
     throw new Error('CommitImageUpload 被拒：' + errOf(jc) + ' UriStatus=' + (cRes.UriStatus !== undefined ? cRes.UriStatus : ''));
   return uri;
 }
+async function dbxAttBytes(att) {
+  // 附件来源三类：data URL（相册/相机）、blob/object URL、http(s) URL（历史同步图/最近图片复用）
+  const src = (att && att.src) || '';
+  if (!src) return null;
+  if (src.indexOf('data:') === 0) return dbxDataUrlBytes(src);
+  if (src.indexOf('blob:') === 0 || /^https?:\/\//.test(src)) {
+    try {
+      const r = await fetch(src);
+      if (!r.ok) return null;
+      const buf = await r.arrayBuffer();
+      const mime = ((r.headers.get('content-type') || '').split(';')[0] || '').trim();
+      return { bytes: new Uint8Array(buf), mime };
+    } catch { return null; }
+  }
+  return null;
+}
+function dbxMimeByName(name, fallback) {
+  if (fallback && fallback !== 'application/octet-stream') return fallback;
+  const ext = ((name || '').split('.').pop() || '').toLowerCase();
+  const map = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif', heic: 'image/heic', heif: 'image/heif', pdf: 'application/pdf' };
+  return map[ext] || fallback || '';
+}
 async function dbxUploadChatAtt(att) {
-  const parsed = dbxDataUrlBytes(att.src);
-  if (!parsed) throw new Error('附件数据不可用');
+  const parsed = await dbxAttBytes(att);
+  if (!parsed) throw new Error('附件数据不可用（无法读取图片/文件字节，请重新选择附件）');
+  parsed.mime = dbxMimeByName(att.name, parsed.mime);
   const { bytes, mime } = parsed;
   if (bytes.length > 12 * 1024 * 1024) throw new Error('附件过大（超过 12MB）');
   const isImg = att.type === 'img';
@@ -5137,7 +5160,7 @@ function directMsgsMap(list) {
   return (list || []).map(m => ({
     role: m.role === 'user' ? 'me' : 'bot',
     text: m.text || '',
-    atts: (m.images || []).map(u => ({ type: 'img', src: u })),
+    atts: (m.images || []).filter(u => typeof u === 'string' && u.trim()).map(u => ({ type: 'img', src: u })),
     mid: m.messageId || '', replyId: m.replyId || '',
   }));
 }

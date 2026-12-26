@@ -174,6 +174,7 @@ def main():
             (r"serviceType", "service resolver", 200, 600, 4),
             (r"getFileSuffix", "getFileSuffix def", 200, 700, 3),
             (r"StoreKeys", "StoreKeys param", 400, 400, 3),
+            (r"PluginResult|Results\[0\]", "commit result fields", 300, 700, 4),
         ]:
             lines.append(f"#### {label}")
             shown = 0
@@ -222,6 +223,7 @@ def main():
         (r"resolveImageStoreKey", "storeKey resolver", 400, 600, 3),
         (r"upload_path_prefix", "upload_path_prefix", 300, 400, 3),
         (r"addImageFile\(|addFile\(", "add file args", 200, 700, 3),
+        (r"onComplete|uploadResult", "complete result use", 300, 700, 4),
     ])
     ctx_section("## Profile brief field reads", lambda t: "profile_brief" in t, [
         (r"avatar", "avatar reads", 200, 350, 6),
@@ -229,6 +231,13 @@ def main():
         (r"tenant_info", "tenant_info reads", 200, 400, 3),
         (r"nick_name|nickname", "nickname reads", 200, 300, 3),
     ])
+
+    ctx_section("## Sign URL consumers", lambda t: "main_url" in t or "GetFileURL" in t or "sign_url" in t, [
+        (r"main_url", "main_url reads", 300, 400, 5),
+        (r"file_urls", "file_urls reads", 300, 500, 5),
+        (r"GetFileURL\(", "GetFileURL calls", 300, 500, 5),
+        (r"sign_url", "sign_url usage", 300, 500, 4),
+    ], cap=10)
 
     # ---- IM factory endpoints (url + cmd) ----
     lines.append("## IM factory endpoints (url -> cmd expr)")
