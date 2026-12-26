@@ -4,7 +4,7 @@ import 'dart:ui' show ImageFilter, FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
-import 'package:flutter/gestures.dart' show kBackMouseButton, kForwardMouseButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kBackMouseButton, kForwardMouseButton;
 import 'package:flutter/services.dart';
 
 import 'pages/backpack.dart';
