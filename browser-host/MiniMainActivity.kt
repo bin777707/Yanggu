@@ -406,7 +406,7 @@ class MiniMainActivity : ComponentActivity() {
                     val h = if (c.getColumnCount() > 3) c.getInt(3) else 0
                     val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI.buildUpon().appendPath(id.toString()).build()
                     val thumbBmp = try { decodeSampledUri(uri, 200) } catch (t: Throwable) { null }
-                    val thumb = if (thumbBmp != null) bitmapToDataUrl(thumbBmp, 200, 62) else ""
+                    val thumb = if (thumbBmp != null) bitmapToDataUrl(thumbBmp, 62) else ""
                     val item = JSONObject()
                         .put("id", id).put("name", name).put("w", w).put("h", h).put("thumb", thumb)
                     if (pending != null) items.put(pending)
