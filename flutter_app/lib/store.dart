@@ -255,23 +255,16 @@ class Store {
     s.fonts = keep;
   }
 
-  /// 导入字体文件（ttf/otf）并注册，返回新字体。
-  /// Windows：直接引用原文件位置，不复制（文件保留在你选择的位置，不占用应用空间）。
-  /// 安卓：系统选择器给出的是临时缓存副本，原位置无法长期访问，因此复制到应用私有目录。
+  /// 导入字体文件（ttf/otf），复制到应用私有目录并注册，返回新字体
   Future<FontEntry> importFont(String srcPath, String label) async {
+    final fontsDir = Directory('${dir.path}/fonts');
+    if (!await fontsDir.exists()) await fontsDir.create(recursive: true);
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    final File source;
-    if (Platform.isWindows) {
-      source = File(srcPath);
-    } else {
-      final fontsDir = Directory('${dir.path}/fonts');
-      if (!await fontsDir.exists()) await fontsDir.create(recursive: true);
-      final ext = srcPath.toLowerCase().endsWith('.otf') ? 'otf' : 'ttf';
-      source = File('${fontsDir.path}/font-$id.$ext');
-      await File(srcPath).copy(source.path);
-    }
-    await _registerFont(id, source);
-    final entry = FontEntry(id: id, label: label, path: source.path);
+    final ext = srcPath.toLowerCase().endsWith('.otf') ? 'otf' : 'ttf';
+    final target = File('${fontsDir.path}/font-$id.$ext');
+    await File(srcPath).copy(target.path);
+    await _registerFont(id, target);
+    final entry = FontEntry(id: id, label: label, path: target.path);
     data.settings.fonts.add(entry);
     return entry;
   }
@@ -280,10 +273,7 @@ class Store {
   Future<void> removeFont(String id) async {
     final s = data.settings;
     final entry = s.fonts.where((f) => f.id == id).toList();
-    final ownDir = '${dir.path}${Platform.pathSeparator}fonts';
     for (final f in entry) {
-      // 只删除应用自己复制的字体；引用的原文件（Windows）绝不删除
-      if (!f.path.startsWith(ownDir)) continue;
       final file = File(f.path);
       if (await file.exists()) await file.delete();
     }

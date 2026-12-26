@@ -152,21 +152,23 @@ final Map<String, Palette> palettes = {
 Palette pal = palShuyi;
 
 /// 内置字体：id、名称、说明。自定义字体由设定页导入，id 为 custom:<导入编号>。
-/// 内置字体列表。程序不再自带字体文件（减小安装包）；字体只来自用户导入。
-/// 以后若要随安装包提供字体，在这里加入 [id, 名称, 说明]，并在 builtInFamilies 中登记字体族名，
-/// 同时把字体文件放入 assets/fonts 并在 pubspec.yaml 中声明。
 const List<List<String>> fontOptions = [
   ['system', '系统默认', '清晰易读，适合长文'],
+  ['song', '宋体', '端庄清雅，书卷气息'],
+  ['hand', '行楷手写', '温柔手写，提笔留念'],
+  ['cute', '可爱圆体', '圆润可爱，活泼手账'],
+  ['grass', '草书', '挥洒写意，随性记录'],
 ];
 
-/// 已移除的旧内置字体（宋体、行楷、可爱圆体、草书）与别名：统一回到系统默认
-String normalizeFontId(String id) {
-  const removed = {'yuan', 'song', 'hand', 'cute', 'grass'};
-  return removed.contains(id) ? 'system' : id;
-}
+/// 已移除的字体别名：清新圆体与可爱圆体为同一字体文件，旧设置统一映射到可爱圆体
+String normalizeFontId(String id) => id == 'yuan' ? 'cute' : id;
 
-/// 内置字体族名（当前无内置字体）
-const Map<String, String> builtInFamilies = <String, String>{};
+const Map<String, String> builtInFamilies = {
+  'song': 'ZCOOLXiaoWei',
+  'hand': 'MaShanZheng',
+  'cute': 'ZCOOLKuaiLe',
+  'grass': 'LongCang',
+};
 
 /// 已成功注册到引擎的导入字体族名
 final Set<String> loadedFontFamilies = <String>{};
