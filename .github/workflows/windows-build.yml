@@ -100,11 +100,46 @@ jobs:
         shell: pwsh
         working-directory: windows-desktop
         run: |
-          .\gradlew.bat fatJar --stacktrace --console=plain
+          $log = Join-Path $env:RUNNER_TEMP "fatjar-build.log"
+          .\gradlew.bat fatJar --stacktrace --console=plain 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { throw "fatJar build failed" }
           $jar = Get-ChildItem build\libs\*fat*.jar | Select-Object -First 1
-          java -jar $jar.FullName --check
+          java -jar $jar.FullName --check 2>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { throw "desktop --check smoke test failed" }
+
+      # Raw CI logs sit behind a host this repository's automation cannot fetch,
+      # so failures are surfaced as check-run annotations (same pattern as
+      # android-build.yml) and the full log is uploaded as an artifact.
+      - name: Surface Gradle diagnostics
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "fatjar-build.log"
+          if (-not (Test-Path $log)) {
+            Write-Host "::error title=Gradle diagnostics::No build log was produced."
+            exit 0
+          }
+          $patterns = 'e: |error:|FAILURE:|What went wrong|Execution failed|Caused by|Unresolved reference|Compilation error|BUILD FAILED|Could not (resolve|find|get)|No matching variant|Toolchain'
+          $hits = Select-String -Path $log -Pattern $patterns | Select-Object -First 30
+          if (-not $hits) {
+            $tail = Get-Content $log -Tail 30
+            foreach ($line in $tail) { Write-Host "::error title=Gradle tail::$line" }
+          } else {
+            foreach ($hit in $hits) {
+              $safe = ($hit.Line -replace '\s+', ' ')
+              if ($safe.Length -gt 400) { $safe = $safe.Substring(0, 400) }
+              Write-Host "::error title=Gradle diagnostic::$safe"
+            }
+          }
+
+      - name: Upload build log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-desktop-build-log
+          path: ${{ runner.temp }}/fatjar-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Windows fat jar
         uses: actions/upload-artifact@v7

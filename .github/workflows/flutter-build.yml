@@ -83,17 +83,30 @@ jobs:
       - run: flutter build windows --release
 
       # Zip whatever Release directory this Flutter version produced (x64 today,
-      # resilient to path changes in future toolchains).
+      # resilient to path changes in future toolchains). Paths are anchored to
+      # GITHUB_WORKSPACE explicitly: the first run showed that pwsh +
+      # defaults working-directory + Compress-Archive can resolve relative
+      # paths unexpectedly, which silently produced the zip outside flutter_app/.
       - name: Zip Windows desktop build
+        if: success()
         shell: pwsh
         run: |
-          $release = Get-ChildItem build/windows -Recurse -Directory -Filter Release |
+          $appDir = Join-Path $env:GITHUB_WORKSPACE 'flutter_app'
+          $release = Get-ChildItem (Join-Path $appDir 'build/windows') -Recurse -Directory -Filter Release |
             Select-Object -First 1
-          if (-not $release) { throw "No Release output directory under build/windows" }
-          Compress-Archive -Path (Join-Path $release.FullName '*') `
-            -DestinationPath aether-flutter-windows.zip -Force
+          if (-not $release) {
+            Get-ChildItem (Join-Path $appDir 'build') -Recurse -Depth 4 |
+              Select-Object -ExpandProperty FullName | ForEach-Object { Write-Host "::error title=zip debug::$_" }
+            throw "No Release output directory under flutter_app/build/windows"
+          }
+          $zip = Join-Path $appDir 'aether-flutter-windows.zip'
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path (Join-Path $release.FullName '*') -DestinationPath $zip -Force
+          if (-not (Test-Path $zip)) { throw "Zip step did not produce $zip" }
+          Write-Host "Created $zip ($((Get-Item $zip).Length) bytes) from $($release.FullName)"
 
       - uses: actions/upload-artifact@v7
+        if: success()
         with:
           name: aether-flutter-windows
           path: flutter_app/aether-flutter-windows.zip
