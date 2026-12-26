@@ -3515,8 +3515,18 @@ async function dbxTopUpload(bytes, att, prep) {
   const base = 'https://www.doubao.com/top/v1';
   const serverMs = dbxParseServerTime(auth.current_time) || dbxParseServerTime(dbxDeepPick(prep, ['current_time', 'CurrentTime']));
   const mime = (att && att.mime) || '';
-  let ext = (((att && att.name) || '').split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!ext || ext === ((att && att.name) || '')) ext = (mime.split('/')[1] || '').toLowerCase().replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+  // 与 SDK getFileSuffix 一致：后缀带点（如 ".jpg"），含点长度 >8 则不设置该参数
+  let ext = '';
+  const rawName = (att && att.name) || '';
+  const dotIdx = rawName.lastIndexOf('.');
+  if (dotIdx > 0) {
+    const sfx = '.' + rawName.substring(dotIdx + 1).toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (sfx.length > 1 && sfx.length <= 8) ext = sfx;
+  }
+  if (!ext) {
+    const mt = (mime.split('/')[1] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (mt && mt.length <= 7) ext = '.' + mt;
+  }
   const profNow = (() => { try { return curProfile() || {}; } catch { return {}; } })();
   const userId = dbxDeepPick(prep, ['user_id', 'userId', 'uid']) || profNow.userId || profNow.doubaoId || '';
   const errOf = j => {
