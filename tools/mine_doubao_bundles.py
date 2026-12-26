@@ -151,6 +151,14 @@ def main():
             (r"startPreUpload", "startPreUpload", 200, 1600, 2),
             (r"priorInfo|PriorInfo", "priorInfo domains", 400, 900, 4),
             (r"tosDomain", "tosDomain derivation", 400, 600, 4),
+            (r"urlTemplate\(C,", "transfer URL build (oid source)", 500, 700, 3),
+            (r'key:"initUploadID"', "initUploadID method", 200, 2400, 2),
+            (r'key:"fileMerge"', "fileMerge method", 200, 2400, 2),
+            (r"action=merge", "merge request", 700, 700, 3),
+            (r"StoreID", "StoreID contexts", 300, 400, 4),
+            (r"UploadHosts", "UploadHosts usage", 300, 800, 4),
+            (r"this\.signature=", "signature assign", 400, 400, 3),
+            (r'key:"commitUpload"', "commitUpload method", 200, 1600, 1),
         ]:
             lines.append(f"#### {label}")
             shown = 0
