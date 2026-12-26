@@ -260,15 +260,17 @@ class MiniMainActivity : ComponentActivity() {
         val id = obj.optString("id")
         if (id.isEmpty()) return
         var urlStr = obj.optString("url")
+        val hdrs = obj.optJSONObject("headers")
+        // 签名请求（带 Authorization 头，如 TOP/ImageX 网关）查询串被签名覆盖，禁止改动 URL
+        val hasSignedAuth = hdrs != null && hdrs.keys().asSequence().any { it.equals("Authorization", ignoreCase = true) }
         val tk = lastMsToken
-        if (tk.isNotEmpty() && urlStr.contains("doubao.com") && !urlStr.contains("msToken=")) {
+        if (!hasSignedAuth && tk.isNotEmpty() && urlStr.contains("doubao.com") && !urlStr.contains("msToken=")) {
             urlStr += (if (urlStr.contains("?")) "&" else "?") + "msToken=" + URLEncoder.encode(tk, "UTF-8")
         }
         val method = obj.optString("method", "GET").uppercase()
         val stream = obj.optBoolean("stream", false)
         val bodyStr = if (obj.has("body") && !obj.isNull("body")) obj.optString("body") else null
         val bodyB64 = if (obj.has("bodyB64") && !obj.isNull("bodyB64")) obj.optString("bodyB64") else null
-        val hdrs = obj.optJSONObject("headers")
         Thread {
             var status = 0
             var conn: HttpURLConnection? = null
