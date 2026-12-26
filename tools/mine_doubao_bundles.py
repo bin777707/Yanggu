@@ -41,6 +41,8 @@ KEY_PATTERNS = [
     ("creations image_raw", r"image_raw"),
     ("video_raw creation", r"video_raw"),
     ("creation_asset create body", r"CreateCreationAsset|creation_asset/create"),
+    ("recommend body", r"CommunityCreationRecommend\(|creation/recommend"),
+    ("tab_list body", r"CommunityCreationTabList\(|creation/tab_list"),
 ]
 
 

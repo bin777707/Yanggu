@@ -290,8 +290,8 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 @keyframes tp{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 
 /* 主对话空状态 */
-.main-hero{display:flex;flex-direction:column;align-items:center;padding-top:5vh}
-.main-face{width:min(210px,42vw);height:min(210px,42vw);border-radius:50%;object-fit:cover}
+.main-hero{display:flex;flex-direction:column;align-items:center;padding-top:18px}
+.main-face{width:min(148px,36vw);height:min(148px,36vw);border-radius:50%;object-fit:cover}
 .main-intro{margin-top:26px;background:var(--card);border-radius:18px;padding:18px 20px;font-size:15.5px;line-height:1.7;max-width:640px;width:calc(100% - 24px)}
 .suggest-wrap{margin-top:18px;width:100%;max-width:680px;padding:0 12px}
 .suggest-grid{display:flex;flex-wrap:wrap;gap:10px}
@@ -302,7 +302,7 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 /* ---------------- 通用子页头 ---------------- */
 .sub-head{flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;gap:8px;position:relative;min-width:0}
 .sub-head .icon-btn{flex:none}
-#view-library .sub-seg{position:absolute;left:118px;right:150px;transform:none;display:flex;justify-content:center;overflow:hidden}
+#view-library .sub-seg{position:absolute;left:118px;right:150px;transform:none;display:flex;width:fit-content;margin:0 auto;justify-content:center;overflow:hidden}
 #view-library .sub-head{justify-content:flex-start}
 #view-library #lib-search-btn{margin-left:auto}
 .sub-title{font-family:var(--serif);font-size:18px;font-weight:700}
@@ -663,7 +663,10 @@ html[data-theme="light"] .scrolldown-btn{background:#fff;color:#333}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes popIn{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
 @keyframes menuUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes viewIn{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes viewIn{from{opacity:0;transform:translateY(14px) scale(.997)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fadeSlideL{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+@keyframes toastUp{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes setPush{from{opacity:.35;transform:translateX(44px)}to{opacity:1;transform:none}}
 @keyframes setPop{from{opacity:.35;transform:translateX(-44px)}to{opacity:1;transform:none}}
 @keyframes setFade{from{opacity:.4}to{opacity:1}}
@@ -751,3 +754,46 @@ body.attach-on .toast{bottom:400px}
 .crop-foot{flex:none;display:flex;gap:10px;padding:12px 14px 2px}
 .crop-foot .btn-ghost{display:inline-flex;align-items:center;gap:5px}
 .crop-tip{flex:none;text-align:center;color:rgba(255,255,255,.45);font-size:12px;padding:8px 0 18px}
+
+/* ---- 本轮：响应式收敛 + 全站入场动效 ---- */
+.greet{font-size:clamp(23px,6.5vw,31px)}
+.mm-meta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-thumb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ai-thumb svg{position:relative;z-index:1}
+@media (max-width:480px){
+  .seg button{padding:9px 34px}
+  .home-hero{padding-top:11vh}
+  .pk-grid{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:360px){
+  .seg button{padding:9px 22px;font-size:15px}
+  .greet{letter-spacing:.5px}
+}
+@media (max-height:680px){ .home-hero{padding-top:7vh} }
+@media (min-width:700px){ .pk-grid{grid-template-columns:repeat(4,1fr)} }
+.msg.msg-in{animation:fadeUp .24s ease both}
+.dr-item2-in{animation:fadeSlideL .22s ease both}
+.suggest-grid .sug{animation:fadeUp .28s ease both}
+.suggest-grid .sug:nth-child(2){animation-delay:.05s}
+.suggest-grid .sug:nth-child(3){animation-delay:.1s}
+.suggest-grid .sug:nth-child(4){animation-delay:.15s}
+.suggest-grid .sug:nth-child(5){animation-delay:.2s}
+.suggest-grid .sug:nth-child(6){animation-delay:.25s}
+.toast.show{animation:toastUp .2s ease}
+.pk-item{animation:popIn .18s ease both}
+.app.sb-open .dr-menu>.dr-item{animation:fadeSlideL .2s ease both}
+.app.sb-open .dr-menu>.dr-item:nth-child(2){animation-delay:.04s}
+.app.sb-open .dr-menu>.dr-item:nth-child(3){animation-delay:.08s}
+.app.sb-open .dr-menu>.dr-item:nth-child(4){animation-delay:.12s}
+.app.sb-open .dr-menu>.dr-item:nth-child(5){animation-delay:.16s}
+.app.sb-open .dr-menu>.dr-item:nth-child(6){animation-delay:.2s}
+.set-pages.anim-push .s-row,.set-pages.anim-pop .s-row{animation:fadeIn .22s ease both}
+.set-pages.anim-push .set-card .s-row:nth-child(2),.set-pages.anim-pop .set-card .s-row:nth-child(2){animation-delay:.03s}
+.set-pages.anim-push .set-card .s-row:nth-child(3),.set-pages.anim-pop .set-card .s-row:nth-child(3){animation-delay:.06s}
+.set-pages.anim-push .set-card .s-row:nth-child(4),.set-pages.anim-pop .set-card .s-row:nth-child(4){animation-delay:.09s}
+.set-pages.anim-push .set-card .s-row:nth-child(5),.set-pages.anim-pop .set-card .s-row:nth-child(5){animation-delay:.12s}
+.set-pages.anim-push .set-card .s-row:nth-child(6),.set-pages.anim-pop .set-card .s-row:nth-child(6){animation-delay:.15s}
+@media (prefers-reduced-motion:reduce){
+  .msg.msg-in,.dr-item2-in,.suggest-grid .sug,.pk-item,
+  .app.sb-open .dr-menu>.dr-item,.set-pages.anim-push .s-row,.set-pages.anim-pop .s-row{animation:none!important}
+}

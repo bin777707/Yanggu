@@ -298,8 +298,8 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 @keyframes tp{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 
 /* 主对话空状态 */
-.main-hero{display:flex;flex-direction:column;align-items:center;padding-top:5vh}
-.main-face{width:min(210px,42vw);height:min(210px,42vw);border-radius:50%;object-fit:cover}
+.main-hero{display:flex;flex-direction:column;align-items:center;padding-top:18px}
+.main-face{width:min(148px,36vw);height:min(148px,36vw);border-radius:50%;object-fit:cover}
 .main-intro{margin-top:26px;background:var(--card);border-radius:18px;padding:18px 20px;font-size:15.5px;line-height:1.7;max-width:640px;width:calc(100% - 24px)}
 .suggest-wrap{margin-top:18px;width:100%;max-width:680px;padding:0 12px}
 .suggest-grid{display:flex;flex-wrap:wrap;gap:10px}
@@ -310,7 +310,7 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 /* ---------------- 通用子页头 ---------------- */
 .sub-head{flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;gap:8px;position:relative;min-width:0}
 .sub-head .icon-btn{flex:none}
-#view-library .sub-seg{position:absolute;left:118px;right:150px;transform:none;display:flex;justify-content:center;overflow:hidden}
+#view-library .sub-seg{position:absolute;left:118px;right:150px;transform:none;display:flex;width:fit-content;margin:0 auto;justify-content:center;overflow:hidden}
 #view-library .sub-head{justify-content:flex-start}
 #view-library #lib-search-btn{margin-left:auto}
 .sub-title{font-family:var(--serif);font-size:18px;font-weight:700}
@@ -671,7 +671,10 @@ html[data-theme="light"] .scrolldown-btn{background:#fff;color:#333}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes popIn{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
 @keyframes menuUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes viewIn{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes viewIn{from{opacity:0;transform:translateY(14px) scale(.997)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fadeSlideL{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+@keyframes toastUp{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes setPush{from{opacity:.35;transform:translateX(44px)}to{opacity:1;transform:none}}
 @keyframes setPop{from{opacity:.35;transform:translateX(-44px)}to{opacity:1;transform:none}}
 @keyframes setFade{from{opacity:.4}to{opacity:1}}
@@ -759,6 +762,49 @@ body.attach-on .toast{bottom:400px}
 .crop-foot{flex:none;display:flex;gap:10px;padding:12px 14px 2px}
 .crop-foot .btn-ghost{display:inline-flex;align-items:center;gap:5px}
 .crop-tip{flex:none;text-align:center;color:rgba(255,255,255,.45);font-size:12px;padding:8px 0 18px}
+
+/* ---- 本轮：响应式收敛 + 全站入场动效 ---- */
+.greet{font-size:clamp(23px,6.5vw,31px)}
+.mm-meta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-thumb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ai-thumb svg{position:relative;z-index:1}
+@media (max-width:480px){
+  .seg button{padding:9px 34px}
+  .home-hero{padding-top:11vh}
+  .pk-grid{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:360px){
+  .seg button{padding:9px 22px;font-size:15px}
+  .greet{letter-spacing:.5px}
+}
+@media (max-height:680px){ .home-hero{padding-top:7vh} }
+@media (min-width:700px){ .pk-grid{grid-template-columns:repeat(4,1fr)} }
+.msg.msg-in{animation:fadeUp .24s ease both}
+.dr-item2-in{animation:fadeSlideL .22s ease both}
+.suggest-grid .sug{animation:fadeUp .28s ease both}
+.suggest-grid .sug:nth-child(2){animation-delay:.05s}
+.suggest-grid .sug:nth-child(3){animation-delay:.1s}
+.suggest-grid .sug:nth-child(4){animation-delay:.15s}
+.suggest-grid .sug:nth-child(5){animation-delay:.2s}
+.suggest-grid .sug:nth-child(6){animation-delay:.25s}
+.toast.show{animation:toastUp .2s ease}
+.pk-item{animation:popIn .18s ease both}
+.app.sb-open .dr-menu>.dr-item{animation:fadeSlideL .2s ease both}
+.app.sb-open .dr-menu>.dr-item:nth-child(2){animation-delay:.04s}
+.app.sb-open .dr-menu>.dr-item:nth-child(3){animation-delay:.08s}
+.app.sb-open .dr-menu>.dr-item:nth-child(4){animation-delay:.12s}
+.app.sb-open .dr-menu>.dr-item:nth-child(5){animation-delay:.16s}
+.app.sb-open .dr-menu>.dr-item:nth-child(6){animation-delay:.2s}
+.set-pages.anim-push .s-row,.set-pages.anim-pop .s-row{animation:fadeIn .22s ease both}
+.set-pages.anim-push .set-card .s-row:nth-child(2),.set-pages.anim-pop .set-card .s-row:nth-child(2){animation-delay:.03s}
+.set-pages.anim-push .set-card .s-row:nth-child(3),.set-pages.anim-pop .set-card .s-row:nth-child(3){animation-delay:.06s}
+.set-pages.anim-push .set-card .s-row:nth-child(4),.set-pages.anim-pop .set-card .s-row:nth-child(4){animation-delay:.09s}
+.set-pages.anim-push .set-card .s-row:nth-child(5),.set-pages.anim-pop .set-card .s-row:nth-child(5){animation-delay:.12s}
+.set-pages.anim-push .set-card .s-row:nth-child(6),.set-pages.anim-pop .set-card .s-row:nth-child(6){animation-delay:.15s}
+@media (prefers-reduced-motion:reduce){
+  .msg.msg-in,.dr-item2-in,.suggest-grid .sug,.pk-item,
+  .app.sb-open .dr-menu>.dr-item,.set-pages.anim-push .s-row,.set-pages.anim-pop .s-row{animation:none!important}
+}
 
 </style>
 </head>
@@ -1574,7 +1620,8 @@ function renderChatList(filter = '') {
     any = true;
     const active = kind === 'synced' ? c.id === state.activeSyncedId : c.id === state.activeId;
     const el = document.createElement('button');
-    el.className = 'dr-item2' + (active ? ' on' : '');
+    el.className = 'dr-item2 dr-item2-in' + (active ? ' on' : '');
+    el.style.animationDelay = Math.min(box.children.length * 28, 280) + 'ms';
     el.innerHTML = `<span class="dr-conv-ic"><svg><use href="#i-convcirc"/></svg></span><span class="t"></span>${tag ? `<span class="dr-tag">${tag}</span>` : ''}<span class="arch" title="${c.archived ? '取消归档' : '归档'}"><svg class="ico16"><use href="#i-archive"/></svg></span><span class="del" title="删除"><svg class="ico16"><use href="#i-trash"/></svg></span>`;
     el.querySelector('.t').textContent = c.title;
     const k2 = kind === 'synced' ? 'synced' : 'local';
@@ -1826,7 +1873,7 @@ function attsHTML(atts = []) {
 
 function msgEl(m, opts = {}) {
   const el = document.createElement('div');
-  el.className = 'msg ' + (m.role === 'me' ? 'me' : 'bot');
+  el.className = 'msg msg-in ' + (m.role === 'me' ? 'me' : 'bot');
   if (m.role === 'bot') {
     el.innerHTML = `<div class="m-av"><img src="${botAvatar()}" alt=""></div>
       <div class="m-body"><div class="m-bubble"><div class="m-imgs-live">${attsHTML(m.atts)}</div><div class="m-text"></div></div>
@@ -2017,6 +2064,8 @@ function sendMsg() {
   input.value = ''; autoGrow(); saveChats();
 
   const box = $('#msgs');
+  const heroEl = box.querySelector('.main-hero');
+  if (heroEl) box.innerHTML = '';
   box.appendChild(msgEl(msg)); scrollMsgs();
 
   // 打字中
@@ -2083,7 +2132,10 @@ function closePops() { $('#attach-panel').classList.add('hidden'); $('#emoji-pop
 function nativeBridge() { return !!(window.MiniBridge && window.MiniBridge.postMessage); }
 
 /* 原生桥回传：权限状态 / 系统相机照片 / 相册列表 / 选中原图 */
-window.__nativePerms = status => { window.__nativePermStatus = status || {}; };
+window.__nativePerms = status => {
+  window.__nativePermStatus = status || {};
+  try { if (setStack && setStack[setStack.length - 1] === 'privacy') renderSetPage(); } catch {}
+};
 window.__nativePhoto = (dataUrl, nameOrReason) => {
   if (dataUrl) { addAtt({ type: 'img', src: dataUrl, name: nameOrReason || '相机照片.jpg' }); toast('照片已添加'); return; }
   const r = nameOrReason || '';
@@ -2123,38 +2175,51 @@ function closeCamera() {
 /* ---------------- 内置图片选择器（多选） ---------------- */
 let pickerItems = [];
 let pickerSel = new Map();
+let pickerRendered = 0;
 function pkUpdateFoot() {
   const n = pickerSel.size;
   const add = $('#picker-add'), crop = $('#picker-crop');
   if (add) { add.disabled = n === 0; add.textContent = n ? ('添加（' + n + '）') : '添加'; }
   if (crop) crop.disabled = n !== 1;
 }
+function pkItemEl(it) {
+  const order = [...pickerSel.keys()];
+  const b = document.createElement('button');
+  const k = String(it.id), on = pickerSel.has(k);
+  b.className = 'pk-item' + (on ? ' sel' : '');
+  const src = it.uri || it.thumb || '';
+  b.innerHTML = (src ? '<img loading="lazy" src="' + src + '" alt="" onerror="this.style.opacity=0">' : '<span class="pk-nothumb"></span>') +
+    (on ? '<span class="pk-badge">' + (order.indexOf(k) + 1) + '</span>' : '');
+  b.onclick = () => {
+    if (pickerSel.has(k)) pickerSel.delete(k);
+    else {
+      const room = 9 - state.atts.length;
+      if (pickerSel.size >= room) { toast('最多再选 ' + Math.max(room, 0) + ' 张'); return; }
+      pickerSel.set(k, it);
+    }
+    pkRenderGrid(); pkUpdateFoot();
+  };
+  return b;
+}
+function pkAppendNew() {
+  const grid = $('#picker-grid'); if (!grid) return;
+  const loading = grid.querySelector('.empty-state');
+  if (loading) grid.innerHTML = '';
+  while (pickerRendered < pickerItems.length) {
+    grid.appendChild(pkItemEl(pickerItems[pickerRendered]));
+    pickerRendered++;
+  }
+}
 function pkRenderGrid() {
   const grid = $('#picker-grid'); if (!grid) return;
   grid.innerHTML = '';
-  if (!pickerItems.length) { grid.innerHTML = '<div class="empty-state">加载中…</div>'; return; }
-  const order = [...pickerSel.keys()];
-  pickerItems.forEach(it => {
-    const b = document.createElement('button');
-    const k = String(it.id), on = pickerSel.has(k);
-    b.className = 'pk-item' + (on ? ' sel' : '');
-    b.innerHTML = (it.thumb ? '<img src="' + it.thumb + '" alt="">' : '<span class="pk-nothumb"></span>') +
-      (on ? '<span class="pk-badge">' + (order.indexOf(k) + 1) + '</span>' : '');
-    b.onclick = () => {
-      if (pickerSel.has(k)) pickerSel.delete(k);
-      else {
-        const room = 9 - state.atts.length;
-        if (pickerSel.size >= room) { toast('最多再选 ' + Math.max(room, 0) + ' 张'); return; }
-        pickerSel.set(k, it);
-      }
-      pkRenderGrid(); pkUpdateFoot();
-    };
-    grid.appendChild(b);
-  });
+  if (!pickerItems.length) { grid.innerHTML = '<div class="empty-state">加载中…</div>'; pickerRendered = 0; return; }
+  pickerItems.forEach(it => grid.appendChild(pkItemEl(it)));
+  pickerRendered = pickerItems.length;
 }
 window.__nativeImageList = (payload, done) => {
   try { (JSON.parse(payload || '[]') || []).forEach(it => pickerItems.push(it)); } catch {}
-  pkRenderGrid();
+  pkAppendNew();
   if (done && !pickerItems.length) {
     const grid = $('#picker-grid');
     if (grid) {
@@ -2168,7 +2233,7 @@ function closePicker() { const ov = $('#ov-picker'); if (ov) ov.classList.add('h
 function openPicker() {
   closePops();
   if (!nativeBridge()) { $('#file-album').click(); return; }
-  pickerItems = []; pickerSel = new Map();
+  pickerItems = []; pickerSel = new Map(); pickerRendered = 0;
   const ov = $('#ov-picker'); ov.classList.remove('hidden');
   const grid = $('#picker-grid'); grid.innerHTML = '<div class="empty-state">加载中…</div>';
   pkUpdateFoot();
@@ -2506,7 +2571,82 @@ const AI_CHIP_PREFIX = {
   '照片动起来': '请让附件照片动起来，',
   '创意扩图': '请对附件图片进行创意扩图，',
 };
+/* 创作社区真实图片：登录态请求推荐接口，响应形状不固定则深扫图片 URL；失败回落本地示例卡 */
+let aiFeedWorks = null, aiFeedTried = false;
+function dbxParseAiFeed(j) {
+  const out = [], seen = new Set();
+  const urlOf = node => {
+    const keys = ['image_url', 'img_url', 'cover_url', 'thumb_url', 'origin_url', 'url'];
+    for (const k of keys) {
+      const v = node[k];
+      if (typeof v === 'string' && /^https?:\/\/\S+/.test(v) && /\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(v)) return v;
+    }
+    const nested = [node.image_raw, node.image_ori, node.image, node.cover, node.thumb];
+    for (const n of nested) {
+      if (n && typeof n === 'object') {
+        const u = n.url || n.origin_url || n.image_url || '';
+        if (u) return u;
+        const inner = dbxParseAiFeed._img(n);
+        if (inner) return inner;
+      }
+    }
+    return '';
+  };
+  dbxParseAiFeed._img = node => {
+    if (!node || typeof node !== 'object') return '';
+    return node.image_raw?.url || node.image_ori?.url || node.image_thumb?.url || '';
+  };
+  const pick = (node, ks) => {
+    for (const k of ks) {
+      const v = node[k];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+      if (v && typeof v === 'object') { const s = v.nickname || v.user_name || v.name || v.title || ''; if (s) return String(s); }
+    }
+    return '';
+  };
+  const walk = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 8 || out.length >= 24) return;
+    if (Array.isArray(node)) { node.forEach(x => walk(x, depth + 1)); return; }
+    const u = urlOf(node);
+    if (u && !seen.has(u)) {
+      seen.add(u);
+      const likesRaw = node.like_count !== undefined ? node.like_count : (node.likes !== undefined ? node.likes : node.digg_count);
+      out.push({
+        img: u,
+        title: pick(node, ['title', 'name', 'desc', 'description', 'prompt', 'text']),
+        author: pick(node, ['author_name', 'nickname', 'author', 'user']) || '豆包创作',
+        likes: String(likesRaw === undefined || likesRaw === null ? '' : likesRaw).replace(/\D/g, '') || '0',
+      });
+    }
+    Object.values(node).forEach(v => { if (v && typeof v === 'object') walk(v, depth + 1); });
+  };
+  walk(j, 0);
+  return out;
+}
+async function dbxFetchAiFeed() {
+  if (!hasDirectCookie()) return null;
+  const bodies = [{}, { page: 1, page_size: 20 }, { pageNum: 1, pageSize: 20 }];
+  for (const b of bodies) {
+    try {
+      const r = await nativeApi(DBX_UP + '/creativity/community/creation/recommend', {
+        method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(b),
+      });
+      if (r && r.status >= 200 && r.status < 300 && r.body) {
+        const works = dbxParseAiFeed(JSON.parse(r.body));
+        if (works.length) return works;
+      }
+    } catch {}
+  }
+  return null;
+}
 function renderAiCreate() {
+  if (!aiFeedTried && hasDirectCookie()) {
+    aiFeedTried = true;
+    dbxFetchAiFeed().then(w => {
+      if (w && w.length) { aiFeedWorks = w; if (state.view === 'aicreate') renderAiCreate(); }
+    }).catch(() => {});
+  }
   const cats = $('#ai-cats');
   cats.innerHTML = '';
   AI_CATS.forEach(c => {
@@ -2527,11 +2667,14 @@ function renderAiCreate() {
     inp.placeholder = aiChipMode ? ('描述你想' + aiChipMode + '的内容…') : '描述你想创作的内容...';
     inp.focus();
   });
-  AI_WORKS.filter(w => aiCat === '推荐' || w[3] === aiCat).forEach(([grad, author, likes, cat2, title, icon], idx) => {
+  const cardList = (aiFeedWorks && aiFeedWorks.length)
+    ? aiFeedWorks.map(w => [null, w.author || '豆包创作', w.likes || '0', '推荐', w.title || 'AI 生成作品', 'i-image', w.img])
+    : AI_WORKS.filter(w => aiCat === '推荐' || w[3] === aiCat).map(w => [...w, '']);
+  cardList.forEach(([grad, author, likes, cat2, title, icon, imgUrl], idx) => {
     const el = document.createElement('button');
     el.className = 'ai-card';
     el.style.animationDelay = (idx * 45) + 'ms';
-    el.innerHTML = `<div class="ai-thumb" style="background:${grad}"><svg class="ico40"><use href="#${icon || 'i-image'}"/></svg><div class="ai-title"></div></div>
+    el.innerHTML = `<div class="ai-thumb" style="background:${grad || 'linear-gradient(150deg,#5B8CFF,#2E4BE0)'}">${imgUrl ? `<img class="ai-thumb-img" loading="lazy" src="${escHtml(imgUrl)}" alt="" onerror="this.remove()">` : ''}<svg class="ico40"><use href="#${icon || 'i-image'}"/></svg><div class="ai-title"></div></div>
       <div class="ai-card-meta"><span class="a-av" style="background:${grad}">${escHtml(author[0])}</span><span class="a-name"></span><span class="a-like" title="喜欢">♥ ${likes}</span></div>`;
     el.querySelector('.a-name').textContent = author;
     el.querySelector('.ai-title').textContent = title || '';
@@ -3061,7 +3204,7 @@ function viaInit() {
 
 /* ---------------- 设置（手机单栏推页，顺序对齐原版录屏） ---------------- */
 let setStack = [];
-const FALSE_SW = ['clipRead', 'minorMode', 'compliance'];
+const FALSE_SW = ['clipRead', 'minorMode', 'compliance', 'personalRec'];
 const effSw = k => { const v = state.settings.sw[k]; return v !== undefined ? !!v : !FALSE_SW.includes(k); };
 const swOn = effSw;
 function setSw(k, v) { state.settings.sw[k] = v; saveSettings(); }
@@ -3650,26 +3793,42 @@ const SET_PAGES = {
   },
 
   privacy() {
-    const permRow = (icon, cls, name, key) => sRow({ icon: ri(icon, cls), label: name, val: '去设置', act: 'perm', sub: undefined, plain: false }) ;
+    const st = window.__nativePermStatus || {};
+    const pv = v => v === undefined ? '去设置' : (v ? '已授予' : '去设置');
+    const allOk = !!(st.camera && st.mic && st.photos);
+    if (!window.__nativePermStatus && nativeBridge()) {
+      try { window.MiniBridge.postMessage(JSON.stringify({ action: 'permStatus' })); } catch {}
+    }
     return `<div class="set-col">
       ${setHead('隐私与权限')}
       <div class="set-sec-label">个性化</div>
       ${card(
-        sRow({ icon: ri('chat', 'ri-b1'), label: '已分享的对话', nav: 'archived', plain: true }) +
-        sRow({ icon: ri('sparkle', 'ri-pu'), label: '帮助模型改进效果', act: 'privacy-soon' }) +
-        sRow({ icon: ri('doc', 'ri-or'), label: '个性化内容推荐', val: '未开启', act: 'privacy-soon' }) +
+        sRow({ icon: ri('chat', 'ri-b1'), label: '已分享的对话', nav: 'sharedlist', plain: true }) +
+        sRow({ icon: ri('sparkle', 'ri-pu'), label: '帮助模型改进效果', sw: 'helpImprove' }) +
+        sRow({ icon: ri('doc', 'ri-or'), label: '个性化内容推荐', sw: 'personalRec' }) +
         sRow({ icon: ri('globe', 'ri-gn'), label: '远程网页界面的 Cookie', sw: 'cookieRemote' })
       )}
       <div class="set-sec-label" style="margin-top:22px">系统权限</div>
       ${card(
-        sRow({ icon: ri('shield', 'ri-or'), label: '未授予权限', val: '去设置', act: 'perm', plain: true }) +
-        sRow({ icon: ri('camera', 'ri-gr'), label: '相机权限', val: '去设置', act: 'perm' }) +
-        sRow({ icon: ri('image', 'ri-gn'), label: '存储权限', val: '去设置', act: 'perm' }) +
+        sRow({ icon: ri('shield', 'ri-or'), label: allOk ? '关键权限已授予' : '未授予权限', val: '去设置', act: 'perm', plain: true }) +
+        sRow({ icon: ri('camera', 'ri-gr'), label: '相机权限', val: pv(st.camera), act: 'perm' }) +
+        sRow({ icon: ri('image', 'ri-gn'), label: '存储权限', val: pv(st.photos), act: 'perm' }) +
+        sRow({ icon: ri('mic', 'ri-pu'), label: '麦克风权限', val: pv(st.mic), act: 'perm' }) +
         sRow({ icon: ri('globe', 'ri-b1'), label: '位置权限', val: '去设置', act: 'perm' }) +
         sRow({ icon: ri('bell', 'ri-rd'), label: '推送通知', val: '去设置', act: 'perm' }) +
         sRow({ icon: ri('dots', 'ri-gr'), label: '更多权限', val: '去设置', act: 'perm' })
       )}
       ${card(sRow({ icon: ri('copy', 'ri-b1'), label: '自动读取剪贴板', sw: 'clipRead', plain: true }))}
+    </div>`;
+  },
+
+  sharedlist() {
+    const list = (state.syncedChats || []).filter(c => c && c.id);
+    const rows = list.map(c => `<div class="s-row" role="button" data-act="share-copy" data-sid="${escHtml(String(c.id))}"><span class="s-label">${escHtml(c.title || '对话')}</span><span class="s-val">复制链接</span></div>`).join('');
+    return `<div class="set-col">
+      ${setHead('已分享的对话')}
+      <div class="set-sec-label">同步到本机的对话</div>
+      ${card(rows || '<div class="empty-state" style="padding:28px 16px"><p>暂无同步的对话<br>登录网页版后，对话会自动同步到这里</p></div>')}
     </div>`;
   },
 
@@ -3959,6 +4118,22 @@ function renderFindResults(q) {
   state.syncedChats.filter(c => c.title.includes(kw)).forEach(c => rows.push(`<button class="s-row" data-open-svc="${escHtml(c.id)}"><span class="dr-conv-ic"><svg class="ico16"><use href="#i-chat"/></svg></span><span class="s-label">${escHtml(c.title)}</span><span class="s-val">网页版</span></button>`));
   box.innerHTML = rows.length ? `<div class="set-card">${rows.join('')}</div>` : '<div class="empty-state" style="padding-top:16vh"><p>没有找到相关对话</p></div>';
 }
+function openSystemSettings() {
+  if (nativeBridge()) {
+    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'openAppSettings' })); return; } catch {}
+  }
+  toast('演示环境无法跳转系统设置');
+}
+async function clipReadOnce() {
+  try {
+    const t = await navigator.clipboard?.readText?.();
+    if (t && t.trim()) {
+      const inp = $('#input');
+      if (inp) { inp.value = inp.value ? (inp.value + t) : t; autoGrow(); inp.focus(); }
+      toast('已读取剪贴板内容并填入输入框');
+    } else toast('剪贴板为空或无读取权限');
+  } catch { toast('剪贴板读取被系统限制，可长按输入框粘贴'); }
+}
 function bindSetPageOnce() {
   const host = $('#set-pages');
   if (!host || host._bound) return;
@@ -3970,6 +4145,9 @@ function bindSetPageOnce() {
       setSw(k, !effSw(k));
       swBtn.classList.toggle('on', effSw(k));
       if (k === 'compliance') toast(effSw(k) ? '已确认素材合规承诺' : '已取消确认');
+      if (k === 'clipRead' && effSw(k)) clipReadOnce();
+      if (k === 'cookieRemote') toast(effSw(k) ? '已开启远程 Cookie 同步' : '已关闭：不再从浏览器导入登录 Cookie');
+      if (k === 'helpImprove' || k === 'personalRec') toast(effSw(k) ? '已开启（本机保存）' : '已关闭（本机保存）');
       if (setStack[setStack.length - 1] === 'home') renderSetPage();
       return;
     }
@@ -4042,12 +4220,13 @@ function bindSetPageOnce() {
     else if (a === 'instr-save') { state.settings.customInstr = $('#custom-instr')?.value || ''; saveSettings(); toast('自定义指令已保存'); }
     else if (a === 'memory-manage') openSetPage('memorylist');
     else if (a === 'memory-clear') showConfirm('清除全部记忆', '清除后豆包将不再记住你的偏好。', '清除', true, () => { setSw('memory', false); toast('记忆已清除'); renderSetPage(); });
-    else if (a === 'notify-sys') showConfirm('系统推送通知', '去开启后，可在系统设置中允许豆包发送通知。', '去设置', false, () => toast('演示环境无法跳转系统设置'));
+    else if (a === 'notify-sys') showConfirm('系统推送通知', '去开启后，可在系统设置中允许豆包发送通知。', '去设置', false, () => openSystemSettings());
     else if (a === 'privacy-soon') toast('该设置为演示项，暂无实际效果');
+    else if (a === 'share-copy') { copyText('https://www.doubao.com/chat/' + (actEl.dataset.sid || '')); toast('对话链接已复制'); }
     else if (a === 'perm') {
       const label = actEl.querySelector('.s-label')?.textContent || '权限';
-      const descMap = { '相机权限': '相机权限用于拍摄照片、扫码与视频通话。关闭后，将无法使用相应拍照功能。', '存储权限': '存储权限用于保存图片、文件与缓存。', '位置权限': '位置权限用于本地化服务推荐。', '推送通知': '推送通知用于接收对话消息与定时任务提醒。' };
-      showConfirm('授权权限', descMap[label] || '关闭后，将无法使用相应功能。', '去设置', false, () => toast('演示环境无法跳转系统设置'));
+      const descMap = { '相机权限': '相机权限用于拍摄照片、扫码与视频通话。关闭后，将无法使用相应拍照功能。', '存储权限': '存储权限用于在应用内相册选择器读取照片。', '麦克风权限': '麦克风权限用于语音输入与通话。', '位置权限': '位置权限用于本地化服务推荐。', '推送通知': '推送通知用于接收对话消息与定时任务提醒。' };
+      showConfirm('授权权限', descMap[label] || '关闭后，将无法使用相应功能。', '去设置', false, () => openSystemSettings());
     }
     else if (a === 'wm-doc') { state.settings.wmDoc = state.settings.wmDoc === '有水印' ? '无水印（公众账号）' : '有水印'; saveSettings(); renderSetPage(); }
     else if (a === 'wm-img') { state.settings.wmImg = state.settings.wmImg === '有水印' ? '无水印（公众账号）' : '有水印'; saveSettings(); renderSetPage(); }
@@ -4777,20 +4956,33 @@ class DbxFrameParser {
 function dbxNewStreamState() {
   return { conversationId: '', sectionId: '', questionId: '', answerMessageId: '', parts: [], suggestions: [], creations: [] };
 }
-/* 深扫任意流式载荷里的 creations（创作块 2074：image_raw/video_raw），收集合并去重 */
+/* 深扫任意流式载荷里的创作项（creation_block.creations / rich_media_layout_block.media[].creation） */
+function dbxCreationItemUrl(cr) {
+  if (!cr || typeof cr !== 'object') return null;
+  const img = (cr.image && typeof cr.image === 'object') ? cr.image : cr;
+  const imgKeys = ['image_ori_raw', 'image_ori', 'image_raw', 'image_thumb_raw', 'image_thumb_ori', 'image_thumb', 'image_preview', 'preview_img'];
+  for (const k of imgKeys) {
+    const u = (((img[k] || {}).url) || '');
+    if (u) return { kind: 'img', url: u };
+  }
+  const vid = (cr.video && typeof cr.video === 'object') ? cr.video : {};
+  const vu = (((vid.video_raw || {}).url) || ((cr.video_raw || {}).url) || (typeof cr.video === 'string' ? cr.video : '') || (typeof vid.url === 'string' ? vid.url : '') || cr.video_url || '');
+  if (vu) return { kind: 'video', url: vu };
+  return null;
+}
 function dbxScanCreations(node, out, depth) {
   if (!node || typeof node !== 'object' || (depth || 0) > 7) return;
   if (Array.isArray(node)) { node.forEach(x => dbxScanCreations(x, out, (depth || 0) + 1)); return; }
   for (const k of Object.keys(node)) {
     const v = node[k];
     if (k === 'creations' && Array.isArray(v)) {
-      for (const cr of v) {
-        if (!cr || typeof cr !== 'object') continue;
-        const iu = (((cr.image_raw || {}).url) || (((cr.image || {}).image_raw || {}).url) || '');
-        const vu = (((cr.video_raw || {}).url) || (((cr.video || {}).url)) || (((cr.video_raw || {}).uri)) || '');
-        if (iu) out.push({ kind: 'img', url: iu });
-        else if (vu) out.push({ kind: 'video', url: vu });
-      }
+      for (const cr of v) { const hit = dbxCreationItemUrl(cr); if (hit) out.push(hit); }
+      // 继续深扫每个 creation 内部可能的嵌套布局
+      v.forEach(cr => dbxScanCreations(cr, out, (depth || 0) + 1));
+    } else if (k === 'creation' && v && typeof v === 'object' && !Array.isArray(v)) {
+      const hit = dbxCreationItemUrl(v);
+      if (hit) out.push(hit);
+      dbxScanCreations(v, out, (depth || 0) + 1);
     } else if (v && typeof v === 'object') dbxScanCreations(v, out, (depth || 0) + 1);
   }
 }
@@ -5495,6 +5687,11 @@ window.__nativeLogin = payload => {
   if (!payload || !payload.cookie) {
     updateNativeLoginUI();
     if (payload === null) toast('未检测到浏览器登录，请先点「在浏览器中登录豆包」完成登录');
+    return;
+  }
+  if (typeof effSw === 'function' && !effSw('cookieRemote')) {
+    updateNativeLoginUI();
+    toast('远程 Cookie 同步已关闭（可在隐私与权限中开启）');
     return;
   }
   const c = String(payload.cookie);

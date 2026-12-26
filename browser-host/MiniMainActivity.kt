@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Base64
 import android.util.Log
 import android.webkit.ConsoleMessage
@@ -116,6 +117,10 @@ class MiniMainActivity : ComponentActivity() {
                     runOnUiThread { takePhoto() }
                 } else if (obj.optString("action") == "listImages") {
                     runOnUiThread { listImages() }
+                } else if (obj.optString("action") == "permStatus") {
+                    runOnUiThread { deliverPerms() }
+                } else if (obj.optString("action") == "openAppSettings") {
+                    runOnUiThread { openAppSettings() }
                 } else if (obj.optString("action") == "fetchImages") {
                     val ids = obj.optJSONArray("ids") ?: JSONArray()
                     val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
@@ -149,6 +154,10 @@ class MiniMainActivity : ComponentActivity() {
             val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
+            }
+            // 部分 ROM 上 createIntent 不带多选标记，显式补上保证 input[multiple] 生效
+            if (fileChooserParams?.isAllowMultiple == true) {
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             }
             return try {
                 fileChooserLauncher.launch(intent)
@@ -385,7 +394,21 @@ class MiniMainActivity : ComponentActivity() {
         runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(js, null) }
     }
 
+    private fun openAppSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "open app settings failed", t)
+        }
+    }
+
     private fun listImagesImpl() {
+        // 只回传 URI/元信息（不逐张解码缩略图）：WebView 直接以 content:// 加载并懒缩放，
+        // 避免 90 次全图解码 + base64 经 evaluateJavascript 传输造成的卡顿
         val items = JSONArray()
         try {
             val coll = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
@@ -396,31 +419,22 @@ class MiniMainActivity : ComponentActivity() {
                 MediaStore.Images.Media.HEIGHT
             )
             val cursor = contentResolver.query(coll, proj, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC")
-            var pending: JSONObject? = null
             var count = 0
             cursor?.use { c ->
                 while (c.moveToNext() && count < 90) {
                     val id = c.getLong(0)
                     val name = c.getString(1) ?: ("IMG_" + id + ".jpg")
-                    val w = if (c.getColumnCount() > 2) c.getInt(2) else 0
-                    val h = if (c.getColumnCount() > 3) c.getInt(3) else 0
-                    val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI.buildUpon().appendPath(id.toString()).build()
-                    val thumbBmp = try { decodeSampledUri(uri, 200) } catch (t: Throwable) { null }
-                    val thumb = if (thumbBmp != null) bitmapToDataUrl(thumbBmp, 62) else ""
-                    val item = JSONObject()
-                        .put("id", id).put("name", name).put("w", w).put("h", h).put("thumb", thumb)
-                    if (pending != null) items.put(pending)
-                    pending = item
+                    val w = c.getInt(2)
+                    val h = c.getInt(3)
+                    val uri = coll.buildUpon().appendPath(id.toString()).build()
+                    items.put(
+                        JSONObject()
+                            .put("id", id).put("name", name).put("w", w).put("h", h)
+                            .put("uri", uri.toString())
+                    )
                     count++
-                    // 分块回传，避免单次 evaluateJavascript 字符串过大
-                    if (items.length() >= 12) {
-                        deliverImageList(items, false)
-                        items.remove(0)
-                        while (items.length() > 0) items.remove(0)
-                    }
                 }
             }
-            if (pending != null) items.put(pending)
         } catch (t: Throwable) {
             Log.w(TAG, "list images failed", t)
         } finally {
@@ -675,6 +689,7 @@ class MiniMainActivity : ComponentActivity() {
         super.onResume()
         if (::webView.isInitialized) webView.onResume()
         try { deliverLogin(false) } catch (t: Throwable) { }
+        try { deliverPerms() } catch (t: Throwable) { }
     }
 
     override fun onPause() {
