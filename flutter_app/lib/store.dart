@@ -87,14 +87,16 @@ class Store {
       data = AppData();
       await save();
     }
+    _expandImages();
     await _repairImagePaths();
     await loadFonts();
   }
 
   /// 修复照片路径：数据里保存的是照片的绝对路径。程序目录被移动、重装或路径不同时，
-  /// 原路径会失效，但 media 目录里的同名文件仍然存在。找到同名文件就改指向它，图片即可恢复显示。
+  /// 原路径会失效，但 media 件仍然存在。找到同名文件就改指向它，图片即可恢复显示。
   Future<void> _repairImagePaths() async {
     final mediaPath = '${dir.path}/media';
+    va.path}/media';
     var repaired = false;
     Future<String> fixOne(String p) async {
       if (p.isEmpty || await File(p).exists()) return p;
@@ -197,12 +199,11 @@ class Store {
         }
         final kept = <File>[];
         for (final f in group) {
-          final b = await f.readAsBytes();
-          File? same;
-          for (final k in kept) {
-            if (_sameBytes(await k.readAsBytes(), b)) {
-              same = k;
-              break;
+          final b =��胶囊引用的照片、清空临时缓存。
+  /// 返回释放的字节数（只统计照片文件）。
+  Future<int> cleanupStorage() async {
+    var freed = 0;
+    varbreak;
             }
           }
           if (same == null) {
@@ -281,6 +282,36 @@ class Store {
       if (!await file.exists()) continue;
       try {
         await _registerFont(f.id, file);
+        keep.add(f);
+      } catch (_) {
+        // 字体文件损坏：跳过注册，保留列表项以便用户删除
+        keep.add(f);
+      }
+    }
+    s.fonts = keep;
+  }
+
+  /// 导入字体文件（ttf/otf），复制到应用私有目录并注册，返回新字体
+  Future<FontEntry> importFont(String srcPath, String label) async {
+    final fontsDir = Directory('${dir.path}/fonts');
+    if (!await fontsDir.exists()) await fontsDir.create(recursive: true);
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final ext = srcPath.toLowerCase().endsWith('.otf') ? 'otf' : 'ttf';
+    final target = File('${fontsDir.path}/font-$id.$ext');
+    await File(srcPath).copy(target.path);
+    await _registerFont(id, target);
+    final entry = FontEntry(id: id, label: label, path: target.path);
+    data.settings.fonts.add(entry);
+    return entry;
+  }
+
+  /// 删除字体：文件与列表项一并删除；正在使用的槽位回退到系统默认或跟随
+  Future<void> removeFont(String id) async {
+    final s = data.settings;
+    final entry = s.fonts.where((f) => f.id == id).toList();
+    for (final f in entry) {
+      final file = File(f.path);
+      if (await file.exists()) await file.delete     await _registerFont(f.id, file);
         keep.add(f);
       } catch (_) {
         // 字体文件损坏：跳过注册，保留列表项以便用户删除
