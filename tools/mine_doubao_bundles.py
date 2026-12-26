@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Mine doubao.com web JS bundles for API endpoints.
+
+Usage: python3 tools/mine_doubao_bundles.py <bundles_dir> <report.md>
+
+Extracts, from every .js file under bundles_dir (recursive):
+  - IM factory endpoints  {url:"...", cmd:...}  (endpoint -> cmd constant)
+  - plain POST endpoints  {url:"...", method:"POST"...}
+  - genBaseURL service methods (MethodName -> /alice/... path + params)
+  - literal endpoint sets (/alice/*, /im/*, /samantha/*)
+  - contexts for key patterns (profile, upload, top/v1, ...)
+Writes a markdown report. No third-party deps.
+"""
+import glob
+import os
+import re
+import sys
+from collections import Counter
+
+KEY_PATTERNS = [
+    ("profile/self", r"/alice/profile/self\""),
+    ("profile/self_brief", r"/alice/profile/self_brief"),
+    ("get_account_info", r"/alice/user/get_account_info"),
+    ("profile_brief usage", r"profile_brief"),
+    ("prepare_upload", r"/alice/resource/prepare_upload"),
+    ("resource/register", r"/alice/resource/register"),
+    ("pre_check_fast_upload", r"pre_check_fast_upload"),
+    ("get_file_url", r"/alice/message/get_file_url"),
+    ("upload/file", r"/alice/upload/file"),
+    ("auth_token", r"/alice/upload/auth_token"),
+    ("/top/v1", r"/top/v1"),
+    ("refreshSTSToken", r"refreshSTSToken"),
+    ("fingerprint_meta", r"fingerprint_meta"),
+    ("image_ori build", r"image_ori:\{"),
+    ("attachment_block build", r"attachment_block:\{"),
+    ("BREAK_MSG cmd", r"BREAK_MSG:?\s*\d+|BREAK_MSG\s*=\s*\d+"),
+    ("file_info/file_meta", r"file_info|file_meta"),
+    ("FormData append", r"\.append\(['\"][^'\"]+['\"]"),
+]
+
+
+def read_files(root):
+    files = glob.glob(os.path.join(root, "**", "*.js"), recursive=True)
+    out = []
+    for f in sorted(files):
+        try:
+            with open(f, encoding="utf-8", errors="ignore") as fh:
+                out.append((f, fh.read()))
+        except OSError:
+            pass
+    return out
+
+
+def short(name):
+    return os.path.basename(name)[:56]
+
+
+def main():
+    if len(sys.argv) < 3:
+        print("usage: mine_doubao_bundles.py <bundles_dir> <report.md>")
+        return 2
+    bundles_dir, report_path = sys.argv[1], sys.argv[2]
+    files = read_files(bundles_dir)
+    lines = []
+    lines.append("# doubao web bundle mining report")
+    lines.append("")
+    lines.append(f"- bundles dir: `{bundles_dir}`")
+    lines.append(f"- js files: {len(files)}")
+    lines.append("")
+
+    # ---- inventory: SDK-marker files ----
+    lines.append("## SDK-marker files")
+    lines.append("")
+    marker_hits = []
+    for path, text in files:
+        marks = []
+        for label, pat in [
+            ("refreshSTSToken", r"refreshSTSToken"),
+            ("/top/v1", r"/top/v1"),
+            ("imageHost", r"imageHost"),
+            ("FormData", r"FormData"),
+            ("prepare_upload", r"prepare_upload"),
+        ]:
+            c = len(re.findall(pat, text))
+            if c:
+                marks.append(f"{label}x{c}")
+        if marks:
+            marker_hits.append((short(path), len(text), ", ".join(marks)))
+    for name, size, marks in sorted(marker_hits, key=lambda x: -x[1])[:40]:
+        lines.append(f"- `{name}` ({size} bytes): {marks}")
+    if not marker_hits:
+        lines.append("- (none)")
+    lines.append("")
+
+    # ---- IM factory endpoints (url + cmd) ----
+    lines.append("## IM factory endpoints (url -> cmd expr)")
+    lines.append("")
+    factory = Counter()
+    for path, text in files:
+        for url, cmd in re.findall(r'\{url:"([^"]+)",cmd:([\w$.]+)', text):
+            factory[(url, cmd)] += 1
+    for (url, cmd), c in sorted(factory.items()):
+        lines.append(f"- `{url}` cmd={cmd} (x{c})")
+    lines.append("")
+
+    # ---- plain method endpoints ----
+    lines.append("## Plain endpoints (url + method)")
+    lines.append("")
+    plain = Counter()
+    for path, text in files:
+        for url, meth in re.findall(r'\{url:"([^"]+)",method:"(\w+)"', text):
+            plain[(url, meth)] += 1
+    for (url, meth), c in sorted(plain.items()):
+        lines.append(f"- `{meth} {url}` (x{c})")
+    lines.append("")
+
+    # ---- genBaseURL service methods ----
+    lines.append("## Service methods (genBaseURL)")
+    lines.append("")
+    methods = {}
+    for path, text in files:
+        for name, url in re.findall(r'(\w+)\(e,t\)\{[^{}]{0,260}?genBaseURL\("([^"]+)"\)', text):
+            methods.setdefault(url, set()).add(name)
+        for name, url in re.findall(r'(\w+)\(e,t\)\{[^{}]{0,260}?genBaseURL\(' + r"'([^']+)'" + r"\)", text):
+            methods.setdefault(url, set()).add(name)
+    for url in sorted(methods):
+        names = ", ".join(sorted(methods[url]))
+        lines.append(f"- `{url}` <- {names}")
+    lines.append("")
+
+    # ---- literal endpoint sets ----
+    lines.append("## Literal endpoints by prefix")
+    lines.append("")
+    for prefix in ["/alice/", "/im/", "/samantha/", "/chat/", "/passport/"]:
+        cnt = Counter()
+        for path, text in files:
+            for m in re.findall(r'"(' + re.escape(prefix) + r'[a-z0-9_/]+)"', text):
+                cnt[m] += 1
+        lines.append(f"### {prefix} ({len(cnt)})")
+        for url, c in sorted(cnt.items()):
+            lines.append(f"- `{url}` (x{c})")
+        lines.append("")
+
+    # ---- keyword contexts ----
+    lines.append("## Keyword contexts (first hits, truncated)")
+    lines.append("")
+    for label, pat in KEY_PATTERNS:
+        lines.append(f"### {label}  `{pat}`")
+        shown = 0
+        for path, text in files:
+            if shown >= 3:
+                break
+            for m in re.finditer(pat, text):
+                seg = text[max(0, m.start() - 240):m.start() + 400].replace("\n", " ")
+                lines.append(f"- `{short(path)}` :: ...{seg[:640]}...")
+                shown += 1
+                if shown >= 3:
+                    break
+        if shown == 0:
+            lines.append("- (none)")
+        lines.append("")
+
+    with open(report_path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+    print(f"wrote {report_path} ({len(lines)} lines, {len(files)} files)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
