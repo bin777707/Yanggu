@@ -11,7 +11,8 @@ on:
       - 'tools/mine_doubao_bundles.py'
 
 permissions:
-  contents: read
+  contents: write
+  issues: write
 
 jobs:
   probe:
@@ -76,19 +77,59 @@ jobs:
           set -e
           git push origin "HEAD:${GITHUB_REF_NAME}" || { git pull --rebase origin "${GITHUB_REF_NAME}"; git push origin "HEAD:${GITHUB_REF_NAME}"; }
 
-      - name: Push report via Contents API (fallback)
+      - name: Push report via Contents API / Issue (fallback)
         if: failure()
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          DEST: ${{ steps.prep.outputs.dest }}
+          TS: ${{ steps.prep.outputs.ts }}
         run: |
           set -e
-          dest="${{ steps.prep.outputs.dest }}"
-          ts="${{ steps.prep.outputs.ts }}"
-          content_b64=$(base64 -w0 probe/report.md)
-          gh api -X PUT "repos/${{ github.repository }}/contents/$dest" \
-            -f message="probe: doubao bundle mining report $ts" \
-            -f content="$content_b64" -f branch="${GITHUB_REF_NAME}"
+          python3 - <<'PY'
+          import base64, json, os
+          data = open('probe/report.md', 'rb').read()
+          payload = {
+              "message": f"probe: doubao bundle mining report {os.environ['TS']}",
+              "content": base64.b64encode(data).decode(),
+              "branch": os.environ['GITHUB_REF_NAME'],
+          }
+          open('/tmp/payload.json', 'w').write(json.dumps(payload))
+          PY
+          if gh api -X PUT "repos/${{ github.repository }}/contents/$DEST" --input /tmp/payload.json; then
+            echo "report pushed via Contents API"
+            exit 0
+          fi
+          echo "Contents API failed, falling back to Issue"
+          python3 - <<'PY'
+          import re
+          txt = open('probe/report.md').read()
+          m = re.search(r'## IM factory', txt)
+          keep = [txt[:m.start()] if m else txt[:6000]]
+          for label in ['/top/v1', 'refreshSTSToken', 'prepare_upload', 'get_file_url',
+                        'file_info/file_meta', 'FormData append', 'profile/self',
+                        'profile_brief usage', 'fingerprint_meta']:
+              i = txt.find('### ' + label + ' ')
+              if i < 0:
+                  continue
+              ends = [x for x in [txt.find('\n### ', i + 1), txt.find('\n## ', i + 1)] if x > 0]
+              keep.append(txt[i:min(ends) if ends else len(txt)])
+          core = '\n\n'.join(keep)
+          open('probe/report-core.md', 'w').write(core)
+          n = 28000
+          for idx in range(0, max(len(core), 1), n):
+              open(f'probe/chunk-{idx // n}.txt', 'w').write(core[idx:idx + n])
+          print('core chars:', len(core))
+          PY
+          title="doubao-probe report $TS"
+          first=$(ls probe/chunk-*.txt | sort -V | head -1)
+          url=$(gh issue create --title "$title" --body-file "$first")
+          num=$(basename "$url")
+          echo "created issue #$num"
+          for f in $(ls probe/chunk-*.txt | sort -V | tail -n +2); do
+            gh issue comment "$num" --body-file "$f"
+          done
+          echo "report posted to issue #$num"
 
       - uses: actions/upload-artifact@v4
         if: always()
