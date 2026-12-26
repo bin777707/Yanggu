@@ -69,20 +69,32 @@ jobs:
           done < probe/scripts.txt
           python3 - <<'PY'
           import glob, re
-          pairs = {}
-          for f in glob.glob('probe/bundles/*.js'):
-              try:
-                  s = open(f, encoding='utf-8', errors='ignore').read()
-              except OSError:
-                  continue
-              for name, h in re.findall(r'"([A-Za-z0-9_-]{1,60})":\s*"([a-f0-9]{8,20})"', s):
-                  pairs[name] = h
-          urls = sorted({
-              f'https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/chat/static/js/async/{n}.{h}.js'
-              for n, h in pairs.items()
-          })
+          texts = []
+          for pat in ['probe/pages/*.html', 'probe/bundles/*.js']:
+              for f in glob.glob(pat):
+                  try:
+                      texts.append(open(f, encoding='utf-8', errors='ignore').read())
+                  except OSError:
+                      pass
+          id2hash = {}
+          name2ids = {}
+          for s in texts:
+              for k, v in re.findall(r'"([A-Za-z0-9_-]{1,40})"\s*:\s*"([a-f0-9]{8,20})"', s):
+                  id2hash[k] = v
+              for name, ids in re.findall(r'"([A-Za-z0-9_-]{1,80})"\s*:\s*\{\s*"chunkIds"\s*:\s*\[([^\]]*)\]', s):
+                  name2ids[name] = re.findall(r'"([^"]+)"', ids)
+          base = 'https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/chat/static/js/async/'
+          tagged = []
+          for name, ids in name2ids.items():
+              for cid in ids:
+                  h = id2hash.get(cid)
+                  if h:
+                      tagged.append((0, f'{base}{name}.{h}.js'))
+          for cid, h in id2hash.items():
+              tagged.append((1, f'{base}{cid}.{h}.js'))
+          urls = [u for _, u in sorted(set(tagged))]
           open('probe/scripts2.txt', 'w').write('\n'.join(urls))
-          print('chunk candidates:', len(urls))
+          print('chunk candidates:', len(urls), 'names:', len(name2ids), 'ids:', len(id2hash))
           PY
           echo "chunk candidates: $(wc -l < probe/scripts2.txt)" >> probe/fetch-info.txt
           i=0
@@ -90,7 +102,7 @@ jobs:
             i=$((i+1))
             fn=$(printf '%s' "$u" | sed 's/[^A-Za-z0-9._-]/_/g' | tail -c 140)
             [ -f "probe/bundles/$fn" ] || curl -sL --max-time 60 -A "$UA" "$u" -o "probe/bundles/$fn" || true
-            if [ $i -ge 320 ]; then break; fi
+            if [ $i -ge 450 ]; then break; fi
           done < probe/scripts2.txt
           for u in \
             "https://lf3-short.ibytedapm.com/slardar/fe/sdk-web/browser.1.16.9.cn.js" \
