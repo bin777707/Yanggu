@@ -61,6 +61,12 @@ class MiniMainActivity : ComponentActivity() {
     // 权限被授予后要自动继续的动作：camera / picker
     private var pendingPermAction: String = ""
 
+    private val permLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            deliverPerms()
+            runPendingPermAction()
+        }
+
     private val cameraLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val f = photoFile
@@ -312,15 +318,8 @@ class MiniMainActivity : ComponentActivity() {
             deliverPerms()
             runPendingPermAction()
         } else {
-            requestPermissions(need.toTypedArray(), 7)
+            permLauncher.launch(need.toTypedArray())
         }
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != 7) return
-        deliverPerms()
-        runPendingPermAction()
     }
 
     private fun runPendingPermAction() {
