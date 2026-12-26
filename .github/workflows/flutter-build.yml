@@ -94,9 +94,19 @@ jobs:
           $appDir = Join-Path $env:GITHUB_WORKSPACE 'flutter_app'
           try {
             $buildRoot = Join-Path $appDir 'build/windows'
-            $release = Get-ChildItem $buildRoot -Recurse -Directory -Filter Release -ErrorAction Stop |
-              Select-Object -First 1
-            if (-not $release) { throw "No Release directory under $buildRoot" }
+            # The canonical output dir; newer Flutter may move it, so fall
+            # back to any Release dir that actually contains an .exe
+            # (a naive name search once picked CMake's empty
+            # x64/ALL_BUILD.dir/Release intermediate dir).
+            $release = $null
+            $canonical = Join-Path $buildRoot 'x64/runner/Release'
+            if (Test-Path $canonical) { $release = Get-Item $canonical }
+            if (-not $release) {
+              $release = Get-ChildItem $buildRoot -Recurse -Directory -Filter Release -ErrorAction Stop |
+                Where-Object { Get-ChildItem $_.FullName -Filter *.exe -ErrorAction SilentlyContinue } |
+                Select-Object -First 1
+            }
+            if (-not $release) { throw "No Release directory with an .exe under $buildRoot" }
             $files = Get-ChildItem $release.FullName -Recurse -File
             if (-not $files) { throw "Release directory is empty: $($release.FullName)" }
             $zip = Join-Path $appDir 'aether-flutter-windows.zip'
