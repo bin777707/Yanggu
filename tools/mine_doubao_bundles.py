@@ -136,6 +136,21 @@ def main():
             (r"FormData", "FormData", 250, 500, 5),
             (r"uploadId|UploadId|storeUri|StoreUri|sessionKey|SessionKey", "upload session keys", 250, 450, 4),
             (r"imageHost", "imageHost", 250, 450, 4),
+            (r"phase=transfer", "TOS transfer send", 1800, 900, 3),
+            (r"\?uploads|action=init", "upload init request", 1200, 700, 3),
+            (r"X-Date|X-Session-Token|Content-SHA256|HMAC-SHA256", "sign constants", 350, 500, 5),
+            (r'credentialString",value:function', "credentialString def", 200, 800, 2),
+            (r"canonicalHeaders", "canonicalHeaders def", 150, 1300, 3),
+            (r"hexEncodedBodyHash", "body hash def", 150, 700, 3),
+            (r"signedHeaders", "signedHeaders def", 150, 700, 3),
+            (r"getSigningKey", "signing key def", 200, 900, 3),
+            (r"UploadAddress|StoreInfos", "Apply response parse", 500, 900, 4),
+            (r"getDYAddHeader", "DY extra headers", 250, 800, 3),
+            (r"Content-CRC32", "Content-CRC32 sends", 700, 500, 4),
+            (r"toQueryString", "toQueryString def", 150, 900, 4),
+            (r"startPreUpload", "startPreUpload", 200, 1600, 2),
+            (r"priorInfo|PriorInfo", "priorInfo domains", 400, 900, 4),
+            (r"tosDomain", "tosDomain derivation", 400, 600, 4),
         ]:
             lines.append(f"#### {label}")
             shown = 0
