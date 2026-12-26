@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Explicit app-owned roots: the avatar crop result lives in the internal
+         cache tree, and resolving it against these keeps FileProvider's
+         "most specific root" match deterministic instead of depending on the
+         generic root below (which resolves through the process working
+         directory and can fail with "Failed to find configured root"). -->
+    <cache-path name="cache" path="." />
+    <files-path name="files" path="." />
+    <!-- https://issuetracker.google.com/issues/37125252 -->
+    <!--suppress AndroidElementNotAllowed -->
+    <root-path name="root" path="." />
+</paths>

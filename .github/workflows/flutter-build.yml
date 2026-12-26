@@ -1,0 +1,101 @@
+name: Flutter UI (Android + Windows)
+
+# Builds the global Flutter UI (flutter_app/) from ONE codebase for BOTH targets:
+#   * android job  -> release APK artifact        (aether-flutter-apk)
+#   * windows job  -> portable desktop zip        (aether-flutter-windows)
+#
+# flutter analyze + flutter test run on both platforms before building.
+# Lives at the repository root (.github/workflows/) because GitHub only
+# auto-discovers workflows there; all steps run inside flutter_app/.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/flutter-build.yml'
+  pull_request:
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/flutter-build.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: flutter_app
+
+jobs:
+  android:
+    name: Flutter Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # JDK 21 for the Gradle build (android gradle files target Java 17 bytecode).
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+
+      # The runner image ships an Android SDK but not every license accepted;
+      # AGP must be able to auto-install missing platforms/build-tools.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aether-flutter-apk
+          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Flutter Windows desktop
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build windows --release
+
+      # Zip whatever Release directory this Flutter version produced (x64 today,
+      # resilient to path changes in future toolchains).
+      - name: Zip Windows desktop build
+        shell: pwsh
+        run: |
+          $release = Get-ChildItem build/windows -Recurse -Directory -Filter Release |
+            Select-Object -First 1
+          if (-not $release) { throw "No Release output directory under build/windows" }
+          Compress-Archive -Path (Join-Path $release.FullName '*') `
+            -DestinationPath aether-flutter-windows.zip -Force
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aether-flutter-windows
+          path: flutter_app/aether-flutter-windows.zip
+          if-no-files-found: error
+          retention-days: 14

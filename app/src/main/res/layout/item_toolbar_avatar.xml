@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.imageview.ShapeableImageView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/imageView_avatar"
+	android:layout_width="48dp"
+	android:layout_height="48dp"
+	android:background="?attr/selectableItemBackgroundBorderless"
+	android:clickable="true"
+	android:padding="6dp"
+	android:contentDescription="@string/account"
+	android:focusable="true"
+	android:scaleType="centerCrop"
+	android:src="@drawable/ic_default_avatar"
+	app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Aether.Avatar"
+	app:strokeColor="?attr/colorOutlineVariant"
+	app:strokeWidth="1dp" />

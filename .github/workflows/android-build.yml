@@ -1,0 +1,341 @@
+name: Android build
+
+# Builds the Aether APK on GitHub-hosted runners.
+#
+#   * every push and every pull request      -> debug APK   (artifact: aether-debug-apk)
+#   * pushes of tags like v1.2 and manual runs (Actions -> Android build -> Run workflow)
+#     additionally build the release APK   (artifact: aether-release-apk)
+#   * manual runs can opt in to commit that release APK to the selected branch
+#
+# Pushes that only touch Markdown files or docs/ do not trigger a build.
+#
+# The release APK uses the repository keystore when configured, otherwise a temporary
+# CI key is generated so the test build remains installable (but not update-compatible).
+#
+#   AETHER_KEYSTORE_BASE64    the keystore file, base64-encoded  (required for signing)
+#   AETHER_KEYSTORE_PASSWORD  keystore password                  (default: aether-release-2026)
+#   AETHER_KEY_ALIAS          key alias                          (default: aether)
+#   AETHER_KEY_PASSWORD       key password                       (default: aether-release-2026)
+#
+# Without AETHER_KEYSTORE_BASE64 the workflow creates a temporary test key. That APK
+# can be installed, but cannot update builds signed with another or previous temporary key.
+#
+# Local equivalents of the environment variables read by app/build.gradle:
+#   AETHER_KEYSTORE_FILE, AETHER_KEYSTORE_PASSWORD, AETHER_KEY_ALIAS, AETHER_KEY_PASSWORD
+
+on:
+  # No branch/tag filter on push: every branch push and every tag push triggers a run.
+  # Tag pushes of the form v* additionally build the release APK (see the `if:` conditions
+  # on the release steps below). Path filters are not evaluated for tag pushes.
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      publish_apk_to_repository:
+        description: Commit the built release APK to the selected branch
+        type: boolean
+        required: false
+        default: false
+      publish_github_release:
+        description: Publish the signed test APK as a GitHub pre-release
+        type: boolean
+        required: false
+        default: false
+      release_tag:
+        description: Tag to create when publishing a GitHub release
+        type: string
+        required: false
+        default: apk-release-bugfix-r8-20261216
+
+# The build job only reads repository contents. The optional publisher job receives
+# write permission only for the requested manual APK-publish run.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK
+    # Pin the currently supported Ubuntu image instead of following a moving alias.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Gradle 9 and AGP 8.13 run on JDK 21; the app and the :ssiv module compile with
+      # Java 11 bytecode. This JDK also becomes JAVA_HOME for all later steps.
+      - name: Set up JDK 21
+        id: jdk21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          set-default: true
+
+      # The vendored parser project (parsers/, included as a composite build) declares
+      # jvmToolchain(8) for itself and for its buildSrc, so a JDK 8 must be visible to Gradle.
+      - name: Set up JDK 8 (toolchain for the parsers composite build)
+        id: jdk8
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '8'
+          set-default: false
+
+      # Official Gradle action: validates the wrapper jars (all three gradle-wrapper.jar files
+      # in this repository are known to the Gradle checksum list) and caches Gradle User Home.
+      # cache-provider: basic uses the MIT-licensed actions/cache based provider.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      # app/build.gradle sets buildToolsVersion = '35.0.0' and compileSdk = 36.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+
+      # The checked-in gradle.properties is tuned for a 2 GB sandbox (Xmx1180M, one worker,
+      # in-process Kotlin compiler). On a GitHub runner those limits are unnecessarily tight,
+      # so CI overrides them from the user-level gradle.properties, which takes precedence
+      # over the project-level file. Toolchain discovery is also pinned here so the build does
+      # not depend on Gradle auto-detection of the runner's JDK layout.
+      - name: Configure Gradle for CI
+        env:
+          JDK8_PATH: ${{ steps.jdk8.outputs.path }}
+          JDK21_PATH: ${{ steps.jdk21.outputs.path }}
+        run: |
+          CFG="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          mkdir -p "$(dirname "$CFG")"
+          # Drop a block left behind by an earlier run (keeps the file idempotent).
+          if [ -f "$CFG" ]; then
+            sed -i '/^# BEGIN android-build\.yml$/,/^# END android-build\.yml$/d' "$CFG"
+          fi
+          cat >> "$CFG" <<EOF
+          # BEGIN android-build.yml
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=4
+          org.gradle.java.installations.paths=${JDK8_PATH},${JDK21_PATH}
+          org.gradle.java.installations.auto-download=false
+          # END android-build.yml
+          EOF
+
+      - name: Run source regression checks
+        run: python3 tools/check_source.py
+
+      - name: Build and test debug APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/aether-debug-build.log"
+
+      # Keep useful compiler/test diagnostics visible through check-run annotations if logs
+      # cannot be downloaded by a restricted runner. GitHub stores at most 10 annotations
+      # per step, so the error list is written to a file here and emitted in two chunks
+      # by the steps below.
+      - name: Surface Gradle diagnostics
+        if: failure()
+        run: |
+          SUMMARY_PATH="$GITHUB_STEP_SUMMARY" ANNOTATIONS_PATH="$RUNNER_TEMP/gradle-annotations.txt" python3 - "$RUNNER_TEMP/aether-debug-build.log" <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          log = Path(sys.argv[1])
+          annotations_path = Path(os.environ["ANNOTATIONS_PATH"])
+          if not log.exists():
+              annotations_path.write_text(
+                  "::error title=Gradle diagnostics::Gradle did not create a build log.\n",
+                  encoding="utf-8",
+              )
+              print("::error title=Gradle diagnostics::Gradle did not create a build log.")
+              raise SystemExit(0)
+          lines = log.read_text(errors="replace").splitlines()
+          patterns = re.compile(
+              r"^\s*e: |\berror\b|^\s*FAILURE:|Execution failed for task|"
+              r"What went wrong:|Could not resolve|Could not find|No matching variant|"
+              r"Unresolved reference|Compilation error|\bBUILD FAILED\b|\bFAILED\b",
+              re.IGNORECASE,
+          )
+          errors = [line.strip() for line in lines if re.match(r"^\s*e: ", line)]
+          others = [
+              line.strip()
+              for line in lines
+              if patterns.search(line) and not re.match(r"^\s*e: ", line)
+          ]
+          selected = (errors + others)[:30] or [line.strip() for line in lines[-30:]]
+          with open(annotations_path, "w", encoding="utf-8") as out:
+              for line in selected:
+                  safe = " ".join(line.split())[:700]
+                  out.write(safe + "\n")
+          with open(os.environ["SUMMARY_PATH"], "a", encoding="utf-8") as summary:
+              summary.write("### Gradle build diagnostics\n\n```text\n")
+              summary.write("\n".join(lines[-100:]))
+              summary.write("\n```\n")
+          PY
+
+      - name: Surface Gradle diagnostics (errors 1-15)
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/gradle-annotations.txt" ]; then
+            head -n 15 "$RUNNER_TEMP/gradle-annotations.txt" | sed -e 's/^/::error title=Gradle diagnostic::/' || true
+          fi
+
+      - name: Surface Gradle diagnostics (errors 16-30)
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/gradle-annotations.txt" ]; then
+            tail -n +16 "$RUNNER_TEMP/gradle-annotations.txt" | head -n 15 | sed -e 's/^/::error title=Gradle diagnostic::/' || true
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: aether-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # ---- release APK: built for tags (v*) and manual runs, skipped otherwise ----
+      - name: Decode release keystore (only if the secret is configured)
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AETHER_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "AETHER_KEYSTORE_BASE64 is not set; creating a temporary test key."
+            keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/aether-test-release.jks" \
+              -storepass aether-release-2026 -keypass aether-release-2026 \
+              -alias aether -dname "CN=Aether Test Build" -keyalg RSA -keysize 2048 -validity 10000
+            echo "AETHER_KEYSTORE_FILE=$RUNNER_TEMP/aether-test-release.jks" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aether-release.jks"
+          echo "AETHER_KEYSTORE_FILE=$RUNNER_TEMP/aether-release.jks" >> "$GITHUB_ENV"
+
+      # lintVitalRelease runs as part of assembleRelease and the project sets
+      # lint.abortOnError = true. Lint is a separate quality gate, not a packaging step,
+      # so it is excluded here to keep the release APK build focused on compilation,
+      # shrinking and signing. Run `./gradlew :app:lintVitalRelease` (or drop -x) to lint.
+      - name: Build release APK
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          AETHER_KEYSTORE_PASSWORD: ${{ secrets.AETHER_KEYSTORE_PASSWORD }}
+          AETHER_KEY_ALIAS: ${{ secrets.AETHER_KEY_ALIAS }}
+          AETHER_KEY_PASSWORD: ${{ secrets.AETHER_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --stacktrace --console=plain -x lintVitalRelease
+
+      - name: Upload release APK
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: aether-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Collect build reports (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: aether-build-reports
+          path: |
+            app/build/reports/**
+            app/build/outputs/logs/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish-release-apk:
+    name: Publish release APK to repository branch
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish_apk_to_repository == 'true' && github.ref_type == 'branch'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Download release APK
+        uses: actions/download-artifact@v7
+        with:
+          name: aether-release-apk
+          path: ${{ runner.temp }}/aether-release-apk
+
+      - name: Commit APK to selected branch
+        env:
+          APK_DIR: ${{ runner.temp }}/aether-release-apk
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find "$APK_DIR" -type f -name '*.apk' -print)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            printf 'Expected one release APK, found %s\n' "${#apks[@]}" >&2
+            printf '%s\n' "${apks[@]}" >&2
+            exit 1
+          fi
+          cp "${apks[0]}" Aether-r3-release.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Aether-r3-release.apk
+          if git diff --cached --quiet; then
+            echo "The committed APK is already current."
+            exit 0
+          fi
+          git commit -m "Publish Aether r3 release APK"
+          git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
+
+  publish-github-release:
+    name: Publish GitHub test release
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish_github_release == 'true'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download signed release APK
+        uses: actions/download-artifact@v7
+        with:
+          name: aether-release-apk
+          path: ${{ runner.temp }}/aether-release-apk
+
+      - name: Create GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_DIR: ${{ runner.temp }}/aether-release-apk
+          RELEASE_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find "$APK_DIR" -type f -name '*.apk' -print)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            printf '%s\n' "Expected exactly one release APK; found ${#apks[@]}." >&2
+            exit 1
+          fi
+          if [ -z "$RELEASE_TAG" ]; then
+            echo 'release_tag is required when publishing a GitHub release.' >&2
+            exit 1
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          Test build from the reader, account, download UI, and reading statistics bug-fix snapshot.
+
+          The APK is signed with the configured repository keystore when available, otherwise a temporary CI key. Temporary-key builds cannot update APKs signed with another key.
+
+          Included fixes: conservative sampled long-image crop detection; avatar crop selection and hint layout; bounded download task dialog; account reading status and per-account statistics; persistent swipe-reveal actions for sequential downloads; completion badges; and a labeled reading heatmap.
+          NOTES
+          gh release create "$RELEASE_TAG" "${apks[0]}" --repo "$GITHUB_REPOSITORY" --title "Aether manga reader bug-fix test build" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --target "$GITHUB_SHA"

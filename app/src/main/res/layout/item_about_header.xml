@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → About header: large theme-tinted logo, a decorative dot/line/dot
+     divider and the app name. Dots and rule are tinted with the theme primary in
+     AboutHeaderPreference; the logo glyph is recoloured the same way. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:gravity="center_horizontal"
+	android:orientation="vertical"
+	android:paddingStart="24dp"
+	android:paddingTop="32dp"
+	android:paddingEnd="24dp"
+	android:paddingBottom="8dp">
+
+	<ImageView
+		android:id="@+id/header_logo"
+		android:layout_width="160dp"
+		android:layout_height="160dp"
+		android:contentDescription="@null"
+		android:importantForAccessibility="no"
+		android:src="@drawable/ic_launcher_foreground_vector" />
+
+	<Space
+		android:layout_width="match_parent"
+		android:layout_height="26dp" />
+
+	<LinearLayout
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+		android:orientation="horizontal">
+
+		<View
+			android:id="@+id/header_dot_start"
+			android:layout_width="5dp"
+			android:layout_height="5dp"
+			android:background="@drawable/shape_about_dot" />
+
+		<View
+			android:id="@+id/header_line"
+			android:layout_width="132dp"
+			android:layout_height="1dp"
+			android:layout_marginStart="10dp"
+			android:layout_marginEnd="10dp"
+			android:background="#000000" />
+
+		<View
+			android:id="@+id/header_dot_end"
+			android:layout_width="5dp"
+			android:layout_height="5dp"
+			android:background="@drawable/shape_about_dot" />
+	</LinearLayout>
+
+	<Space
+		android:layout_width="match_parent"
+		android:layout_height="16dp" />
+
+	<TextView
+		android:id="@+id/header_title"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:fontFamily="sans-serif-medium"
+		android:text="@string/app_name"
+		android:textSize="30sp" />
+
+</LinearLayout>

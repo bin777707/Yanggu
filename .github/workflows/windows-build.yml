@@ -1,0 +1,159 @@
+name: Windows build (prototype)
+
+# Mirrors .github/workflows/android-build.yml for the desktop prototype in
+# windows-desktop/:
+#   * every push / pull request builds and smoke-tests the fat jar,
+#   * manual runs also build a portable zip and (best-effort) a native
+#     Windows .exe installer via jpackage on the windows-latest runner.
+#
+# `jpackage --type exe` only works on a Windows host (and needs WiX), which
+# is exactly why this workflow runs on windows-latest while the Android
+# workflow runs on ubuntu. The fat jar itself is OS-independent and is
+# also verified from a Linux sandbox (see WINDOWS_BUILD.md).
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      build_installer:
+        description: Also build the native .exe installer with jpackage (manual runs only)
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Windows prototype
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Gradle 9 and Kotlin 2.2.10 run on JDK 21 (mirrors android-build.yml).
+      - name: Set up JDK 21
+        id: jdk21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          set-default: true
+
+      # The vendored parsers composite build declares jvmToolchain(8)
+      # for itself, its buildSrc and the KSP processor, so a JDK 8 must
+      # be visible to Gradle -- same setup as android-build.yml.
+      - name: Set up JDK 8 (toolchain for the parsers composite build)
+        id: jdk8
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '8'
+          set-default: false
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      # Same user-level gradle.properties pinning as android-build.yml,
+      # so toolchain discovery does not depend on runner auto-detection.
+      # Windows paths use forward slashes, which Java accepts.
+      - name: Configure Gradle for CI
+        shell: pwsh
+        run: |
+          $CFG = Join-Path $env:GRADLE_USER_HOME "gradle.properties"
+          if (-not $env:GRADLE_USER_HOME) { $CFG = Join-Path $HOME ".gradle\gradle.properties" }
+          New-Item -ItemType Directory -Force (Split-Path $CFG) | Out-Null
+          if (Test-Path $CFG) {
+            (Get-Content $CFG) -replace '(?ms)^# BEGIN android-build\.yml\r?\n.*?^# END android-build\.yml\r?\n', '' | Set-Content $CFG
+          }
+          $jdk8 = $env:JDK8_PATH -replace '\\', '/'
+          $jdk21 = $env:JDK21_PATH -replace '\\', '/'
+          @(
+            "# BEGIN android-build.yml",
+            "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8",
+            "org.gradle.workers.max=4",
+            "org.gradle.java.installations.paths=${jdk8},${jdk21}",
+            "org.gradle.java.installations.auto-download=false",
+            "# END android-build.yml"
+          ) | Add-Content $CFG
+        env:
+          JDK8_PATH: ${{ steps.jdk8.outputs.path }}
+          JDK21_PATH: ${{ steps.jdk21.outputs.path }}
+
+      - name: Build fat jar and run headless smoke test
+        shell: pwsh
+        working-directory: windows-desktop
+        run: |
+          .\gradlew.bat fatJar --stacktrace --console=plain
+          if ($LASTEXITCODE -ne 0) { throw "fatJar build failed" }
+          $jar = Get-ChildItem build\libs\*fat*.jar | Select-Object -First 1
+          java -jar $jar.FullName --check
+          if ($LASTEXITCODE -ne 0) { throw "desktop --check smoke test failed" }
+
+      - name: Upload Windows fat jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: aether-windows-fat-jar
+          path: windows-desktop/build/libs/*fat*.jar
+          if-no-files-found: error
+          retention-days: 14
+
+      # Manual runs: native installer via jpackage (Windows-only tool,
+      # needs WiX for --type exe), plus a portable zip that always works.
+      - name: Package portable zip and native installer
+        if: github.event_name == 'workflow_dispatch' && inputs.build_installer
+        shell: pwsh
+        working-directory: windows-desktop
+        run: |
+          $jar = Get-ChildItem build\libs\*fat*.jar | Select-Object -First 1
+          $portable = "build\portable\aether-windows-portable"
+          New-Item -ItemType Directory -Force $portable | Out-Null
+          Copy-Item $jar.FullName $portable
+          @(
+            "@echo off",
+            "java -jar aether-windows-1.0-fix17-win1-fat.jar %*"
+          ) | Set-Content "$portable\aether.bat"
+          Compress-Archive -Path "$portable\*" -DestinationPath "build\aether-windows-portable.zip" -Force
+
+          try {
+            .\gradlew.bat jpackageWindows --stacktrace --console=plain
+            if ($LASTEXITCODE -ne 0) { throw "jpackageWindows failed" }
+            Write-Host "Native installer built under build\jpackage"
+          } catch {
+            Write-Warning "Native .exe installer failed (WiX unavailable?): $_"
+            Write-Warning "The portable zip artifact is still uploaded below."
+          }
+
+      - name: Upload portable Windows zip
+        if: github.event_name == 'workflow_dispatch' && inputs.build_installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: aether-windows-portable-zip
+          path: windows-desktop/build/aether-windows-portable.zip
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Windows installer
+        if: github.event_name == 'workflow_dispatch' && inputs.build_installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: aether-windows-installer
+          path: windows-desktop/build/jpackage/*.exe
+          if-no-files-found: ignore
+          retention-days: 14

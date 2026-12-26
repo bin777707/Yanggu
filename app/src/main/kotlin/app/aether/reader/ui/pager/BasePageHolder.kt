@@ -1,0 +1,242 @@
+package app.aether.reader.ui.pager
+
+import android.content.ComponentCallbacks2
+import android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+import android.content.Context
+import android.content.res.Configuration
+import android.view.View
+import androidx.annotation.CallSuper
+import androidx.core.view.isGone
+import androidx.core.view.isVisible
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
+import com.davemorrissey.labs.subscaleview.DefaultOnImageEventListener
+import com.davemorrissey.labs.subscaleview.ImageSource
+import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import app.aether.BuildConfig
+import app.aether.R
+import app.aether.core.exceptions.resolve.ExceptionResolver
+import app.aether.core.os.NetworkState
+import app.aether.core.ui.list.lifecycle.LifecycleAwareViewHolder
+import app.aether.core.util.ext.getDisplayMessage
+import app.aether.core.util.ext.isLowRamDevice
+import app.aether.core.util.ext.isSerializable
+import app.aether.core.util.ext.observe
+import app.aether.databinding.LayoutPageInfoBinding
+import app.aether.parsers.util.ifZero
+import app.aether.reader.domain.PageLoader
+import app.aether.reader.ui.config.ReaderSettings
+import app.aether.reader.ui.pager.vm.PageState
+import app.aether.reader.ui.pager.vm.PageViewModel
+import app.aether.reader.ui.pager.webtoon.WebtoonHolder
+import app.aether.reader.ui.pager.webtoon.WebtoonImageView
+
+abstract class BasePageHolder<B : ViewBinding>(
+	protected val binding: B,
+	loader: PageLoader,
+	readerSettingsProducer: ReaderSettings.Producer,
+	networkState: NetworkState,
+	exceptionResolver: ExceptionResolver,
+	lifecycleOwner: LifecycleOwner,
+) : LifecycleAwareViewHolder(binding.root, lifecycleOwner), DefaultOnImageEventListener, ComponentCallbacks2 {
+
+	protected val viewModel = PageViewModel(
+		loader = loader,
+		settingsProducer = readerSettingsProducer,
+		networkState = networkState,
+		exceptionResolver = exceptionResolver,
+		isWebtoon = this is WebtoonHolder,
+	)
+	protected val bindingInfo = LayoutPageInfoBinding.bind(binding.root)
+	protected abstract val ssiv: SubsamplingScaleImageView
+
+	protected val settings: ReaderSettings
+		get() = viewModel.settingsProducer.value
+
+	val context: Context
+		get() = itemView.context
+
+	var boundData: ReaderPage? = null
+		private set
+
+	/** Last source handed to the image view; guards against duplicate setImage calls. */
+	private var lastSetImage: ImageSource? = null
+
+	init {
+		lifecycleScope.launch(Dispatchers.Main) {
+			ssiv.bindToLifecycle(this@BasePageHolder)
+			ssiv.isEagerLoadingEnabled = !context.isLowRamDevice()
+			ssiv.addOnImageEventListener(viewModel)
+			ssiv.addOnImageEventListener(this@BasePageHolder)
+		}
+		val clickListener = View.OnClickListener { v ->
+			when (v.id) {
+				R.id.button_retry -> viewModel.retry(
+					page = boundData?.toMangaPage() ?: return@OnClickListener,
+					isFromUser = true,
+				)
+
+				R.id.button_error_details -> viewModel.showErrorDetails(boundData?.url)
+			}
+		}
+		bindingInfo.buttonRetry.setOnClickListener(clickListener)
+		bindingInfo.buttonErrorDetails.setOnClickListener(clickListener)
+	}
+
+	@CallSuper
+	protected open fun onConfigChanged(settings: ReaderSettings) {
+		settings.applyBackground(itemView)
+		if (settings.applyBitmapConfig(ssiv)) {
+			reloadImage()
+		} else if (viewModel.state.value is PageState.Shown) {
+			onReady()
+		}
+		ssiv.applyDownSampling(isResumed())
+	}
+
+	fun reloadImage() {
+		val source = (viewModel.state.value as? PageState.Shown)?.source ?: return
+		ssiv.setImage(source)
+	}
+
+	fun bind(data: ReaderPage) {
+		val previous = boundData
+		if (previous != null && previous != data) {
+			// A holder can be rebound directly by DiffUtil without a recycle callback. Clear the
+			// old tile view immediately so it cannot flash as the new page starts loading.
+			ssiv.recycle()
+		}
+		boundData = data
+		viewModel.onBind(data.toMangaPage())
+		onBind(data)
+		// Render the current state directly: the holder's observers are not registered until
+		// the first layout pass, and a load can complete while the holder is paused for
+		// recycling — a missed render left pages stuck on the loading overlay forever.
+		onStateChanged(viewModel.state.value)
+	}
+
+	@CallSuper
+	protected open fun onBind(data: ReaderPage) = Unit
+
+	override fun onCreate() {
+		super.onCreate()
+		context.registerComponentCallbacks(this)
+		viewModel.state.observe(this, ::onStateChanged)
+		viewModel.settingsProducer.observe(this, ::onConfigChanged)
+	}
+
+	override fun onResume() {
+		super.onResume()
+		ssiv.applyDownSampling(isForeground = true)
+		if (viewModel.state.value is PageState.Error && !viewModel.isLoading()) {
+			boundData?.let { viewModel.retry(it.toMangaPage(), isFromUser = false) }
+		}
+	}
+
+	override fun onPause() {
+		super.onPause()
+		ssiv.applyDownSampling(isForeground = false)
+	}
+
+	override fun onDestroy() {
+		context.unregisterComponentCallbacks(this)
+		super.onDestroy()
+	}
+
+	open fun onAttachedToWindow() = Unit
+
+	open fun onDetachedFromWindow() = Unit
+
+	@CallSuper
+	open fun onRecycled() {
+		// Stop the view first: releasing the page may delete the file it is still reading.
+		ssiv.recycle()
+		viewModel.onRecycle()
+		lastSetImage = null
+	}
+
+	override fun onTrimMemory(level: Int) {
+		// TODO
+	}
+
+	override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+	@Deprecated("Deprecated in Java")
+	final override fun onLowMemory() = onTrimMemory(TRIM_MEMORY_COMPLETE)
+
+	protected open fun onStateChanged(state: PageState) {
+		bindingInfo.layoutError.isVisible = state is PageState.Error
+		bindingInfo.layoutProgress.isGone = state.isFinalState()
+		val progress = (state as? PageState.Loading)?.progress ?: -1
+		if (progress in 0..100) {
+			bindingInfo.progressBar.isIndeterminate = false
+			bindingInfo.progressBar.setProgressCompat(progress, true)
+			bindingInfo.textViewStatus.text = context.getString(R.string.percent_string_pattern, progress.toString())
+		} else {
+			bindingInfo.progressBar.isIndeterminate = true
+			bindingInfo.textViewStatus.setText(R.string.loading_)
+		}
+		when (state) {
+			is PageState.Converting -> {
+				bindingInfo.textViewStatus.setText(R.string.processing_)
+			}
+
+			is PageState.Empty -> Unit
+
+			is PageState.Error -> {
+				lastSetImage = null
+				val e = state.error
+				bindingInfo.textViewError.text = e.getDisplayMessage(context.resources)
+				bindingInfo.buttonRetry.setText(
+					ExceptionResolver.getResolveStringId(e).ifZero { R.string.try_again },
+				)
+				bindingInfo.buttonErrorDetails.isVisible = e.isSerializable()
+				bindingInfo.layoutError.isVisible = true
+				bindingInfo.progressBar.hide()
+			}
+
+			is PageState.Loaded -> {
+				bindingInfo.textViewStatus.setText(R.string.preparing_)
+				// The same state instance can be rendered twice (direct render at bind plus
+				// the observer replaying the current value) — setImage twice would restart the
+				// decode and flash. Reference equality keeps a genuine reload (retry after an
+				// error, a fresh load) going through.
+				if (state.source !== lastSetImage) {
+					lastSetImage = state.source
+					ssiv.setImage(state.source)
+				}
+			}
+
+			is PageState.Loading -> {
+				if (state.preview != null && ssiv.getState() == null) {
+					ssiv.setImage(state.preview)
+				}
+			}
+
+			is PageState.Shown -> Unit
+		}
+		// Webtoon reading: while an image source handed to the view is still decoding,
+		// getScrollRange() is 0 and a swipe would let the RecyclerView cross into the next
+		// page before a tall page was read (the premature next-page peek — the full-image
+		// setImage resets readiness mid-read). Nothing handed yet (loading) or a failed
+		// page releases the hold so such pages can be swiped past normally.
+		val imageView = ssiv
+		if (imageView is WebtoonImageView) {
+			imageView.isScrollHoldReleased = lastSetImage == null
+		}
+	}
+
+	protected fun SubsamplingScaleImageView.applyDownSampling(isForeground: Boolean) {
+		downSampling = when {
+			// High-performance mode keeps every page at full quality: background downsampling
+			// would re-decode on return and flash the page the reader is looking at.
+			isForeground || settings.isHighPerformanceMode || !settings.isReaderOptimizationEnabled -> 1
+			BuildConfig.DEBUG -> 32
+			context.isLowRamDevice() -> 8
+			else -> 4
+		}
+	}
+}

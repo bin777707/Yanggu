@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+	<color name="error">#BA1B1B</color>
+	<color name="errorContainer">#FFDAD4</color>
+	<color name="onError">#FFFFFF</color>
+	<color name="onErrorContainer">#410001</color>
+
+	<!-- AMOLED Theme -->
+	<color name="surface_amoled">#080808</color>
+	<color name="background_amoled">#000000</color>
+
+	<!-- Other Colors -->
+
+	<color name="blue_primary">#1976D2</color>
+	<color name="grey">#424242</color>
+	<color name="dim">#99000000</color>
+	<color name="dim2">#C8FFFFFF</color>
+	<color name="dim_lite">#66000000</color>
+	<color name="warning">#E65100</color>
+	<color name="launcher_background">#FFFFFF</color>
+	<!-- Themeable launcher glyph color: drawn in the light/accent color so the vector
+	     foreground reads crisply and matches the app theme at startup. -->
+	<color name="launcher_foreground">#000000</color>
+	<color name="common_green">#388E3C</color>
+	<color name="common_red">#D32F2F</color>
+	<color name="common_yellow">#FBC02D</color>
+	<color name="nsfw_18">#FF8A65</color>
+	<color name="nsfw_16">#FFD54F</color>
+
+	<!-- Color schemes colors -->
+	<color name="background_miku">#F7FAF8</color>
+	<color name="background_asuka">#FFF8F7</color>
+	<color name="background_mion">#F8FAF6</color>
+	<color name="background_rikka">#FCF8FD</color>
+	<color name="background_sakura">#FFF8F8</color>
+	<color name="background_mamimi">#FFF8F7</color>
+	<color name="background_kanade">#F3F3F3</color>
+	<!-- Splash logo follows the theme primary (light theme color). -->
+	<!-- System splash glyph stays theme-neutral (the system splash cannot read the
+	     in-app color scheme); the app draws the themed logo itself right after. -->
+	<color name="splash_logo">#1C1B1F</color>
+</resources>
