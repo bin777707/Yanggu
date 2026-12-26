@@ -159,6 +159,12 @@ def main():
             (r"UploadHosts", "UploadHosts usage", 300, 800, 4),
             (r"this\.signature=", "signature assign", 400, 400, 3),
             (r'key:"commitUpload"', "commitUpload method", 200, 1600, 1),
+            (r"tosDomain:", "tosDomain assign", 800, 800, 4),
+            (r"initUploadID", "initUploadID all", 300, 1200, 4),
+            (r"StoreUri", "StoreUri contexts", 200, 600, 5),
+            (r"getInfoFromSelectRoute", "host object shape", 200, 1200, 2),
+            (r"Object\.assign\(this\.currFileCtx", "ctx assign", 100, 1200, 3),
+            (r"fileMerge", "fileMerge all", 300, 1200, 3),
         ]:
             lines.append(f"#### {label}")
             shown = 0
