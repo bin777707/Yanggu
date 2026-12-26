@@ -8,11 +8,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
@@ -31,7 +34,14 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,8 +70,47 @@ class MiniMainActivity : ComponentActivity() {
     private var lastLoginHash = 0
     private var lastMsToken: String = ""
     private var photoFile: File? = null
-    // 权限被授予后要自动继续的动作：camera / picker
+    // 权限被授予后要自动继续的动作：camera / picker / chatCamera
     private var pendingPermAction: String = ""
+
+    // 套壳网页版对话层（全屏覆盖主界面，网页自身的上传/发送逻辑原样使用）
+    private var rootFrame: FrameLayout? = null
+    private var chatRoot: LinearLayout? = null
+    private var chatWebView: WebView? = null
+    private var chatTitleView: TextView? = null
+    private var chatLoading: FrameLayout? = null
+    private var chatFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingChatPhoto: Uri? = null
+    private var chatPhotoFile: File? = null
+    private var chatOpen = false
+
+    private val chatFileLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val callback = chatFileCallback
+            chatFileCallback = null
+            if (callback != null) {
+                val uris = if (result.resultCode == Activity.RESULT_OK) {
+                    WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+                } else {
+                    null
+                }
+                callback.onReceiveValue(uris)
+            }
+        }
+
+    private val chatCameraLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val f = chatPhotoFile
+            chatPhotoFile = null
+            if (result.resultCode == Activity.RESULT_OK && f != null && f.exists() && f.length() > 0) {
+                try {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.miniphoto", f)
+                    deliverChatPhoto(uri)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "chat photo uri failed", t)
+                }
+            }
+        }
 
     private val permLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -119,6 +168,10 @@ class MiniMainActivity : ComponentActivity() {
                     runOnUiThread { takePhoto() }
                 } else if (obj.optString("action") == "listImages") {
                     runOnUiThread { listImages() }
+                } else if (obj.optString("action") == "openChatWeb") {
+                    val u = obj.optString("url")
+                    val t = obj.optString("title")
+                    runOnUiThread { openChatWeb(u, t) }
                 } else if (obj.optString("action") == "permStatus") {
                     runOnUiThread { deliverPerms() }
                 } else if (obj.optString("action") == "openAppSettings") {
@@ -224,6 +277,50 @@ class MiniMainActivity : ComponentActivity() {
         }
     }
 
+    private inner class ChatChromeClient : WebChromeClient() {
+        override fun onShowFileChooser(
+            webView: WebView?,
+            filePathCallback: ValueCallback<Array<Uri>>?,
+            fileChooserParams: FileChooserParams?
+        ): Boolean {
+            // 工具条「拍照」刚拍完的照片待投递时，直接喂给网页的文件入口，不弹选择器
+            val pending = pendingChatPhoto
+            if (pending != null && filePathCallback != null) {
+                pendingChatPhoto = null
+                filePathCallback.onReceiveValue(arrayOf(pending))
+                return true
+            }
+            chatFileCallback?.onReceiveValue(null)
+            chatFileCallback = filePathCallback
+            val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            return try {
+                chatFileLauncher.launch(intent)
+                true
+            } catch (t: Throwable) {
+                Log.w(TAG, "chat file chooser failed", t)
+                chatFileCallback = null
+                false
+            }
+        }
+
+        override fun onPermissionRequest(request: PermissionRequest?) {
+            request?.grant(request.resources)
+        }
+    }
+
+    private inner class ChatWebClient : WebViewClient() {
+        override fun onPageFinished(view: WebView?, url: String?) {
+            super.onPageFinished(view, url)
+            injectCleanScript()
+            // 原生加载层撤下：网页自身的 loading 画面不直接展示给用户
+            Handler(Looper.getMainLooper()).postDelayed({ chatLoading?.visibility = View.GONE }, 450)
+        }
+    }
+
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -258,18 +355,27 @@ class MiniMainActivity : ComponentActivity() {
         }
         webView.webChromeClient = MiniChromeClient()
 
-        // 新系统强制边到边：给 WebView 加系统栏内边距，顶栏不被状态栏遮挡
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, insets ->
+        // 根容器：主界面 WebView 与套壳网页版对话层共用同一容器，系统栏内边距统一加在容器上
+        val frame = FrameLayout(this)
+        rootFrame = frame
+        frame.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        // 新系统强制边到边：给根容器加系统栏内边距，顶栏不被状态栏遮挡
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
-        setContentView(webView)
+        setContentView(frame)
         webView.loadUrl("https://appassets.androidplatform.net/assets/demo.html")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (chatOpen) {
+                    closeChatWeb()
+                    return
+                }
                 webView.evaluateJavascript("window.__miniBack ? window.__miniBack() : false") { result ->
                     if (result != "true") {
                         isEnabled = false
@@ -345,6 +451,9 @@ class MiniMainActivity : ComponentActivity() {
         pendingPermAction = ""
         when (act) {
             "camera" -> if (hasPerm(Manifest.permission.CAMERA)) launchCamera() else deliverPhoto(null, "denied")
+            "chatCamera" -> if (hasPerm(Manifest.permission.CAMERA)) launchChatCamera() else {
+                try { webView.evaluateJavascript("toast&&toast('相机权限未开启')", null) } catch (t: Throwable) { }
+            }
             "picker" -> if (hasPhotosPerm()) Thread { listImagesImpl() }.start() else deliverImageList(JSONArray(), true)
         }
     }
@@ -354,6 +463,195 @@ class MiniMainActivity : ComponentActivity() {
         val js = "window.__nativePhoto&&window.__nativePhoto(" +
             (if (dataUrl == null) "null" else JSONObject.quote(dataUrl)) + "," + JSONObject.quote(name) + ")"
         webView.evaluateJavascript(js, null)
+    }
+
+    /* ---------------- 套壳网页版对话 ---------------- */
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun ensureChatShell() {
+        if (chatWebView != null) return
+        val frame = rootFrame ?: return
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#111113"))
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setBackgroundColor(Color.parseColor("#1b1b1e"))
+        }
+        fun toolBtn(text: String, onClick: () -> Unit): TextView {
+            return TextView(this).apply {
+                this.text = text
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+            }
+        }
+        val title = TextView(this).apply {
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        chatTitleView = title
+        toolbar.addView(toolBtn("‹ 返回") { closeChatWeb() })
+        toolbar.addView(title)
+        toolbar.addView(toolBtn("拍照") { takeChatPhoto() })
+        toolbar.addView(toolBtn("相册") { clickWebFileInput() })
+        val wv = WebView(this).apply {
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowContentAccess = true
+                databaseEnabled = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                setSupportZoom(true)
+                builtInZoomControls = true
+                displayZoomControls = false
+            }
+            // 与主界面共用同一 Cookie 存储，网页版登录态互通
+            try { CookieManager.getInstance().setAcceptCookie(true) } catch (t: Throwable) { }
+            webChromeClient = ChatChromeClient()
+            webViewClient = ChatWebClient()
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        chatWebView = wv
+        root.addView(toolbar)
+        root.addView(wv)
+        // 原生加载层：盖住网页自身的 loading 画面
+        val loading = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#111113"))
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        val center = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        center.addView(ProgressBar(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        })
+        center.addView(TextView(this).apply {
+            text = "正在打开网页版对话…"
+            textSize = 14f
+            setTextColor(Color.parseColor("#9a9aa0"))
+            setPadding(0, dp(12), 0, 0)
+        })
+        loading.addView(center, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        chatLoading = loading
+        root.visibility = View.GONE
+        loading.visibility = View.GONE
+        frame.addView(root)
+        frame.addView(loading)
+        chatRoot = root
+    }
+
+    private fun openChatWeb(url: String, title: String) {
+        ensureChatShell()
+        if (chatWebView == null) return
+        chatOpen = true
+        chatTitleView?.text = title.ifEmpty { "网页版对话" }
+        chatRoot?.visibility = View.VISIBLE
+        try { webView.onPause() } catch (t: Throwable) { }
+        val target = url.ifEmpty { "https://www.doubao.com/chat/" }
+        if (chatWebView?.url != target) {
+            chatLoading?.visibility = View.VISIBLE
+            chatWebView?.loadUrl(target)
+        } else {
+            chatLoading?.visibility = View.GONE
+        }
+        chatWebView?.onResume()
+        chatWebView?.requestFocus()
+    }
+
+    private fun closeChatWeb() {
+        if (!chatOpen) return
+        chatOpen = false
+        chatFileCallback?.onReceiveValue(null)
+        chatFileCallback = null
+        pendingChatPhoto = null
+        chatRoot?.visibility = View.GONE
+        chatLoading?.visibility = View.GONE
+        chatWebView?.onPause()
+        try { webView.onResume() } catch (t: Throwable) { }
+        // 网页版里登录/操作后把最新 Cookie 同步回主界面的数据层（有登录态才提示）
+        try {
+            CookieManager.getInstance().flush()
+            val ck = CookieManager.getInstance().getCookie("https://www.doubao.com/chat/") ?: ""
+            if (ck.split(';').any { it.trim().startsWith("sessionid=") }) deliverLogin(true)
+        } catch (t: Throwable) { }
+    }
+
+    private fun clickWebFileInput() {
+        // 触发网页自身附件入口的 file input；选图仍走 onShowFileChooser -> 系统选择器
+        chatWebView?.evaluateJavascript("var i=document.querySelector('input[type=file]'); if(i){i.click();'ok'}else{'none'}") { r ->
+            if (r != "\"ok\"") {
+                try { webView.evaluateJavascript("toast&&toast('网页附件入口未找到，请用网页输入框的 + 号')", null) } catch (t: Throwable) { }
+            }
+        }
+    }
+
+    private fun deliverChatPhoto(uri: Uri) {
+        val cb = chatFileCallback
+        if (cb != null) {
+            chatFileCallback = null
+            cb.onReceiveValue(arrayOf(uri))
+        } else {
+            pendingChatPhoto = uri
+            clickWebFileInput()
+        }
+    }
+
+    private fun takeChatPhoto() {
+        if (hasPerm(Manifest.permission.CAMERA)) {
+            launchChatCamera()
+        } else {
+            requestMediaPermissions("chatCamera", "camera")
+        }
+    }
+
+    private fun launchChatCamera() {
+        try {
+            val dir = File(cacheDir, "miniphoto").apply { mkdirs() }
+            val f = File(dir, "IMG_" + System.currentTimeMillis() + ".jpg")
+            chatPhotoFile = f
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.miniphoto", f)
+            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            if (intent.resolveActivity(packageManager) == null) {
+                chatPhotoFile = null
+                try { webView.evaluateJavascript("toast&&toast('未找到相机应用')", null) } catch (t: Throwable) { }
+                return
+            }
+            chatCameraLauncher.launch(intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "chat camera launch failed", t)
+            chatPhotoFile = null
+        }
+    }
+
+    private fun injectCleanScript() {
+        val wv = chatWebView ?: return
+        // 只屏蔽整屏 loading/splash 与页眉横幅；会话、输入框等功能元素不动
+        val js = "(function(){try{" +
+            "var hide=function(el){if(el)el.style.setProperty('display','none','important')};" +
+            "document.querySelectorAll('[class*=loading],[class*=Loading],[class*=splash],[class*=Splash]').forEach(function(el){var r=el.getBoundingClientRect();if(r.width>window.innerWidth*0.5&&r.height>window.innerHeight*0.5)hide(el)});" +
+            "document.querySelectorAll('header,[role=banner]').forEach(hide);" +
+            "}catch(e){}})()"
+        wv.evaluateJavascript(js, null)
+        Handler(Looper.getMainLooper()).postDelayed({ wv.evaluateJavascript(js, null) }, 1300)
     }
 
     private fun takePhoto() {
@@ -717,10 +1015,13 @@ class MiniMainActivity : ComponentActivity() {
 
     override fun onPause() {
         if (::webView.isInitialized) webView.onPause()
+        try { chatWebView?.onPause() } catch (t: Throwable) { }
         super.onPause()
     }
 
     override fun onDestroy() {
+        try { chatWebView?.destroy() } catch (t: Throwable) { }
+        chatWebView = null
         if (::webView.isInitialized) {
             webView.destroy()
         }

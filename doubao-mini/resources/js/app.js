@@ -184,6 +184,18 @@ const activeChat = () => state.chats.find(c => c.id === state.activeId);
 function openWebChat(c) {
   state.activeSyncedId = c.id; state.activeId = null;
   renderChatList($('#sb-search-input').value);
+  // 套壳模式：中间页直接内嵌网页版该会话（原生加载动画遮住网页 loading），
+  // 拍照/相册由原生工具条接管并喂给网页文件入口；无原生桥时保持原有直连渲染
+  if (nativeBridge()) {
+    try {
+      window.MiniBridge.postMessage(JSON.stringify({
+        action: 'openChatWeb',
+        url: c.url || ('https://www.doubao.com/chat/' + c.id),
+        title: c.title || '网页版对话',
+      }));
+      return;
+    } catch {}
+  }
   if (hasDirectCookie()) { openDirectChat(c); return; }
   if (isNative()) { openExternal(c.url); toast('已在独立窗口打开网页版对话'); return; }
   openVia(c.url);
