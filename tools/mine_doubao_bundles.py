@@ -43,6 +43,10 @@ KEY_PATTERNS = [
     ("creation_asset create body", r"CreateCreationAsset|creation_asset/create"),
     ("recommend body", r"CommunityCreationRecommend\(|creation/recommend"),
     ("tab_list body", r"CommunityCreationTabList\(|creation/tab_list"),
+    ("AiGenImg enum", r"AiGenImg\s*[:=]"),
+    ("mention_skill build", r"mention_skill"),
+    ("creation send params", r"CreationTypeImage|ImageStatusSucceed"),
+    ("rich media layout block", r"rich_media_layout_block|BLOCK_RICH_MEDIA"),
 ]
 
 

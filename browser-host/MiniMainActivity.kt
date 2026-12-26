@@ -17,6 +17,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
+import android.util.Size
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -112,7 +113,8 @@ class MiniMainActivity : ComponentActivity() {
             try {
                 val obj = JSONObject(message)
                 if (obj.optString("action") == "mediaPerms") {
-                    runOnUiThread { requestMediaPermissions("") }
+                    val kind = obj.optString("for")
+                    runOnUiThread { requestMediaPermissions("", kind) }
                 } else if (obj.optString("action") == "takePhoto") {
                     runOnUiThread { takePhoto() }
                 } else if (obj.optString("action") == "listImages") {
@@ -305,20 +307,30 @@ class MiniMainActivity : ComponentActivity() {
     }
 
     /**
+     * 按场景最小化申请权限，避免一上来弹相机+麦克风+相册三连弹窗：
+     * kind=camera 只申请相机；picker 只申请相册；call 申请麦克风+相机；空=全部（旧行为）
      * @param after 权限拿到后自动继续的动作："camera" / "picker" / ""（仅请求并回传状态）
      */
-    private fun requestMediaPermissions(after: String) {
+    private fun requestMediaPermissions(after: String, kind: String = "") {
         pendingPermAction = after
         val need = mutableListOf<String>()
-        if (!hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA)
-        if (!hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO)
-        if (!hasPhotosPerm()) {
-            if (Build.VERSION.SDK_INT >= 33) {
-                need.add("android.permission.READ_MEDIA_IMAGES")
-                if (Build.VERSION.SDK_INT >= 34) need.add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
-            } else if (Build.VERSION.SDK_INT >= 23) {
-                need.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        fun addCam() { if (!hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA) }
+        fun addMic() { if (!hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO) }
+        fun addPhotos() {
+            if (!hasPhotosPerm()) {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    need.add("android.permission.READ_MEDIA_IMAGES")
+                    if (Build.VERSION.SDK_INT >= 34) need.add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+                } else if (Build.VERSION.SDK_INT >= 23) {
+                    need.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                }
             }
+        }
+        when (kind) {
+            "camera" -> addCam()
+            "picker" -> addPhotos()
+            "call" -> { addMic(); addCam() }
+            else -> { addCam(); addMic(); addPhotos() }
         }
         if (need.isEmpty()) {
             deliverPerms()
@@ -348,7 +360,7 @@ class MiniMainActivity : ComponentActivity() {
         if (hasPerm(Manifest.permission.CAMERA)) {
             launchCamera()
         } else {
-            requestMediaPermissions("camera")
+            requestMediaPermissions("camera", "camera")
         }
     }
 
@@ -379,7 +391,7 @@ class MiniMainActivity : ComponentActivity() {
         if (hasPhotosPerm()) {
             Thread { listImagesImpl() }.start()
         } else {
-            requestMediaPermissions("picker")
+            requestMediaPermissions("picker", "picker")
         }
     }
 
@@ -404,9 +416,9 @@ class MiniMainActivity : ComponentActivity() {
     }
 
     private fun listImagesImpl() {
-        // 只回传 URI/元信息（不逐张解码缩略图）：WebView 直接以 content:// 加载并懒缩放，
-        // 避免 90 次全图解码 + base64 经 evaluateJavascript 传输造成的卡顿
-        val items = JSONArray()
+        // 缩略图走系统缩略图缓存（loadThumbnail）分块回传：比逐张全图解码采样快得多；
+        // 每块 10 张立即交付，界面边加载边显示
+        var items = JSONArray()
         try {
             val coll = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             val proj = arrayOf(
@@ -418,24 +430,38 @@ class MiniMainActivity : ComponentActivity() {
             val cursor = contentResolver.query(coll, proj, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC")
             var count = 0
             cursor?.use { c ->
-                while (c.moveToNext() && count < 90) {
+                while (c.moveToNext() && count < 60) {
                     val id = c.getLong(0)
                     val name = c.getString(1) ?: ("IMG_" + id + ".jpg")
                     val w = c.getInt(2)
                     val h = c.getInt(3)
                     val uri = coll.buildUpon().appendPath(id.toString()).build()
+                    var thumb = ""
+                    try {
+                        val bmp = if (Build.VERSION.SDK_INT >= 29) {
+                            contentResolver.loadThumbnail(uri, Size(240, 240), null)
+                        } else {
+                            decodeSampledUri(uri, 240)
+                        }
+                        if (bmp != null) thumb = bitmapToDataUrl(bmp, 58)
+                    } catch (t: Throwable) { }
                     items.put(
                         JSONObject()
                             .put("id", id).put("name", name).put("w", w).put("h", h)
-                            .put("uri", uri.toString())
+                            .put("uri", uri.toString()).put("thumb", thumb)
                     )
                     count++
+                    if (count % 10 == 0) {
+                        deliverImageList(items, false)
+                        items = JSONArray()
+                    }
                 }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "list images failed", t)
         } finally {
-            runOnUiThread { deliverImageList(items, true) }
+            val rest = items
+            runOnUiThread { deliverImageList(rest, true) }
         }
     }
 
@@ -542,7 +568,7 @@ class MiniMainActivity : ComponentActivity() {
     private fun bitmapToDataUrl(bmp: Bitmap, quality: Int): String {
         val baos = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.JPEG, quality, baos)
-        if (bmp.width > 400) bmp.recycle()
+        try { bmp.recycle() } catch (t: Throwable) { }
         return "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
     }
 

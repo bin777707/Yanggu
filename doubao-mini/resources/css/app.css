@@ -177,12 +177,13 @@ html[data-theme="light"] .dr-backmain{background:#fff;color:#111;border-color:#e
 
 /* ---------------- 顶栏 ---------------- */
 .topbar{
-  flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;
-  padding:0 10px;position:relative;z-index:20;
+  flex:none;height:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;
+  padding:0 8px;position:relative;z-index:20;column-gap:4px;
 }
-.tb-left,.tb-right{display:flex;align-items:center;gap:2px;flex:none;min-width:0;position:relative;z-index:2}
-.tb-right{justify-content:flex-end}
-.tb-center{position:absolute;left:118px;right:118px;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;min-width:0}
+.tb-left{display:flex;align-items:center;gap:2px;justify-self:start;min-width:0}
+.tb-right{display:flex;align-items:center;gap:2px;justify-self:end;min-width:0}
+.topbar .icon-btn{flex:none}
+.tb-center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;min-width:0;overflow:hidden}
 .tb-titlebtn{pointer-events:auto;font-family:var(--serif);font-size:19px;font-weight:700;display:inline-flex;align-items:center;gap:2px;color:var(--tx);max-width:100%;min-width:0}
 #topbar-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topbar-sub{font-size:10.5px;color:var(--tx-3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -721,8 +722,11 @@ body.attach-on .toast{bottom:400px}
 .mchip.on{color:var(--blue);border-color:rgba(43,127,255,.55)}
 
 /* 内置图片选择器 */
-.pk-sheet{display:flex;flex-direction:column;max-height:88%}
-.pk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow-y:auto;padding:6px 6px 10px}
+.pk-sheet{display:flex;flex-direction:column;height:100%;max-height:100%;border-radius:0}
+.pk-head{flex:none;border-bottom:1px solid var(--line)}
+.pk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;overflow-y:auto;padding:6px 6px 10px;flex:1;min-height:0;align-content:start}
+.pk-skel{aspect-ratio:1;border-radius:10px;background:var(--card2);animation:pkPulse 1.1s ease-in-out infinite}
+@keyframes pkPulse{0%,100%{opacity:.55}50%{opacity:1}}
 .pk-grid .empty-state{grid-column:1/-1}
 .pk-item{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;padding:0;background:var(--card2)}
 .pk-item img{width:100%;height:100%;object-fit:cover;display:block}
@@ -763,14 +767,14 @@ body.attach-on .toast{bottom:400px}
 @media (max-width:480px){
   .seg button{padding:9px 34px}
   .home-hero{padding-top:11vh}
-  .pk-grid{grid-template-columns:repeat(3,1fr)}
+  .pk-grid{grid-template-columns:repeat(4,1fr)}
 }
 @media (max-width:360px){
   .seg button{padding:9px 22px;font-size:15px}
   .greet{letter-spacing:.5px}
 }
 @media (max-height:680px){ .home-hero{padding-top:7vh} }
-@media (min-width:700px){ .pk-grid{grid-template-columns:repeat(4,1fr)} }
+@media (min-width:700px){ .pk-grid{grid-template-columns:repeat(6,1fr)} }
 .msg.msg-in{animation:fadeUp .24s ease both}
 .dr-item2-in{animation:fadeSlideL .22s ease both}
 .suggest-grid .sug{animation:fadeUp .28s ease both}

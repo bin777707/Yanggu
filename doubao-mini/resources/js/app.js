@@ -785,7 +785,7 @@ async function openCamera() {
 }
 async function openInAppCamera() {
   const ov = $('#ov-camera'), v = $('#cam-video');
-  try { window.MiniBridge?.postMessage?.(JSON.stringify({ action: 'mediaPerms' })); } catch {}
+  try { window.MiniBridge?.postMessage?.(JSON.stringify({ action: 'mediaPerms', for: 'camera' })); } catch {}
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
     v.srcObject = stream;
@@ -806,16 +806,17 @@ let pickerSel = new Map();
 let pickerRendered = 0;
 function pkUpdateFoot() {
   const n = pickerSel.size;
-  const add = $('#picker-add'), crop = $('#picker-crop');
+  const add = $('#picker-add'), crop = $('#picker-crop'), ttl = $('#picker-title');
   if (add) { add.disabled = n === 0; add.textContent = n ? ('添加（' + n + '）') : '添加'; }
   if (crop) crop.disabled = n !== 1;
+  if (ttl) ttl.textContent = n ? ('选择图片（已选 ' + n + '）') : '选择图片';
 }
 function pkItemEl(it) {
   const order = [...pickerSel.keys()];
   const b = document.createElement('button');
   const k = String(it.id), on = pickerSel.has(k);
   b.className = 'pk-item' + (on ? ' sel' : '');
-  const src = it.uri || it.thumb || '';
+  const src = it.thumb || it.uri || '';
   b.innerHTML = (src ? '<img loading="lazy" src="' + src + '" alt="" onerror="this.style.opacity=0">' : '<span class="pk-nothumb"></span>') +
     (on ? '<span class="pk-badge">' + (order.indexOf(k) + 1) + '</span>' : '');
   b.onclick = () => {
@@ -831,8 +832,7 @@ function pkItemEl(it) {
 }
 function pkAppendNew() {
   const grid = $('#picker-grid'); if (!grid) return;
-  const loading = grid.querySelector('.empty-state');
-  if (loading) grid.innerHTML = '';
+  if (pickerRendered === 0) grid.innerHTML = '';
   while (pickerRendered < pickerItems.length) {
     grid.appendChild(pkItemEl(pickerItems[pickerRendered]));
     pickerRendered++;
@@ -863,7 +863,7 @@ function openPicker() {
   if (!nativeBridge()) { $('#file-album').click(); return; }
   pickerItems = []; pickerSel = new Map(); pickerRendered = 0;
   const ov = $('#ov-picker'); ov.classList.remove('hidden');
-  const grid = $('#picker-grid'); grid.innerHTML = '<div class="empty-state">加载中…</div>';
+  const grid = $('#picker-grid'); grid.innerHTML = '<div class="pk-skel"></div>'.repeat(12);
   pkUpdateFoot();
   try { window.MiniBridge.postMessage(JSON.stringify({ action: 'listImages' })); }
   catch { closePicker(); $('#file-album').click(); }
@@ -971,6 +971,11 @@ function cropResultUrl() {
 function bindPickerCrop() {
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
   on('#picker-close', closePicker);
+  on('#picker-all', () => {
+    const room = Math.max(0, 9 - state.atts.length);
+    pickerSel = new Map(pickerItems.slice(0, room).map(it => [String(it.id), it]));
+    pkRenderGrid(); pkUpdateFoot();
+  });
   on('#picker-scrim', closePicker);
   on('#picker-add', () => pkConfirm(false));
   on('#picker-crop', () => pkConfirm(true));
@@ -1043,7 +1048,7 @@ async function openCall(videoMode) {
   $('#call-video').classList.add('hidden');
   $('#orb').style.visibility = '';
   $('#ca-video').classList.toggle('on-white', !!videoMode);
-  try { window.MiniBridge?.postMessage?.(JSON.stringify({ action: 'mediaPerms' })); } catch {}
+  try { window.MiniBridge?.postMessage?.(JSON.stringify({ action: 'mediaPerms', for: 'call' })); } catch {}
   await new Promise(r => setTimeout(r, 700));
   try {
     callStream = await navigator.mediaDevices.getUserMedia(videoMode ? { audio: true, video: { facingMode: 'user' } } : { audio: true });
@@ -1253,15 +1258,30 @@ function dbxParseAiFeed(j) {
 }
 async function dbxFetchAiFeed() {
   if (!hasDirectCookie()) return null;
-  const bodies = [{}, { page: 1, page_size: 20 }, { pageNum: 1, pageSize: 20 }];
-  for (const b of bodies) {
+  const hdr = { 'content-type': 'application/json', accept: 'application/json' };
+  const seed = Date.now();
+  // 先取 tab_list 拿真实 tab_id（探针确证：{recommend_type} -> data.tab_list[{id,name}]）
+  let realTab = '';
+  for (const rt of [1, 'AiGenImg']) {
+    try {
+      const tr = await nativeApi(DBX_UP + '/creativity/community/creation/tab_list', { method: 'POST', headers: hdr, body: JSON.stringify({ recommend_type: rt }) });
+      if (tr && tr.status >= 200 && tr.status < 300 && tr.body) {
+        const tl = (((JSON.parse(tr.body) || {}).data || {}).tab_list) || [];
+        if (Array.isArray(tl) && tl.length && (tl[0].id || tl[0].category_id)) { realTab = String(tl[0].id || tl[0].category_id); break; }
+      }
+    } catch {}
+  }
+  // 探针确证请求体字段；recommend_type 枚举值未确证，按候选顺序试到 creation_list 非空为止
+  const mk = (rt, tab) => ({ recommend_type: rt, page_index: 1, page_size: 20, cold_start: true, random_seed: seed, tab_id: tab });
+  const tries = [mk(1, realTab), mk(1, ''), mk('AiGenImg', realTab), mk(0, realTab), mk(2, realTab), mk('ai_gen_img', realTab)];
+  for (const b of tries) {
     try {
       const r = await nativeApi(DBX_UP + '/creativity/community/creation/recommend', {
-        method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(b),
+        method: 'POST', headers: hdr, body: JSON.stringify(b),
       });
       if (r && r.status >= 200 && r.status < 300 && r.body) {
-        const works = dbxParseAiFeed(JSON.parse(r.body));
+        const j = JSON.parse(r.body);
+        const works = dbxParseAiFeed(j);
         if (works.length) return works;
       }
     } catch {}
@@ -3645,7 +3665,7 @@ function dbxProcessEvent(ev, data, st) {
       const meta = data.meta || {};
       if (meta.message_id) st.answerMessageId = String(meta.message_id);
       dbxTextBlocks(data.content).forEach(push);
-      const scan1 = []; dbxScanCreations(data.content, scan1, 0);
+      const scan1 = []; dbxScanCreations(data, scan1, 0);
       const fresh1 = dbxCollectCreations(st, scan1);
       if (fresh1.length) out.push({ type: 'creation', items: fresh1 });
       break;
