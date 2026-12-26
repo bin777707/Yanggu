@@ -33,7 +33,7 @@ html[data-theme="light"]{
 html,body{height:100%}
 body{
   font-family:var(--sans);
-  background:#0a0a0c;
+  background:var(--bg);
   color:var(--tx);
   overflow:hidden;
   -webkit-font-smoothing:antialiased;
@@ -352,7 +352,7 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 
 /* ---------------- 设置：单栏推页 ---------------- */
 .set-pages{flex:1;overflow-y:auto;min-height:0}
-.set-col{max-width:600px;margin:0 auto;padding:0 16px 40px}
+.set-col{max-width:760px;margin:0 auto;padding:0 20px 40px}
 .set-head{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 4px;position:sticky;top:0;background:var(--bg);z-index:5}
 .set-head h2{font-family:var(--serif);font-size:19px;font-weight:700;position:absolute;left:50%;transform:translateX(-50%)}
 .set-head .head-r{display:flex;align-items:center;gap:6px;margin-left:auto}
@@ -801,3 +801,16 @@ body.attach-on .toast{bottom:400px}
   .msg.msg-in,.dr-item2-in,.suggest-grid .sug,.pk-item,
   .app.sb-open .dr-menu>.dr-item,.set-pages.anim-push .s-row,.set-pages.anim-pop .s-row{animation:none!important}
 }
+
+/* ---- 本轮补充：窄屏列宽自适应（消除左右空位，非首页/对话顶栏不占位） ---- */
+@media (max-width:900px){
+  .main-col{max-width:none}
+  .set-col{max-width:none;padding:0 16px 40px}
+}
+.dr-head-r{display:flex;align-items:center;gap:6px;flex:none}
+.dr-theme-btn .th-sun{display:none}
+html[data-theme="dark"] .dr-theme-btn .th-sun{display:block}
+html[data-theme="dark"] .dr-theme-btn .th-moon{display:none}
+html[data-theme="light"] .acc-badge{background:#e8e8ec;color:#55575c}
+html[data-theme="light"] .acc-badge.ok{background:#d9f2e4;color:#146c43}
+html[data-theme="light"] .switch{background:#d4d4da}

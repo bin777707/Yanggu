@@ -25,7 +25,7 @@ let state = {
   syncedChats: store.get('syncedChats', []), // 同步到的网页版对话列表
   activeSyncedId: null,
   settings: Object.assign({
-    theme: 'dark', voice: '默认', fontScale: 1, defaultMode: '对话', msgBehavior: '引导',
+    theme: 'light', voice: '默认', fontScale: 1, defaultMode: '对话', msgBehavior: '引导',
     customInstr: '', compliance: false, wmDoc: '有水印', wmImg: '有水印',
     defModelChat: '记忆上次', defModelWork: '记忆上次', avatarPick: 'female', inputMode: 'fast',
     voiceName: '温柔妹子（升级版）', voicePitch: 100, voiceSpeed: 100, subTab: 'standard', subPlan: 0,
@@ -37,6 +37,13 @@ let state = {
   browser: { stack: [], idx: -1, url: '' },
   history: store.get('history', []),
 };
+try {
+  if (!localStorage.getItem('db_theme_v2')) {
+    state.settings.theme = 'light';
+    localStorage.setItem('db_theme_v2', '1');
+    store.set('settings', state.settings);
+  }
+} catch {}
 
 function seedChats() {
   const t = ['新对话', '文章提取整理与衔接', '图片相关', '图片相关', '英语听力问答任务说明', '学科名作业（2026年12月17日）', '解答（Markdown格式）', '对话主题'];
@@ -184,7 +191,7 @@ function switchView(v, opts = {}) {
 
   // 顶栏：仅首页/对话显示（其余页面自带页头）
   const inChat = v === 'chat';
-  $('#topbar').style.visibility = (v === 'home' || inChat) ? 'visible' : 'hidden';
+  const tbEl = $('#topbar'); if (tbEl) { tbEl.style.visibility = ''; tbEl.classList.toggle('hidden', !(v === 'home' || inChat)); }
   $('#btn-new-topic').classList.toggle('hidden', !inChat);
   $('#topbar-chev').classList.toggle('hidden', !inChat);
   $('#topbar-sub').classList.toggle('hidden', !inChat);
@@ -238,6 +245,19 @@ function openWebChat(c) {
   if (hasDirectCookie()) { openDirectChat(c); return; }
   if (isNative()) { openExternal(c.url); toast('已在独立窗口打开网页版对话'); return; }
   openVia(c.url);
+}
+
+/* AI 创作页：与会话相同的套壳逻辑（内嵌网页版创作页 + 原生屏蔽多余元素） */
+function openCreationWeb() {
+  const url = 'https://www.doubao.com/chat/creation';
+  if (nativeBridge()) {
+    try {
+      window.MiniBridge.postMessage(JSON.stringify({ action: 'openChatWeb', url, title: 'AI 创作' }));
+      return;
+    } catch {}
+  }
+  if (isNative()) openExternal(url); else openVia(url);
+  toast('已在新窗口打开 AI 创作');
 }
 
 /* 抽屉状态：搜索 / 已归档筛选 / 管理模式 / 更多展开（按原版层级） */
@@ -390,7 +410,7 @@ function renderQuick() {
     b.onclick = () => {
       if (name === '更多技能') { switchView('plugins'); return; }
       if (name === '工作台') { toggleWorkPanel(true); return; }
-      if (name === '作品商城') { switchView('aicreate'); return; }
+      if (name === '作品商城') { openCreationWeb(); return; }
       if (prompt) { $('#input').value = prompt; autoGrow(); $('#input').focus(); }
     };
     box.appendChild(b);
@@ -2077,6 +2097,7 @@ const SET_PAGES = {
       ${card(
         sRow({ icon: '<span class="ri" style="background:transparent;padding:0;border-radius:50%;overflow:hidden"><img src="' + botAvatar() + '" alt=""></span>', label: '豆包形象', nav: 'avatar', plain: true }) +
         sRow({ icon: ri('speaker', 'ri-pu'), label: '声音', nav: 'voice' }) +
+        sRow({ icon: ri('moon', 'ri-pu'), label: '外观主题', val: themeModeLabel(), nav: 'fontbg' }) +
         sRow({ icon: ri('aa', 'ri-gr'), label: '字号与背景', nav: 'fontbg' }) +
         sRow({ icon: ri('brain', 'ri-b1'), label: '记忆', val: () => effSw('memory') ? '已开启' : '未开启', nav: 'memory' }) +
         sRow({ icon: ri('bell', 'ri-pu'), label: '通知设置', nav: 'notify' })
@@ -2965,10 +2986,27 @@ function bindSetPageOnce() {
   });
 }
 
+function themeModeLabel() {
+  const t = (state.settings && state.settings.theme) || 'light';
+  return t === 'dark' ? '深色' : t === 'auto' ? '跟随系统' : '浅色';
+}
+let themeMqBound = false;
+function bindThemeSystemListener() {
+  if (themeMqBound || !window.matchMedia) return;
+  themeMqBound = true;
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onCh = () => { if (state.settings && state.settings.theme === 'auto') applyTheme(); };
+  if (mq.addEventListener) mq.addEventListener('change', onCh);
+  else if (mq.addListener) mq.addListener(onCh);
+}
 function applyTheme() {
-  const t = state.settings.theme;
-  const dark = t === 'auto' ? !window.matchMedia('(prefers-color-scheme: light)').matches : t === 'dark';
+  const t = (state.settings && state.settings.theme) || 'light';
+  const dark = t === 'auto' ? !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) : t === 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  bindThemeSystemListener();
+  if (nativeBridge()) {
+    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'shellTheme', dark })); } catch {}
+  }
 }
 
 /* ---------------- 登录账户同步（网页版登录态 → 本地账户数据） ---------------- */
@@ -4571,6 +4609,7 @@ function drawerNav(nav) {
   if (nav === 'main') openMainChat();
   else if (nav === 'new') newChat();
   else if (nav === 'work') { switchView('home'); setHomeMode('work'); setTimeout(() => $('#input').focus(), 60); }
+  else if (nav === 'aicreate') openCreationWeb();
   else switchView(nav);
   closeMobile();
 }
@@ -4583,6 +4622,13 @@ function wire() {
   };
   $('#btn-menu').onclick = toggleDrawer;
   $('#dr-scrim').onclick = closeMobileDrawer;
+  const drThemeBtn = $('#dr-theme-btn');
+  if (drThemeBtn) drThemeBtn.onclick = () => {
+    const darkNow = document.documentElement.dataset.theme === 'dark';
+    state.settings.theme = darkNow ? 'light' : 'dark';
+    saveSettings(); applyTheme();
+    try { if (setStack.length && setStack[setStack.length - 1] === 'fontbg') renderSetPage(); } catch {}
+  };
   $('#dr-search-btn').onclick = () => {
     $('#sidebar').classList.add('dr-searching');
     $('#dr-searchrow').classList.remove('hidden');
@@ -4665,7 +4711,7 @@ function wire() {
     const k = c.dataset.chip;
     if (k === 'mode') { const mm = $('#mode-menu'); if (mm) mm.classList.toggle('hidden'); return; }
     if (k === 'rec') { startSpeechInput($('#input'), autoGrow); return; }
-    if (k === 'ai') { switchView('aicreate'); return; }
+    if (k === 'ai') { openCreationWeb(); return; }
     if (k === 'call') { openCall(); return; }
   });
   $$('#mode-menu .mm-item').forEach(b => b.onclick = () => {

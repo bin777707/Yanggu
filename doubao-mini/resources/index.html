@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -123,7 +123,10 @@
   <aside class="drawer" id="sidebar">
     <div class="dr-head">
       <span class="dr-logo">豆包</span>
-      <button class="icon-btn" id="dr-search-btn" title="搜索对话"><svg class="ico20"><use href="#i-search"/></svg></button>
+      <span class="dr-head-r">
+        <button class="icon-btn dr-theme-btn" id="dr-theme-btn" title="切换深浅色"><svg class="ico20 th-moon"><use href="#i-moon"/></svg><svg class="ico20 th-sun"><use href="#i-sun"/></svg></button>
+        <button class="icon-btn" id="dr-search-btn" title="搜索对话"><svg class="ico20"><use href="#i-search"/></svg></button>
+      </span>
     </div>
     <div class="dr-searchrow hidden" id="dr-searchrow">
       <svg class="ico16"><use href="#i-search"/></svg>

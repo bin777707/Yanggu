@@ -5,17 +5,23 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -37,10 +43,12 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -75,23 +83,32 @@ class MiniMainActivity : ComponentActivity() {
     // 权限被授予后要自动继续的动作：camera / picker / chatCamera
     private var pendingPermAction: String = ""
 
-    // 套壳网页版对话层（全屏覆盖主界面，无原生顶栏；浮动小药丸接管拍照/相册，投递走「临时文件->注入网页文件入口」）
+    // 套壳网页版对话层（全屏覆盖主界面，无原生顶栏；浮动小药丸接管拍照/相册，拍照走裁剪存系统相册、再由网页原生入口选取上传）
     private var rootFrame: FrameLayout? = null
     private var chatRoot: FrameLayout? = null
     private var chatWebView: WebView? = null
     private var chatLoading: FrameLayout? = null
     private var chatPill: LinearLayout? = null
     private var chatFileCallback: ValueCallback<Array<Uri>>? = null
-    private var chatPickerDirectPending = false
     private var chatPhotoFile: File? = null
     private var chatOpen = false
+    private var chatPillBg: GradientDrawable? = null
+    private var chatBackBg: GradientDrawable? = null
+    private var chatSpinner: ProgressBar? = null
+    private var chatLoadTip: TextView? = null
+    private val chatChromeTexts = mutableListOf<TextView>()
+    private var chatChromeDark = false
+    private var chatCropRoot: FrameLayout? = null
+    private var chatCropImage: ImageView? = null
+    private var chatCropBox: CropBoxView? = null
+    private var chatCropBitmap: Bitmap? = null
+    private var chatCropTemp: File? = null
+    private var chatCropOpen = false
 
     private val chatFileLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val callback = chatFileCallback
             chatFileCallback = null
-            val direct = chatPickerDirectPending
-            chatPickerDirectPending = false
             hideChatLoading()
             val uris = if (result.resultCode == Activity.RESULT_OK) {
                 try {
@@ -103,14 +120,9 @@ class MiniMainActivity : ComponentActivity() {
             } else {
                 null
             }
-            if (callback != null) {
-                // 网页自身「+」按钮打开的选择器：结果原样交还网页
-                callback.onReceiveValue(uris)
-            } else if (direct && !uris.isNullOrEmpty()) {
-                // 悬浮「相册」直开的选择器：本地临时存压缩文件后注入网页入口（网页走自身上传接口），绝不在主线程读原图
-                prepareAndInjectUris(uris.toList())
-            }
-            // 取消选择：仅复位标志，不留任何遮罩/暂存状态
+            // 网页自身附件入口的选择器：结果原样交还网页（悬浮拍照走裁剪存相册流程，不经此处）
+            callback?.onReceiveValue(uris)
+            // 取消选择：不留任何遮罩/暂存状态
         }
 
     private val chatCameraLauncher =
@@ -122,21 +134,12 @@ class MiniMainActivity : ComponentActivity() {
                 val src = f
                 Thread {
                     try {
-                        val out = encodeTempJpegFromFile(src, "chat_upload.jpg", 1600, 85)
-                        try { src.delete() } catch (t: Throwable) { }
-                        if (out != null) {
-                            val payload = buildInjectPayload(listOf(out))
-                            try { out.delete() } catch (t: Throwable) { }
-                            if (payload != null) {
-                                runOnUiThread { injectPayload(payload, 0) }
-                            } else {
-                                runOnUiThread { toastViaMain("照片处理失败，请重试") }
-                            }
-                        } else {
-                            runOnUiThread { toastViaMain("照片处理失败，请重试") }
-                        }
+                        val bmp = decodeSampledFile(src, 2048) ?: throw IllegalStateException("decode")
+                        val rotated = applyExifFile(src, bmp)
+                        runOnUiThread { showChatCrop(rotated, src) }
                     } catch (t: Throwable) {
-                        Log.w(TAG, "chat camera encode failed", t)
+                        Log.w(TAG, "chat camera decode failed", t)
+                        try { src.delete() } catch (t2: Throwable) { }
                         runOnUiThread { toastViaMain("照片处理失败，请重试") }
                     }
                 }.start()
@@ -207,6 +210,9 @@ class MiniMainActivity : ComponentActivity() {
                     runOnUiThread { openChatWeb(u, t) }
                 } else if (obj.optString("action") == "permStatus") {
                     runOnUiThread { deliverPerms() }
+                } else if (obj.optString("action") == "shellTheme") {
+                    val dark = obj.optBoolean("dark")
+                    runOnUiThread { applyShellChromeTheme(dark) }
                 } else if (obj.optString("action") == "openAppSettings") {
                     runOnUiThread { openAppSettings() }
                 } else if (obj.optString("action") == "fetchImages") {
@@ -349,6 +355,7 @@ class MiniMainActivity : ComponentActivity() {
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             injectCleanScript()
+            Handler(Looper.getMainLooper()).postDelayed({ detectChatPageTheme() }, 900)
             // 原生加载层撤下：网页自身的 loading 画面不直接展示给用户
             Handler(Looper.getMainLooper()).postDelayed({ hideChatLoading() }, 450)
         }
@@ -417,6 +424,10 @@ class MiniMainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (chatCropOpen) {
+                    hideChatCrop(true)
+                    return
+                }
                 if (chatOpen) {
                     closeChatWeb()
                     return
@@ -568,13 +579,11 @@ class MiniMainActivity : ComponentActivity() {
             background = pillBg
             if (Build.VERSION.SDK_INT >= 21) elevation = dp(4).toFloat()
         }
-        pill.addView(pillBtn("拍照") { takeChatPhoto() })
-        pill.addView(View(this@MiniMainActivity).apply {
-            setBackgroundColor(Color.parseColor("#1F000000"))
-            layoutParams = LinearLayout.LayoutParams(dp(1), dp(16))
-        })
-        pill.addView(pillBtn("相册") { launchShellPicker() })
+        val camBtn = pillBtn("拍照") { takeChatPhoto() }
+        chatChromeTexts.add(camBtn)
+        pill.addView(camBtn)
         chatPill = pill
+        chatPillBg = pillBg
         val pillLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
         pillLp.setMargins(0, 0, dp(14), dp(76))
         pill.layoutParams = pillLp
@@ -599,6 +608,8 @@ class MiniMainActivity : ComponentActivity() {
         val backLp = FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.START)
         backLp.setMargins(dp(12), dp(10), 0, 0)
         backBtn.layoutParams = backLp
+        chatChromeTexts.add(backBtn)
+        chatBackBg = backBg
         root.addView(backBtn)
         // 跟随输入法：键盘弹起时药丸整体上浮，避免压住网页输入框
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -641,6 +652,9 @@ class MiniMainActivity : ComponentActivity() {
         loading.addView(center, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         loading.setOnClickListener { hideChatLoading() }
         chatLoading = loading
+        chatSpinner = spinner
+        chatLoadTip = tip
+        applyShellChromeTheme(chatChromeDark)
         root.visibility = View.GONE
         loading.visibility = View.GONE
         frame.addView(root)
@@ -664,6 +678,7 @@ class MiniMainActivity : ComponentActivity() {
         } else {
             hideChatLoading()
             injectCleanScript()
+            detectChatPageTheme()
         }
         chatWebView?.onResume()
         chatWebView?.requestFocus()
@@ -698,7 +713,7 @@ class MiniMainActivity : ComponentActivity() {
         chatOpen = false
         chatFileCallback?.onReceiveValue(null)
         chatFileCallback = null
-        chatPickerDirectPending = false
+        if (chatCropOpen) hideChatCrop(true)
         chatRoot?.visibility = View.GONE
         hideChatLoading()
         chatWebView?.onPause()
@@ -728,121 +743,382 @@ class MiniMainActivity : ComponentActivity() {
         } catch (t: Throwable) { }
     }
 
-    private fun launchShellPicker() {
-        if (chatFileCallback != null || chatPickerDirectPending) return
-        chatPickerDirectPending = true
-        hideChatLoading()
-        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        }
+    // 套壳浮动件主题：跟随所在网页的明暗（网页深色时药丸/返回钮/加载层同步变深，与页面融为一体）
+    private fun applyShellChromeTheme(dark: Boolean) {
+        chatChromeDark = dark
         try {
-            chatFileLauncher.launch(intent)
-        } catch (t: Throwable) {
-            chatPickerDirectPending = false
-            Log.w(TAG, "shell picker failed", t)
-            toastViaMain("无法打开相册，请重试")
+            val bg = Color.parseColor(if (dark) "#E81B1B1F" else "#E8FFFFFF")
+            val stroke = Color.parseColor(if (dark) "#26FFFFFF" else "#14000000")
+            chatPillBg?.setColor(bg)
+            chatPillBg?.setStroke(dp(1), stroke)
+            chatBackBg?.setColor(bg)
+            chatBackBg?.setStroke(dp(1), stroke)
+            val tc = Color.parseColor(if (dark) "#F2F2F5" else "#1F2328")
+            chatChromeTexts.forEach { it.setTextColor(tc) }
+            chatLoading?.setBackgroundColor(Color.parseColor(if (dark) "#111113" else "#FFFFFF"))
+            chatLoadTip?.setTextColor(Color.parseColor(if (dark) "#8E8E93" else "#9AA0A6"))
+            if (Build.VERSION.SDK_INT >= 21) {
+                chatSpinner?.indeterminateTintList = ColorStateList.valueOf(Color.parseColor(if (dark) "#5A5A5E" else "#B9BEC6"))
+            }
+        } catch (t: Throwable) { }
+    }
+
+    private fun detectChatPageTheme() {
+        val wv = chatWebView ?: return
+        val js = "(function(){try{var b=document.body||document.documentElement;if(!b)return'';" +
+            "var bg=getComputedStyle(b).backgroundColor;var m=bg.match(/[\\d.]+/g);" +
+            "if(!m||m.length<3)return'';var r=parseFloat(m[0]),g=parseFloat(m[1]),bl=parseFloat(m[2]);" +
+            "return (0.2126*r+0.7152*g+0.0722*bl)<100?'dark':'light'}catch(e){return''}})()"
+        wv.evaluateJavascript(js) { r ->
+            when (r) {
+                "\"dark\"" -> applyShellChromeTheme(true)
+                "\"light\"" -> applyShellChromeTheme(false)
+            }
         }
     }
 
-    // 后台线程：把 URI 解码压缩成临时 JPEG 文件，再组装注入载荷
-    private fun prepareAndInjectUris(uris: List<Uri>) {
+    /* 拍照后裁剪并存入系统相册；随后由用户在网页原生「+」入口选取上传（投递只走网页自身标准流程） */
+
+    private fun showChatCrop(bmp: Bitmap, temp: File) {
+        try {
+            if (chatCropRoot == null) {
+                val r = buildChatCropOverlay()
+                chatRoot?.addView(r, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                chatCropRoot = r
+            }
+            chatCropBitmap = bmp
+            chatCropTemp = temp
+            chatCropOpen = true
+            chatCropImage?.setImageBitmap(bmp)
+            chatCropRoot?.visibility = View.VISIBLE
+            chatCropBox?.post { chatCropBox?.resetCrop(bmp.width, bmp.height) }
+        } catch (t: Throwable) {
+            Log.w(TAG, "show chat crop failed", t)
+            try { bmp.recycle() } catch (t2: Throwable) { }
+            try { temp.delete() } catch (t2: Throwable) { }
+            toastViaMain("照片处理失败，请重试")
+        }
+    }
+
+    private fun hideChatCrop(deleteTemp: Boolean) {
+        chatCropOpen = false
+        chatCropRoot?.visibility = View.GONE
+        try { chatCropBitmap?.recycle() } catch (t: Throwable) { }
+        chatCropBitmap = null
+        if (deleteTemp) {
+            try { chatCropTemp?.delete() } catch (t: Throwable) { }
+        }
+        chatCropTemp = null
+    }
+
+    private fun saveChatCrop() {
+        val bmp = chatCropBitmap ?: return
+        val box = chatCropBox ?: return
+        val cropped = box.cropBitmap(bmp)
+        if (cropped == null) {
+            toastViaMain("裁剪失败，请重试")
+            return
+        }
         Thread {
             try {
-                val files = mutableListOf<File>()
-                uris.take(9).forEachIndexed { i, uri ->
-                    val f = encodeTempJpegFromUri(uri, "up_$i.jpg", 1600, 85)
-                    if (f != null) files.add(f)
+                val dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: tempPhotoDir()
+                dir.mkdirs()
+                val f = File(dir, "IMG_" + System.currentTimeMillis() + ".jpg")
+                val ok = f.outputStream().use { os -> cropped.compress(Bitmap.CompressFormat.JPEG, 92, os) }
+                try { cropped.recycle() } catch (t: Throwable) { }
+                if (ok && f.exists() && f.length() > 0) {
+                    try {
+                        MediaScannerConnection.scanFile(this@MiniMainActivity, arrayOf(f.absolutePath), arrayOf("image/jpeg"), null)
+                    } catch (t: Throwable) { }
+                    runOnUiThread {
+                        hideChatCrop(true)
+                        toastViaMain("已保存到系统相册，在网页输入框的 + 号中选择上传")
+                    }
+                } else {
+                    runOnUiThread { toastViaMain("保存失败，请重试") }
                 }
-                if (files.isEmpty()) {
-                    runOnUiThread { toastViaMain("图片读取失败，请重试") }
-                    return@Thread
-                }
-                val payload = buildInjectPayload(files)
-                files.forEach { try { it.delete() } catch (t: Throwable) { } }
-                if (payload == null) {
-                    runOnUiThread { toastViaMain("图片处理失败，请重试") }
-                    return@Thread
-                }
-                runOnUiThread { injectPayload(payload, 0) }
             } catch (t: Throwable) {
-                Log.w(TAG, "prepare chat uris failed", t)
-                runOnUiThread { toastViaMain("图片处理失败，请重试") }
+                Log.w(TAG, "save cropped photo failed", t)
+                runOnUiThread { toastViaMain("保存失败，请重试") }
             }
         }.start()
     }
 
-    private fun encodeTempJpegFromUri(uri: Uri, outName: String, maxDim: Int, quality: Int): File? {
-        val bmp = decodeSampledUri(uri, maxDim) ?: return null
-        val rotated = applyExifUri(uri, bmp)
-        return writeTempJpeg(rotated, outName, quality)
-    }
-
-    private fun encodeTempJpegFromFile(src: File, outName: String, maxDim: Int, quality: Int): File? {
-        val bmp = decodeSampledFile(src, maxDim) ?: return null
-        val rotated = applyExifFile(src, bmp)
-        return writeTempJpeg(rotated, outName, quality)
-    }
-
-    private fun writeTempJpeg(bmp: Bitmap, outName: String, quality: Int): File? {
-        return try {
-            val out = File(tempPhotoDir(), outName)
-            out.outputStream().use { os ->
-                val ok = bmp.compress(Bitmap.CompressFormat.JPEG, quality, os)
-                if (!ok) return null
-            }
-            try { bmp.recycle() } catch (t: Throwable) { }
-            if (out.exists() && out.length() > 0) out else null
-        } catch (t: Throwable) {
-            Log.w(TAG, "write temp jpeg failed", t)
-            try { bmp.recycle() } catch (t2: Throwable) { }
-            null
+    private fun buildChatCropOverlay(): FrameLayout {
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#F2000000"))
+            isClickable = true
+            isFocusable = true
+            visibility = View.GONE
         }
-    }
-
-    // 后台线程调用：临时文件 -> base64 注入载荷 [[name, mime, b64], ...]
-    private fun buildInjectPayload(files: List<File>): String? {
-        return try {
-            val arr = JSONArray()
-            files.forEach { f ->
-                val row = JSONArray()
-                row.put(f.name)
-                row.put("image/jpeg")
-                row.put(Base64.encodeToString(f.readBytes(), Base64.NO_WRAP))
-                arr.put(row)
-            }
-            arr.toString()
-        } catch (t: Throwable) {
-            null
+        val title = TextView(this).apply {
+            text = "裁剪照片"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(10))
         }
+        root.addView(title, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        val img = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        chatCropImage = img
+        val imgLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        imgLp.setMargins(0, dp(54), 0, dp(96))
+        img.layoutParams = imgLp
+        root.addView(img)
+        val box = CropBoxView(this)
+        chatCropBox = box
+        val boxLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        boxLp.setMargins(0, dp(54), 0, dp(96))
+        box.layoutParams = boxLp
+        root.addView(box)
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        bar.addView(TextView(this).apply {
+            text = "拖动裁剪框或角点调整范围"
+            textSize = 12f
+            setTextColor(Color.parseColor("#B3FFFFFF"))
+            gravity = Gravity.CENTER
+        })
+        fun cropBtn(text: String, white: Boolean, onClick: () -> Unit): TextView {
+            val bg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(22).toFloat()
+                if (white) {
+                    setColor(Color.WHITE)
+                } else {
+                    setColor(Color.parseColor("#26FFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#4DFFFFFF"))
+                }
+            }
+            return TextView(this).apply {
+                this.text = text
+                textSize = 14f
+                setTextColor(if (white) Color.parseColor("#141416") else Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(dp(18), dp(10), dp(18), dp(10))
+                background = bg
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+            }
+        }
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+        }
+        val cancelBtn = cropBtn("取消", false) { hideChatCrop(true) }
+        val cancelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        cancelLp.setMargins(0, 0, dp(12), 0)
+        cancelBtn.layoutParams = cancelLp
+        btnRow.addView(cancelBtn)
+        btnRow.addView(cropBtn("保存到相册", true) { saveChatCrop() })
+        bar.addView(btnRow)
+        val barLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        barLp.setMargins(0, 0, 0, dp(18))
+        bar.layoutParams = barLp
+        root.addView(bar)
+        return root
     }
 
-    // 把文件以「模拟用户选择文件」的方式注入网页 file input，之后由网页自身上传接口接管
-    private fun injectPayload(payload: String, attempt: Int) {
-        val wv = chatWebView ?: return
-        val js = "(function(){var DATA=" + payload + ";" +
-            "function mk(d){var bin=atob(d[2]);var a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new File([a],d[0],{type:d[1]});}" +
-            "function tryIn(){var inp=document.querySelector('input[type=file]');if(!inp)return'none';" +
-            "var dt=new DataTransfer();DATA.forEach(function(d){try{dt.items.add(mk(d))}catch(e){}});" +
-            "if(!dt.files.length)return'none';" +
-            "try{inp.files=dt.files}catch(e){return'none'}" +
-            "inp.dispatchEvent(new Event('input',{bubbles:true}));" +
-            "inp.dispatchEvent(new Event('change',{bubbles:true}));return'ok';}" +
-            "var r=tryIn();if(r==='ok')return'ok';" +
-            (if (attempt == 0) {
-                "var b=[].slice.call(document.querySelectorAll('button,[role=button]')).filter(function(x){var s=((x.getAttribute('aria-label')||'')+' '+(x.title||'')+' '+(x.textContent||''));return/附件|上传|添加|相册|图片|文件|拍照/.test(s)});" +
-                    "if(b.length){b[0].click();return'search';}return'none'"
+    private inner class CropBoxView(ctx: Context) : View(ctx) {
+        private val imageRect = RectF()
+        private val crop = RectF()
+        private var bmpW = 0
+        private var bmpH = 0
+        private var mode = 0
+        private var lastX = 0f
+        private var lastY = 0f
+        private val minSize: Float get() = dp(72).toFloat()
+        private val handleR: Float get() = dp(30).toFloat()
+        private val dimPaint = Paint().apply {
+            color = Color.parseColor("#B3000000")
+            style = Paint.Style.FILL
+        }
+        private val borderPaint = Paint().apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = dp(1).toFloat() + 0.5f
+        }
+        private val cornerPaint = Paint().apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat() + 0.5f
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val gridPaint = Paint().apply {
+            color = Color.parseColor("#33FFFFFF")
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+        }
+
+        fun resetCrop(bw: Int, bh: Int) {
+            bmpW = bw
+            bmpH = bh
+            layoutImageRect()
+            crop.set(imageRect)
+            crop.inset(imageRect.width() * 0.08f, imageRect.height() * 0.08f)
+            invalidate()
+        }
+
+        private fun layoutImageRect() {
+            if (bmpW <= 0 || bmpH <= 0 || width <= 0 || height <= 0) return
+            val scale = minOf(width.toFloat() / bmpW, height.toFloat() / bmpH)
+            val dw = bmpW * scale
+            val dh = bmpH * scale
+            val l = (width - dw) / 2f
+            val t = (height - dh) / 2f
+            imageRect.set(l, t, l + dw, t + dh)
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+            super.onSizeChanged(w, h, ow, oh)
+            val wasEmpty = crop.isEmpty
+            layoutImageRect()
+            if (wasEmpty && bmpW > 0) {
+                crop.set(imageRect)
+                crop.inset(imageRect.width() * 0.08f, imageRect.height() * 0.08f)
             } else {
-                "return'none'"
-            }) +
-            "})()"
-        wv.evaluateJavascript(js) { r ->
-            when (r) {
-                "\"ok\"" -> { /* 网页已接收文件，自身上传接口接管 */ }
-                "\"search\"" -> Handler(Looper.getMainLooper()).postDelayed({ injectPayload(payload, 1) }, 650)
-                else -> toastViaMain("网页附件入口未找到，请点输入框旁的 + 号选图")
+                clampCrop()
             }
+            invalidate()
+        }
+
+        private fun clampCrop() {
+            if (imageRect.isEmpty || crop.isEmpty) return
+            if (crop.width() < minSize) {
+                val c = (crop.left + crop.right) / 2f
+                crop.left = c - minSize / 2f
+                crop.right = c + minSize / 2f
+            }
+            if (crop.height() < minSize) {
+                val c = (crop.top + crop.bottom) / 2f
+                crop.top = c - minSize / 2f
+                crop.bottom = c + minSize / 2f
+            }
+            crop.left = maxOf(imageRect.left, minOf(crop.left, imageRect.right - minSize))
+            crop.right = crop.left + maxOf(minSize, minOf(crop.width(), imageRect.right - crop.left))
+            crop.top = maxOf(imageRect.top, minOf(crop.top, imageRect.bottom - minSize))
+            crop.bottom = crop.top + maxOf(minSize, minOf(crop.height(), imageRect.bottom - crop.top))
+        }
+
+        fun cropBitmap(src: Bitmap): Bitmap? {
+            if (bmpW <= 0 || imageRect.isEmpty) return null
+            val sx = bmpW.toFloat() / imageRect.width()
+            val sy = bmpH.toFloat() / imageRect.height()
+            val x0 = ((crop.left - imageRect.left) * sx).toInt().coerceIn(0, bmpW - 1)
+            val y0 = ((crop.top - imageRect.top) * sy).toInt().coerceIn(0, bmpH - 1)
+            val w = (crop.width() * sx).toInt().coerceIn(1, bmpW - x0)
+            val h = (crop.height() * sy).toInt().coerceIn(1, bmpH - y0)
+            return try {
+                Bitmap.createBitmap(src, x0, y0, w, h)
+            } catch (t: Throwable) {
+                null
+            }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (bmpW <= 0 || crop.isEmpty) return
+            val w = width.toFloat()
+            val h = height.toFloat()
+            canvas.drawRect(0f, 0f, w, crop.top, dimPaint)
+            canvas.drawRect(0f, crop.bottom, w, h, dimPaint)
+            canvas.drawRect(0f, crop.top, crop.left, crop.bottom, dimPaint)
+            canvas.drawRect(crop.right, crop.top, w, crop.bottom, dimPaint)
+            canvas.drawRect(crop, borderPaint)
+            val gx1 = crop.left + crop.width() / 3f
+            val gx2 = crop.left + crop.width() * 2f / 3f
+            val gy1 = crop.top + crop.height() / 3f
+            val gy2 = crop.top + crop.height() * 2f / 3f
+            canvas.drawLine(gx1, crop.top, gx1, crop.bottom, gridPaint)
+            canvas.drawLine(gx2, crop.top, gx2, crop.bottom, gridPaint)
+            canvas.drawLine(crop.left, gy1, crop.right, gy1, gridPaint)
+            canvas.drawLine(crop.left, gy2, crop.right, gy2, gridPaint)
+            val len = dp(18).toFloat()
+            val l = crop.left
+            val t = crop.top
+            val r = crop.right
+            val b = crop.bottom
+            canvas.drawLine(l, t + len, l, t, cornerPaint)
+            canvas.drawLine(l, t, l + len, t, cornerPaint)
+            canvas.drawLine(r - len, t, r, t, cornerPaint)
+            canvas.drawLine(r, t, r, t + len, cornerPaint)
+            canvas.drawLine(l, b - len, l, b, cornerPaint)
+            canvas.drawLine(l, b, l + len, b, cornerPaint)
+            canvas.drawLine(r - len, b, r, b, cornerPaint)
+            canvas.drawLine(r, b - len, r, b, cornerPaint)
+        }
+
+        private fun cornerMode(x: Float, y: Float): Int {
+            fun near(px: Float, py: Float): Boolean {
+                val dx = (x - px).toDouble()
+                val dy = (y - py).toDouble()
+                return Math.hypot(dx, dy) < handleR
+            }
+            return when {
+                near(crop.left, crop.top) -> 2
+                near(crop.right, crop.top) -> 3
+                near(crop.left, crop.bottom) -> 4
+                near(crop.right, crop.bottom) -> 5
+                else -> 0
+            }
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (bmpW <= 0 || crop.isEmpty) return false
+                    lastX = e.x
+                    lastY = e.y
+                    val cm = cornerMode(e.x, e.y)
+                    mode = if (cm != 0) cm else if (crop.contains(e.x, e.y)) 1 else 0
+                    if (mode != 0) {
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                        return true
+                    }
+                    return false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (mode == 0) return false
+                    val dx = e.x - lastX
+                    val dy = e.y - lastY
+                    lastX = e.x
+                    lastY = e.y
+                    when (mode) {
+                        1 -> crop.offset(dx, dy)
+                        2 -> {
+                            crop.left += dx
+                            crop.top += dy
+                        }
+                        3 -> {
+                            crop.right += dx
+                            crop.top += dy
+                        }
+                        4 -> {
+                            crop.left += dx
+                            crop.bottom += dy
+                        }
+                        5 -> {
+                            crop.right += dx
+                            crop.bottom += dy
+                        }
+                    }
+                    clampCrop()
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val had = mode != 0
+                    mode = 0
+                    return had
+                }
+            }
+            return false
         }
     }
 
