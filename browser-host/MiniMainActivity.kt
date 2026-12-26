@@ -156,7 +156,7 @@ class MiniMainActivity : ComponentActivity() {
                 type = "*/*"
             }
             // 部分 ROM 上 createIntent 不带多选标记，显式补上保证 input[multiple] 生效
-            if (fileChooserParams?.isAllowMultiple == true) {
+            if (fileChooserParams?.isAllowMultiple() == true) {
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             }
             return try {
