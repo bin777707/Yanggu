@@ -2901,16 +2901,17 @@ function dbxDeepPick(obj, keys, depth) {
 }
 function dbxAvatarUrl(j) {
   const okUrl = u => typeof u === 'string' && (/^https?:\/\//.test(u) || /^data:image\//.test(u));
-  const keys = ['avatar_url', 'avatarUrl', 'avatar_image_url', 'avatar_thumb_url', 'avatar_thumb', 'head_url', 'head_img', 'headImg', 'profile_image_url', 'profile_photo_url', 'portrait_url', 'icon_url', 'user_avatar_url', 'mini_avatar_url', 'avatar'];
+  const keys = ['avatar_url', 'avatarUrl', 'origin_url', 'avatar_image_url', 'avatar_thumb_url', 'avatar_thumb', 'head_url', 'head_img', 'headImg', 'profile_image_url', 'profile_photo_url', 'portrait_url', 'icon_url', 'user_avatar_url', 'mini_avatar_url', 'avatar'];
   const direct = dbxDeepPick(j, keys);
   if (okUrl(direct)) return direct;
   const find = (o, d) => {
     if (!o || typeof o !== 'object' || d > 6) return '';
     if (Array.isArray(o)) { for (const v of o) { const r = find(v, d + 1); if (r) return r; } return ''; }
-    for (const k of ['avatar', 'head_img', 'avatar_info', 'user_avatar']) {
+    // 网页版 profile_brief 头像在 image.origin_url（CI 探针确证）
+    for (const k of ['image', 'avatar', 'head_img', 'avatar_info', 'user_avatar']) {
       const v = o[k];
       if (v && typeof v === 'object') {
-        const u = dbxDeepPick(v, ['url', 'src', 'uri', 'https_url', 'image_url']);
+        const u = dbxDeepPick(v, ['origin_url', 'url', 'src', 'uri', 'https_url', 'image_url']);
         if (okUrl(u)) return u;
       }
     }
@@ -3459,22 +3460,23 @@ function dbxParseServerTime(v) {
   const t = Date.parse(v);
   return isNaN(t) ? 0 : t;
 }
-// 火山引擎 SigV4 签名（与网页 TOP SDK signer 完全一致，CI 探针从 cd chunk 挖到）：
-// 常量 algorithm=HMAC-SHA256, v4Identifier=request, dateHeader=X-Date,
-// tokenHeader=x-security-token, contentSha256Header=X-Content-Sha256, kDatePrefix=""
-// 签名头集合仅含 x-date/x-security-token/x-content-sha256（host/content-type 不签，
-// canonicalHeaders 只遍历 request.headers 中 signable 的头）。
-// HMAC-SHA256 Credential=ak/date8/region/service/request, SignedHeaders=..., Signature=...
+// TOP 网关 SigV4 签名（与网页 TOP SDK signer 一致，CI 探针从 cd chunk 挖到）：
+// signer 有 volc/AWS 两套常量，cd chunk 内所有构造点均未传 isVolcengine（全仓仅构造函数定义处出现该词），
+// 故网页版 Apply/Commit 实际走 AWS 分支：algorithm=AWS4-HMAC-SHA256, v4Identifier=aws4_request,
+// dateHeader=X-Amz-Date, tokenHeader=x-amz-security-token, contentSha256Header=X-Amz-Content-Sha256,
+// kDatePrefix=AWS4。不签头黑名单：authorization/content-type/content-length/user-agent/
+// presigned-expires/expect/x-amzn-trace-id；host 不在请求头中故不签。
+// AWS4-HMAC-SHA256 Credential=ak/date8/region/service/aws4_request, SignedHeaders=..., Signature=...
 async function dbxVolcSign(o) {
   const enc = new TextEncoder();
   const dt = new Date(o.now).toISOString().replace(/[:\-]|\.\d{3}/g, '');
   const date8 = dt.substr(0, 8);
-  const headers = { 'x-date': dt };
-  if (o.token) headers['x-security-token'] = o.token;
+  const headers = { 'x-amz-date': dt };
+  if (o.token) headers['x-amz-security-token'] = o.token;
   let payloadHash;
   if (o.bodyStr != null) {
     payloadHash = await dbxSha256Hex(enc.encode(o.bodyStr));
-    headers['x-content-sha256'] = payloadHash;
+    headers['x-amz-content-sha256'] = payloadHash;
   } else {
     payloadHash = await dbxSha256Hex(new Uint8Array(0));
   }
@@ -3482,17 +3484,17 @@ async function dbxVolcSign(o) {
   const canonVal = v => String(v).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
   const canonHeaders = signedKeys.map(k => k + ':' + canonVal(headers[k]) + '\n').join('');
   const canonical = [String(o.method).toUpperCase(), o.pathname, dbxQueryString(o.query || {}), canonHeaders, signedKeys.join(';'), payloadHash].join('\n');
-  const scope = date8 + '/' + o.region + '/' + o.service + '/request';
-  const stringToSign = ['HMAC-SHA256', dt, scope, await dbxSha256Hex(enc.encode(canonical))].join('\n');
-  let k = await dbxHmacSha256(o.sk, date8);
+  const scope = date8 + '/' + o.region + '/' + o.service + '/aws4_request';
+  const stringToSign = ['AWS4-HMAC-SHA256', dt, scope, await dbxSha256Hex(enc.encode(canonical))].join('\n');
+  let k = await dbxHmacSha256('AWS4' + o.sk, date8);
   k = await dbxHmacSha256(k, o.region);
   k = await dbxHmacSha256(k, o.service);
-  k = await dbxHmacSha256(k, 'request');
+  k = await dbxHmacSha256(k, 'aws4_request');
   const sig = dbxHexOf(await dbxHmacSha256(k, stringToSign));
-  const out = { 'X-Date': headers['x-date'] };
-  if (headers['x-security-token']) out['x-security-token'] = headers['x-security-token'];
-  if (headers['x-content-sha256']) out['X-Content-Sha256'] = headers['x-content-sha256'];
-  out.Authorization = 'HMAC-SHA256 Credential=' + o.ak + '/' + scope + ', SignedHeaders=' + signedKeys.join(';') + ', Signature=' + sig;
+  const out = { 'X-Amz-Date': headers['x-amz-date'] };
+  if (headers['x-amz-security-token']) out['x-amz-security-token'] = headers['x-amz-security-token'];
+  if (headers['x-amz-content-sha256']) out['X-Amz-Content-Sha256'] = headers['x-amz-content-sha256'];
+  out.Authorization = 'AWS4-HMAC-SHA256 Credential=' + o.ak + '/' + scope + ', SignedHeaders=' + signedKeys.join(';') + ', Signature=' + sig;
   return out;
 }
 async function dbxTopUpload(bytes, att, prep) {
@@ -3610,8 +3612,11 @@ async function dbxTopUpload(bytes, att, prep) {
   let jc = null;
   try { jc = JSON.parse(rc.body); } catch {}
   if (!jc) throw new Error('CommitImageUpload 无响应（HTTP ' + (rc && rc.status) + '）：' + String((rc && rc.body) || '').slice(0, 120));
-  const uri = ((jc.Result && (jc.Result.Uri || jc.Result.uri)) || dbxDeepPick(jc.Result || jc, ['Uri', 'uri', 'StoreUri', 'store_uri']) || storeUri || '');
-  if (!uri) throw new Error('CommitImageUpload 被拒：' + errOf(jc));
+  // Commit 响应（SDK complete 阶段确证）：Result.Results[0] = {Uri, UriStatus(2000=成功), ...}
+  const cRes = (jc.Result && Array.isArray(jc.Result.Results) && jc.Result.Results[0]) || {};
+  const uri = cRes.Uri || cRes.uri || (jc.Result && (jc.Result.Uri || jc.Result.uri)) || dbxDeepPick(jc.Result || jc, ['Uri', 'uri', 'StoreUri', 'store_uri']) || storeUri || '';
+  if (!uri || (cRes.UriStatus !== undefined && String(cRes.UriStatus) !== '2000'))
+    throw new Error('CommitImageUpload 被拒：' + errOf(jc) + ' UriStatus=' + (cRes.UriStatus !== undefined ? cRes.UriStatus : ''));
   return uri;
 }
 async function dbxUploadChatAtt(att) {
@@ -3812,7 +3817,8 @@ function applySyncData(raw, sourceLabel) {
     || deepPick(data, ['nickname', 'nick_name', 'user_name', 'display_name']);
   const avatarUrl = dbxAvatarUrl(merged);
   const phone = deepPick(merged, ['phone', 'mobile', 'phone_number', 'mobile_phone']);
-  const userId = deepPick(profIn, ['user_id', 'user_id_str', 'uid', 'sec_uid', 'doubao_id', 'doubaoId']) || deepPick(data, ['user_id', 'user_id_str', 'uid']);
+  const userId = deepPick(profIn, ['user_id', 'user_id_str', 'uid', 'sec_uid', 'doubao_id', 'doubaoId']) || deepPick(data, ['user_id', 'user_id_str', 'uid'])
+    || (() => { try { const m = String((state.settings && state.settings.cookie) || '').match(/(?:^|;\s*)(?:user_id|uid_tt|uid)=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; } catch { return ''; } })();
   const bio = deepPick(merged, ['bio', 'description', 'signature', 'intro']);
   let plan = deepPick(merged, ['plan_name', 'plan', 'subscription_type', 'sub_name', 'vip_type', 'member_type']);
   if (!plan) { const blob = JSON.stringify(data).slice(0, 8000); if (/专业版|pro版/i.test(blob)) plan = '专业版'; else if (/免费版/.test(blob)) plan = '免费版'; }
