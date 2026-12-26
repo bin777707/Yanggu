@@ -53,8 +53,9 @@ class Store {
 
   static const String fileName = 'shuyi-journal.json';
 
-  /// 数据目录：Windows 为主程序所在目录下的 data 子目录（整个文件夹可整体拷走）；
+  /// 数据目录：Windows 为主程序所在目录下的 data 子目录（整个 shuyi 文件夹可整体拷走）；
   /// 其他平台使用应用文档目录。Windows 目录不可写时回退到文档目录。
+  /// 注意：这里不做任何数据迁移或大量文件复制，启动路径保持尽量短。
   Future<Directory> _resolveDataDir() async {
     if (!Platform.isWindows) return getApplicationDocumentsDirectory();
     final portable = Directory('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}data');
@@ -63,32 +64,9 @@ class Store {
       final probe = File('${portable.path}${Platform.pathSeparator}.write-test');
       await probe.writeAsString('ok', flush: true);
       await probe.delete();
+      return portable;
     } catch (_) {
       return getApplicationDocumentsDirectory();
-    }
-    // 首次进入便携目录时，把旧版（文档目录）里的数据迁移过来
-    final portableFile = File('${portable.path}${Platform.pathSeparator}$fileName');
-    if (!await portableFile.exists()) {
-      final old = await getApplicationDocumentsDirectory();
-      if (await File('${old.path}${Platform.pathSeparator}$fileName').exists()) {
-        await _copyDir(old, portable);
-      }
-    }
-    return portable;
-  }
-
-  /// 递归复制目录（仅用于一次性数据迁移）；已存在的文件不覆盖
-  static Future<void> _copyDir(Directory from, Directory to) async {
-    await to.create(recursive: true);
-    await for (final e in from.list(recursive: true)) {
-      final rel = e.path.substring(from.path.length);
-      final target = '${to.path}$rel';
-      if (e is Directory) {
-        await Directory(target).create(recursive: true);
-      } else if (e is File && !await File(target).exists()) {
-        await Directory(File(target).parent.path).create(recursive: true);
-        await e.copy(target);
-      }
     }
   }
 

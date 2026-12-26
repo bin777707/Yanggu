@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' show ImageFilter, FontFeature;
 
 import 'package:flutter/material.dart';
@@ -22,10 +23,64 @@ import 'widgets.dart';
 /// 因此第一帧即为用户所选配色的最终界面，不再出现占位画面与配色切换闪烁。
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) {
+    // 桌面端没有原生启动画面：先立即显示窗口，数据加载完成后再进入应用，出错时直接显示原因
+    runApp(const _DesktopBoot());
+    return;
+  }
   final store = Store();
   await Future.wait([store.load(), loadQuotes()]);
   applyStoreSettings(store.data.settings);
   runApp(ShuyiApp(store: store));
+}
+
+/// 桌面端启动壳：窗口立即出现，加载完成后切换到正式应用
+class _DesktopBoot extends StatefulWidget {
+  const _DesktopBoot();
+
+  @override
+  State<_DesktopBoot> createState() => _DesktopBootState();
+}
+
+class _DesktopBootState extends State<_DesktopBoot> {
+  Store? _store;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    try {
+      final store = Store();
+      await Future.wait([store.load(), loadQuotes()]);
+      applyStoreSettings(store.data.settings);
+      if (mounted) setState(() => _store = store);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = _store;
+    if (store != null) return ShuyiApp(store: store);
+    final text = _error == null ? '正在打开书忆…' : '启动失败：$_error';
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: const Color(0xFFFBF9F5),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Color(0xFF555555))),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 按已保存的设置应用配色与字体（启动时与设置变更时共用）

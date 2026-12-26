@@ -220,28 +220,53 @@ jobs:
           rm -rf test
           flutter pub get
           flutter build windows --release --build-name=3.3.0 --build-number=38
-      - name: 打包为 zip
+      - name: 打包为单文件 exe（内嵌程序，首次运行解压到同目录 shuyi 文件夹）
         shell: pwsh
         run: |
-          # 便携结构：shuyi\journal.exe，数据首次运行时生成在 shuyi\data\，整个 shuyi 文件夹可直接拷走
-          New-Item -ItemType Directory -Path "staging/shuyi" -Force | Out-Null
-          Copy-Item -Path "build/flutter_win/build/windows/x64/runner/Release/*" -Destination "staging/shuyi" -Recurse
-          Compress-Archive -Path "staging/shuyi" -DestinationPath "shuyi-windows-x64.zip"
+          $ErrorActionPreference = "Stop"
+          $rel = "build/flutter_win/build/windows/x64/runner/Release"
+          New-Item -ItemType Directory -Path "payload" -Force | Out-Null
+          Copy-Item -Path "$rel/*" -Destination "payload" -Recurse -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          if (Test-Path "payload.zip") { Remove-Item "payload.zip" }
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "payload").Path, (Join-Path (Get-Location) "payload.zip"))
+          $src = "flutter_app/launcher/windows/ShuyiLauncher.cs"
+          $code = (Get-Content $src -Raw -Encoding UTF8).Replace("__BUILD_ID__", [guid]::NewGuid().ToString())
+          Set-Content -Path "build-launcher.cs" -Value $code -Encoding UTF8
+          $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /resource:payload.zip,payload.zip /out:shuyi-windows-x64.exe build-launcher.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc 编译失败" }
+          Write-Host ("exe 大小: " + (Get-Item shuyi-windows-x64.exe).Length)
+      - name: 冒烟测试：启动器应解压出 shuyi\journal.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "smoke"
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item "shuyi-windows-x64.exe" $dir
+          Start-Process -FilePath (Join-Path $dir "shuyi-windows-x64.exe")
+          $main = Join-Path $dir "shuyi\journal.exe"
+          for ($i = 0; $i -lt 90 -and -not (Test-Path $main); $i++) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $main)) { throw "启动器未解压出 journal.exe" }
+          Start-Sleep -Seconds 3
+          Get-Process -Name journal -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "冒烟测试通过"
       - uses: actions/upload-artifact@v4
         with:
           name: shuyi-windows-x64
-          path: shuyi-windows-x64.zip
+          path: shuyi-windows-x64.exe
           if-no-files-found: error
-      - name: 发布为 GitHub Release（可直接下载 zip）
+      - name: 发布为 GitHub Release（可直接下载单文件 exe）
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          gh release create "win-test-${GITHUB_RUN_NUMBER}" shuyi-windows-x64.zip \
+          gh release create "win-test-${GITHUB_RUN_NUMBER}" shuyi-windows-x64.exe \
             --target "$GITHUB_SHA" \
             --title "书忆 Windows 测试版（构建 ${GITHUB_RUN_NUMBER}）" \
-            --notes "Windows 10 及以上 x64。解压后运行 journal.exe。未签名，可能出现未知发布者提示。" \
+            --notes "Windows 10 及以上 x64，单文件 exe。首次运行会在同目录生成 shuyi 文件夹（程序与 data 数据）。未签名，可能出现未知发布者提示。" \
             --prerelease
       - name: 构建失败时将日志寄存到当前分支（便于排查，与原生构建日志同一做法）
         if: failure()
