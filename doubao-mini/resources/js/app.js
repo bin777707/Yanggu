@@ -114,6 +114,45 @@ function cleanCacheData() {
   return Math.max(0, before - storageSizeMB());
 }
 
+/* 原生存储占用（临时文件/网页缓存/其他缓存，字节；由 MiniBridge 回传） */
+let nativeStorage = null;
+let storageReqAt = 0;
+let storageCleanPending = '';
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function requestNativeStorage(force) {
+  const now = Date.now();
+  if (!force && now - storageReqAt < 4000) return;
+  storageReqAt = now;
+  if (nativeBridge()) {
+    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'storageInfo' })); } catch {}
+  }
+}
+window.__nativeStorage = function (info) {
+  nativeStorage = info || null;
+  storageReqAt = Date.now();
+  if (storageCleanPending) {
+    const w = storageCleanPending; storageCleanPending = '';
+    toast(w === 'temp' ? '临时文件已清理' : w === 'web' ? '网页缓存已清理' : '已全部清理');
+  }
+  try {
+    if (typeof setStack !== 'undefined' && setStack.length && setStack[setStack.length - 1] === 'storage') renderSetPage();
+  } catch {}
+};
+function clearNativeStorage(what) {
+  if (!nativeBridge()) { toast('演示环境无原生存储'); return; }
+  storageCleanPending = what;
+  storageReqAt = 0;
+  toast('清理中…');
+  try { window.MiniBridge.postMessage(JSON.stringify({ action: 'clearStorage', what })); }
+  catch { storageCleanPending = ''; toast('清理失败，请重试'); }
+}
+
 /* ---------------- Toast ---------------- */
 let toastT;
 function toast(msg) {
@@ -184,8 +223,8 @@ const activeChat = () => state.chats.find(c => c.id === state.activeId);
 function openWebChat(c) {
   state.activeSyncedId = c.id; state.activeId = null;
   renderChatList($('#sb-search-input').value);
-  // 套壳模式：中间页直接内嵌网页版该会话（原生加载动画遮住网页 loading），
-  // 拍照/相册由原生工具条接管并喂给网页文件入口；无原生桥时保持原有直连渲染
+  // 套壳模式：中间页直接内嵌网页版该会话（原生白底加载层遮住网页 loading），
+  // 拍照/相册由原生悬浮小药丸接管（临时文件注入网页文件入口）；无原生桥时保持原有直连渲染
   if (nativeBridge()) {
     try {
       window.MiniBridge.postMessage(JSON.stringify({
@@ -2410,16 +2449,27 @@ const SET_PAGES = {
   },
 
   storage() {
+    requestNativeStorage();
     const n = state.chats.filter(c => c.id !== 'main').length;
+    const st = nativeStorage;
+    const bRow = (label, v, icon) => sRow({ icon: icon || ri('folder', 'ri-b1'), label, val: v == null ? '—' : fmtBytes(v), noChev: true, plain: true });
     return `<div class="set-col">
-      ${setHead('资料库存储')}
+      ${setHead('存储管理')}
       ${card(
         sRow({ icon: ri('folder', 'ri-b1'), label: '资料库占用', val: () => fmtMB(storageSizeMB()), noChev: true, plain: true }) +
         sRow({ icon: ri('chat', 'ri-b1'), label: '已保存对话', val: String(n), noChev: true }) +
         sRow({ icon: ri('history', 'ri-gr'), label: '浏览器历史', val: state.history.length + ' 条', noChev: true })
       )}
-      <button class="blue-cta" data-act="clean">清理缓存</button>
-      <p class="fine-print">本地数据（对话 / 设置 / 同步账户）保存在本机存储中，不上传到服务器。</p>
+      ${nativeBridge() ? card(
+        bRow('临时文件', st && st.temp, ri('doc', 'ri-gn')) +
+        bRow('网页缓存', st && st.web, ri('globe', 'ri-or')) +
+        bRow('其他缓存', st && st.other, ri('folder', 'ri-gr')) +
+        sRow({ icon: ri('broom', 'ri-gn'), label: '原生占用合计', val: st ? fmtBytes(st.total) : '—', noChev: true })
+      ) : ''}
+      <button class="blue-cta" data-act="clean">清理资料库缓存</button>
+      ${nativeBridge() ? `<button class="grey-cta" data-act="clean-temp" style="margin-top:10px">清理临时文件</button>
+      <button class="grey-cta" data-act="clean-web" style="margin-top:10px">清理网页缓存</button>` : ''}
+      <p class="fine-print">本地数据（对话 / 设置 / 同步账户）保存在本机存储中，不上传到服务器。临时文件在投递后自动删除，网页缓存过大时会自动清理。</p>
     </div>`;
   },
 
@@ -2864,6 +2914,8 @@ function bindSetPageOnce() {
     else if (a === 'official') openExternal('https://www.doubao.com/');
     else if (a === 'default-mode') { state.settings.defaultMode = state.settings.defaultMode === '工作' ? '对话' : '工作'; saveSettings(); renderSetPage(); }
     else if (a === 'clean') { const freed = cleanCacheData(); toast(freed > 0.005 ? '已清理 ' + fmtMB(freed) + ' 缓存' : '没有可清理的缓存'); renderSetPage(); }
+    else if (a === 'clean-temp') clearNativeStorage('temp');
+    else if (a === 'clean-web') clearNativeStorage('web');
     else if (a === 'update') toast('已是最新版本 17.0.0');
     else if (a === 'sync-open') { if (window.MiniBridge && window.MiniBridge.postMessage) nativeOpenLogin(); else openSync(); }
     else if (a === 'newtopic-go') newChat();
