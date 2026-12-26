@@ -52,6 +52,16 @@ on:
         type: string
         required: false
         default: apk-release-bugfix-r8-20261216
+      flutter_run:
+        description: (optional) Flutter UI run id whose APK/zip assets are added to the release
+        type: string
+        required: false
+        default: ''
+      windows_run:
+        description: (optional) Windows prototype run id whose fat jar is added to the release
+        type: string
+        required: false
+        default: ''
 
 # The build job only reads repository contents. The optional publisher job receives
 # write permission only for the requested manual APK-publish run.
@@ -315,27 +325,82 @@ jobs:
           name: aether-release-apk
           path: ${{ runner.temp }}/aether-release-apk
 
-      - name: Create GitHub pre-release
+      # Optionally bundle the Flutter UI and desktop-prototype artifacts from
+      # other green runs into the same release, so everything is stored
+      # permanently (artifacts expire after 14 days, release assets do not).
+      - name: Download Flutter UI artifacts (optional)
+        if: github.event.inputs.flutter_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.flutter_run }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            -n aether-flutter-apk -D "$RUNNER_TEMP/flutter-apk"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            -n aether-flutter-windows -D "$RUNNER_TEMP/flutter-windows"
+
+      - name: Download desktop fat jar artifact (optional)
+        if: github.event.inputs.windows_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.windows_run }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            -n aether-windows-fat-jar -D "$RUNNER_TEMP/fat-jar"
+
+      - name: Create GitHub release with all assets
         env:
           GH_TOKEN: ${{ github.token }}
           APK_DIR: ${{ runner.temp }}/aether-release-apk
           RELEASE_TAG: ${{ github.event.inputs.release_tag }}
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find "$APK_DIR" -type f -name '*.apk' -print)
-          if [ "${#apks[@]}" -ne 1 ]; then
-            printf '%s\n' "Expected exactly one release APK; found ${#apks[@]}." >&2
-            exit 1
-          fi
           if [ -z "$RELEASE_TAG" ]; then
             echo 'release_tag is required when publishing a GitHub release.' >&2
             exit 1
           fi
-          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          Test build from the reader, account, download UI, and reading statistics bug-fix snapshot.
-
-          The APK is signed with the configured repository keystore when available, otherwise a temporary CI key. Temporary-key builds cannot update APKs signed with another key.
-
-          Included fixes: conservative sampled long-image crop detection; avatar crop selection and hint layout; bounded download task dialog; account reading status and per-account statistics; persistent swipe-reveal actions for sequential downloads; completion badges; and a labeled reading heatmap.
-          NOTES
-          gh release create "$RELEASE_TAG" "${apks[0]}" --repo "$GITHUB_REPOSITORY" --title "Aether manga reader bug-fix test build" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --target "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/assets"
+          cp "$(find "$APK_DIR" -type f -name '*.apk' | head -n 1)" \
+            "$RUNNER_TEMP/assets/Aether-android-release.apk"
+          if [ -d "$RUNNER_TEMP/flutter-apk" ]; then
+            cp "$(find "$RUNNER_TEMP/flutter-apk" -type f -name '*.apk' | head -n 1)" \
+              "$RUNNER_TEMP/assets/Aether-flutter-android.apk"
+          fi
+          if [ -d "$RUNNER_TEMP/flutter-windows" ]; then
+            cp "$(find "$RUNNER_TEMP/flutter-windows" -type f -name '*.zip' | head -n 1)" \
+              "$RUNNER_TEMP/assets/Aether-flutter-windows.zip"
+          fi
+          if [ -d "$RUNNER_TEMP/fat-jar" ]; then
+            cp "$(find "$RUNNER_TEMP/fat-jar" -type f -name '*fat*.jar' | head -n 1)" \
+              "$RUNNER_TEMP/assets/Aether-desktop-fat.jar"
+          fi
+          {
+            echo "Aether fix17 CI snapshot builds from branch \`arena/54fc2994-yanggu\` (commit ${GITHUB_SHA::8})."
+            echo
+            echo "| 资产 | 说明 |"
+            echo "|---|---|"
+            echo "| Aether-android-release.apk | 原生 Android 版（fix17，R8 压缩，CI 临时密钥签名） |"
+            [ -f "$RUNNER_TEMP/assets/Aether-flutter-android.apk" ] && \
+              echo "| Aether-flutter-android.apk | Flutter 全局 UI Android 版（release） |"
+            [ -f "$RUNNER_TEMP/assets/Aether-flutter-windows.zip" ] && \
+              echo "| Aether-flutter-windows.zip | Flutter 全局 UI Windows 桌面版（免安装，解压即用） |"
+            [ -f "$RUNNER_TEMP/assets/Aether-desktop-fat.jar" ] && \
+              echo "| Aether-desktop-fat.jar | 桌面原型 fat jar（需本机 Java，\`java -jar\` 运行，\`--check\` 自检） |"
+            echo
+            echo "> 注意：release 包由 CI 临时密钥签名（CN=Aether Test Build），与正式签名的历史版本互相不能覆盖安装。"
+          } > "$RUNNER_TEMP/release-notes.md"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/assets/* \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/assets/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Aether fix17 CI builds (Android + Windows + Flutter)" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --target "$GITHUB_SHA"
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json url,assets \
+            --jq '"release: \(.url)", (.assets[] | "\(.name)  \(.size) bytes  \(.browser_download_url)")'
