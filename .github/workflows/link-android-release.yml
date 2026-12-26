@@ -1,8 +1,11 @@
-name: Link Android release
+name: Link release (Android + Windows)
 
-# 构建涟 Link 的 Android 安装包。
-# - 推送 link-v* 标签（如 link-v0.1.0）：构建并发布到 GitHub Release。
-# - 手动触发（workflow_dispatch）：只构建并上传为 Actions 产物，不发布。
+# 构建涟 Link 的安装包。
+# - Android：release APK（调试签名，适合安装测试）。
+# - Windows：x64 单文件 exe（内嵌程序，首次运行解压到同目录 link 文件夹）。
+# - 推送 link-v* 标签（如 link-v0.2.0）：构建并发布到 GitHub Release。
+# - 推送到 arena/b28f3940-yanggu 或手动触发：构建并上传为 Actions 产物。
+# 静态分析失败时，日志会以 [skip ci] 提交回当前分支（无法下载 Actions 日志时用于排查）。
 
 on:
   push:
@@ -16,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: link-android-${{ github.ref }}
+  group: link-release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,8 +58,33 @@ jobs:
         run: flutter pub get
 
       # info 级别（如弃用提示）不阻塞；错误与警告会让构建失败。
+      # 输出同时保存到 analyze.log，失败时由下一步提交回分支。
       - name: Static analysis
-        run: flutter analyze --no-fatal-infos
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > analyze.log 2>&1
+          rc=$?
+          cat analyze.log
+          {
+            echo "## flutter analyze（退出码 $rc）"
+            echo '```'
+            tail -n 200 analyze.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      - name: 分析失败时把日志寄存到当前分支（[skip ci]，不会重复触发）
+        if: failure() && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          f="analyze-$(date +%s).log"
+          cp analyze.log "$f"
+          git add -f "$f"
+          git commit -m "chore(link): 临时寄存静态分析日志 [skip ci]"
+          git fetch -q origin "$GITHUB_REF_NAME"
+          git rebase -q FETCH_HEAD
+          git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
 
       - name: Unit tests
         run: flutter test
@@ -103,24 +131,125 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 仅当提交信息包含 [export-apk] 时执行：把 APK 提交回当前分支，
-      # 便于在无法下载 Actions 产物的环境中取回。[skip ci] 避免循环触发。
-      - name: Export APK to branch
-        if: contains(github.event.head_commit.message, '[export-apk]') && !startsWith(github.ref, 'refs/tags/')
+
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: link
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 生成 Windows 工程并复用 Dart 源码
+        run: |
+          set -euo pipefail
+          rm -rf build/flutter_win
+          flutter create --org com.yanggu --project-name link --platforms windows build/flutter_win
+          # 窗口标题显示为「涟 Link」（涟 = U+6D9F）
+          sed -i 's/L"link"/L"\\u6D9F Link"/g' build/flutter_win/windows/runner/main.cpp
+          grep -n 'u6D9F' build/flutter_win/windows/runner/main.cpp || true
+          cp -r lib assets pubspec.yaml build/flutter_win/
+          # 应用图标：exe 与窗口、任务栏图标
+          cp launcher/windows/app_icon.ico build/flutter_win/windows/runner/resources/app_icon.ico
+          cd build/flutter_win
+          rm -rf test
+          flutter pub get
+
+      - name: 构建 Windows Release
+        shell: bash
+        run: |
+          set -o pipefail
+          cd build/flutter_win
+          flutter build windows --release 2>&1 | tee "$GITHUB_WORKSPACE/link/win_build.log"
+
+      - name: 打包为单文件 exe（内嵌程序，首次运行解压到同目录 link 文件夹）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rel = "build/flutter_win/build/windows/x64/runner/Release"
+          if (-not (Test-Path (Join-Path $rel "link.exe"))) { throw "Release 目录中没有 link.exe" }
+          New-Item -ItemType Directory -Path "payload" -Force | Out-Null
+          Copy-Item -Path "$rel/*" -Destination "payload" -Recurse -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          if (Test-Path "payload.zip") { Remove-Item "payload.zip" }
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "payload").Path, (Join-Path (Get-Location) "payload.zip"))
+          $src = "launcher/windows/LinkLauncher.cs"
+          $code = (Get-Content $src -Raw -Encoding UTF8).Replace("__BUILD_ID__", [guid]::NewGuid().ToString())
+          Set-Content -Path "build-launcher.cs" -Value $code -Encoding UTF8
+          $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Path "dist" -Force | Out-Null
+          & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /resource:payload.zip,payload.zip /win32icon:launcher/windows/app_icon.ico /out:dist/link-windows-x64.exe build-launcher.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc 编译失败" }
+          Write-Host ("exe 大小: " + (Get-Item dist/link-windows-x64.exe).Length)
+
+      - name: 冒烟测试：启动器应解压出 link\link.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "smoke"
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item "dist/link-windows-x64.exe" $dir
+          Start-Process -FilePath (Join-Path $dir "link-windows-x64.exe")
+          $main = Join-Path $dir "link\link.exe"
+          for ($i = 0; $i -lt 90 -and -not (Test-Path $main); $i++) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $main)) { throw "启动器未解压出 link.exe" }
+          Start-Sleep -Seconds 3
+          Get-Process -Name link -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "冒烟测试通过"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: link-windows-x64
+          path: link/dist/link-windows-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 构建失败时把日志寄存到当前分支（[skip ci]）
+        if: failure() && !startsWith(github.ref, 'refs/tags/')
+        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist/*.apk
-          git commit -m "chore(link): 导出 Android 构建产物 [skip ci]"
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          f="win-build-$(date +%s).log"
+          cp win_build.log "$f" 2>/dev/null || echo "no build log" > "$f"
+          git add -f "$f"
+          git commit -m "chore(link): 临时寄存 Windows 构建日志 [skip ci]"
+          git fetch -q origin "$GITHUB_REF_NAME"
+          git rebase -q FETCH_HEAD
+          git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+
+  # 两个构建都成功后，统一发布到 GitHub Release（只在 link-v* 标签上执行）。
+  publish:
+    needs: [build-android, build-windows]
+    if: startsWith(github.ref, 'refs/tags/link-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          pattern: link-*
+          path: release
+          merge-multiple: true
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/link-v')
         uses: softprops/action-gh-release@v2
         with:
-          files: link/dist/*.apk
+          files: |
+            release/*.apk
+            release/*.exe
           generate_release_notes: true
           name: 涟 Link ${{ github.ref_name }}
           body: |
-            Android 安装包（release 构建）。
-            注意：当前版本未配置正式签名，安装包使用调试签名，适合测试安装。
+            - Android：release APK（当前为调试签名，适合测试安装）。
+            - Windows：单文件 exe（x64，Windows 10 及以上），首次运行会在同目录生成 link 文件夹。未签名，可能出现未知发布者提示。

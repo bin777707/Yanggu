@@ -316,3 +316,82 @@ class SectionTitle extends StatelessWidget {
     );
   }
 }
+
+/// 对话框：淡入加缩放 0.92→1（easeOutBack），进入 260 毫秒，退出 180 毫秒。
+/// 与书忆的对话框动效参数一致（见 书忆 docs/09-动效系统）。
+Future<T?> showAppDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 260),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (ctx, _, _) => builder(ctx),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// 列表项入场：淡入加轻微上移，总时长 520 毫秒，按序号错峰（每项延迟约 80 毫秒，最多到 60% 处开始）。
+class StaggerIn extends StatefulWidget {
+  const StaggerIn({super.key, required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<StaggerIn> createState() => _StaggerInState();
+}
+
+class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+  late final Animation<double> _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    final start = (widget.index * 0.08).clamp(0.0, 0.6).toDouble();
+    _anim = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+    );
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _anim,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(_anim),
+        child: widget.child,
+      ),
+    );
+  }
+}

@@ -46,7 +46,7 @@ class _LinkShellState extends State<LinkShell> {
     final offer = widget.controller.currentOffer;
     if (offer == null) return;
     _dialogOpen = true;
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => _OfferDialog(controller: widget.controller, offer: offer),

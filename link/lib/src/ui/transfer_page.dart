@@ -105,11 +105,14 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  for (final d in devices)
-                    _DeviceCard(
-                      device: d,
-                      online: d.isOnline(now),
-                      onTap: d.isOnline(now) ? () => _sendTo(d) : null,
+                  for (var i = 0; i < devices.length; i++)
+                    StaggerIn(
+                      index: i,
+                      child: _DeviceCard(
+                        device: devices[i],
+                        online: devices[i].isOnline(now),
+                        onTap: devices[i].isOnline(now) ? () => _sendTo(devices[i]) : null,
+                      ),
                     ),
                 ],
               ),
