@@ -73,7 +73,15 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
 
-      - name: 分析失败时把日志寄存到当前分支（[skip ci]，不会重复触发）
+      - name: 分析失败：输出注解（可直接在运行页面看到错误）
+        if: failure()
+        run: |
+          grep -E '^\s*(error|warning) •' analyze.log | head -n 60 | while IFS= read -r line; do
+            msg=$(echo "$line" | sed -E 's/^\s+//')
+            echo "::error title=flutter analyze::${msg}"
+          done
+
+      - name: 分析失败：把日志寄存到当前分支（[skip ci]，不会重复触发）
         if: failure() && !startsWith(github.ref, 'refs/tags/')
         run: |
           git config user.name "github-actions[bot]"
@@ -81,10 +89,16 @@ jobs:
           f="analyze-$(date +%s).log"
           cp analyze.log "$f"
           git add -f "$f"
-          git commit -m "chore(link): 临时寄存静态分析日志 [skip ci]"
-          git fetch -q origin "$GITHUB_REF_NAME"
-          git rebase -q FETCH_HEAD
-          git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          git commit -q -m "chore(link): 临时寄存静态分析日志 [skip ci]"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 3))
+          done
+          exit 1
 
       - name: Unit tests
         run: flutter test
@@ -224,10 +238,16 @@ jobs:
           f="win-build-$(date +%s).log"
           cp win_build.log "$f" 2>/dev/null || echo "no build log" > "$f"
           git add -f "$f"
-          git commit -m "chore(link): 临时寄存 Windows 构建日志 [skip ci]"
-          git fetch -q origin "$GITHUB_REF_NAME"
-          git rebase -q FETCH_HEAD
-          git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          git commit -q -m "chore(link): 临时寄存 Windows 构建日志 [skip ci]"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 3))
+          done
+          exit 1
 
   # 两个构建都成功后，统一发布到 GitHub Release（只在 link-v* 标签上执行）。
   publish:

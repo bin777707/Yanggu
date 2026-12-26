@@ -317,7 +317,7 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// 对话框：淡入加缩放 0.92→1（easeOutBack），进入 260 毫秒，退出 180 毫秒。
+/// 对话框：淡入加缩放 0.92→1（easeOutBack），260 毫秒。
 /// 与书忆的对话框动效参数一致（见 书忆 docs/09-动效系统）。
 Future<T?> showAppDialog<T>({
   required BuildContext context,
@@ -329,8 +329,8 @@ Future<T?> showAppDialog<T>({
     barrierDismissible: barrierDismissible,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black54,
+    // showGeneralDialog 不支持单独的退出时长，退出与进入同为 260 毫秒。
     transitionDuration: const Duration(milliseconds: 260),
-    reverseTransitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (ctx, _, _) => builder(ctx),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(
