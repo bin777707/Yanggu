@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 允许 FileProvider 分享已接收的文件（外部存储 /Link 目录与应用私有目录）。 -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="link_external" path="." />
+    <external-files-path name="link_external_app" path="." />
+    <files-path name="link_files" path="." />
+    <cache-path name="link_cache" path="." />
+</paths>

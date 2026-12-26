@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 
 import '../model.dart';
+import '../platform_open.dart';
 import '../theme.dart';
 
 /// 动效时长：全应用统一使用这三档，保证节奏一致。
@@ -468,9 +468,9 @@ Future<void> openReceivedFile(BuildContext context, String path) async {
     messenger?.showSnackBar(const SnackBar(content: Text('文件已不存在，可能被移动或删除')));
     return;
   }
-  final result = await OpenFilex.open(path);
-  if (result.type != ResultType.done) {
-    messenger?.showSnackBar(SnackBar(content: Text('无法打开文件：${result.message}')));
+  final error = await openFileExternally(path);
+  if (error != null) {
+    messenger?.showSnackBar(SnackBar(content: Text('无法打开文件：$error')));
   }
 }
 
