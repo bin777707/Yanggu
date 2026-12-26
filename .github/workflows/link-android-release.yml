@@ -139,6 +139,23 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "dist/link-android-${name}.apk"
           ls -la dist
 
+      - name: 导出产物到当前分支（仅提交信息含 [export-apk] 时；便于取回后上传 Drive）
+        if: contains(github.event.head_commit.message, '[export-apk]') && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist/*.apk
+          git commit -q -m "chore(link): 导出Android 安装包 APK构建产物 [skip ci]"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 3))
+          done
+          exit 1
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -222,6 +239,23 @@ jobs:
           Start-Sleep -Seconds 3
           Get-Process -Name link -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host "冒烟测试通过"
+
+      - name: 导出产物到当前分支（仅提交信息含 [export-apk] 时；便于取回后上传 Drive）
+        if: contains(github.event.head_commit.message, '[export-apk]') && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist/link-windows-x64.exe
+          git commit -q -m "chore(link): 导出Windows exe构建产物 [skip ci]"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            if git rebase -q FETCH_HEAD && git push -q origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 3))
+          done
+          exit 1
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
