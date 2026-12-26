@@ -1,6 +1,7 @@
 package acr.browser.lightning
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
@@ -9,6 +10,8 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
@@ -81,6 +84,9 @@ class MiniMainActivity : ComponentActivity() {
     private var chatLoading: FrameLayout? = null
     private var chatFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingChatPhoto: Uri? = null
+    private var pendingChatFiles: Array<Uri>? = null
+    private var chatPickerDirectPending = false
+    private var loadingAnim: ValueAnimator? = null
     private var chatPhotoFile: File? = null
     private var chatOpen = false
 
@@ -88,13 +94,20 @@ class MiniMainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val callback = chatFileCallback
             chatFileCallback = null
+            val uris = if (result.resultCode == Activity.RESULT_OK) {
+                WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+            } else {
+                null
+            }
             if (callback != null) {
-                val uris = if (result.resultCode == Activity.RESULT_OK) {
-                    WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
-                } else {
-                    null
-                }
                 callback.onReceiveValue(uris)
+            } else if (chatPickerDirectPending) {
+                // 工具条相册直开选择器的结果：先暂存，再触发网页文件入口投递
+                chatPickerDirectPending = false
+                if (!uris.isNullOrEmpty()) {
+                    pendingChatFiles = uris
+                    clickWebFileInput()
+                }
             }
         }
 
@@ -290,6 +303,12 @@ class MiniMainActivity : ComponentActivity() {
                 filePathCallback.onReceiveValue(arrayOf(pending))
                 return true
             }
+            val pendingFiles = pendingChatFiles
+            if (pendingFiles != null && filePathCallback != null) {
+                pendingChatFiles = null
+                filePathCallback.onReceiveValue(pendingFiles)
+                return true
+            }
             chatFileCallback?.onReceiveValue(null)
             chatFileCallback = filePathCallback
             val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
@@ -317,7 +336,16 @@ class MiniMainActivity : ComponentActivity() {
             super.onPageFinished(view, url)
             injectCleanScript()
             // 原生加载层撤下：网页自身的 loading 画面不直接展示给用户
-            Handler(Looper.getMainLooper()).postDelayed({ chatLoading?.visibility = View.GONE }, 450)
+            Handler(Looper.getMainLooper()).postDelayed({ hideChatLoading() }, 450)
+        }
+
+        override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
+            super.onReceivedError(view, request, error)
+            val main = if (Build.VERSION.SDK_INT >= 26) request?.isForMainFrame == true else true
+            if (main) {
+                hideChatLoading()
+                toastViaMain("网页版对话加载失败，请检查网络后重试")
+            }
         }
     }
 
@@ -480,32 +508,45 @@ class MiniMainActivity : ComponentActivity() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            setBackgroundColor(Color.parseColor("#1b1b1e"))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.parseColor("#161618"))
+            if (Build.VERSION.SDK_INT >= 21) elevation = dp(6).toFloat()
         }
-        fun toolBtn(text: String, onClick: () -> Unit): TextView {
+        fun pill(text: String, bgColor: Int, marginStartDp: Int = 0, onClick: () -> Unit): TextView {
+            val bg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                setColor(bgColor)
+            }
             return TextView(this).apply {
                 this.text = text
-                textSize = 15f
+                textSize = 14f
                 setTextColor(Color.WHITE)
-                setPadding(dp(10), dp(9), dp(10), dp(9))
+                gravity = Gravity.CENTER
+                setPadding(dp(14), 0, dp(14), 0)
+                background = bg
                 isClickable = true
                 isFocusable = true
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36))
+                if (marginStartDp > 0) lp.setMargins(dp(marginStartDp), 0, 0, 0)
+                layoutParams = lp
                 setOnClickListener { onClick() }
             }
         }
         val title = TextView(this).apply {
             textSize = 16f
-            setTextColor(Color.WHITE)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F5F5F7"))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(12), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         chatTitleView = title
-        toolbar.addView(toolBtn("‹ 返回") { closeChatWeb() })
+        toolbar.addView(pill("‹ 返回", Color.parseColor("#26262B")) { closeChatWeb() })
         toolbar.addView(title)
-        toolbar.addView(toolBtn("拍照") { takeChatPhoto() })
-        toolbar.addView(toolBtn("相册") { clickWebFileInput() })
+        toolbar.addView(pill("拍照", Color.parseColor("#26262B")) { takeChatPhoto() })
+        toolbar.addView(pill("相册", Color.parseColor("#2E4BE0"), 10) { clickWebFileInput() })
         val wv = WebView(this).apply {
             settings.apply {
                 javaScriptEnabled = true
@@ -529,25 +570,53 @@ class MiniMainActivity : ComponentActivity() {
         chatWebView = wv
         root.addView(toolbar)
         root.addView(wv)
-        // 原生加载层：盖住网页自身的 loading 画面
+        // 原生加载层：盖住网页自身的 loading 画面（品牌标识 + 呼吸动画，绝不无限卡住）
         val loading = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#111113"))
+            setBackgroundColor(Color.parseColor("#0B0B0D"))
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         val center = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        center.addView(ProgressBar(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
-        })
+        val logoBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(18).toFloat()
+            setColor(Color.parseColor("#2E4BE0"))
+        }
+        val logo = TextView(this).apply {
+            text = "豆"
+            textSize = 30f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = logoBg
+            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
+        }
+        val logoLp = logo.layoutParams as LinearLayout.LayoutParams
+        logoLp.gravity = Gravity.CENTER_HORIZONTAL
+        loadingAnim = ValueAnimator.ofFloat(0.55f, 1f).apply {
+            duration = 850
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            addUpdateListener { anim -> logo.alpha = anim.animatedValue as Float }
+        }
+        val spinnerLp = LinearLayout.LayoutParams(dp(34), dp(34))
+        spinnerLp.topMargin = dp(22)
+        spinnerLp.gravity = Gravity.CENTER_HORIZONTAL
+        val tipLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        tipLp.topMargin = dp(12)
+        tipLp.gravity = Gravity.CENTER_HORIZONTAL
+        center.addView(logo)
+        center.addView(ProgressBar(this).apply { layoutParams = spinnerLp })
         center.addView(TextView(this).apply {
-            text = "正在打开网页版对话…"
+            text = "正在打开网页版对话"
             textSize = 14f
-            setTextColor(Color.parseColor("#9a9aa0"))
-            setPadding(0, dp(12), 0, 0)
+            setTextColor(Color.parseColor("#8E8E93"))
+            layoutParams = tipLp
         })
-        loading.addView(center, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        loading.addView(center, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        loading.setOnClickListener { hideChatLoading() }
         chatLoading = loading
         root.visibility = View.GONE
         loading.visibility = View.GONE
@@ -565,13 +634,35 @@ class MiniMainActivity : ComponentActivity() {
         try { webView.onPause() } catch (t: Throwable) { }
         val target = url.ifEmpty { "https://www.doubao.com/chat/" }
         if (chatWebView?.url != target) {
-            chatLoading?.visibility = View.VISIBLE
+            showChatLoading()
+            // 兜底：8 秒后无论如何撤下加载层，绝不把用户困在 loading 上
+            Handler(Looper.getMainLooper()).postDelayed({ if (chatOpen) hideChatLoading() }, 8000)
             chatWebView?.loadUrl(target)
         } else {
-            chatLoading?.visibility = View.GONE
+            hideChatLoading()
         }
         chatWebView?.onResume()
         chatWebView?.requestFocus()
+    }
+
+    private fun showChatLoading() {
+        chatLoading?.visibility = View.VISIBLE
+        try {
+            if (loadingAnim?.isStarted != true) loadingAnim?.start()
+        } catch (t: Throwable) { }
+    }
+
+    private fun hideChatLoading() {
+        chatLoading?.visibility = View.GONE
+        try { loadingAnim?.cancel() } catch (t: Throwable) { }
+    }
+
+    private fun toastViaMain(msg: String) {
+        try {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript("toast&&toast(" + JSONObject.quote(msg) + ")", null)
+            }
+        } catch (t: Throwable) { }
     }
 
     private fun closeChatWeb() {
@@ -581,7 +672,7 @@ class MiniMainActivity : ComponentActivity() {
         chatFileCallback = null
         pendingChatPhoto = null
         chatRoot?.visibility = View.GONE
-        chatLoading?.visibility = View.GONE
+        hideChatLoading()
         chatWebView?.onPause()
         try { webView.onResume() } catch (t: Throwable) { }
         // 网页版里登录/操作后把最新 Cookie 同步回主界面的数据层（有登录态才提示）
@@ -593,11 +684,41 @@ class MiniMainActivity : ComponentActivity() {
     }
 
     private fun clickWebFileInput() {
-        // 触发网页自身附件入口的 file input；选图仍走 onShowFileChooser -> 系统选择器
-        chatWebView?.evaluateJavascript("var i=document.querySelector('input[type=file]'); if(i){i.click();'ok'}else{'none'}") { r ->
-            if (r != "\"ok\"") {
-                try { webView.evaluateJavascript("toast&&toast('网页附件入口未找到，请用网页输入框的 + 号')", null) } catch (t: Throwable) { }
+        // 三级投递：1) 直接点网页 file input；2) 找不到则点网页附件按钮后重试；3) 仍找不到则直开系统选择器暂存后投递
+        val wv = chatWebView ?: return
+        val js = "(function(){var i=document.querySelector('input[type=file]');" +
+            "if(i){i.click();return'ok';}" +
+            "var b=[].slice.call(document.querySelectorAll('button,[role=button]')).filter(function(x){var s=((x.getAttribute('aria-label')||'')+' '+(x.title||'')+' '+(x.textContent||''));return /附件|上传|添加|相册|图片|文件|拍照/.test(s)});" +
+            "if(b.length){b[0].click();return'search';}return'none'})()"
+        wv.evaluateJavascript(js) { r ->
+            when (r) {
+                "\"ok\"" -> { /* 等 onShowFileChooser 回调 */ }
+                "\"search\"" -> Handler(Looper.getMainLooper()).postDelayed({ clickWebFileInputRetry() }, 550)
+                else -> launchChatPickerDirect()
             }
+        }
+    }
+
+    private fun clickWebFileInputRetry() {
+        chatWebView?.evaluateJavascript("var i=document.querySelector('input[type=file]');if(i){i.click();'ok'}else{'none'}") { r ->
+            if (r != "\"ok\"") launchChatPickerDirect()
+        }
+    }
+
+    private fun launchChatPickerDirect() {
+        if (chatFileCallback != null || chatPickerDirectPending) return
+        chatPickerDirectPending = true
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        try {
+            chatFileLauncher.launch(intent)
+        } catch (t: Throwable) {
+            chatPickerDirectPending = false
+            Log.w(TAG, "direct chat picker failed", t)
+            toastViaMain("无法打开相册，请用网页输入框的 + 号选图")
         }
     }
 
@@ -644,14 +765,19 @@ class MiniMainActivity : ComponentActivity() {
 
     private fun injectCleanScript() {
         val wv = chatWebView ?: return
-        // 只屏蔽整屏 loading/splash 与页眉横幅；会话、输入框等功能元素不动
+        // 屏蔽：整屏 loading/splash、页眉、顶部通栏短条、贴左窄高侧栏；对话区与输入框不动
         val js = "(function(){try{" +
             "var hide=function(el){if(el)el.style.setProperty('display','none','important')};" +
             "document.querySelectorAll('[class*=loading],[class*=Loading],[class*=splash],[class*=Splash]').forEach(function(el){var r=el.getBoundingClientRect();if(r.width>window.innerWidth*0.5&&r.height>window.innerHeight*0.5)hide(el)});" +
             "document.querySelectorAll('header,[role=banner]').forEach(hide);" +
+            "document.querySelectorAll('body *').forEach(function(el){var r=el.getBoundingClientRect();" +
+            "if(r.top<=2&&r.height>0&&r.height<100&&r.width>window.innerWidth*0.4&&r.bottom<window.innerHeight*0.3)hide(el);" +
+            "else if(r.left<=2&&r.width>=170&&r.width<=380&&r.height>window.innerHeight*0.55)hide(el)});" +
             "}catch(e){}})()"
         wv.evaluateJavascript(js, null)
-        Handler(Looper.getMainLooper()).postDelayed({ wv.evaluateJavascript(js, null) }, 1300)
+        val h = Handler(Looper.getMainLooper())
+        h.postDelayed({ wv.evaluateJavascript(js, null) }, 1300)
+        h.postDelayed({ wv.evaluateJavascript(js, null) }, 3200)
     }
 
     private fun takePhoto() {
