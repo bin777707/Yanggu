@@ -155,10 +155,7 @@ class MiniMainActivity : ComponentActivity() {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
             }
-            // 部分 ROM 上 createIntent 不带多选标记，显式补上保证 input[multiple] 生效
-            if (fileChooserParams?.isAllowMultiple() == true) {
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            }
+            // createIntent 内部已按 input[multiple] 设置 EXTRA_ALLOW_MULTIPLE，无需额外处理
             return try {
                 fileChooserLauncher.launch(intent)
                 true
