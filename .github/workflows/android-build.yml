@@ -62,6 +62,11 @@ on:
         type: string
         required: false
         default: ''
+      publish_source_zips:
+        description: Upload the committed pre-Flutter source zips to the release (skips building)
+        type: boolean
+        required: false
+        default: false
 
 # The build job only reads repository contents. The optional publisher job receives
 # write permission only for the requested manual APK-publish run.
@@ -399,6 +404,52 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "Aether fix17 CI builds (Android + Windows + Flutter)" \
               --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --target "$GITHUB_SHA"
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json url,assets \
+            --jq '"release: \(.url)", (.assets[] | "\(.name)  \(.size) bytes  \(.browser_download_url)")'
+
+  # Lightweight job: attaches the committed pre-Flutter source zips
+  # (Aether-source-*.zip, kept in git via git add -f) to the release without
+  # rebuilding anything. Runs alone when publish_source_zips=true and
+  # publish_github_release=false.
+  publish-source-zips:
+    name: Publish source zip assets
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.event.inputs.publish_source_zips == 'true' &&
+      github.event.inputs.publish_github_release != 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Upload source zips to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          zips=$(ls Aether-source-*.zip 2>/dev/null || true)
+          if [ -z "$zips" ]; then
+            echo "No Aether-source-*.zip committed on this ref." >&2
+            exit 1
+          fi
+          if [ -z "$RELEASE_TAG" ]; then
+            echo 'release_tag is required when publishing source zips.' >&2
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" $zips --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" $zips \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Aether source snapshots (pre-Flutter)" \
+              --notes "Source zips committed on this branch, attached for permanent storage." \
               --target "$GITHUB_SHA"
           fi
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
