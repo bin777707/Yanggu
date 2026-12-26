@@ -172,6 +172,8 @@ def main():
             (r"upload_id", "upload_id response parse", 300, 500, 4),
             (r"isVolcengine", "isVolcengine flag sites", 500, 500, 6),
             (r"serviceType", "service resolver", 200, 600, 4),
+            (r"getFileSuffix", "getFileSuffix def", 200, 700, 3),
+            (r"StoreKeys", "StoreKeys param", 400, 400, 3),
         ]:
             lines.append(f"#### {label}")
             shown = 0
@@ -216,6 +218,10 @@ def main():
         (r"current_time|CurrentTime", "current_time fields", 200, 300, 3),
         (r"upload_info|upload_host|service_id", "upload info fields", 250, 350, 4),
         (r"stsToken", "stsToken build", 300, 500, 4),
+        (r"ResourcePrepareUpload", "prepare params", 700, 300, 3),
+        (r"resolveImageStoreKey", "storeKey resolver", 400, 600, 3),
+        (r"upload_path_prefix", "upload_path_prefix", 300, 400, 3),
+        (r"addImageFile\(|addFile\(", "add file args", 200, 700, 3),
     ])
     ctx_section("## Profile brief field reads", lambda t: "profile_brief" in t, [
         (r"avatar", "avatar reads", 200, 350, 6),
