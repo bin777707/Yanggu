@@ -87,7 +87,34 @@ class Store {
       data = AppData();
       await save();
     }
+    await _repairImagePaths();
     await loadFonts();
+  }
+
+  /// 修复照片路径：数据里保存的是照片的绝对路径。程序目录被移动、重装或路径不同时，
+  /// 原路径会失效，但 media 目录里的同名文件仍然存在。找到同名文件就改指向它，图片即可恢复显示。
+  Future<void> _repairImagePaths() async {
+    final mediaPath = '${dir.path}/media';
+    var repaired = false;
+    Future<String> fixOne(String p) async {
+      if (p.isEmpty || await File(p).exists()) return p;
+      final candidate = '$mediaPath/${baseName(p)}';
+      if (await File(candidate).exists()) {
+        repaired = true;
+        return candidate;
+      }
+      return p;
+    }
+
+    for (final d in data.diaries) {
+      final next = [for (final p in d.images) await fixOne(p)];
+      if (!_sameList(next, d.images)) d.images = next;
+    }
+    for (final c in data.capsules) {
+      final next = [for (final p in c.images) await fixOne(p)];
+      if (!_sameList(next, c.images)) c.images = next;
+    }
+    if (repaired) await save();
   }
 
   Future<void> save() async {
@@ -165,7 +192,7 @@ class Store {
       }
       for (final group in bySize.values) {
         if (group.length < 2) {
-          canonical[group.first.path] = group.first.path;
+          canonical[baseName(group.first.path)] = baseName(group.first.path);
           continue;
         }
         final kept = <File>[];
@@ -180,9 +207,9 @@ class Store {
           }
           if (same == null) {
             kept.add(f);
-            canonical[f.path] = f.path;
+            canonical[baseName(f.path)] = baseName(f.path);
           } else {
-            canonical[f.path] = same.path;
+            canonical[baseName(f.path)] = baseName(same.path);
             freed += b.length;
             await f.delete();
             changed = true;
@@ -190,23 +217,31 @@ class Store {
         }
       }
     }
-    String fix(String p) => canonical[p] ?? p;
+    // 照片以文件名（唯一的 img-时间戳.jpg）识别，不比较完整路径：
+    // 数据里保存的可能是旧的绝对路径，分隔符也可能不同（Windows 上 "\" 与 "/" 混用），
+    // 按完整路径比较会把仍在使用的照片当成“没有引用”而删除。
+    String fix(String p) {
+      final name = baseName(p);
+      final keep = canonical[name];
+      if (keep == null || keep == name) return p;
+      return '${mediaDir.path}/$keep';
+    }
     final used = <String>{};
     for (final d in data.diaries) {
       final next = d.images.map(fix).toSet().toList();
       if (next.length != d.images.length || !_sameList(next, d.images)) changed = true;
       d.images = next;
-      used.addAll(next);
+      used.addAll(next.map(baseName));
     }
     for (final c in data.capsules) {
       final next = c.images.map(fix).toSet().toList();
       if (next.length != c.images.length || !_sameList(next, c.images)) changed = true;
       c.images = next;
-      used.addAll(next);
+      used.addAll(next.map(baseName));
     }
     if (await mediaDir.exists()) {
       await for (final e in mediaDir.list()) {
-        if (e is File && !used.contains(e.path)) {
+        if (e is File && !used.contains(baseName(e.path))) {
           freed += await e.length();
           await e.delete();
           changed = true;
