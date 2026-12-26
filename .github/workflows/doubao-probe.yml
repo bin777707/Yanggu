@@ -54,32 +54,44 @@ jobs:
           echo '===== key grep ====='
           grep -n "top/v1\|refreshSTSToken\|prepare_upload\|file_info\|file_meta" probe/report.md | head -80 || true
 
-      - name: Commit report back to branch
+      - name: Prepare report commit
+        id: prep
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           mkdir -p probe-reports
           ts=$(date -u +%Y%m%d-%H%M%SZ)
           dest="probe-reports/report-$ts.md"
           cp probe/report.md "$dest"
+          echo "ts=$ts" >> "$GITHUB_OUTPUT"
+          echo "dest=$dest" >> "$GITHUB_OUTPUT"
           git config user.name "doubao-probe[bot]"
           git config user.email "doubao-probe@users.noreply.github.com"
           git add "$dest"
           git commit -m "probe: doubao bundle mining report $ts"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          if git push origin "HEAD:${GITHUB_REF_NAME}"; then
-            echo "report pushed via git"
-          else
-            echo "git push failed, falling back to Contents API"
-            content_b64=$(base64 -w0 probe/report.md)
-            gh api -X PUT "repos/${{ github.repository }}/contents/$dest" \
-              -f message="probe: doubao bundle mining report $ts" \
-              -f content="$content_b64" -f branch="${GITHUB_REF_NAME}"
-          fi
+
+      - name: Push report via git
+        shell: bash
+        run: |
+          set -e
+          git push origin "HEAD:${GITHUB_REF_NAME}" || { git pull --rebase origin "${GITHUB_REF_NAME}"; git push origin "HEAD:${GITHUB_REF_NAME}"; }
+
+      - name: Push report via Contents API (fallback)
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          dest="${{ steps.prep.outputs.dest }}"
+          ts="${{ steps.prep.outputs.ts }}"
+          content_b64=$(base64 -w0 probe/report.md)
+          gh api -X PUT "repos/${{ github.repository }}/contents/$dest" \
+            -f message="probe: doubao bundle mining report $ts" \
+            -f content="$content_b64" -f branch="${GITHUB_REF_NAME}"
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: doubao-probe-report
           path: probe/report.md
