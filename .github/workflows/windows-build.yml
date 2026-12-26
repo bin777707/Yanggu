@@ -114,13 +114,15 @@ jobs:
             echo "::error title=desktop diagnostics::No build log was produced."
             exit 0
           fi
-          tail -n 150 "$LOG" | grep -En "FAILURE:|What went wrong|Execution failed for task|BUILD FAILED|CHECK FAILED|Caused by:|^[0-9]+:[0-9]+:\s*e: |^\s*e: " > /tmp/fatal.txt || true
-          if [ -s /tmp/fatal.txt ]; then
-            head -n 25 /tmp/fatal.txt | while IFS= read -r line; do
-              safe=$(printf '%s' "$line" | tr -s ' ' | cut -c1-500)
-              echo "::error title=desktop diagnostic::$safe"
-            done
-          else
+          # Kotlin compiler errors can sit far above the final FAILURE block,
+          # so scan the WHOLE log for e: lines, plus the fatal tail.
+          grep -En "^[0-9]+:\s*e: |^[[:space:]]*e: " "$LOG" > /tmp/errors.txt || true
+          grep -En "What went wrong|Execution failed for task|FAILURE:|BUILD FAILED|CHECK FAILED" "$LOG" | tail -n 8 > /tmp/fatal.txt || true
+          cat /tmp/errors.txt /tmp/fatal.txt | head -n 25 | while IFS= read -r line; do
+            safe=$(printf '%s' "$line" | tr -s ' ' | cut -c1-500)
+            echo "::error title=desktop diagnostic::$safe"
+          done
+          if [ ! -s /tmp/errors.txt ] && [ ! -s /tmp/fatal.txt ]; then
             tail -n 20 "$LOG" | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | tr -s ' ' | cut -c1-500)
               echo "::error title=desktop tail::$safe"
