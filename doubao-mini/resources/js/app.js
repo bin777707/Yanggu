@@ -3416,12 +3416,16 @@ async function dbxRegisterResource(uri, resourceType, meta) {
   return (item && (item.resource_id || item.resourceId)) || '';
 }
 async function dbxSignFileUrl(uri, type, format) {
-  try {
-    const j = await dbxAlicePost('/alice/message/get_file_url', { uris: [uri], type: type || 'image', format: format || '', expire_second: 3600 });
-    const list = (j && ((j.data && j.data.file_urls) || j.file_urls)) || [];
-    const f = list[0] || {};
-    return f.main_url || f.back_url || '';
-  } catch { return ''; }
+  // 不再静默吞错：签名拿不到 URL 时抛出服务端原文，避免发出残缺附件块让模型「收不到图」
+  const j = await dbxAlicePost('/alice/message/get_file_url', { uris: [uri], type: type || 'image', format: format || '', expire_second: 3600 });
+  const list = (j && ((j.data && j.data.file_urls) || j.file_urls)) || [];
+  let f = {};
+  if (Array.isArray(list)) f = list.find(x => x && (x.uri === uri || x.main_url || x.backup_url || x.url)) || list[0] || {};
+  else if (list && typeof list === 'object') f = list[uri] || {};
+  const url = (f && (f.main_url || f.backup_url || f.back_url || f.url || f.mainUrl)) || '';
+  if (!url || !/^https?:\/\//.test(url))
+    throw new Error('附件签名失败（get_file_url 未返回可用 URL）：' + JSON.stringify(j).slice(0, 260));
+  return url;
 }
 function dbxCrc32Hex(bytes) {
   let table = dbxCrc32Hex._t;
@@ -3670,11 +3674,13 @@ async function dbxUploadChatAtt(att) {
     const signed = await dbxSignFileUrl(uri, 'image', fmt);
     return {
       type: 1, identifier,
+      // 官方附件构建器（CI 探针确证）：image={name, uri, image_ori:{url,width,height,format,url_formats}}，项上带 src
       image: {
+        name, uri,
         image_ori: { url: signed, width: dims.width, height: dims.height, format: fmt, url_formats: {} },
-        image_thumb: { url: signed, width: 0, height: 0, format: fmt, url_formats: {} },
       },
       parse_state: 1, review_state: 1, upload_status: 1, progress: 100,
+      src: signed,
       _resourceId: resourceId, _uri: uri,
     };
   }
@@ -3683,8 +3689,9 @@ async function dbxUploadChatAtt(att) {
   const signed = await dbxSignFileUrl(uri, 'file', fmt);
   return {
     type: 3, identifier,
-    file: { url: signed, name, size: String(bytes.length) },
+    file: { uri, url: signed, name, size: bytes.length },
     parse_state: 1, review_state: 1, upload_status: 1, progress: 100,
+    src: signed,
     _resourceId: resourceId, _uri: uri,
   };
 }
