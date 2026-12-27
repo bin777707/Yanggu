@@ -1684,7 +1684,7 @@ function viaEnsureFrame(tab) {
   f.onload = () => {
     try { if (f.contentDocument && f.contentDocument.title) tab.title = f.contentDocument.title; } catch {}
     if (viaActiveTab() === tab) {
-      $('#via-status-text').textContent = '已加载 · ' + viaHost(tab.url);
+      $('#via-spin')?.classList.add('hidden'); $('#via-status-text').textContent = '已加载 · ' + viaHost(tab.url);
       renderViaState();
     }
     // 检测 X-Frame-Options 空白拦截（同源可读的空白页）
@@ -1693,7 +1693,7 @@ function viaEnsureFrame(tab) {
         const d = f.contentDocument;
         const empty = d && (!d.head || d.head.childNodes.length === 0) && (!d.body || d.body.childNodes.length === 0);
         tab.blocked = !!empty;
-        if (empty && viaActiveTab() === tab && tab.url) $('#via-blank').classList.remove('hidden');
+        if (empty && viaActiveTab() === tab && tab.url) { $('#via-blank').classList.remove('hidden'); $('#via-spin')?.classList.add('hidden'); }
       } catch {}
     }, 1600);
   };
@@ -1712,7 +1712,7 @@ function viaNavigate(raw, opts = {}) {
   const f = viaEnsureFrame(tab);
   f.src = url;
   $('#via-input').value = url;
-  $('#via-status-text').textContent = '加载中… ' + viaHost(url);
+  $('#via-spin')?.classList.remove('hidden'); $('#via-status-text').textContent = '加载中… ' + viaHost(url);
   if (!opts.fromStack) {
     tab.stack = tab.stack.slice(0, tab.idx + 1);
     tab.stack.push(url);
@@ -1726,6 +1726,7 @@ function viaNavigate(raw, opts = {}) {
   saveVia();
 }
 function viaGoHome() {
+  $('#via-spin')?.classList.add('hidden');
   const tab = viaActiveTab();
   tab.url = '';
   $('#via-input').value = '';
