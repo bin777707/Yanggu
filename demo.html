@@ -2571,7 +2571,6 @@ function closeCamera() {
 
 /* ---------------- 离线游戏库（隐藏入口在「使用规范」页底部） ---------------- */
 const GAMES = [
-  { id: 'mc', name: 'Minecraft 26.2', desc: '触控补丁版 · 直接打开离线运行', size: '75 MB', entry: 'games/mc/index.html', orientation: 'landscape', profile: 'mc' },
   { id: 'minigames', name: 'MiniGames 街机合集', desc: '打砖块 / 颜色反应 / 无尽跑酷等 8 款', size: '1.5 MB', entry: 'games/minigames/index.html', profile: 'casual' },
   { id: 'troll', name: 'Troll Adventure', desc: '横版跳跃解谜 · 五个主题世界', size: '0.2 MB', entry: 'games/troll-adventure/index.html', profile: 'platformer' },
   { id: 'g2048', name: '2048', desc: '经典数字合并', size: '0.6 MB', entry: 'games/2048/index.html', profile: 'arrows' },
@@ -2580,6 +2579,8 @@ const GAMES = [
   { id: 'norman', name: 'Norman the Necromancer', desc: '俯视角动作 · js13k 2022', size: '28 KB', entry: 'games/norman/index.html', profile: 'tour' },
   { id: 'holesq', name: 'Black Hole Square', desc: '点触解谜 · js13k 2021', size: '42 KB', entry: 'games/black-hole-square/index.html', profile: 'casual' },
   { id: 'spartan', name: 'The Last Spartan', desc: '砍杀生存 · js13k 2020', size: '35 KB', entry: 'games/spartan/index.html', profile: 'tour' },
+  { id: 'bounce', name: 'Bounce Back', desc: '回旋镖 roguelike · js13k 2019', size: '110 KB', entry: 'games/bounceback/index.html', profile: 'tour' },
+  { id: 'edge', name: 'Edge Not Found', desc: '无限循环推箱子 · js13k 2020', size: '95 KB', entry: 'games/edge/index.html', profile: 'arrows' },
 ];
 let gamesBuilt = false;
 let gameStatus = { mc: false };
@@ -2589,7 +2590,7 @@ function ensureGamesPanel() {
   const d = document.createElement('div');
   d.className = 'overlay hidden';
   d.id = 'ov-games';
-  d.innerHTML = '<div class="games-wrap"><div class="games-head"><button id="games-back" aria-label="返回">‹</button><div class="games-title">离线游戏库</div><span class="games-sub">完全离线 · 无广告</span></div><div class="games-list" id="game-list"></div><p class="games-foot">点小白点呼出虚拟按键（小白点和键位面板都可拖动）；拦截触摸防误触</p></div>';
+  d.innerHTML = '<div class="games-wrap"><div class="games-head"><button id="games-back" aria-label="返回">‹</button><div class="games-title">离线游戏库</div><span class="games-sub">完全离线 · 无广告</span></div><div class="games-list" id="game-list"></div><p class="games-foot">操作键已按游戏布局在屏幕上；点小白点可显示/隐藏虚拟按键、返回游戏库</p></div>';
   document.body.appendChild(d);
   d.querySelector('#games-back').onclick = closeGames;
 }
@@ -2607,8 +2608,7 @@ function renderGames() {
   if (!list) return;
   list.innerHTML = GAMES.map(g => {
     let badge = '', act = '开始';
-    if (g.id === 'mc') { badge = '已内置'; act = '开始游戏'; }
-    return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span><button class="game-btn">' + act + '</button>' + (g.id === 'mc' ? '<button class="game-btn ghost" data-ext="1">浏览器</button>' : '') + '</div>';
+    return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span><button class="game-btn">' + act + '</button>' + '</div>';
   }).join('');
   list.querySelectorAll('.game-row').forEach(row => {
     const btn = row.querySelector('.game-btn');
@@ -2617,18 +2617,7 @@ function renderGames() {
       const g = GAMES.find(x => x.id === row.dataset.gid);
       if (!g) return;
       if (!nativeBridge()) { toast('请在 App 内打开游戏'); return; }
-      if (g.id === 'mc') {
-        window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: 'landscape', gameId: g.id, profile: 'mc' }));
-        return;
-      }
       window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: g.orientation || '', gameId: g.id, profile: g.profile || '' }));
-    };
-    const ext = row.querySelector('[data-ext]');
-    if (ext) ext.onclick = () => {
-      if (!nativeBridge()) { toast('请在 App 内打开'); return; }
-      closeGames();
-      toast('正在用外部浏览器打开 Minecraft…');
-      try { window.MiniBridge.postMessage(JSON.stringify({ action: 'openMcExternal' })); } catch {}
     };
   });
 }

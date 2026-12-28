@@ -266,8 +266,6 @@ class MiniMainActivity : ComponentActivity() {
                     Thread { deliverGameStatus() }.start()
                 } else if (obj.optString("action") == "importGameHtml") {
                     runOnUiThread { importGameHtml() }
-                } else if (obj.optString("action") == "openMcExternal") {
-                    openMcExternal()
                 } else if (obj.optString("action") == "fetchImages") {
                     val ids = obj.optJSONArray("ids") ?: JSONArray()
                     val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
@@ -1770,38 +1768,6 @@ class MiniMainActivity : ComponentActivity() {
     }
 
 
-    private fun openMcExternal() {
-        Thread {
-            try {
-                val dir = File(cacheDir, "games/mc").apply { mkdirs() }
-                val out = File(dir, "index.html")
-                if (!out.exists() || out.length() < 1000000) {
-                    assets.open("games/mc/index.html").use { input -> out.outputStream().use { o -> input.copyTo(o) } }
-                }
-                runOnUiThread {
-                    try {
-                        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.miniphoto", out)
-                        val i = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "text/html")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        try {
-                            startActivity(Intent.createChooser(i, "打开 Minecraft"))
-                        } catch (t2: Throwable) {
-                            startActivity(i)
-                        }
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "open mc external failed", t)
-                        toastViaMain("打开外部浏览器失败")
-                    }
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "copy mc external failed", t)
-                runOnUiThread { toastViaMain("释放游戏文件失败，请重试") }
-            }
-        }.start()
-    }
-
     private fun openGame(entry: String, title: String, orient: String, imported: Boolean, gameId: String, profile: String) {
         try {
             val i = Intent(this, GameActivity::class.java).apply {
@@ -2153,9 +2119,9 @@ class GameActivity : ComponentActivity() {
     private var ballFade: Runnable? = null
     private var panelTx = 0f
     private var panelTy = 0f
-    private var keypad: LinearLayout? = null
-    private var interceptView: View? = null
-    private var interceptOn = false
+    private var keysOverlay: FrameLayout? = null
+    private var ballPanel: LinearLayout? = null
+    private var keysVisible = true
     private var renderGoneCount = 0
     private var gameId: String = "game"
     private var profile: String = "casual"
@@ -2199,13 +2165,9 @@ class GameActivity : ComponentActivity() {
             }
         }
         root.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        interceptView = View(this).apply {
-            visibility = View.GONE
-            setOnTouchListener { _, _ -> true }
-        }
-        root.addView(interceptView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
-        buildKeypad(root)
+        buildKeysOverlay(root)
+        buildBallPanel(root)
         buildBall(root)
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -2249,9 +2211,9 @@ class GameActivity : ComponentActivity() {
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val kp = keypad
-                if (kp != null && kp.visibility == View.VISIBLE) {
-                    kp.visibility = View.GONE
+                val bp = ballPanel
+                if (bp != null && bp.visibility == View.VISIBLE) {
+                    bp.visibility = View.GONE
                     return
                 }
                 if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else finish()
@@ -2261,9 +2223,6 @@ class GameActivity : ComponentActivity() {
         val entry = intent.getStringExtra("entry") ?: ""
         if (imported) {
             webView.loadUrl("https://appassets.androidplatform.net/games-import/" + entry.trimStart('/'))
-        } else if (entry.startsWith("games/mc/")) {
-            webView.loadUrl("https://appassets.androidplatform.net/assets/" + entry.trimStart('/'))
-            scheduleMcWatchdog()
         } else {
             val url = "https://appassets.androidplatform.net/" + entry.trimStart('/')
             Thread {
@@ -2396,8 +2355,8 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun toggleKeypad() {
-        val kp = keypad ?: return
-        kp.visibility = if (kp.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        val p = ballPanel ?: return
+        p.visibility = if (p.visibility == View.VISIBLE) View.GONE else View.VISIBLE
     }
 
     private fun sendKey(code: Int, action: Int, repeat: Int) {
@@ -2437,13 +2396,6 @@ class GameActivity : ComponentActivity() {
                 listOf(s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("shift", KeyEvent.KEYCODE_SHIFT_LEFT, "Shift")),
                 listOf(s("j", KeyEvent.KEYCODE_J, "攻击J"), s("k", KeyEvent.KEYCODE_K, "防御K")),
                 arrows)
-            "mc" -> listOf(
-                listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
-                listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D")),
-                listOf(s("space", KeyEvent.KEYCODE_SPACE, "跳"), s("shift", KeyEvent.KEYCODE_SHIFT_LEFT, "潜行"), s("e", KeyEvent.KEYCODE_E, "背包"), s("f", KeyEvent.KEYCODE_F, "F")),
-                listOf(s("q", KeyEvent.KEYCODE_Q, "丢弃"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc"), s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("tab", KeyEvent.KEYCODE_TAB, "Tab")),
-                arrows,
-                (1..9).map { s("n" + it, KeyEvent.KEYCODE_1 + it - 1, it.toString()) })
             else -> listOf(arrows, listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
         }
     }
@@ -2483,40 +2435,38 @@ class GameActivity : ComponentActivity() {
             .setNeutralButton("隐藏此按键") { _, _ ->
                 keyOverrides[slot.id] = -1
                 saveKeyOverrides()
-                rebuildKeypad()
+                rebuildKeysOverlay()
             }
             .setPositiveButton("恢复默认") { _, _ ->
                 keyOverrides.remove(slot.id)
                 saveKeyOverrides()
-                rebuildKeypad()
+                rebuildKeysOverlay()
             }
             .setNegativeButton("取消", null)
             .show()
     }
 
-    private fun rebuildKeypad() {
+    private fun rebuildKeysOverlay() {
         val root = rootFrame ?: return
-        val kp = keypad ?: return
-        root.removeView(kp)
-        buildKeypad(root)
+        val ov = keysOverlay ?: return
+        root.removeView(ov)
+        buildKeysOverlay(root)
     }
 
-    private fun keyButton(slot: KeySlot, code: Int, label: String): TextView {
-        val wide = slot.id == "space"
+    private fun keyButton(slot: KeySlot, code: Int, label: String, sizeDp: Int): TextView {
         val t = TextView(this).apply {
             text = label
             textSize = if (label.length > 2) 11f else 15f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = dp(12).toFloat()
                 setColor(Color.parseColor("#B32E2E33"))
                 setStroke(dp(1), Color.parseColor("#44FFFFFF"))
             }
-            val lp = LinearLayout.LayoutParams(0, dp(48), if (wide) 1.6f else 1f)
-            lp.setMargins(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = lp
+            layoutParams = FrameLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
             isClickable = true
+            alpha = 0.85f
         }
         t.setOnTouchListener { v, e ->
             when (e.actionMasked) {
@@ -2557,14 +2507,81 @@ class GameActivity : ComponentActivity() {
         return t
     }
 
-    private fun keypadRow(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun buildKeysOverlay(root: FrameLayout) {
+        val overlay = FrameLayout(this)
+        val slots = mutableListOf<Pair<KeySlot, Int>>()
+        val rows = profileSlots(profile.ifEmpty { "casual" })
+        for (rowSlots in rows) {
+            for (slot in rowSlots) {
+                val eff = keyOverrides[slot.id]
+                if (eff == -1) continue
+                slots.add(slot to (eff ?: slot.keycode))
+            }
+        }
+        fun labelFor(slot: KeySlot, code: Int): String =
+            if (keyOverrides[slot.id] == null) slot.label else keyLabel(code)
+        fun addBtn(id: String, size: Int, gravity: Int, lm: Int, tm: Int, rm: Int, bm: Int) {
+            val found = slots.firstOrNull { it.first.id == id } ?: return
+            val btn = keyButton(found.first, found.second, labelFor(found.first, found.second), size)
+            btn.layoutParams = FrameLayout.LayoutParams(dp(size), dp(size)).apply {
+                this.gravity = gravity
+                leftMargin = dp(lm)
+                topMargin = dp(tm)
+                rightMargin = dp(rm)
+                bottomMargin = dp(bm)
+            }
+            overlay.addView(btn)
+        }
+        val bl = Gravity.BOTTOM or Gravity.START
+        val br = Gravity.BOTTOM or Gravity.END
+        val tr = Gravity.TOP or Gravity.END
+        val slotIds = slots.map { it.first.id }
+        val hasW = slotIds.contains("wu")
+        val hasArrows = slotIds.contains("up")
+        if (hasW) {
+            addBtn("wa", 52, bl, 20, 0, 0, 64)
+            addBtn("wd", 52, bl, 132, 0, 0, 64)
+            addBtn("ws", 52, bl, 76, 0, 0, 64)
+            addBtn("wu", 52, bl, 76, 0, 0, 120)
+        } else if (hasArrows) {
+            addBtn("left", 52, bl, 20, 0, 0, 64)
+            addBtn("right", 52, bl, 132, 0, 0, 64)
+            addBtn("down", 52, bl, 76, 0, 0, 64)
+            addBtn("up", 52, bl, 76, 0, 0, 120)
+        }
+        if (hasW && hasArrows) {
+            addBtn("left", 44, br, 0, 0, 140, 56)
+            addBtn("right", 44, br, 0, 0, 48, 56)
+            addBtn("down", 44, br, 0, 0, 94, 56)
+            addBtn("up", 44, br, 0, 0, 94, 104)
+        }
+        if (slotIds.contains("space")) {
+            if (hasW && hasArrows) addBtn("space", 60, br, 0, 0, 70, 160)
+            else addBtn("space", 64, br, 0, 0, 24, 64)
+        }
+        val placed = mutableSetOf<String>()
+        if (hasW) placed.addAll(listOf("wu", "wa", "ws", "wd"))
+        if (hasArrows) placed.addAll(listOf("up", "down", "left", "right"))
+        if (slotIds.contains("space")) placed.add("space")
+        var idx = 0
+        for ((slot, code) in slots) {
+            if (placed.contains(slot.id)) continue
+            val btn = keyButton(slot, code, labelFor(slot, code), 52)
+            btn.layoutParams = FrameLayout.LayoutParams(dp(52), dp(52)).apply {
+                gravity = tr
+                rightMargin = dp(16 + idx * 60)
+                topMargin = dp(64)
+            }
+            overlay.addView(btn)
+            idx++
+        }
+        overlay.visibility = if (keysVisible) View.VISIBLE else View.GONE
+        keysOverlay = overlay
+        root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
-    private fun buildKeypad(root: FrameLayout) {
-        val kp = LinearLayout(this).apply {
+    private fun buildBallPanel(root: FrameLayout) {
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             background = GradientDrawable().apply {
@@ -2574,40 +2591,6 @@ class GameActivity : ComponentActivity() {
             val pp = dp(10)
             setPadding(pp, pp, pp, pp)
         }
-        fun topBtn(label: String): TextView = TextView(this).apply {
-            text = label
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#B32E2E33"))
-            }
-            val lp = LinearLayout.LayoutParams(0, dp(40), 1f)
-            lp.setMargins(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = lp
-        }
-        val top = keypadRow()
-        val interceptBtn = topBtn("拦截触摸：关")
-        interceptBtn.setOnClickListener {
-            interceptOn = !interceptOn
-            interceptView?.visibility = if (interceptOn) View.VISIBLE else View.GONE
-            interceptBtn.text = if (interceptOn) "拦截触摸：开" else "拦截触摸：关"
-        }
-        val resetBtn = topBtn("重置按键")
-        resetBtn.setOnClickListener {
-            keyOverrides.clear()
-            saveKeyOverrides()
-            rebuildKeypad()
-        }
-        val backBtn = topBtn("返回游戏库")
-        backBtn.setOnClickListener { finish() }
-        val hideBtn = topBtn("收起")
-        hideBtn.setOnClickListener { kp.visibility = View.GONE }
-        top.addView(interceptBtn)
-        top.addView(resetBtn)
-        top.addView(backBtn)
-        top.addView(hideBtn)
         val handleWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -2641,50 +2624,60 @@ class GameActivity : ComponentActivity() {
                     val rh = maxOf(root.height, dp(320))
                     panelTx = (hsTx + (e.rawX - hdX)).coerceIn(-dp(120).toFloat(), dp(120).toFloat())
                     panelTy = (hsTy + (e.rawY - hdY)).coerceIn(-(rh * 3 / 4).toFloat(), dp(40).toFloat())
-                    kp.translationX = panelTx
-                    kp.translationY = panelTy
+                    panel.translationX = panelTx
+                    panel.translationY = panelTy
                     true
                 }
                 else -> true
             }
         }
-        kp.addView(handleWrap)
-        kp.addView(top)
-        val rows = profileSlots(profile.ifEmpty { "casual" })
-        for (rowSlots in rows) {
-            val row = keypadRow()
-            var any = false
-            for (slot in rowSlots) {
-                val eff = keyOverrides[slot.id]
-                if (eff == -1) continue
-                val code = eff ?: slot.keycode
-                val label = if (eff == null) slot.label else keyLabel(code)
-                row.addView(keyButton(slot, code, label))
-                any = true
-            }
-            if (any) kp.addView(row)
+        panel.addView(handleWrap)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        val hint = TextView(this).apply {
-            text = "拖动面板顶部小条移动面板 · 长按按键可改键或隐藏，自动记忆"
-            textSize = 11f
-            setTextColor(Color.parseColor("#AAAAAA"))
+        fun pBtn(label: String): TextView = TextView(this).apply {
+            text = label
+            textSize = 13f
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#B32E2E33"))
+            }
+            val lp = LinearLayout.LayoutParams(0, dp(44), 1f)
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = lp
+            isClickable = true
         }
-        kp.addView(hint)
-        keypad = kp
+        val keysBtn = pBtn(if (keysVisible) "隐藏虚拟按键" else "显示虚拟按键")
+        keysBtn.setOnClickListener {
+            keysVisible = !keysVisible
+            keysOverlay?.visibility = if (keysVisible) View.VISIBLE else View.GONE
+            keysBtn.text = if (keysVisible) "隐藏虚拟按键" else "显示虚拟按键"
+        }
+        val backBtn = pBtn("返回游戏库")
+        backBtn.setOnClickListener { finish() }
+        val hideBtn = pBtn("收起")
+        hideBtn.setOnClickListener { panel.visibility = View.GONE }
+        row.addView(keysBtn)
+        row.addView(backBtn)
+        row.addView(hideBtn)
+        panel.addView(row)
+        ballPanel = panel
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             setMargins(dp(8), 0, dp(8), dp(12))
         }
-        root.addView(kp, lp)
-        kp.translationX = panelTx
-        kp.translationY = panelTy
+        root.addView(panel, lp)
+        panel.translationX = panelTx
+        panel.translationY = panelTy
     }
 
     private fun ensureLocalGamesCopied() {
         try {
             val destBase = File(filesDir, "games")
-            val marker = File(destBase, ".copied_v2")
+            val marker = File(destBase, ".copied_v3")
             if (marker.exists() && File(destBase, "minigames/index.html").exists()) return
             destBase.mkdirs()
             copyAssetTree("games", destBase)
@@ -2709,36 +2702,6 @@ class GameActivity : ComponentActivity() {
                 }
             } catch (t: Throwable) { Log.w("GameActivity", "copy asset failed: " + name, t) }
         }
-    }
-
-    private fun scheduleMcWatchdog() {
-        val diagJs = "(function(){var t=document.getElementById('boot_status');var s=t?t.textContent:'';" +
-            "var l='';try{l=(window.__log||[]).slice(-3).join(' | ')}catch(e){}" +
-            "var er='';try{er=window.__err||''}catch(e){}" +
-            "return s+' || '+l+' || '+er;})()"
-        val check = object : Runnable {
-            var round = 0
-            override fun run() {
-                round++
-                try {
-                    webView.evaluateJavascript(diagJs) { result ->
-                        try {
-                            if (result != null && result.contains("Loading Eaglercraft")) {
-                                val plain = result.replace("\\\"", "\"").replace("\"", "").trim()
-                                val tail = if (plain.length > 150) plain.takeLast(150) else plain
-                                val msg = if (round <= 1)
-                                    "MC 仍在加载运行时，请稍候…（" + tail + "）"
-                                else
-                                    "MC 卡在加载页。诊断：" + tail + " 可返回游戏库改用「浏览器」打开"
-                                Toast.makeText(this@GameActivity, msg, Toast.LENGTH_LONG).show()
-                            }
-                        } catch (t: Throwable) { }
-                    }
-                } catch (t: Throwable) { }
-                if (round < 2) handler.postDelayed(this, 45000)
-            }
-        }
-        handler.postDelayed(check, 25000)
     }
 
     override fun onDestroy() {
