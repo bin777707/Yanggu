@@ -272,6 +272,22 @@ jobs:
           nt4 = nt4.replace(old_exit_else, "            hintToast?.cancel()\n            try {\n                val exitIntent = android.content.Intent(activity, acr.browser.lightning.MiniMainActivity::class.java)\n                exitIntent.action = \"com.larus.nova.EXIT_ALL\"\n                exitIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)\n                activity.startActivity(exitIntent)\n            } catch (t: Throwable) { }\n            try { activity.finishAndRemoveTask() } catch (t: Throwable) { activity.finishAffinity() }", 1)
           open(nav4_p, 'w', encoding='utf-8').write(nt4)
           print('browser patched4: doubao-root double-swipe gate for all tab types, leftover home tabs purged on doubao launch, close last/all or land-on-home returns to doubao, exitApp EXIT_ALL kills Mini task + cancels hint toast')
+          pres5_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
+          pt5 = open(pres5_p, encoding='utf-8').read()
+          old_init5 = "                if (initLast != null && initLast.url.contains(\"doubao.com\")) {"
+          assert pt5.count(old_init5) == 1, pt5.count(old_init5)
+          pt5 = pt5.replace(old_init5, "                if (initLast != null && initLast.tabType == TabModel.Type.EPHEMERAL) {", 1)
+          old_new5 = "                createNewTabAndSelect(\n                    tabInitializer = UrlInitializer(action.url),\n                    shouldSelect = true,\n                    tabType = TabModel.Type.EPHEMERAL\n                )\n            }\n\n            BrowserContract.Action.Panic -> panicClean()"
+          assert pt5.count(old_new5) == 1, pt5.count(old_new5)
+          pt5 = pt5.replace(old_new5, "                createNewTabAndSelect(\n                    tabInitializer = UrlInitializer(action.url),\n                    shouldSelect = true,\n                    tabType = TabModel.Type.EPHEMERAL\n                )\n                if (action.url.contains(\"doubao.com\")) {\n                    try {\n                        model.tabsListChanges().first().filter { it.id != currentTab?.id && isHomeTabUrl(it.url) }.forEach { model.deleteTab(it.id) }\n                        state.updateSelf { updateTabViewState() }\n                    } catch (t: Throwable) { }\n                }\n            }\n\n            BrowserContract.Action.Panic -> panicClean()", 1)
+          open(pres5_p, 'w', encoding='utf-8').write(pt5)
+          nav5_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserNavigator.kt'
+          nt5 = open(nav5_p, encoding='utf-8').read()
+          anchor_cb5 = "    override suspend fun closeBrowser() {"
+          assert nt5.count(anchor_cb5) == 1, nt5.count(anchor_cb5)
+          nt5 = nt5.replace(anchor_cb5, anchor_cb5 + "\n        hintToast?.cancel()", 1)
+          open(nav5_p, 'w', encoding='utf-8').write(nt5)
+          print('browser patched5: init purge gated on EPHEMERAL tabType (urlStateFlow empty at init), warm purge also after new tab selected, closeBrowser cancels hint toast')
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 
