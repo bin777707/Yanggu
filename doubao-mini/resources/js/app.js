@@ -733,7 +733,7 @@ function md(src) {
 }
 function attsHTML(atts = []) {
   return atts.map(a => {
-    if (a.type === 'img') return `<div class="m-thumbs"><img src="${a.src}"></div>`;
+    if (a.type === 'img') { const rs = resolveImg(a.src); if (/^https?:/i.test(a.src || '')) queueImgCache(a.src); return `<div class="m-thumbs"><img src="${escHtml(rs)}" data-imgsrc="${escHtml(a.src)}" onerror="this.style.opacity='0'" alt=""></div>`; }
     if (a.type === 'video') return `<div class="m-thumbs"><video src="${a.src}" controls playsinline preload="metadata"></video></div>`;
     if (a.type === 'grad') return `<div class="m-thumbs"><div style="width:88px;height:88px;border-radius:10px;background:${a.css}"></div></div>`;
     if (a.type === 'file') return `<div class="m-thumbs"><div class="f">📄 ${a.name}</div></div>`;
@@ -970,6 +970,56 @@ function sendMsg() {
 
 /* ---------------- 附件 / 相机 / 通话 ---------------- */
 
+/* ---------------- 图片离线缓存（远程图落盘，离线优先本地缓存，修「最近」破图） ---------------- */
+let imgCache = {};
+try { imgCache = JSON.parse(localStorage.getItem('dbxImgCacheV1') || '{}'); } catch { imgCache = {}; }
+const imgCachePending = new Set();
+function imgCacheSave() {
+  try {
+    const keys = Object.keys(imgCache);
+    let total = keys.reduce((s, k) => s + (imgCache[k] ? imgCache[k].length : 0), 0);
+    while (total > 4500000 && keys.length > 1) { const k = keys.shift(); total -= imgCache[k].length; delete imgCache[k]; }
+    localStorage.setItem('dbxImgCacheV1', JSON.stringify(imgCache));
+  } catch { try { const ks = Object.keys(imgCache).slice(-24); const keep = {}; ks.forEach(k => { keep[k] = imgCache[k]; }); imgCache = keep; localStorage.setItem('dbxImgCacheV1', JSON.stringify(imgCache)); } catch {} }
+}
+function resolveImg(src) { return (src && imgCache[src]) || src || ''; }
+function queueImgCache(src) {
+  if (!src || src.indexOf('data:') === 0 || src.indexOf('blob:') === 0 || imgCache[src] || imgCachePending.has(src)) return;
+  imgCachePending.add(src);
+  try {
+    if (window.MiniBridge && window.MiniBridge.postMessage) { window.MiniBridge.postMessage(JSON.stringify({ action: 'cacheImg', url: src })); return; }
+  } catch {}
+  if (typeof fetch !== 'function') { imgCachePending.delete(src); return; }
+  fetch(src).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(b); }))
+    .then(d => { if (d && window.__nativeImgCache) window.__nativeImgCache(src, d); else imgCachePending.delete(src); })
+    .catch(() => imgCachePending.delete(src));
+}
+window.__nativeImgCache = (url, dataUrl) => {
+  imgCachePending.delete(url);
+  if (!url || !dataUrl) return;
+  imgCache[url] = dataUrl;
+  imgCacheSave();
+  try {
+    document.querySelectorAll('img[data-imgsrc]').forEach(im => { if (im.dataset && im.dataset.imgsrc === url) { im.src = dataUrl; im.style.opacity = ''; } });
+  } catch {}
+  try { renderAttachRecent(); } catch {}
+};
+function warmImgCache() {
+  try {
+    const seen = new Set(); const list = [];
+    (state.chats || []).forEach(c => (c.msgs || []).forEach(m => (m.atts || []).forEach(a => {
+      if (a.type === 'img' && a.src && /^https?:/i.test(a.src) && !seen.has(a.src)) { seen.add(a.src); list.push(a.src); }
+    })));
+    list.slice(-40).forEach(u => queueImgCache(u));
+  } catch {}
+}
+try {
+  window.addEventListener('online', () => {
+    try { renderAttachRecent(); } catch {}
+    try { document.querySelectorAll('img[data-imgsrc]').forEach(im => { const u = im.dataset && im.dataset.imgsrc; if (u && !imgCache[u]) queueImgCache(u); else if (u) { im.src = resolveImg(u); im.style.opacity = ''; } }); } catch {}
+  });
+} catch {}
+
 function renderAttachRecent() {
   const rec = $('#ap-recent'); if (!rec) return;
   rec.innerHTML = '';
@@ -986,7 +1036,15 @@ function renderAttachRecent() {
     const d = document.createElement('div');
     const chosen = state.atts.some(a => a.type === 'img' && a.src === src);
     d.className = 'ap-ph' + (chosen ? ' sel' : '');
-    d.innerHTML = '<img src="' + escHtml(src) + '" alt="">' + (chosen ? '<span class="ap-ph-check">✓</span>' : '');
+    const cachedImg = imgCache[src];
+    const onlineNow = (typeof navigator === 'undefined') || navigator.onLine !== false;
+    if (cachedImg || onlineNow) {
+      if (/^https?:/i.test(src)) queueImgCache(src);
+      d.innerHTML = '<img src="' + escHtml(resolveImg(src)) + '" data-imgsrc="' + escHtml(src) + '" alt="" onerror="this.style.opacity=\'0\'">' + (chosen ? '<span class="ap-ph-check">✓</span>' : '');
+    } else {
+      if (/^https?:/i.test(src)) queueImgCache(src);
+      d.innerHTML = '<span class="ap-ph-none">离线无缓存</span>' + (chosen ? '<span class="ap-ph-check">✓</span>' : '');
+    }
     d.onclick = () => {
       const idx = state.atts.findIndex(a => a.type === 'img' && a.src === src);
       if (idx >= 0) state.atts.splice(idx, 1);
@@ -5283,5 +5341,6 @@ function boot() {
   ensureMainChat();
   cleanupSeedChats();
   switchView('home');
+  setTimeout(warmImgCache, 1500);
 }
 document.addEventListener('DOMContentLoaded', boot);

@@ -131,16 +131,17 @@ class MiniMainActivity : ComponentActivity() {
 
     private val chatCameraLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val f = chatPhotoFile
+            val pending = readPendingCapture()
+            val f = chatPhotoFile ?: pending.first
             chatPhotoFile = null
+            clearPendingCapture()
             hideChatLoading()
-            if (result.resultCode == Activity.RESULT_OK && f != null && f.exists() && f.length() > 0) {
-                val src = f
+            if (result.resultCode == Activity.RESULT_OK) {
+                val src = f ?: File(tempPhotoDir(), "chat_capture.jpg")
                 Thread {
                     try {
-                        val bmp = decodeSampledFile(src, 2048) ?: throw IllegalStateException("decode")
-                        val rotated = applyExifFile(src, bmp)
-                        runOnUiThread { showChatCrop(rotated, src) }
+                        val bmp = resolveCapturedBitmap(result.data, f, pending.second) ?: throw IllegalStateException("empty")
+                        runOnUiThread { showChatCrop(bmp, src) }
                     } catch (t: Throwable) {
                         Log.w(TAG, "chat camera decode failed", t)
                         try { src.delete() } catch (t2: Throwable) { }
@@ -160,24 +161,31 @@ class MiniMainActivity : ComponentActivity() {
 
     private val cameraLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val f = photoFile
+            val pending = readPendingCapture()
+            val f = photoFile ?: pending.first
             photoFile = null
-            if (result.resultCode == Activity.RESULT_OK && f != null && f.exists() && f.length() > 0) {
+            clearPendingCapture()
+            if (result.resultCode == Activity.RESULT_OK) {
                 Thread {
                     try {
-                        val bmp = decodeSampledFile(f, 2048) ?: throw IllegalStateException("decode")
-                        val rotated = applyExifFile(f, bmp)
-                        val url = bitmapToDataUrl(rotated, 88)
-                        val name = f.name
-                        f.delete()
-                        runOnUiThread { deliverPhoto(url, name) }
+                        val bmp = resolveCapturedBitmap(result.data, f, pending.second)
+                        if (bmp != null) {
+                            val url = bitmapToDataUrl(bmp, 88)
+                            val name = f?.name ?: "camera.jpg"
+                            runOnUiThread { deliverPhoto(url, name) }
+                        } else {
+                            Log.w(TAG, "camera capture empty: file=" + (f?.absolutePath ?: "null") + " len=" + (f?.length() ?: -1L))
+                            runOnUiThread { deliverPhoto(null, "error") }
+                        }
                     } catch (t: Throwable) {
                         Log.w(TAG, "camera photo failed", t)
                         runOnUiThread { deliverPhoto(null, "error") }
+                    } finally {
+                        try { f?.delete() } catch (t2: Throwable) { }
                     }
                 }.start()
             } else {
-                f?.delete()
+                try { f?.delete() } catch (t: Throwable) { }
                 deliverPhoto(null, "cancel")
             }
         }
@@ -231,6 +239,9 @@ class MiniMainActivity : ComponentActivity() {
                 } else if (obj.optString("action") == "cacheAvatar") {
                     val u = obj.optString("url")
                     if (u.isNotEmpty()) Thread { cacheAvatarNative(u) }.start()
+                } else if (obj.optString("action") == "cacheImg") {
+                    val u = obj.optString("url")
+                    if (u.isNotEmpty()) Thread { cacheImageNative(u) }.start()
                 } else if (obj.optString("action") == "fetchImages") {
                     val ids = obj.optJSONArray("ids") ?: JSONArray()
                     val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
@@ -1339,6 +1350,7 @@ class MiniMainActivity : ComponentActivity() {
             // 固定文件名覆盖写入：套壳拍照只保留最近一张临时文件，投递后即删，不累积膨胀
             val f = File(tempPhotoDir(), "chat_capture.jpg")
             chatPhotoFile = f
+            markPendingCapture(f)
             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.miniphoto", f)
             val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
@@ -1346,6 +1358,7 @@ class MiniMainActivity : ComponentActivity() {
             }
             if (intent.resolveActivity(packageManager) == null) {
                 chatPhotoFile = null
+                clearPendingCapture()
                 toastViaMain("未找到相机应用")
                 return
             }
@@ -1353,6 +1366,7 @@ class MiniMainActivity : ComponentActivity() {
         } catch (t: Throwable) {
             Log.w(TAG, "chat camera launch failed", t)
             chatPhotoFile = null
+            clearPendingCapture()
         }
     }
 
@@ -1496,6 +1510,7 @@ class MiniMainActivity : ComponentActivity() {
             val dir = File(cacheDir, "miniphoto").apply { mkdirs() }
             val f = File(dir, "IMG_" + System.currentTimeMillis() + ".jpg")
             photoFile = f
+            markPendingCapture(f)
             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.miniphoto", f)
             val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
@@ -1503,6 +1518,7 @@ class MiniMainActivity : ComponentActivity() {
             }
             if (intent.resolveActivity(packageManager) == null) {
                 photoFile = null
+                clearPendingCapture()
                 deliverPhoto(null, "nocamera")
                 return
             }
@@ -1510,6 +1526,7 @@ class MiniMainActivity : ComponentActivity() {
         } catch (t: Throwable) {
             Log.w(TAG, "launch camera failed", t)
             photoFile = null
+            clearPendingCapture()
             deliverPhoto(null, "error")
         }
     }
@@ -1607,6 +1624,89 @@ class MiniMainActivity : ComponentActivity() {
                 if (::webView.isInitialized) webView.evaluateJavascript("window.__nativeAvatar&&window.__nativeAvatar(" + JSONObject.quote(url) + "," + JSONObject.quote(data) + ")", null)
             }
         } catch (t: Throwable) { Log.w(TAG, "cacheAvatar failed", t) }
+    }
+
+    private fun markPendingCapture(f: File) {
+        try { File(tempPhotoDir(), "pending_capture.txt").writeText(f.absolutePath + "|" + System.currentTimeMillis()) } catch (t: Throwable) { }
+    }
+
+    private fun readPendingCapture(): Pair<File?, Long> {
+        try {
+            val pf = File(tempPhotoDir(), "pending_capture.txt")
+            if (pf.exists()) {
+                val parts = pf.readText().trim().split("|")
+                if (parts.size >= 2) {
+                    val ts = parts[1].toLongOrNull() ?: System.currentTimeMillis()
+                    return Pair(File(parts[0]), ts)
+                }
+            }
+        } catch (t: Throwable) { }
+        return Pair(null, System.currentTimeMillis())
+    }
+
+    private fun clearPendingCapture() {
+        try { File(tempPhotoDir(), "pending_capture.txt").delete() } catch (t: Throwable) { }
+    }
+
+    private fun resolveCapturedBitmap(data: Intent?, f: File?, launchTs: Long): Bitmap? {
+        try {
+            if (f != null && f.exists() && f.length() > 0) {
+                val bmp = decodeSampledFile(f, 2048)
+                if (bmp != null) return applyExifFile(f, bmp)
+            }
+        } catch (t: Throwable) { Log.w(TAG, "capture file decode failed", t) }
+        try {
+            val uri = data?.data
+            if (uri != null) {
+                val bmp = decodeSampledUri(uri, 2048)
+                if (bmp != null) return applyExifUri(uri, bmp)
+            }
+        } catch (t: Throwable) { }
+        try {
+            val th = data?.extras?.get("data") as? Bitmap
+            if (th != null) return th
+        } catch (t: Throwable) { }
+        try {
+            val cand = tempPhotoDir().listFiles()?.filter { it.isFile && it.name.endsWith(".jpg", true) && it.lastModified() >= launchTs - 30000 }?.maxByOrNull { it.lastModified() }
+            if (cand != null && cand.length() > 0) {
+                val bmp = decodeSampledFile(cand, 2048)
+                if (bmp != null) return applyExifFile(cand, bmp)
+            }
+        } catch (t: Throwable) { }
+        try {
+            if (hasPhotosPerm()) {
+                val base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val since = ((launchTs - 120000L) / 1000L).toString()
+                contentResolver.query(base, arrayOf(MediaStore.Images.Media._ID), MediaStore.Images.Media.DATE_ADDED + ">=?", arrayOf(since), MediaStore.Images.Media.DATE_ADDED + " DESC")?.use { c ->
+                    if (c.moveToFirst()) {
+                        val u = base.buildUpon().appendPath(c.getLong(0).toString()).build()
+                        val bmp = decodeSampledUri(u, 2048)
+                        if (bmp != null) return applyExifUri(u, bmp)
+                    }
+                }
+            }
+        } catch (t: Throwable) { Log.w(TAG, "capture mediastore fallback failed", t) }
+        return null
+    }
+
+    private fun cacheImageNative(url: String) {
+        try {
+            val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 9000; readTimeout = 9000; requestMethod = "GET"
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+            }
+            if (conn.responseCode !in 200..299) { conn.disconnect(); return }
+            val bmp = BitmapFactory.decodeStream(conn.inputStream)
+            conn.disconnect()
+            if (bmp == null) return
+            val maxDim = 1024f
+            val scale = minOf(1f, maxDim / maxOf(bmp.width, bmp.height).toFloat())
+            val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * scale).toInt()), maxOf(1, (bmp.height * scale).toInt()), true) else bmp
+            val data = bitmapToDataUrl(scaled, 80)
+            runOnUiThread {
+                if (::webView.isInitialized) webView.evaluateJavascript("window.__nativeImgCache&&window.__nativeImgCache(" + JSONObject.quote(url) + "," + JSONObject.quote(data) + ")", null)
+            }
+        } catch (t: Throwable) { Log.w(TAG, "cacheImg failed", t) }
     }
 
     private fun fetchImages(ids: List<Long>) {
