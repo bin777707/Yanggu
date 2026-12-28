@@ -47,9 +47,28 @@ try {
 
 function seedChats() {
   const t = ['新对话', '文章提取整理与衔接', '图片相关', '图片相关', '英语听力问答任务说明', '学科名作业（2026年12月17日）', '解答（Markdown格式）', '对话主题'];
-  const c = t.map((title, i) => ({ id: 'c' + Date.now() + i, title, ts: Date.now() - i * 864e5, msgs: [] }));
+  const c = t.map((title, i) => ({ id: 'c' + Date.now() + i, title, ts: Date.now() - i * 864e5, msgs: [], seed: true }));
   store.set('chats', c);
+  store.set('seedIds', c.map(x => x.id));
   return c;
+}
+const SEED_TITLES = ['新对话', '文章提取整理与衔接', '图片相关', '英语听力问答任务说明', '学科名作业（2026年12月17日）', '解答（Markdown格式）', '对话主题'];
+function cleanupSeedChats() {
+  try {
+    let ids = store.get('seedIds', null);
+    if (!Array.isArray(ids)) {
+      ids = state.chats.filter(c => c.id !== 'main' && !c.serviceId && !(c.msgs || []).length && (c.seed || SEED_TITLES.includes(c.title))).map(c => c.id);
+      store.set('seedIds', ids);
+    }
+    const idSet = new Set(ids);
+    const before = state.chats.length;
+    state.chats = state.chats.filter(c => !idSet.has(c.id) && !c.seed);
+    if (state.chats.length !== before) {
+      if (!state.chats.some(c => c.id === state.activeId)) state.activeId = state.chats[0] ? state.chats[0].id : 'main';
+      saveChats();
+      renderChatList($('#sb-search-input')?.value || '');
+    }
+  } catch {}
 }
 const saveChats = () => store.set('chats', state.chats.map(ch => ({
   ...ch,
@@ -80,8 +99,30 @@ function accInitials(name) {
   return r.toUpperCase();
 }
 function avatarInner(p = curProfile()) {
+  if (p && p.avatarData) return `<img src="${escHtml(p.avatarData)}" alt="">`;
   if (p && validAvatarUrl(p.avatarUrl)) return `<img src="${escHtml(p.avatarUrl)}" alt="">`;
   return escHtml(accInitials(p && p.name));
+}
+async function cacheAvatarImage(p) {
+  try {
+    const url = p.avatarUrl;
+    if (!url || p.avatarSrc === url) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const cv = document.createElement('canvas');
+    const S = 96; cv.width = S; cv.height = S;
+    const cx = cv.getContext('2d');
+    const r = Math.max(S / img.width, S / img.height);
+    const w = img.width * r, h = img.height * r;
+    cx.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    const data = cv.toDataURL('image/jpeg', 0.82);
+    const prof = state.profile;
+    if (!prof || prof.avatarUrl !== url) return;
+    prof.avatarData = data; prof.avatarSrc = url;
+    store.set('profile', prof);
+    renderAccount();
+  } catch {}
 }
 function formatPhone(raw) {
   const v = String(raw || '').trim();
@@ -233,6 +274,8 @@ const activeChat = () => state.chats.find(c => c.id === state.activeId);
 function openWebChat(c) {
   state.activeSyncedId = c.id; state.activeId = null;
   renderChatList($('#sb-search-input').value);
+  if (navigator.onLine === false) { openDirectChat(c); return; }
+  cacheConvMessages(c);
   // 套壳模式：中间页直接内嵌网页版该会话（原生白底加载层遮住网页 loading），
   // 拍照/相册由原生悬浮小药丸接管（临时文件注入网页文件入口）；无原生桥时保持原有直连渲染
   if (nativeBridge()) {
@@ -254,6 +297,7 @@ function openWebChat(c) {
 /* AI 创作页：与会话相同的套壳逻辑（内嵌网页版创作页 + 原生屏蔽多余元素） */
 function openCreationWeb() {
   const url = 'https://www.doubao.com/chat/creation';
+  if (navigator.onLine === false) { switchView('aicreate'); renderAiCreate(); toast('当前离线，已打开本地示例页'); return; }
   if (nativeBridge()) {
     try {
       window.MiniBridge.postMessage(JSON.stringify({ action: 'openChatWeb', url, title: 'AI 创作', cookie: (state.settings && state.settings.cookie) || '' }));
@@ -375,7 +419,7 @@ function renderChatList(filter = '') {
     box.appendChild(el);
   };
   for (const c of state.syncedChats) mk('synced', c, '');
-  for (const c of state.chats) { if (c.id !== 'main') mk('local', c, ''); }
+  for (const c of state.chats) { if (c.id !== 'main' && !(c.serviceId && state.syncedChats.some(s => String(s.id) === String(c.serviceId)))) mk('local', c, ''); }
   if (!any) box.innerHTML = searching ? '<div class="dr-empty">没有匹配的对话</div>' : (archivedView ? '' : '<div class="dr-empty">暂无对话</div>');
   syncDrawerChrome();
 }
@@ -4467,6 +4511,7 @@ async function syncDirect() {
     if (convs && convs.length) {
       applySyncData({ conversations: convs }, '浏览器登录');
       toast('已同步网页版对话 ' + convs.length + ' 条');
+      (async () => { for (const c of convs.slice(0, 10)) { try { await cacheConvMessages(c); } catch {} } })();
     }
     const quota = await dbxGetQuota().catch(() => null);
     if (quota && quota.pools && quota.pools.length) {
@@ -4518,6 +4563,11 @@ window.__nativeSetTheme = dark => {
 };
 window.__nativeShellFail = url => {
   try {
+    if (String(url).includes('/chat/creation')) {
+      try { window.MiniBridge.postMessage(JSON.stringify({ action: 'closeChatWeb' })); } catch {}
+      switchView('aicreate'); renderAiCreate(); toast('网页版创作页加载失败，已打开本地示例页');
+      return;
+    }
     const c = (state.syncedChats || []).find(x => x.url === url || ('https://www.doubao.com/chat/' + x.id) === url);
     if (c && state.activeSyncedId === c.id && hasDirectCookie()) {
       try { window.MiniBridge.postMessage(JSON.stringify({ action: 'closeChatWeb' })); } catch {}
@@ -4554,6 +4604,8 @@ function applySyncData(raw, sourceLabel) {
   if (!bio && prof.bio === '这个人很懒，什么都没写') prof.bio = '';
   if (name) prof.name = name;
   if (validAvatarUrl(avatarUrl)) prof.avatarUrl = avatarUrl;
+  if (validAvatarUrl(avatarUrl) && prof.avatarSrc !== avatarUrl) prof.avatarData = '';
+  if (prof.avatarUrl) cacheAvatarImage(prof);
   if (phone) prof.phone = formatPhone(phone);
   if (userId) prof.doubaoId = String(userId);
   if (bio) prof.bio = bio;
@@ -4561,6 +4613,7 @@ function applySyncData(raw, sourceLabel) {
   const devs = Array.isArray(data.devices) ? data.devices.map(dv => ({ name: String(dv.name || dv.device || '已登录设备'), time: String(dv.time || dv.lastActive || '已登录') })).filter(dv => dv.name) : null;
   if (devs && devs.length) prof.devices = devs;
   state.profile = prof; store.set('profile', prof);
+  if (!prof.demo) cleanupSeedChats();
   const convs = normalizeConversations(data.conversations || data.chats || data.chatList || data.sessions || data.session_list);
   if (convs.length) { const kept = convs.filter(c => !deletedSyncedIds.has(String(c.id))); kept.forEach(c => { c.archived = archivedSyncedIds.has(String(c.id)); }); state.syncedChats = kept; store.set('syncedChats', kept); state.activeSyncedId = null; }
   // 页面桥接抓到的当前对话历史: 落到本地卡片 (serviceId 关联, 服务模式发送可续接)
@@ -4629,6 +4682,19 @@ async function refreshDirectChat(c) {
     if (msgs.length) { c.msgs = msgs; saveChats(); renderMsgs(); }
   } catch (e) { toast('刷新对话失败：' + e.message); }
 }
+async function cacheConvMessages(c) {
+  if (!c || !c.id || !hasDirectCookie()) return;
+  try {
+    const data = await dbxOpenConversation(String(c.id));
+    const msgs = directMsgsMap(data.messages || []);
+    if (!msgs.length) return;
+    let chat = state.chats.find(x => x.serviceId === c.id);
+    if (!chat) { chat = { id: 'svc_' + c.id, serviceId: c.id, title: c.title || '网页版对话', ts: Date.now(), msgs }; state.chats.unshift(chat); }
+    else chat.msgs = msgs;
+    if (data.conversation && data.conversation.title) chat.title = data.conversation.title;
+    saveChats();
+  } catch {}
+}
 async function openDirectChat(c) {
   let chat = state.chats.find(x => x.serviceId === c.id);
   if (!chat) {
@@ -4655,10 +4721,11 @@ async function openDirectChat(c) {
       saveChats(); $('#topbar-title').textContent = chat.title;
       renderChatList($('#sb-search-input').value);
     }
-    if (!msgs.length) toast('该对话暂无可加载的历史消息');
+    if (!msgs.length && !(chat.msgs || []).length) toast('该对话暂无可加载的历史消息');
   } catch (e) {
     loading.remove();
-    toast('加载网页版对话失败：' + e.message);
+    if (chat.msgs && chat.msgs.length) { renderMsgs(); toast('当前网络不可用，已展示本地缓存的对话'); }
+    else toast('加载网页版对话失败：' + e.message);
   }
 }
 function deleteSyncedChat(c) {
