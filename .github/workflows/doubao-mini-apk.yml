@@ -54,19 +54,28 @@ jobs:
 
       - name: Fetch offline web games into assets
         run: |
-          mkdir -p gamesrc lightning-src/app/src/main/assets/games/minigames lightning-src/app/src/main/assets/games/2048 lightning-src/app/src/main/assets/games/troll-adventure lightning-src/app/src/main/assets/games/stillwater lightning-src/app/src/main/assets/games/familiar
+          mkdir -p gamesrc lightning-src/app/src/main/assets/games/minigames lightning-src/app/src/main/assets/games/2048 lightning-src/app/src/main/assets/games/troll-adventure lightning-src/app/src/main/assets/games/radius-raid lightning-src/app/src/main/assets/games/onoff lightning-src/app/src/main/assets/games/black-hole-square lightning-src/app/src/main/assets/games/spartan lightning-src/app/src/main/assets/games/norman
           curl -fsSL --retry 3 https://codeload.github.com/philipposk/MiniGames/zip/refs/heads/main -o gamesrc/mg.zip
           curl -fsSL --retry 3 https://codeload.github.com/gabrielecirulli/2048/zip/refs/heads/master -o gamesrc/g2048.zip
           curl -fsSL --retry 3 https://codeload.github.com/godup233-hash/html5-mini-games/zip/refs/heads/main -o gamesrc/troll.zip
-          curl -fsSL --retry 3 https://codeload.github.com/duysqubix/web-arcade/zip/refs/heads/main -o gamesrc/arcade.zip
-          for d in mg g2048 troll arcade; do mkdir -p gamesrc/$d && python3 -m zipfile -e gamesrc/$d.zip gamesrc/$d; done
+          curl -fsSL --retry 3 https://codeload.github.com/jackrugile/radius-raid-js13k/zip/refs/heads/master -o gamesrc/radius.zip
+          curl -fsSL --retry 3 https://codeload.github.com/starzonmyarmz/js13k-2018/zip/refs/heads/gh-pages -o gamesrc/starz.zip
+          curl -fsSL --retry 3 https://codeload.github.com/Quinten/black-hole-square/zip/refs/heads/master -o gamesrc/holesq.zip
+          curl -fsSL --retry 3 https://codeload.github.com/ferronsays/js13k-TheLastSpartan/zip/refs/heads/master -o gamesrc/spartan.zip
+          for d in mg g2048 troll radius starz holesq spartan; do mkdir -p gamesrc/$d && python3 -m zipfile -e gamesrc/$d.zip gamesrc/$d; done
           cp -r gamesrc/mg/*/. lightning-src/app/src/main/assets/games/minigames/
           cp -r gamesrc/g2048/*/. lightning-src/app/src/main/assets/games/2048/
           cp -r gamesrc/troll/*/games/platformer/troll-adventure/. lightning-src/app/src/main/assets/games/troll-adventure/
-          cp gamesrc/arcade/*/games/stillwater/index.html lightning-src/app/src/main/assets/games/stillwater/index.html
-          cp gamesrc/arcade/*/games/familiar/index.html lightning-src/app/src/main/assets/games/familiar/index.html
+          cp -r gamesrc/radius/*/. lightning-src/app/src/main/assets/games/radius-raid/
+          rm -f lightning-src/app/src/main/assets/games/radius-raid/min.zip lightning-src/app/src/main/assets/games/radius-raid/min.html
+          sed -i "s|location.href = 'http://js13kgames.com';|void 0;|" lightning-src/app/src/main/assets/games/radius-raid/js/game.js
+          cp gamesrc/starz/*/index.html gamesrc/starz/*/index.js gamesrc/starz/*/styles.css gamesrc/starz/*/LICENSE lightning-src/app/src/main/assets/games/onoff/
+          cp -r gamesrc/holesq/*/public/. lightning-src/app/src/main/assets/games/black-hole-square/
+          cp gamesrc/holesq/*/LICENSE lightning-src/app/src/main/assets/games/black-hole-square/LICENSE
+          cp gamesrc/spartan/*/dist/index.html lightning-src/app/src/main/assets/games/spartan/index.html
+          cp gamesrc/spartan/*/LICENSE lightning-src/app/src/main/assets/games/spartan/LICENSE
+          cp -r games-bundle/norman/. lightning-src/app/src/main/assets/games/norman/
           cp gamesrc/mg/*/LICENSE* lightning-src/app/src/main/assets/games/minigames/ 2>/dev/null || true
-          cp gamesrc/arcade/*/LICENSE* lightning-src/app/src/main/assets/games/ 2>/dev/null || true
           cat > lightning-src/app/src/main/assets/games/minigames/index.html <<'HTMLEOF'
           <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiniGames</title><style>body{margin:0;font-family:system-ui;background:#101418;color:#eee}h1{font-size:18px;padding:16px}a{display:block;margin:0 12px 10px;padding:14px 16px;background:#1c232c;border-radius:12px;color:#fff;text-decoration:none;font-size:16px}</style></head><body><h1>MiniGames 街机合集</h1><a href="bounce-ball/">落球过关 · Bounce Ball</a><a href="color-clash/">颜色反应 · Color Clash</a><a href="crossy-road/">过马路 · Crossy Road</a><a href="helix-drop/">螺旋下落 · Helix Drop</a><a href="piano-tap/">钢琴节奏 · Piano Tap</a><a href="rock-simulator/">岩石模拟 · Rock Simulator</a><a href="stick-runner/">无尽跑酷 · Stick Runner</a><a href="the-rising/">上升挑战 · The Rising</a></body></html>
           HTMLEOF
@@ -74,8 +83,11 @@ jobs:
           test -f lightning-src/app/src/main/assets/games/minigames/bounce-ball/index.html
           test -f lightning-src/app/src/main/assets/games/2048/index.html
           test -f lightning-src/app/src/main/assets/games/troll-adventure/index.html
-          test -f lightning-src/app/src/main/assets/games/stillwater/index.html
-          test -f lightning-src/app/src/main/assets/games/familiar/index.html
+          test -f lightning-src/app/src/main/assets/games/radius-raid/index.html
+          test -f lightning-src/app/src/main/assets/games/onoff/index.html
+          test -f lightning-src/app/src/main/assets/games/black-hole-square/index.html
+          test -f lightning-src/app/src/main/assets/games/spartan/index.html
+          test -f lightning-src/app/src/main/assets/games/norman/index.html
       - name: Install bundled Minecraft touch build
         run: |
           mkdir -p lightning-src/app/src/main/assets/games/mc

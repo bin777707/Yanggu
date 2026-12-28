@@ -2415,7 +2415,7 @@ class GameActivity : ComponentActivity() {
         "空格" to KeyEvent.KEYCODE_SPACE, "Shift" to KeyEvent.KEYCODE_SHIFT_LEFT, "Ctrl" to KeyEvent.KEYCODE_CTRL_LEFT,
         "E" to KeyEvent.KEYCODE_E, "F" to KeyEvent.KEYCODE_F, "Q" to KeyEvent.KEYCODE_Q, "R" to KeyEvent.KEYCODE_R,
         "T" to KeyEvent.KEYCODE_T, "Z" to KeyEvent.KEYCODE_Z, "X" to KeyEvent.KEYCODE_X, "C" to KeyEvent.KEYCODE_C,
-        "Enter" to KeyEvent.KEYCODE_ENTER, "Esc" to KeyEvent.KEYCODE_ESCAPE, "Tab" to KeyEvent.KEYCODE_TAB
+        "Enter" to KeyEvent.KEYCODE_ENTER, "Esc" to KeyEvent.KEYCODE_ESCAPE, "Tab" to KeyEvent.KEYCODE_TAB, "J" to KeyEvent.KEYCODE_J, "K" to KeyEvent.KEYCODE_K
     ) + (1..9).map { it.toString() to (KeyEvent.KEYCODE_1 + it - 1) }
 
     private fun keyLabel(code: Int): String = keyChoices.firstOrNull { it.second == code }?.first ?: "键"
@@ -2435,6 +2435,7 @@ class GameActivity : ComponentActivity() {
                 listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
                 listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D")),
                 listOf(s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("shift", KeyEvent.KEYCODE_SHIFT_LEFT, "Shift")),
+                listOf(s("j", KeyEvent.KEYCODE_J, "攻击J"), s("k", KeyEvent.KEYCODE_K, "防御K")),
                 arrows)
             "mc" -> listOf(
                 listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
@@ -2683,7 +2684,7 @@ class GameActivity : ComponentActivity() {
     private fun ensureLocalGamesCopied() {
         try {
             val destBase = File(filesDir, "games")
-            val marker = File(destBase, ".copied_v1")
+            val marker = File(destBase, ".copied_v2")
             if (marker.exists() && File(destBase, "minigames/index.html").exists()) return
             destBase.mkdirs()
             copyAssetTree("games", destBase)
