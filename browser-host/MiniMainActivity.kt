@@ -2191,6 +2191,12 @@ class GameActivity : ComponentActivity() {
             settings.setSupportZoom(true)
             settings.builtInZoomControls = false
             settings.displayZoomControls = false
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                    try { Log.w("GameActivity", "console " + consoleMessage.message() + " @ " + consoleMessage.sourceId() + ":" + consoleMessage.lineNumber()) } catch (t: Throwable) { }
+                    return true
+                }
+            }
         }
         root.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         interceptView = View(this).apply {
@@ -2220,11 +2226,6 @@ class GameActivity : ComponentActivity() {
                 // 跨源隔离头（外部浏览器无隔离头可正常运行）；COEP 可能拦截 data/blob worker。
                 return loader.shouldInterceptRequest(target)
                     ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
-            }
-
-            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
-                try { Log.w("GameActivity", "console " + consoleMessage.message() + " @ " + consoleMessage.sourceId() + ":" + consoleMessage.lineNumber()) } catch (t: Throwable) { }
-                return true
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
