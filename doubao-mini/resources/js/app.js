@@ -46,10 +46,8 @@ try {
 } catch {}
 
 function seedChats() {
-  const t = ['新对话', '文章提取整理与衔接', '图片相关', '图片相关', '英语听力问答任务说明', '学科名作业（2026年12月17日）', '解答（Markdown格式）', '对话主题'];
-  const c = t.map((title, i) => ({ id: 'c' + Date.now() + i, title, ts: Date.now() - i * 864e5, msgs: [], seed: true }));
+  const c = [{ id: 'main', title: '主对话', ts: Date.now(), msgs: [] }];
   store.set('chats', c);
-  store.set('seedIds', c.map(x => x.id));
   return c;
 }
 const SEED_TITLES = ['新对话', '文章提取整理与衔接', '图片相关', '英语听力问答任务说明', '学科名作业（2026年12月17日）', '解答（Markdown格式）', '对话主题'];
@@ -5143,6 +5141,7 @@ function boot() {
   initNative();
   if (hasDirectCookie()) syncDirect().catch(() => {});
   ensureMainChat();
+  cleanupSeedChats();
   switchView('home');
 }
 document.addEventListener('DOMContentLoaded', boot);

@@ -199,6 +199,37 @@ jobs:
           bt = bt.replace(old_sync, new_sync)
           open(bt_p, 'w', encoding='utf-8').write(bt)
           print('browser patched2: modern Chrome UA (constants+default), BottomTabs sheet sync via LaunchedEffect(openTabs)')
+          pres3_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
+          pt3 = open(pres3_p, encoding='utf-8').read()
+          anchor_imp3 = "import acr.browser.lightning.browser.tab.HomePageInitializer"
+          assert pt3.count(anchor_imp3) == 1, pt3.count(anchor_imp3)
+          pt3 = pt3.replace(anchor_imp3, anchor_imp3 + "\nimport acr.browser.lightning.constant.SCHEME_HOMEPAGE", 1)
+          anchor_fld = "    private var currentTab: TabModel? = null"
+          assert pt3.count(anchor_fld) == 1, pt3.count(anchor_fld)
+          pt3 = pt3.replace(anchor_fld, anchor_fld + "\n    private var lastRootBackMs = 0L", 1)
+          old_gb = "            currentTab?.canGoBack() == true -> currentTab?.goBack()"
+          assert pt3.count(old_gb) == 1, pt3.count(old_gb)
+          pt3 = pt3.replace(old_gb, "            currentTab?.canGoBack() == true && currentTab?.url?.isBlank() != true && currentTab?.url?.startsWith(SCHEME_HOMEPAGE) != true -> currentTab?.goBack()", 1)
+          old_root = "            currentTab?.canGoBack() == false -> if (incognitoMode) {"
+          assert pt3.count(old_root) == 1, pt3.count(old_root)
+          pt3 = pt3.replace(old_root, "            else -> if (incognitoMode) {", 1)
+          old_exit = "            } else {\n                navigator.exitApp()\n            }\n        }\n    }\n\n    private suspend fun onBackClick() {"
+          assert pt3.count(old_exit) == 1, pt3.count(old_exit)
+          pt3 = pt3.replace(old_exit, "            } else {\n                val now = System.currentTimeMillis()\n                if (now - lastRootBackMs < 2000) {\n                    navigator.exitApp()\n                } else {\n                    lastRootBackMs = now\n                    navigator.toastHint(\"再滑一次返回退出\")\n                }\n            }\n        }\n    }\n\n    private suspend fun onBackClick() {", 1)
+          open(pres3_p, 'w', encoding='utf-8').write(pt3)
+          con2_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserContract.kt'
+          ct2 = open(con2_p, encoding='utf-8').read()
+          anchor_con2 = "        fun exitApp()\n"
+          assert ct2.count(anchor_con2) == 1, ct2.count(anchor_con2)
+          ct2 = ct2.replace(anchor_con2, anchor_con2 + "\n        /**\n         * Show a transient toast hint.\n         */\n        fun toastHint(msg: String)\n", 1)
+          open(con2_p, 'w', encoding='utf-8').write(ct2)
+          nav2_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserNavigator.kt'
+          nt2 = open(nav2_p, encoding='utf-8').read()
+          anchor_nav2 = "    override fun launchIncognito(url: String?) {"
+          assert nt2.count(anchor_nav2) == 1, nt2.count(anchor_nav2)
+          nt2 = nt2.replace(anchor_nav2, "    override fun toastHint(msg: String) {\n        try { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show() } catch (t: Throwable) { }\n    }\n\n" + anchor_nav2, 1)
+          open(nav2_p, 'w', encoding='utf-8').write(nt2)
+          print('browser patched3: root back requires second quick swipe (hint toast), homepage/blank treated as root')
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 
