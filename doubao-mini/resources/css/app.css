@@ -765,6 +765,7 @@ button:focus{outline:none}
 .game-desc{font-size:12px;color:var(--sub,#999);margin-top:3px}
 .game-size{font-size:11px;color:var(--sub,#999);flex-shrink:0}
 .game-btn{border:none;background:var(--blue,#0066ff);color:#fff;font-size:14px;padding:8px 14px;border-radius:18px;flex-shrink:0}
+.game-btn.ghost{background:var(--card2,#eee);color:var(--text,#111)}
 .games-foot{padding:2px 16px 16px;font-size:11px;color:var(--sub,#999);text-align:center;margin:0}
 body.attach-on .toast{bottom:400px}
 

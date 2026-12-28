@@ -258,7 +258,9 @@ class MiniMainActivity : ComponentActivity() {
                     val title = obj.optString("title")
                     val orient = obj.optString("orientation")
                     val imported = obj.optBoolean("imported", false)
-                    runOnUiThread { openGame(entry, title, orient, imported) }
+                    val gid = obj.optString("gameId").ifEmpty { "game" }
+                    val prof = obj.optString("profile")
+                    runOnUiThread { openGame(entry, title, orient, imported, gid, prof) }
                 } else if (obj.optString("action") == "gameStatus") {
                     Thread { deliverGameStatus() }.start()
                 } else if (obj.optString("action") == "importGameHtml") {
@@ -1777,13 +1779,15 @@ class MiniMainActivity : ComponentActivity() {
         }
     }
 
-    private fun openGame(entry: String, title: String, orient: String, imported: Boolean) {
+    private fun openGame(entry: String, title: String, orient: String, imported: Boolean, gameId: String, profile: String) {
         try {
             val i = Intent(this, GameActivity::class.java).apply {
                 putExtra("entry", entry)
                 putExtra("title", title)
                 putExtra("orientation", orient)
                 putExtra("imported", imported)
+                putExtra("gameId", gameId)
+                putExtra("profile", profile)
             }
             startActivity(i)
         } catch (t: Throwable) {
@@ -2126,6 +2130,12 @@ class GameActivity : ComponentActivity() {
     private var keypad: LinearLayout? = null
     private var interceptView: View? = null
     private var interceptOn = false
+    private var gameId: String = "game"
+    private var profile: String = "casual"
+    private var rootFrame: FrameLayout? = null
+    private var keyOverrides: MutableMap<String, Int> = mutableMapOf()
+    private val longPressers = mutableMapOf<View, Runnable>()
+    private val longFired = mutableSetOf<View>()
     private val handler = Handler(Looper.getMainLooper())
     private val repeaters = mutableMapOf<View, Runnable>()
 
@@ -2134,10 +2144,14 @@ class GameActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val orient = intent.getStringExtra("orientation") ?: ""
+        gameId = intent.getStringExtra("gameId") ?: "game"
+        profile = intent.getStringExtra("profile") ?: ""
+        keyOverrides = loadKeyOverrides()
+        val orient = intent.getStringExtra("orientation") ?: "" 
         if (orient == "landscape") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         else if (orient == "portrait") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        rootFrame = root
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -2145,7 +2159,7 @@ class GameActivity : ComponentActivity() {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mediaPlaybackRequiresUserGesture = false
-            setSupportZoom(true)
+            settings.setSupportZoom(true)
             builtInZoomControls = false
             displayZoomControls = false
         }
@@ -2255,7 +2269,101 @@ class GameActivity : ComponentActivity() {
         } catch (t: Throwable) { }
     }
 
-    private fun keyButton(code: Int, label: String, wide: Boolean = false): TextView {
+    private data class KeySlot(val id: String, val keycode: Int, val label: String)
+
+    private val keyChoices: List<Pair<String, Int>> = listOf(
+        "W" to KeyEvent.KEYCODE_W, "A" to KeyEvent.KEYCODE_A, "S" to KeyEvent.KEYCODE_S, "D" to KeyEvent.KEYCODE_D,
+        "↑" to KeyEvent.KEYCODE_DPAD_UP, "↓" to KeyEvent.KEYCODE_DPAD_DOWN, "←" to KeyEvent.KEYCODE_DPAD_LEFT, "→" to KeyEvent.KEYCODE_DPAD_RIGHT,
+        "空格" to KeyEvent.KEYCODE_SPACE, "Shift" to KeyEvent.KEYCODE_SHIFT_LEFT, "Ctrl" to KeyEvent.KEYCODE_CTRL_LEFT,
+        "E" to KeyEvent.KEYCODE_E, "F" to KeyEvent.KEYCODE_F, "Q" to KeyEvent.KEYCODE_Q, "R" to KeyEvent.KEYCODE_R,
+        "T" to KeyEvent.KEYCODE_T, "Z" to KeyEvent.KEYCODE_Z, "X" to KeyEvent.KEYCODE_X, "C" to KeyEvent.KEYCODE_C,
+        "Enter" to KeyEvent.KEYCODE_ENTER, "Esc" to KeyEvent.KEYCODE_ESCAPE, "Tab" to KeyEvent.KEYCODE_TAB
+    ) + (1..9).map { it.toString() to (KeyEvent.KEYCODE_1 + it - 1) }
+
+    private fun keyLabel(code: Int): String = keyChoices.firstOrNull { it.second == code }?.first ?: "键"
+
+    private fun profileSlots(p: String): List<List<KeySlot>> {
+        fun s(id: String, kc: Int, label: String) = KeySlot(id, kc, label)
+        val arrows = listOf(
+            s("up", KeyEvent.KEYCODE_DPAD_UP, "↑"), s("down", KeyEvent.KEYCODE_DPAD_DOWN, "↓"),
+            s("left", KeyEvent.KEYCODE_DPAD_LEFT, "←"), s("right", KeyEvent.KEYCODE_DPAD_RIGHT, "→"))
+        return when (p) {
+            "arrows" -> listOf(arrows + listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("space", KeyEvent.KEYCODE_SPACE, "空格")))
+            "platformer" -> listOf(
+                listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
+                listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D"), s("space", KeyEvent.KEYCODE_SPACE, "空格")),
+                arrows)
+            "tour" -> listOf(
+                listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
+                listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D")),
+                listOf(s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("shift", KeyEvent.KEYCODE_SHIFT_LEFT, "Shift")),
+                arrows)
+            "mc" -> listOf(
+                listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
+                listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D")),
+                listOf(s("space", KeyEvent.KEYCODE_SPACE, "跳"), s("shift", KeyEvent.KEYCODE_SHIFT_LEFT, "潜行"), s("e", KeyEvent.KEYCODE_E, "背包"), s("f", KeyEvent.KEYCODE_F, "F")),
+                listOf(s("q", KeyEvent.KEYCODE_Q, "丢弃"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc"), s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("tab", KeyEvent.KEYCODE_TAB, "Tab")),
+                arrows,
+                (1..9).map { s("n" + it, KeyEvent.KEYCODE_1 + it - 1, it.toString()) })
+            else -> listOf(arrows, listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
+        }
+    }
+
+    private fun loadKeyOverrides(): MutableMap<String, Int> {
+        val m = mutableMapOf<String, Int>()
+        try {
+            val raw = getSharedPreferences("gamekeys_" + gameId, Context.MODE_PRIVATE).getString("slots", "") ?: ""
+            raw.split(";").forEach { part ->
+                val kv = part.split("=")
+                if (kv.size == 2) {
+                    val v = kv[1].toIntOrNull()
+                    if (v != null) m[kv[0]] = v
+                }
+            }
+        } catch (t: Throwable) { }
+        return m
+    }
+
+    private fun saveKeyOverrides() {
+        try {
+            val raw = keyOverrides.entries.joinToString(";") { it.key + "=" + it.value }
+            getSharedPreferences("gamekeys_" + gameId, Context.MODE_PRIVATE).edit().putString("slots", raw).apply()
+        } catch (t: Throwable) { }
+    }
+
+    private fun showRebindDialog(slot: KeySlot, btn: TextView) {
+        val names = keyChoices.map { it.first }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("设置按键 · " + slot.label)
+            .setItems(names) { _, which ->
+                val kc = keyChoices[which].second
+                keyOverrides[slot.id] = kc
+                saveKeyOverrides()
+                btn.text = keyLabel(kc)
+            }
+            .setNeutralButton("隐藏此按键") { _, _ ->
+                keyOverrides[slot.id] = -1
+                saveKeyOverrides()
+                rebuildKeypad()
+            }
+            .setPositiveButton("恢复默认") { _, _ ->
+                keyOverrides.remove(slot.id)
+                saveKeyOverrides()
+                rebuildKeypad()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun rebuildKeypad() {
+        val root = rootFrame ?: return
+        val kp = keypad ?: return
+        root.removeView(kp)
+        buildKeypad(root)
+    }
+
+    private fun keyButton(slot: KeySlot, code: Int, label: String): TextView {
+        val wide = slot.id == "space"
         val t = TextView(this).apply {
             text = label
             textSize = if (label.length > 2) 11f else 15f
@@ -2275,6 +2383,7 @@ class GameActivity : ComponentActivity() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
+                    longFired.remove(v)
                     sendKey(code, KeyEvent.ACTION_DOWN, 0)
                     val r = object : Runnable {
                         var n = 0
@@ -2286,12 +2395,21 @@ class GameActivity : ComponentActivity() {
                     }
                     repeaters[v] = r
                     handler.postDelayed(r, 350)
+                    val lpRun = Runnable {
+                        longFired.add(v)
+                        repeaters.remove(v)?.let { handler.removeCallbacks(it) }
+                        sendKey(code, KeyEvent.ACTION_UP, 0)
+                        showRebindDialog(slot, t)
+                    }
+                    longPressers[v] = lpRun
+                    handler.postDelayed(lpRun, 550)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
                     repeaters.remove(v)?.let { handler.removeCallbacks(it) }
-                    sendKey(code, KeyEvent.ACTION_UP, 0)
+                    longPressers.remove(v)?.let { handler.removeCallbacks(it) }
+                    if (!longFired.remove(v)) sendKey(code, KeyEvent.ACTION_UP, 0)
                     true
                 }
                 else -> false
@@ -2337,42 +2455,42 @@ class GameActivity : ComponentActivity() {
             interceptView?.visibility = if (interceptOn) View.VISIBLE else View.GONE
             interceptBtn.text = if (interceptOn) "拦截触摸：开" else "拦截触摸：关"
         }
+        val resetBtn = topBtn("重置按键")
+        resetBtn.setOnClickListener {
+            keyOverrides.clear()
+            saveKeyOverrides()
+            rebuildKeypad()
+        }
         val backBtn = topBtn("返回游戏库")
         backBtn.setOnClickListener { finish() }
         val hideBtn = topBtn("收起")
         hideBtn.setOnClickListener { kp.visibility = View.GONE }
         top.addView(interceptBtn)
+        top.addView(resetBtn)
         top.addView(backBtn)
         top.addView(hideBtn)
         kp.addView(top)
-        val r1 = keypadRow()
-        r1.addView(keyButton(KeyEvent.KEYCODE_W, "W"))
-        kp.addView(r1)
-        val r2 = keypadRow()
-        r2.addView(keyButton(KeyEvent.KEYCODE_A, "A"))
-        r2.addView(keyButton(KeyEvent.KEYCODE_S, "S"))
-        r2.addView(keyButton(KeyEvent.KEYCODE_D, "D"))
-        kp.addView(r2)
-        val r3 = keypadRow()
-        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_LEFT, "←"))
-        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_UP, "↑"))
-        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_DOWN, "↓"))
-        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_RIGHT, "→"))
-        r3.addView(keyButton(KeyEvent.KEYCODE_SHIFT_LEFT, "Shift"))
-        r3.addView(keyButton(KeyEvent.KEYCODE_ENTER, "Enter"))
-        r3.addView(keyButton(KeyEvent.KEYCODE_ESCAPE, "Esc"))
-        kp.addView(r3)
-        val r2b = keypadRow()
-        r2b.addView(keyButton(KeyEvent.KEYCODE_SPACE, "空格", true))
-        r2b.addView(keyButton(KeyEvent.KEYCODE_E, "E"))
-        r2b.addView(keyButton(KeyEvent.KEYCODE_F, "F"))
-        r2b.addView(keyButton(KeyEvent.KEYCODE_TAB, "Tab"))
-        kp.addView(r2b)
-        val r4 = keypadRow()
-        for (dgt in 1..9) {
-            r4.addView(keyButton(KeyEvent.KEYCODE_1 + dgt - 1, dgt.toString()))
+        val rows = profileSlots(profile.ifEmpty { "casual" })
+        for (rowSlots in rows) {
+            val row = keypadRow()
+            var any = false
+            for (slot in rowSlots) {
+                val eff = keyOverrides[slot.id]
+                if (eff == -1) continue
+                val code = eff ?: slot.keycode
+                val label = if (eff == null) slot.label else keyLabel(code)
+                row.addView(keyButton(slot, code, label))
+                any = true
+            }
+            if (any) kp.addView(row)
         }
-        kp.addView(r4)
+        val hint = TextView(this).apply {
+            text = "长按按键可改键或隐藏，设置按游戏自动记忆"
+            textSize = 11f
+            setTextColor(Color.parseColor("#AAAAAA"))
+            gravity = Gravity.CENTER
+        }
+        kp.addView(hint)
         keypad = kp
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -2384,6 +2502,8 @@ class GameActivity : ComponentActivity() {
     override fun onDestroy() {
         repeaters.values.forEach { handler.removeCallbacks(it) }
         repeaters.clear()
+        longPressers.values.forEach { handler.removeCallbacks(it) }
+        longPressers.clear()
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }

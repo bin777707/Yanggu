@@ -76,6 +76,11 @@ jobs:
           test -f lightning-src/app/src/main/assets/games/troll-adventure/index.html
           test -f lightning-src/app/src/main/assets/games/stillwater/index.html
           test -f lightning-src/app/src/main/assets/games/familiar/index.html
+      - name: Install bundled Minecraft touch build
+        run: |
+          mkdir -p lightning-src/app/src/main/assets/games/mc
+          gzip -dc games-bundle/mc-touch.html.gz > lightning-src/app/src/main/assets/games/mc/index.html
+          test -s lightning-src/app/src/main/assets/games/mc/index.html
       - name: Overlay mini host into Lightning source (single-APK embed)
         run: |
           mkdir -p lightning-src/app/src/main/assets
