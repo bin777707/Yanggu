@@ -1654,6 +1654,7 @@ function openWebChat(c) {
         action: 'openChatWeb',
         url: c.url || ('https://www.doubao.com/chat/' + c.id),
         title: c.title || '网页版对话',
+        cookie: (state.settings && state.settings.cookie) || '',
       }));
       return;
     } catch {}
@@ -1668,7 +1669,7 @@ function openCreationWeb() {
   const url = 'https://www.doubao.com/chat/creation';
   if (nativeBridge()) {
     try {
-      window.MiniBridge.postMessage(JSON.stringify({ action: 'openChatWeb', url, title: 'AI 创作' }));
+      window.MiniBridge.postMessage(JSON.stringify({ action: 'openChatWeb', url, title: 'AI 创作', cookie: (state.settings && state.settings.cookie) || '' }));
       return;
     } catch {}
   }
@@ -1728,7 +1729,17 @@ function toggleArchiveChat(kind, c) {
 }
 
 function deleteLocalChat(id) {
+  const c = state.chats.find(x => x.id === id);
   state.chats = state.chats.filter(x => x.id !== id);
+  if (c && c.serviceId) {
+    if (hasDirectCookie()) dbxDeleteConversation(c.serviceId).catch(() => {});
+    deletedSyncedIds.add(String(c.serviceId));
+    archivedSyncedIds.delete(String(c.serviceId));
+    persistSyncedMarks();
+    state.syncedChats = state.syncedChats.filter(x => String(x.id) !== String(c.serviceId));
+    store.set('syncedChats', state.syncedChats);
+    if (state.activeSyncedId === c.serviceId) state.activeSyncedId = null;
+  }
   if (state.activeId === id) { state.activeId = null; switchView('home'); }
   saveChats();
   renderChatList(drSearchText);
@@ -4363,7 +4374,7 @@ function bindSetPageOnce() {
     const a = actEl.dataset.act;
     if (a === 'sethome') exitSettings();
     else if (a === 'set-more') showPopMenu(actEl, [
-      { icon: 'i-trash', label: '删除聊天记录', danger: true, fn: () => showConfirm('删除聊天记录', '确定删除全部聊天记录吗？此操作不可恢复。', '删除', true, () => { state.chats = state.chats.filter(c => c.id === 'main'); state.chats.forEach(c => { c.msgs = []; }); state.syncedChats = []; state.activeId = 'main'; saveChats(); renderChatList(''); renderMsgs(); toast('聊天记录已删除'); }) },
+      { icon: 'i-trash', label: '删除聊天记录', danger: true, fn: () => showConfirm('删除聊天记录', '确定删除全部聊天记录吗？此操作不可恢复。', '删除', true, () => { state.syncedChats.forEach(c => deletedSyncedIds.add(String(c.id))); persistSyncedMarks(); state.chats = state.chats.filter(c => c.id === 'main'); state.chats.forEach(c => { c.msgs = []; }); state.syncedChats = []; state.activeId = 'main'; saveChats(); renderChatList(''); renderMsgs(); toast('聊天记录已删除'); }) },
       { icon: 'i-warn', label: '举报', fn: () => openSetPage('feedback') },
       { icon: 'i-share', label: '分享', fn: async () => { const link = 'https://www.doubao.com/chat/'; if (navigator.share) { try { await navigator.share({ title: '豆包', text: '来和豆包聊聊', url: link }); return; } catch (e) {} } copyText(link); toast('豆包链接已复制'); } },
     ]);
@@ -4582,7 +4593,7 @@ function normalizeConversations(list) {
     seen.add(url);
     out.push({ id: id || url, title: title.slice(0, 60), url });
   }
-  return out.slice(0, 60);
+  return out.slice(0, 200);
 }
 function setSyncStatus(txt, isErr) {
   const el = $('#sync-status');
@@ -4726,19 +4737,32 @@ function dbxParseRecent(payload) {
   }
   return out;
 }
-async function dbxRecentConversations(limit = 40) {
-  const body = await dbxPostIm('/im/chain/recent_conv', {
-    cmd: 3200,
-    uplink_body: {
-      pull_recent_conv_chain_uplink_body: {
-        conv_version: 0, limit: Math.min(Math.max(limit | 0, 1), 100),
-        message_count_per_conv: 1, ext: {}, api_version: 1, direction: 3,
-        option: { not_need_message: false, need_complete_conversation: true, need_coco_conversation: true, need_coco_bot: true, pc_pin_query_type: 0 },
+async function dbxRecentConversations(limit = 120) {
+  const want = Math.min(Math.max(limit | 0, 1), 400);
+  const merged = [], seen = new Set();
+  let cursor = 0;
+  for (let page = 0; page < 4; page++) {
+    const body = await dbxPostIm('/im/chain/recent_conv', {
+      cmd: 3200,
+      uplink_body: {
+        pull_recent_conv_chain_uplink_body: {
+          conv_version: cursor, limit: Math.min(100, want),
+          message_count_per_conv: 1, ext: {}, api_version: 1, direction: 3,
+          option: { not_need_message: false, need_complete_conversation: true, need_coco_conversation: true, need_coco_bot: true, pc_pin_query_type: 0 },
+        },
       },
-    },
-    sequence_id: dbxUuid(), channel: 2, version: '1',
-  });
-  return dbxParseRecent(body);
+      sequence_id: dbxUuid(), channel: 2, version: '1',
+    });
+    const batch = dbxParseRecent(body);
+    let added = 0;
+    for (const c of batch) if (!seen.has(c.id)) { seen.add(c.id); merged.push(c); added++; }
+    if (merged.length >= want || !added) break;
+    const rc = (((body || {}).downlink_body || {}).pull_recent_conv_chain_downlink_body) || {};
+    const next = rc.next_conv_version != null ? rc.next_conv_version : (rc.next_version != null ? rc.next_version : (rc.next_cursor != null ? rc.next_cursor : rc.cursor));
+    if (next == null || String(next) === String(cursor)) break;
+    cursor = next;
+  }
+  return merged.slice(0, want);
 }
 async function dbxConversationInfo(conversationId) {
   const body = await dbxPostIm('/im/conversation/info', {
@@ -5852,7 +5876,7 @@ async function syncDirect() {
   try {
     const prof = await dbxGetProfile().catch(() => null);
     if (prof && (prof.name || prof.avatarUrl || prof.phone)) applySyncData({ profile: prof }, '浏览器登录');
-    const convs = await dbxRecentConversations(40).catch(() => null);
+    const convs = await dbxRecentConversations(120).catch(() => null);
     if (convs && convs.length) {
       applySyncData({ conversations: convs }, '浏览器登录');
       toast('已同步网页版对话 ' + convs.length + ' 条');
@@ -5890,6 +5914,15 @@ window.__nativeLogin = payload => {
   updateNativeLoginUI();
   toast('浏览器登录成功，Cookie 已导入，正在同步账户数据…');
   if (changed) syncDirect();
+};
+window.__nativeShellFail = url => {
+  try {
+    const c = (state.syncedChats || []).find(x => x.url === url || ('https://www.doubao.com/chat/' + x.id) === url);
+    if (c && state.activeSyncedId === c.id && hasDirectCookie()) {
+      try { window.MiniBridge.postMessage(JSON.stringify({ action: 'closeChatWeb' })); } catch {}
+      openDirectChat(c);
+    }
+  } catch {}
 };
 function nativeOpenLogin() {
   if (window.MiniBridge && window.MiniBridge.postMessage) {
@@ -6040,6 +6073,13 @@ function deleteSyncedChat(c) {
   persistSyncedMarks();
   state.syncedChats = state.syncedChats.filter(x => x.id !== c.id);
   store.set('syncedChats', state.syncedChats);
+  const svcIds = state.chats.filter(x => x.serviceId === c.id).map(x => x.id);
+  if (svcIds.length) {
+    const wasActive = svcIds.includes(state.activeId);
+    state.chats = state.chats.filter(x => x.serviceId !== c.id);
+    saveChats();
+    if (wasActive) { state.activeId = null; switchView('home'); }
+  }
   if (state.activeSyncedId === c.id) state.activeSyncedId = null;
   renderChatList($('#sb-search-input').value);
 }

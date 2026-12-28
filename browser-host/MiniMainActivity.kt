@@ -52,6 +52,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.ActivityOptionsCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -210,7 +211,10 @@ class MiniMainActivity : ComponentActivity() {
                 } else if (obj.optString("action") == "openChatWeb") {
                     val u = obj.optString("url")
                     val t = obj.optString("title")
-                    runOnUiThread { openChatWeb(u, t) }
+                    val ck = obj.optString("cookie")
+                    runOnUiThread { openChatWeb(u, t, ck) }
+                } else if (obj.optString("action") == "closeChatWeb") {
+                    runOnUiThread { closeChatWeb() }
                 } else if (obj.optString("action") == "permStatus") {
                     runOnUiThread { deliverPerms() }
                 } else if (obj.optString("action") == "shellTheme") {
@@ -219,7 +223,7 @@ class MiniMainActivity : ComponentActivity() {
                         appThemeDark = dark
                         themeReloadGuard = ""
                         applyShellChromeTheme(dark)
-                        applyWebForceDark(dark)
+                        applyWebForceDark(false)
                         if (chatOpen) forceWebTheme(dark)
                     }
                 } else if (obj.optString("action") == "openAppSettings") {
@@ -366,6 +370,8 @@ class MiniMainActivity : ComponentActivity() {
             injectCleanScript()
             forceWebTheme(appThemeDark)
             Handler(Looper.getMainLooper()).postDelayed({ detectChatPageTheme() }, 900)
+            Handler(Looper.getMainLooper()).postDelayed({ detectChatPageTheme() }, 2600)
+            Handler(Looper.getMainLooper()).postDelayed({ probeChatContent(url) }, 4200)
             // 原生加载层撤下：网页自身的 loading 画面不直接展示给用户
             Handler(Looper.getMainLooper()).postDelayed({ hideChatLoading() }, 450)
         }
@@ -375,7 +381,9 @@ class MiniMainActivity : ComponentActivity() {
             val main = if (Build.VERSION.SDK_INT >= 26) request?.isForMainFrame == true else true
             if (main) {
                 hideChatLoading()
-                toastViaMain("网页版对话加载失败，请检查网络后重试")
+                try { Toast.makeText(this@MiniMainActivity, "网页版对话加载失败，已切换为直连阅读模式", Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
+                val u = request?.url?.toString() ?: view?.url ?: ""
+                if (u.isNotEmpty() && shellFailNotifiedUrl != u) { shellFailNotifiedUrl = u; notifyShellFail(u) }
             }
         }
     }
@@ -563,7 +571,7 @@ class MiniMainActivity : ComponentActivity() {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         chatWebView = wv
-        applyWebForceDark(appThemeDark)
+        applyWebForceDark(false)
         root.addView(wv)
         // 浮动小药丸：半透明白底细边框，贴近网页自身视觉；只跟随输入法上浮，不设原生顶栏
         val pillBg = GradientDrawable().apply {
@@ -673,8 +681,20 @@ class MiniMainActivity : ComponentActivity() {
         chatRoot = root
     }
 
-    private fun openChatWeb(url: String, _title: String) {
+    private fun openChatWeb(url: String, _title: String, cookie: String = "") {
         ensureChatShell()
+        shellFailNotifiedUrl = ""
+        try {
+            if (cookie.isNotBlank()) {
+                val cm = CookieManager.getInstance()
+                cm.setAcceptCookie(true)
+                cookie.split(';').forEach { p ->
+                    val kv = p.trim()
+                    if (kv.contains('=')) cm.setCookie("https://www.doubao.com", kv)
+                }
+                cm.flush()
+            }
+        } catch (t: Throwable) { }
         if (chatWebView == null) return
         chatOpen = true
         hideSoftKeyboard()
@@ -792,7 +812,7 @@ class MiniMainActivity : ComponentActivity() {
             "if(root)root.style.colorScheme=dark?'dark':'light';" +
             "[root,document.body].forEach(function(el){if(!el)return;var c=String(el.className||'');" +
             "if(/(^|\\s)(dark|light|theme-dark|theme-light)(\\s|$)/.test(c)){el.classList.toggle('dark',dark);el.classList.toggle('light',!dark);el.classList.toggle('theme-dark',dark);el.classList.toggle('theme-light',!dark);}});" +
-            "try{['theme','color-theme','doubao-theme','appearance','colorMode'].forEach(function(k){if(window.localStorage&&localStorage.getItem(k)!=null)localStorage.setItem(k,dark?'dark':'light')})}catch(e){}" +
+            "" +
             "}catch(e){}})()"
         wv.evaluateJavascript(js, null)
     }
@@ -811,15 +831,35 @@ class MiniMainActivity : ComponentActivity() {
             }
             if (detected != null) {
                 applyShellChromeTheme(detected)
-                val want = if (appThemeDark) "dark" else "light"
-                val got = if (detected) "dark" else "light"
-                if (got != want && themeReloadGuard != want) {
-                    themeReloadGuard = want
-                    forceWebTheme(appThemeDark)
-                    try { wv.reload() } catch (t: Throwable) { }
-                }
+                if (detected != appThemeDark) forceWebTheme(appThemeDark)
             }
         }
+    }
+
+    private var shellFailNotifiedUrl = ""
+
+    private fun probeChatContent(url: String?) {
+        val wv = chatWebView ?: return
+        if (!chatOpen) return
+        val u = url ?: wv.url ?: return
+        if (!u.contains("doubao.com")) return
+        val js = "(function(){try{var b=document.body;if(!b)return'empty';var t=(b.innerText||'').trim();if(t.length>20)return'ok';var els=b.querySelectorAll('div,section,main,canvas,img,video');for(var i=0;i<Math.min(els.length,300);i++){var e=els[i];var r=e.getBoundingClientRect();var s=getComputedStyle(e);if(s.display!=='none'&&s.visibility!=='hidden'&&r.width>180&&r.height>120)return'ok';}return'empty';}catch(e){return''}})()"
+        wv.evaluateJavascript(js) { r ->
+            if (r == "\"empty\"" && chatOpen && shellFailNotifiedUrl != u) {
+                shellFailNotifiedUrl = u
+                try { Toast.makeText(this, "网页版内容未加载，已切换为直连阅读模式", Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
+                notifyShellFail(u)
+            }
+        }
+    }
+
+    private fun notifyShellFail(url: String) {
+        try {
+            if (::webView.isInitialized) {
+                try { webView.onResume() } catch (t: Throwable) { }
+                webView.evaluateJavascript("window.__nativeShellFail&&window.__nativeShellFail(" + JSONObject.quote(url) + ")", null)
+            }
+        } catch (t: Throwable) { }
     }
 
     /* 拍照后裁剪并存入系统相册；随后由用户在网页原生「+」入口选取上传（投递只走网页自身标准流程） */
@@ -1200,19 +1240,14 @@ class MiniMainActivity : ComponentActivity() {
 
     private fun injectCleanScript() {
         val wv = chatWebView ?: return
-        // 屏蔽：整屏 loading/splash、页眉、顶部通栏短条、贴左窄高侧栏；对话区与输入框不动
-        // 侧栏只在浅层布局容器里扫描（深度<=5、节点上限），避免整页遍历测量造成卡顿
+        // 屏蔽：全屏 loading 遮罩、页眉、贴左窄侧栏；跳过含输入框/主区域的元素，绝不做整块几何扫描（曾误杀对话主体导致白屏）
         val js = "(function(){try{" +
             "var hide=function(el){if(el)el.style.setProperty('display','none','important')};" +
-            "document.querySelectorAll('[class*=loading],[class*=Loading],[class*=splash],[class*=Splash]').forEach(function(el){var r=el.getBoundingClientRect();if(r.width>window.innerWidth*0.5&&r.height>window.innerHeight*0.5)hide(el)});" +
-            "document.querySelectorAll('header,[role=banner]').forEach(hide);" +
-            "document.querySelectorAll('aside,[class*=sidebar],[class*=Sidebar],[class*=sider],[class*=Sider]').forEach(function(el){var r=el.getBoundingClientRect();if(r.left<=30&&r.width>0&&r.width<420)hide(el)});" +
-            "var W=window.innerWidth,H=window.innerHeight,stack=[{el:document.body,d:0}],n=0;" +
-            "while(stack.length&&n<4000){var it=stack.pop(),el=it.el;n++;" +
-            "var r=el.getBoundingClientRect();" +
-            "if(it.d>0&&r.top<=2&&r.height>0&&r.height<110&&r.width>W*0.4&&r.bottom<H*0.3)hide(el);" +
-            "else if(it.d>0&&r.left<=2&&r.width>=170&&r.width<=380&&r.height>H*0.55)hide(el);" +
-            "else if(it.d<5){var ch=el.children;for(var i=ch.length-1;i>=0;i--)stack.push({el:ch[i],d:it.d+1})}}" +
+            "var danger=function(el){try{return !!el.querySelector('textarea,[contenteditable=\"true\"],main')}catch(e){return false}};" +
+            "document.querySelectorAll('[class*=loading],[class*=Loading],[class*=splash],[class*=Splash]').forEach(function(el){var r=el.getBoundingClientRect();if(!danger(el)&&getComputedStyle(el).position==='fixed'&&r.width>=window.innerWidth*0.9&&r.height>=window.innerHeight*0.9)hide(el)});" +
+            "document.querySelectorAll('header,[role=banner]').forEach(function(el){if(!danger(el))hide(el)});" +
+            "document.querySelectorAll('aside,[class*=sidebar],[class*=Sidebar],[class*=sider],[class*=Sider]').forEach(function(el){var r=el.getBoundingClientRect();if(!danger(el)&&r.left<=30&&r.width>0&&r.width<340)hide(el)});" +
+            "" +
             "}catch(e){}})()"
         wv.evaluateJavascript(js, null)
         val h = Handler(Looper.getMainLooper())
