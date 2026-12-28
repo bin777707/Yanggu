@@ -316,9 +316,9 @@ jobs:
           mt7 = open(man7_p, encoding='utf-8').read()
           anchor_man7 = 'android:name=".settings.activity.SettingsActivity"'
           assert mt7.count(anchor_man7) == 1, mt7.count(anchor_man7)
-          mt7 = mt7.replace(anchor_man7, anchor_man7 + '\n            android:taskAffinity="com.anthonycr.browser.AffinityDefault"', 1)
+          mt7 = mt7.replace(anchor_man7, anchor_man7 + '\n            android:taskAffinity="com.larus.nova.settings"', 1)
           open(man7_p, 'w', encoding='utf-8').write(mt7)
-          print('browser patched7: SettingsActivity taskAffinity=AffinityDefault (own task above browser, back returns to browser instead of Mini)')
+          print('browser patched7: SettingsActivity taskAffinity=com.larus.nova.settings (unique affinity: own task, back returns to browser task instead of Mini; application-level AffinityDefault is shared with MiniMainActivity so reusing it would be a no-op)')
           pres8_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
           pt8 = open(pres8_p, encoding='utf-8').read()
           anchor_nav8 = "            state.value.openTabs -> state.updateSelf { copy(openTabs = false) }"
