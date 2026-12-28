@@ -147,7 +147,7 @@ jobs:
           nt = open(nav_p, encoding='utf-8').read()
           anchor_nav = "    override fun launchIncognito(url: String?) {"
           assert nt.count(anchor_nav) == 1, nt.count(anchor_nav)
-          exit_fn = "    override fun exitApp() {\n        if (incognitoMode) {\n            appCoroutineScope.launch {\n                exitCleanup.cleanUp()\n                activityManager.appTasks\n                    .first { it.taskInfo?.topActivity?.className == IncognitoBrowserActivity::class.java.name }\n                    .finishAndRemoveTask()\n            }\n        } else {\n            activity.finishAffinity()\n        }\n    }\n\n"
+          exit_fn = "    override fun exitApp() {\n        if (incognitoMode) {\n            appCoroutineScope.launch {\n                exitCleanup.cleanUp()\n                activityManager.appTasks\n                    .first { it.taskInfo?.topActivity?.className == IncognitoBrowserActivity::class.java.name }\n                    .finishAndRemoveTask()\n            }\n        } else {\n            try { val am = activity.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager; am.appTasks.forEach { it.finishAndRemoveTask() } } catch (t: Throwable) { activity.finishAffinity() }\n        }\n    }\n\n"
           nt = nt.replace(anchor_nav, exit_fn + anchor_nav, 1)
           open(nav_p, 'w', encoding='utf-8').write(nt)
           con_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserContract.kt'
@@ -166,10 +166,33 @@ jobs:
           at = open(act_p, encoding='utf-8').read()
           anchor_act = "        presenter.onViewAttached(this)"
           assert at.count(anchor_act) == 1, at.count(anchor_act)
-          pill_code = "\n        val doubaoBackBtn = android.widget.TextView(this).apply {\n            text = \"返回豆包\"\n            textSize = 12f\n            setTextColor(0xFFFFFFFF.toInt())\n            gravity = android.view.Gravity.CENTER\n            val padH = (14 * resources.displayMetrics.density).toInt()\n            val padV = (8 * resources.displayMetrics.density).toInt()\n            setPadding(padH, padV, padH, padV)\n            background = android.graphics.drawable.GradientDrawable().apply {\n                shape = android.graphics.drawable.GradientDrawable.RECTANGLE\n                cornerRadius = 60f\n                setColor(0xE6007AFF.toInt())\n            }\n            elevation = 12f\n            setOnClickListener {\n                startActivity(android.content.Intent(this@BrowserActivity, acr.browser.lightning.MiniMainActivity::class.java).apply {\n                    flags = android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP\n                })\n                finish()\n            }\n        }\n        val doubaoBackLp = android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply {\n            gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START\n            val mSide = (12 * resources.displayMetrics.density).toInt()\n            val mBottom = (76 * resources.displayMetrics.density).toInt()\n            setMargins(mSide, 0, mSide, mBottom)\n        }\n        (window.decorView as android.view.ViewGroup).addView(doubaoBackBtn, doubaoBackLp)"
+          pill_code = "\n        val doubaoBackBtn = android.widget.TextView(this).apply {\n            text = \"返回豆包\"\n            textSize = 12f\n            setTextColor(0xFFFFFFFF.toInt())\n            gravity = android.view.Gravity.CENTER\n            val padH = (14 * resources.displayMetrics.density).toInt()\n            val padV = (8 * resources.displayMetrics.density).toInt()\n            setPadding(padH, padV, padH, padV)\n            background = android.graphics.drawable.GradientDrawable().apply {\n                shape = android.graphics.drawable.GradientDrawable.RECTANGLE\n                cornerRadius = 60f\n                setColor(0xE6007AFF.toInt())\n            }\n            elevation = 12f\n            setOnClickListener {\n                startActivity(android.content.Intent(this@BrowserActivity, acr.browser.lightning.MiniMainActivity::class.java).apply {\n                    flags = android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP\n                })\n                finish()\n            }\n        }\n        val doubaoBackLp = android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply {\n            gravity = android.view.Gravity.BOTTOM or android.view.Gravity.END\n            val mSide = (12 * resources.displayMetrics.density).toInt()\n            val mBottom = (76 * resources.displayMetrics.density).toInt()\n            setMargins(mSide, 0, mSide, mBottom)\n        }\n        (window.decorView as android.view.ViewGroup).addView(doubaoBackBtn, doubaoBackLp)"
           at = at.replace(anchor_act, anchor_act + pill_code, 1)
           open(act_p, 'w', encoding='utf-8').write(at)
           print('browser patched: back gesture at history root exits app (exitApp/finishAffinity); floating 返回豆包 pill added to browser activity')
+          const_p = 'lightning-src/app/src/main/java/acr/browser/lightning/constant/Constants.kt'
+          cs = open(const_p, encoding='utf-8').read()
+          old_mob = '"Mozilla/5.0 (Linux; Android 10; Pixel Build/QP1A.190711.019; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/76.0.3809.132 Mobile Safari/537.36"'
+          assert cs.count(old_mob) == 1, cs.count(old_mob)
+          cs = cs.replace(old_mob, '"Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"')
+          old_desk = '"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/76.0.3809.132 Safari/537.36"'
+          assert cs.count(old_desk) == 1, cs.count(old_desk)
+          cs = cs.replace(old_desk, '"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"')
+          open(const_p, 'w', encoding='utf-8').write(cs)
+          ua_p = 'lightning-src/app/src/main/java/acr/browser/lightning/useragent/UserAgentProvider.kt'
+          ua = open(ua_p, encoding='utf-8').read()
+          old_def = 'UserAgentChoice.DEFAULT -> WebSettings.getDefaultUserAgent(application)'
+          assert ua.count(old_def) == 1, ua.count(old_def)
+          ua = ua.replace(old_def, 'UserAgentChoice.DEFAULT -> "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"')
+          open(ua_p, 'w', encoding='utf-8').write(ua)
+          bt_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/compose/BottomTabs.kt'
+          bt = open(bt_p, encoding='utf-8').read()
+          old_sync = "    if (showBottomSheet != browserViewState.openTabs) {\n        if (showBottomSheet) {\n            LaunchedEffect(null) {\n                sheetState.hide()\n                showBottomSheet = false\n            }\n        } else {\n            showBottomSheet = true\n            LaunchedEffect(null) {\n                sheetState.show()\n            }\n        }\n    }"
+          assert bt.count(old_sync) == 1, bt.count(old_sync)
+          new_sync = "    LaunchedEffect(browserViewState.openTabs) {\n        if (browserViewState.openTabs) {\n            showBottomSheet = true\n            sheetState.show()\n        } else {\n            sheetState.hide()\n            showBottomSheet = false\n        }\n    }"
+          bt = bt.replace(old_sync, new_sync)
+          open(bt_p, 'w', encoding='utf-8').write(bt)
+          print('browser patched2: modern Chrome UA (constants+default), BottomTabs sheet sync via LaunchedEffect(openTabs)')
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 
