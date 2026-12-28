@@ -288,6 +288,29 @@ jobs:
           nt5 = nt5.replace(anchor_cb5, anchor_cb5 + "\n        hintToast?.cancel()", 1)
           open(nav5_p, 'w', encoding='utf-8').write(nt5)
           print('browser patched5: init purge gated on EPHEMERAL tabType (urlStateFlow empty at init), warm purge also after new tab selected, closeBrowser cancels hint toast')
+          pres6_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
+          pt6 = open(pres6_p, encoding='utf-8').read()
+          old_cold6 = "tabs.filter { it.id != initLast.id && isHomeTabUrl(it.url) }"
+          assert pt6.count(old_cold6) == 1, pt6.count(old_cold6)
+          pt6 = pt6.replace(old_cold6, "tabs.filter { it.id != initLast.id && (isHomeTabUrl(it.url) || it.url.contains(\"doubao.com\")) }", 1)
+          old_warm6 = "model.tabsListChanges().first().filter { it.id != currentTab?.id && isHomeTabUrl(it.url) }"
+          assert pt6.count(old_warm6) == 2, pt6.count(old_warm6)
+          pt6 = pt6.replace(old_warm6, "model.tabsListChanges().first().filter { it.id != currentTab?.id && (isHomeTabUrl(it.url) || it.url.contains(\"doubao.com\")) }")
+          old_gate6 = "                if (now - lastRootBackMs < 2000) {\n                    lastRootBackMs = 0L\n                    if (currentTab?.tabType in listOf(TabModel.Type.EPHEMERAL, TabModel.Type.POP_UP)) {\n                        onTabClose(state.value.tabs.indexOfCurrentTab())\n                    } else {\n                        navigator.exitApp()\n                    }\n                } else {"
+          assert pt6.count(old_gate6) == 1, pt6.count(old_gate6)
+          pt6 = pt6.replace(old_gate6, "                if (now - lastRootBackMs < 2000) {\n                    lastRootBackMs = 0L\n                    navigator.exitApp()\n                } else {", 1)
+          open(pres6_p, 'w', encoding='utf-8').write(pt6)
+          twc6_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/tab/TabWebViewClient.kt'
+          tw6 = open(twc6_p, encoding='utf-8').read()
+          anchor_twc6 = "    /**\n     * The factory for constructing the client.\n     */"
+          assert tw6.count(anchor_twc6) == 1, tw6.count(anchor_twc6)
+          retry6 = "    private var mainFrameRetryUrl: String? = null\n    private var mainFrameRetryCount = 0\n\n    override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {\n        try { super.onReceivedError(view, request, error) } catch (t: Throwable) { }\n        try {\n            val u = request?.url?.toString() ?: \"\"\n            if (view != null && request?.isForMainFrame == true && u.contains(\"doubao.com\") && error != null && (error.errorCode == WebViewClient.ERROR_CONNECT || error.errorCode == WebViewClient.ERROR_IO || error.errorCode == WebViewClient.ERROR_TIMEOUT || error.errorCode == WebViewClient.ERROR_HOST_LOOKUP || error.errorCode == WebViewClient.ERROR_UNKNOWN)) {\n                if (mainFrameRetryUrl != u) { mainFrameRetryUrl = u; mainFrameRetryCount = 0 }\n                if (mainFrameRetryCount < 2) {\n                    mainFrameRetryCount++\n                    val v = view\n                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ try { v.reload() } catch (t: Throwable) { } }, 1000L + mainFrameRetryCount * 800L)\n                }\n            }\n        } catch (t: Throwable) { }\n    }\n\n"
+          tw6 = tw6.replace(anchor_twc6, retry6 + anchor_twc6, 1)
+          anchor_pf6 = "    override fun onPageFinished(view: WebView, url: String) {"
+          assert tw6.count(anchor_pf6) == 1, tw6.count(anchor_pf6)
+          tw6 = tw6.replace(anchor_pf6, anchor_pf6 + "\n        mainFrameRetryCount = 0", 1)
+          open(twc6_p, 'w', encoding='utf-8').write(tw6)
+          print('browser patched6: doubao-launch purge also drops previous doubao tabs (no accumulation), root double-swipe always exitApp, doubao main-frame network errors auto-retry x2 delayed reload')
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 
