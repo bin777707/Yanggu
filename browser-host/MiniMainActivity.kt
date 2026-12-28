@@ -46,6 +46,13 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.KeyEvent
+import android.view.WindowManager
+import android.os.SystemClock
+import android.content.ContentValues
+import android.content.pm.ActivityInfo
+import java.io.ByteArrayInputStream
+import java.io.FileInputStream
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -242,6 +249,22 @@ class MiniMainActivity : ComponentActivity() {
                 } else if (obj.optString("action") == "cacheImg") {
                     val u = obj.optString("url")
                     if (u.isNotEmpty()) Thread { cacheImageNative(u) }.start()
+                } else if (obj.optString("action") == "savePhoto") {
+                    val d = obj.optString("data")
+                    val n = obj.optString("name").ifEmpty { "IMG_" + System.currentTimeMillis() + ".jpg" }
+                    if (d.isNotEmpty()) Thread { savePhotoNative(d, n) }.start()
+                } else if (obj.optString("action") == "openGame") {
+                    val entry = obj.optString("entry")
+                    val title = obj.optString("title")
+                    val orient = obj.optString("orientation")
+                    val imported = obj.optBoolean("imported", false)
+                    runOnUiThread { openGame(entry, title, orient, imported) }
+                } else if (obj.optString("action") == "gameStatus") {
+                    Thread { deliverGameStatus() }.start()
+                } else if (obj.optString("action") == "importGameHtml") {
+                    runOnUiThread { importGameHtml() }
+                } else if (obj.optString("action") == "launchPvz") {
+                    runOnUiThread { launchPvz() }
                 } else if (obj.optString("action") == "fetchImages") {
                     val ids = obj.optJSONArray("ids") ?: JSONArray()
                     val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
@@ -1709,6 +1732,94 @@ class MiniMainActivity : ComponentActivity() {
         } catch (t: Throwable) { Log.w(TAG, "cacheImg failed", t) }
     }
 
+    private val gameImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            Thread {
+                var ok = false
+                try {
+                    val dir = File(filesDir, "games/mc").apply { mkdirs() }
+                    val dest = File(dir, "index.html")
+                    contentResolver.openInputStream(uri)?.use { input -> dest.outputStream().use { out -> input.copyTo(out) } }
+                    ok = dest.exists() && dest.length() > 0
+                } catch (t: Throwable) { Log.w(TAG, "import game html copy failed", t) }
+                runOnUiThread {
+                    if (::webView.isInitialized) webView.evaluateJavascript("window.__gameImported&&window.__gameImported(" + ok + ")", null)
+                }
+            }.start()
+        }
+
+    private fun importGameHtml() {
+        try {
+            gameImportLauncher.launch(arrayOf("text/html", "text/plain", "application/octet-stream"))
+        } catch (t: Throwable) {
+            Log.w(TAG, "import game html failed", t)
+            toastViaMain("无法打开文件选择器")
+        }
+    }
+
+    private fun deliverGameStatus() {
+        val mc = File(filesDir, "games/mc/index.html").exists()
+        val pvz = try { packageManager.getLaunchIntentForPackage("com.openpvz.perf") != null } catch (t: Throwable) { false }
+        val payload = JSONObject().put("mc", mc).put("pvz", pvz).toString()
+        runOnUiThread {
+            if (::webView.isInitialized) webView.evaluateJavascript("window.__gameStatus&&window.__gameStatus(" + JSONObject.quote(payload) + ")", null)
+        }
+    }
+
+    private fun launchPvz() {
+        try {
+            val i = packageManager.getLaunchIntentForPackage("com.openpvz.perf")
+            if (i != null) startActivity(i) else toastViaMain("未安装 PVZ 性能版，请先单独安装后再打开")
+        } catch (t: Throwable) {
+            Log.w(TAG, "launch pvz failed", t)
+            toastViaMain("打开 PVZ 失败")
+        }
+    }
+
+    private fun openGame(entry: String, title: String, orient: String, imported: Boolean) {
+        try {
+            val i = Intent(this, GameActivity::class.java).apply {
+                putExtra("entry", entry)
+                putExtra("title", title)
+                putExtra("orientation", orient)
+                putExtra("imported", imported)
+            }
+            startActivity(i)
+        } catch (t: Throwable) {
+            Log.w(TAG, "open game failed", t)
+            toastViaMain("打开游戏失败，请重试")
+        }
+    }
+
+    private fun savePhotoNative(dataUrl: String, name: String) {
+        try {
+            val b64 = dataUrl.substringAfter(",", dataUrl)
+            val bytes = Base64.decode(b64, Base64.DEFAULT)
+            val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "IMG_" + System.currentTimeMillis() + ".jpg" }
+            var saved = false
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_DCIM + "/Doubao")
+                    }
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    saved = true
+                }
+            } catch (t: Throwable) { Log.w(TAG, "savePhoto mediastore failed", t) }
+            if (!saved) {
+                val dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir
+                File(dir, safeName).writeBytes(bytes)
+            }
+            Log.i(TAG, "photo saved " + safeName + " bytes=" + bytes.size)
+        } catch (t: Throwable) { Log.w(TAG, "savePhoto failed", t) }
+    }
+
     private fun fetchImages(ids: List<Long>) {
         for (id in ids) {
             var payload: String? = null
@@ -1984,3 +2095,297 @@ class MiniMainActivity : ComponentActivity() {
         private const val TAG = "MiniMainActivity"
     }
 }
+private class ImportedGamesPathHandler(private val base: File) : WebViewAssetLoader.PathHandler {
+    override fun handle(path: String): WebResourceResponse {
+        val rel = path.trimStart('/')
+        val f = File(base, if (rel.isEmpty()) "index.html" else rel)
+        if (!f.isFile) {
+            return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
+        }
+        val mime = when (f.extension.lowercase()) {
+            "html", "htm" -> "text/html"
+            "js", "mjs" -> "application/javascript"
+            "css" -> "text/css"
+            "json" -> "application/json"
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "gif" -> "image/gif"
+            "svg" -> "image/svg+xml"
+            "wasm" -> "application/wasm"
+            "mp3" -> "audio/mpeg"
+            "mp4" -> "video/mp4"
+            else -> "application/octet-stream"
+        }
+        return WebResourceResponse(mime, "utf-8", 200, "OK", null, FileInputStream(f))
+    }
+}
+
+class GameActivity : ComponentActivity() {
+    private lateinit var webView: WebView
+    private var ball: View? = null
+    private var keypad: LinearLayout? = null
+    private var interceptView: View? = null
+    private var interceptOn = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val repeaters = mutableMapOf<View, Runnable>()
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val orient = intent.getStringExtra("orientation") ?: ""
+        if (orient == "landscape") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        else if (orient == "portrait") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mediaPlaybackRequiresUserGesture = false
+            setSupportZoom(true)
+            builtInZoomControls = false
+            displayZoomControls = false
+        }
+        root.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        interceptView = View(this).apply {
+            visibility = View.GONE
+            setOnTouchListener { _, _ -> true }
+        }
+        root.addView(interceptView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        buildKeypad(root)
+        buildBall(root)
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/games-import/", ImportedGamesPathHandler(File(filesDir, "games/mc")))
+            .build()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                return loader.shouldInterceptRequest(request.url)
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val kp = keypad
+                if (kp != null && kp.visibility == View.VISIBLE) {
+                    kp.visibility = View.GONE
+                    return
+                }
+                if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else finish()
+            }
+        })
+        val imported = intent.getBooleanExtra("imported", false)
+        val entry = intent.getStringExtra("entry") ?: ""
+        val url = if (imported) "https://appassets.androidplatform.net/games-import/" + entry.trimStart('/')
+            else "https://appassets.androidplatform.net/assets/" + entry.trimStart('/')
+        webView.loadUrl(url)
+        webView.requestFocus()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) immersive()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun immersive() {
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    }
+
+    private fun buildBall(root: FrameLayout) {
+        val size = dp(52)
+        val b = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.parseColor("#22000000"))
+            }
+            alpha = 0.9f
+            elevation = dp(6).toFloat()
+        }
+        ball = b
+        val lp = FrameLayout.LayoutParams(size, size).apply {
+            gravity = Gravity.BOTTOM or Gravity.END
+            rightMargin = dp(16)
+            bottomMargin = dp(110)
+        }
+        root.addView(b, lp)
+        var downX = 0f
+        var downY = 0f
+        var startTx = 0f
+        var startTy = 0f
+        var downT = 0L
+        b.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    downT = SystemClock.uptimeMillis()
+                    startTx = v.translationX
+                    startTy = v.translationY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    v.translationX = startTx + (e.rawX - downX)
+                    v.translationY = startTy + (e.rawY - downY)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val moved = maxOf(Math.abs(e.rawX - downX), Math.abs(e.rawY - downY))
+                    if (moved < dp(14).toFloat() && SystemClock.uptimeMillis() - downT < 400) toggleKeypad()
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun toggleKeypad() {
+        val kp = keypad ?: return
+        kp.visibility = if (kp.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    private fun sendKey(code: Int, action: Int, repeat: Int) {
+        try {
+            val now = SystemClock.uptimeMillis()
+            webView.dispatchKeyEvent(KeyEvent(now, now, action, code, repeat))
+        } catch (t: Throwable) { }
+    }
+
+    private fun keyButton(code: Int, label: String, wide: Boolean = false): TextView {
+        val t = TextView(this).apply {
+            text = label
+            textSize = if (label.length > 2) 11f else 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.parseColor("#2E2E33"))
+                setStroke(dp(1), Color.parseColor("#44FFFFFF"))
+            }
+            val lp = LinearLayout.LayoutParams(0, dp(48), if (wide) 1.6f else 1f)
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = lp
+            isClickable = true
+        }
+        t.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    sendKey(code, KeyEvent.ACTION_DOWN, 0)
+                    val r = object : Runnable {
+                        var n = 0
+                        override fun run() {
+                            n++
+                            sendKey(code, KeyEvent.ACTION_DOWN, n)
+                            handler.postDelayed(this, 140)
+                        }
+                    }
+                    repeaters[v] = r
+                    handler.postDelayed(r, 350)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    repeaters.remove(v)?.let { handler.removeCallbacks(it) }
+                    sendKey(code, KeyEvent.ACTION_UP, 0)
+                    true
+                }
+                else -> false
+            }
+        }
+        return t
+    }
+
+    private fun keypadRow(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun buildKeypad(root: FrameLayout) {
+        val kp = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#E6141418"))
+            }
+            val pp = dp(10)
+            setPadding(pp, pp, pp, pp)
+        }
+        fun topBtn(label: String): TextView = TextView(this).apply {
+            text = label
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.parseColor("#2E2E33"))
+            }
+            val lp = LinearLayout.LayoutParams(0, dp(40), 1f)
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = lp
+        }
+        val top = keypadRow()
+        val interceptBtn = topBtn("拦截触摸：关")
+        interceptBtn.setOnClickListener {
+            interceptOn = !interceptOn
+            interceptView?.visibility = if (interceptOn) View.VISIBLE else View.GONE
+            interceptBtn.text = if (interceptOn) "拦截触摸：开" else "拦截触摸：关"
+        }
+        val backBtn = topBtn("返回游戏库")
+        backBtn.setOnClickListener { finish() }
+        val hideBtn = topBtn("收起")
+        hideBtn.setOnClickListener { kp.visibility = View.GONE }
+        top.addView(interceptBtn)
+        top.addView(backBtn)
+        top.addView(hideBtn)
+        kp.addView(top)
+        val r1 = keypadRow()
+        r1.addView(keyButton(KeyEvent.KEYCODE_W, "W"))
+        kp.addView(r1)
+        val r2 = keypadRow()
+        r2.addView(keyButton(KeyEvent.KEYCODE_A, "A"))
+        r2.addView(keyButton(KeyEvent.KEYCODE_S, "S"))
+        r2.addView(keyButton(KeyEvent.KEYCODE_D, "D"))
+        kp.addView(r2)
+        val r3 = keypadRow()
+        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_LEFT, "←"))
+        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_UP, "↑"))
+        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_DOWN, "↓"))
+        r3.addView(keyButton(KeyEvent.KEYCODE_DPAD_RIGHT, "→"))
+        r3.addView(keyButton(KeyEvent.KEYCODE_SHIFT_LEFT, "Shift"))
+        r3.addView(keyButton(KeyEvent.KEYCODE_ENTER, "Enter"))
+        r3.addView(keyButton(KeyEvent.KEYCODE_ESCAPE, "Esc"))
+        kp.addView(r3)
+        val r2b = keypadRow()
+        r2b.addView(keyButton(KeyEvent.KEYCODE_SPACE, "空格", true))
+        r2b.addView(keyButton(KeyEvent.KEYCODE_E, "E"))
+        r2b.addView(keyButton(KeyEvent.KEYCODE_F, "F"))
+        r2b.addView(keyButton(KeyEvent.KEYCODE_TAB, "Tab"))
+        kp.addView(r2b)
+        val r4 = keypadRow()
+        for (dgt in 1..9) {
+            r4.addView(keyButton(KeyEvent.KEYCODE_1 + dgt - 1, dgt.toString()))
+        }
+        kp.addView(r4)
+        keypad = kp
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            setMargins(dp(8), 0, dp(8), dp(12))
+        }
+        root.addView(kp, lp)
+    }
+
+    override fun onDestroy() {
+        repeaters.values.forEach { handler.removeCallbacks(it) }
+        repeaters.clear()
+        if (::webView.isInitialized) webView.destroy()
+        super.onDestroy()
+    }
+}
+

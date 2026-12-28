@@ -52,6 +52,30 @@ jobs:
           print('demo.html bytes:', len(out.encode('utf-8')))
           PYEOF
 
+      - name: Fetch offline web games into assets
+        run: |
+          mkdir -p gamesrc lightning-src/app/src/main/assets/games/minigames lightning-src/app/src/main/assets/games/2048 lightning-src/app/src/main/assets/games/troll-adventure lightning-src/app/src/main/assets/games/stillwater lightning-src/app/src/main/assets/games/familiar
+          curl -sL --retry 3 https://api.github.com/repos/philipposk/MiniGames/zipball -o gamesrc/mg.zip
+          curl -sL --retry 3 https://api.github.com/repos/gabrielecirulli/2048/zipball -o gamesrc/g2048.zip
+          curl -sL --retry 3 https://api.github.com/repos/godup233-hash/html5-mini-games/zipball -o gamesrc/troll.zip
+          curl -sL --retry 3 https://api.github.com/repos/duysqubix/web-arcade/zipball -o gamesrc/arcade.zip
+          for d in mg g2048 troll arcade; do mkdir -p gamesrc/$d && python3 -m zipfile -e gamesrc/$d.zip gamesrc/$d; done
+          cp -r gamesrc/mg/*/. lightning-src/app/src/main/assets/games/minigames/
+          cp -r gamesrc/g2048/*/. lightning-src/app/src/main/assets/games/2048/
+          cp -r gamesrc/troll/*/games/platformer/troll-adventure/. lightning-src/app/src/main/assets/games/troll-adventure/
+          cp gamesrc/arcade/*/games/stillwater/index.html lightning-src/app/src/main/assets/games/stillwater/index.html
+          cp gamesrc/arcade/*/games/familiar/index.html lightning-src/app/src/main/assets/games/familiar/index.html
+          cp gamesrc/mg/*/LICENSE* lightning-src/app/src/main/assets/games/minigames/ 2>/dev/null || true
+          cp gamesrc/arcade/*/LICENSE* lightning-src/app/src/main/assets/games/ 2>/dev/null || true
+          cat > lightning-src/app/src/main/assets/games/minigames/index.html <<'HTMLEOF'
+          <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiniGames</title><style>body{margin:0;font-family:system-ui;background:#101418;color:#eee}h1{font-size:18px;padding:16px}a{display:block;margin:0 12px 10px;padding:14px 16px;background:#1c232c;border-radius:12px;color:#fff;text-decoration:none;font-size:16px}</style></head><body><h1>MiniGames 街机合集</h1><a href="bounce-ball/">落球过关 · Bounce Ball</a><a href="color-clash/">颜色反应 · Color Clash</a><a href="crossy-road/">过马路 · Crossy Road</a><a href="helix-drop/">螺旋下落 · Helix Drop</a><a href="piano-tap/">钢琴节奏 · Piano Tap</a><a href="rock-simulator/">岩石模拟 · Rock Simulator</a><a href="stick-runner/">无尽跑酷 · Stick Runner</a><a href="the-rising/">上升挑战 · The Rising</a></body></html>
+          HTMLEOF
+          test -f lightning-src/app/src/main/assets/games/minigames/index.html
+          test -f lightning-src/app/src/main/assets/games/minigames/bounce-ball/index.html
+          test -f lightning-src/app/src/main/assets/games/2048/index.html
+          test -f lightning-src/app/src/main/assets/games/troll-adventure/index.html
+          test -f lightning-src/app/src/main/assets/games/stillwater/index.html
+          test -f lightning-src/app/src/main/assets/games/familiar/index.html
       - name: Overlay mini host into Lightning source (single-APK embed)
         run: |
           mkdir -p lightning-src/app/src/main/assets
@@ -95,7 +119,18 @@ jobs:
                   </provider>
                   '''
           assert s.count('</application>') == 1
-          s = s.replace('</application>', act + prov + '    </application>', 1)
+          gameact = '''
+                  <activity
+                      android:name=".GameActivity"
+                      android:exported="false"
+                      android:label="''' + chr(0x6e38) + chr(0x620f) + chr(0x5e93) + '''"
+                      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+                      android:windowSoftInputMode="adjustResize"
+                      android:theme="@android:style/Theme.Material.NoActionBar" />
+                  '''
+          s = s.replace('</application>', act + gameact + prov + '    </application>', 1)
+          s, nq = re.subn(r'(<application)', '<queries><package android:name="com.openpvz.perf" /></queries>\n    \\1', s, count=1)
+          assert nq == 1
           perms = '''
               <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />

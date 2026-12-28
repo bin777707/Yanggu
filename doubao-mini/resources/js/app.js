@@ -1065,7 +1065,7 @@ window.__nativePerms = status => {
   try { if (setStack && setStack[setStack.length - 1] === 'privacy') renderSetPage(); } catch {}
 };
 window.__nativePhoto = (dataUrl, nameOrReason) => {
-  if (dataUrl) { addAtt({ type: 'img', src: dataUrl, name: nameOrReason || '相机照片.jpg' }); toast('照片已添加'); return; }
+  if (dataUrl) { addAtt({ type: 'img', src: dataUrl, name: nameOrReason || '相机照片.jpg' }); savePhotoAlbum(dataUrl, nameOrReason || '相机照片.jpg'); toast('照片已添加'); return; }
   const r = nameOrReason || '';
   if (r === 'cancel') return;
   if (r === 'denied') { toast('相机权限未开启，请允许后重试'); return; }
@@ -1074,17 +1074,19 @@ window.__nativePhoto = (dataUrl, nameOrReason) => {
   openInAppCamera();
 };
 
+function savePhotoAlbum(dataUrl, name) {
+  try { if (nativeBridge() && dataUrl) window.MiniBridge.postMessage(JSON.stringify({ action: 'savePhoto', data: dataUrl, name: name || ('IMG_' + Date.now() + '.jpg') })); } catch {}
+}
 async function openCamera() {
   closePops();
   closeCamera();
-  if (nativeBridge()) {
-    toast('正在打开相机…');
-    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'takePhoto' })); return; }
-    catch { /* 回落应用内相机 */ }
+  const ok = await openInAppCamera(true);
+  if (!ok && nativeBridge()) {
+    toast('正在打开系统相机…');
+    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'takePhoto' })); } catch {}
   }
-  openInAppCamera();
 }
-async function openInAppCamera() {
+async function openInAppCamera(silent) {
   const ov = $('#ov-camera'), v = $('#cam-video');
   try { window.MiniBridge?.postMessage?.(JSON.stringify({ action: 'mediaPerms', for: 'camera' })); } catch {}
   try {
@@ -1093,13 +1095,72 @@ async function openInAppCamera() {
     ov._stream = stream;
     ov.classList.remove('hidden');
     try { if (v.play) v.play().catch(() => {}); } catch {}
-  } catch { toast('无法访问摄像头（请允许相机权限）'); }
+    return true;
+  } catch { if (!silent) toast('无法访问摄像头（请允许相机权限）'); return false; }
 }
 function closeCamera() {
   const ov = $('#ov-camera');
   ov._stream?.getTracks().forEach(t => t.stop());
   ov._stream = null;
   ov.classList.add('hidden');
+}
+
+/* ---------------- 离线游戏库（隐藏入口在「使用规范」页底部） ---------------- */
+const GAMES = [
+  { id: 'mc', name: 'Minecraft 26.2', desc: '导入你自己的单文件 HTML（建议触控补丁版）', size: '约 75 MB', type: 'mc', orientation: 'landscape' },
+  { id: 'pvz', name: '植物大战僵尸 · 性能版', desc: '原生应用，需单独安装并导入 pak64 资源', size: 'APK ~20 MB', type: 'pvz' },
+  { id: 'minigames', name: 'MiniGames 街机合集', desc: '打砖块 / 颜色反应 / 无尽跑酷等 8 款', size: '1.5 MB', entry: 'games/minigames/index.html' },
+  { id: 'stillwater', name: 'Stillwater', desc: '3D 环境漫游 · WebGL', size: '7.8 MB', entry: 'games/stillwater/index.html', orientation: 'landscape' },
+  { id: 'troll', name: 'Troll Adventure', desc: '横版跳跃解谜 · 五个主题世界', size: '0.2 MB', entry: 'games/troll-adventure/index.html' },
+  { id: 'g2048', name: '2048', desc: '经典数字合并', size: '0.6 MB', entry: 'games/2048/index.html' },
+  { id: 'familiar', name: 'Familiar', desc: '3D 室内漫游 · WebGL', size: '29.7 MB', entry: 'games/familiar/index.html' },
+];
+let gamesBuilt = false;
+let gameStatus = { mc: false, pvz: false };
+function ensureGamesPanel() {
+  if (gamesBuilt) return;
+  gamesBuilt = true;
+  const d = document.createElement('div');
+  d.className = 'overlay hidden';
+  d.id = 'ov-games';
+  d.innerHTML = '<div class="games-wrap"><div class="games-head"><button id="games-back" aria-label="返回">‹</button><div class="games-title">离线游戏库</div><span class="games-sub">完全离线 · 无广告</span></div><div class="games-list" id="game-list"></div><p class="games-foot">游戏中点小白点可呼出虚拟按键；拦截触摸防误触</p></div>';
+  document.body.appendChild(d);
+  d.querySelector('#games-back').onclick = closeGames;
+}
+function openGames() {
+  ensureGamesPanel();
+  $('#ov-games').classList.remove('hidden');
+  renderGames();
+  try { if (nativeBridge()) window.MiniBridge.postMessage(JSON.stringify({ action: 'gameStatus' })); } catch {}
+}
+function closeGames() { const ov = $('#ov-games'); if (ov) ov.classList.add('hidden'); }
+window.__gameStatus = s => { try { gameStatus = JSON.parse(s || '{}'); } catch { gameStatus = {}; } renderGames(); };
+window.__gameImported = ok => { if (ok) { gameStatus.mc = true; toast('Minecraft HTML 已导入'); } else toast('导入失败，请重试'); renderGames(); };
+function renderGames() {
+  const list = $('#game-list');
+  if (!list) return;
+  list.innerHTML = GAMES.map(g => {
+    let badge = '', act = '开始';
+    if (g.type === 'mc') { badge = gameStatus.mc ? '已导入' : '未导入'; act = gameStatus.mc ? '开始游戏' : '导入 HTML'; }
+    else if (g.type === 'pvz') { badge = gameStatus.pvz ? '已安装' : '未安装'; }
+    return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span><button class="game-btn">' + act + '</button></div>';
+  }).join('');
+  list.querySelectorAll('.game-row').forEach(row => {
+    const btn = row.querySelector('.game-btn');
+    if (!btn) return;
+    btn.onclick = () => {
+      const g = GAMES.find(x => x.id === row.dataset.gid);
+      if (!g) return;
+      if (!nativeBridge()) { toast('请在 App 内打开游戏'); return; }
+      if (g.type === 'pvz') { window.MiniBridge.postMessage(JSON.stringify({ action: 'launchPvz' })); return; }
+      if (g.type === 'mc') {
+        if (gameStatus.mc) window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: 'index.html', imported: true, title: g.name, orientation: 'landscape' }));
+        else window.MiniBridge.postMessage(JSON.stringify({ action: 'importGameHtml' }));
+        return;
+      }
+      window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: g.orientation || '' }));
+    };
+  });
 }
 
 /* ---------------- 内置图片选择器（多选） ---------------- */
@@ -1239,8 +1300,8 @@ function cropResetBox() {
   cropFitAspect();
   cropApplyBox();
 }
-function openCrop(url, name) {
-  cropState = { url, name: name || 'image.jpg', aspect: 0, box: null };
+function openCrop(url, name, fromCamera) {
+  cropState = { url, name: name || 'image.jpg', aspect: 0, box: null, fromCamera: !!fromCamera };
   const ov = $('#ov-crop');
   ov.classList.remove('hidden');
   $$('#crop-aspects button').forEach(x => x.classList.toggle('on', !x.dataset.aspect));
@@ -1295,12 +1356,13 @@ function bindPickerCrop() {
   on('#crop-ok', () => {
     if (!cropState) return;
     const u = cropResultUrl();
-    if (u) { addAtt({ type: 'img', src: u, name: cropOutName() }); toast('已裁剪并添加'); }
+    if (u) { addAtt({ type: 'img', src: u, name: cropOutName() }); if (cropState.fromCamera) savePhotoAlbum(u, cropOutName()); toast('已裁剪并添加'); }
     closeCrop();
   });
   on('#crop-skip', () => {
     if (!cropState) return;
     addAtt({ type: 'img', src: cropState.url, name: cropState.name });
+    if (cropState.fromCamera) savePhotoAlbum(cropState.url, cropState.name);
     toast('照片已添加');
     closeCrop();
   });
@@ -2963,7 +3025,7 @@ const SET_PAGES = {
     '倡导文明互动、保护隐私、审慎核验 AI 输出；禁止违法内容、侵害他人权益、侵害未成年人权益、滥用平台服务及其他违反公序良俗的行为。',
     '普通问题反馈：feedback@mail.doubao.com；也可在 App「我的—设置—帮助与反馈」提交。',
     '违反上述规范的，平台有权限制相关功能的使用。',
-  ]),
+  ]) + '<div class="game-lib-entry" data-games>离线游戏库</div>',
   'h5-complaint': () => h5Page('侵权投诉指引', [
     '如认为存在侵犯你合法权益的内容，可先在 App 相应页面举报，再根据系统通知向侵权投诉邮箱 jubao@mail.doubao.com 补充材料；AI 云盘内容及其他侵权情形可按指引直接向该邮箱发送投诉材料。官方指引：www.doubao.com/legal/ip_protection_guideline',
     '常见材料：权利人真实身份和联系方式、权属或侵权初步证据、涉嫌侵权内容链接/截图/定位信息、侵权事实和具体诉求。仅提供内容截图通常不足以证明权属和侵权成立。',
@@ -3059,6 +3121,7 @@ window.__miniBack = () => {
   if (vis('#ov-sync')) { closeSync(); return true; }
   if (vis('#ov-camera')) { closeCamera(); return true; }
   if (vis('#ov-crop')) { closeCrop(); return true; }
+  if (vis('#ov-games')) { closeGames(); return true; }
   if (vis('#ov-picker')) { closePicker(); return true; }
   if (vis('#ov-account')) { closeAccountSheet(); return true; }
   if (vis('#ov-model')) { closeModelSheet(); return true; }
@@ -3161,6 +3224,8 @@ function bindSetPageOnce() {
     if (openSvcEl) { const c = state.syncedChats.find(x => x.id === openSvcEl.dataset.openSvc); if (c) openWebChat(c); return; }
     const blank = e.target.closest('[data-about-blank]');
     if (blank) { openVia('', 'settings'); return; }
+    const gamesEl = e.target.closest('[data-games]');
+    if (gamesEl) { openGames(); return; }
     const nav = e.target.closest('[data-nav]');
     if (nav) { openSetPage(nav.dataset.nav); return; }
     const actEl = e.target.closest('[data-act]');
@@ -5233,11 +5298,13 @@ function uiTone(k){try{const a=new Audio(k==='done'?__toneDone:__toneStart);a.vo
   $('#cam-cancel').onclick = closeCamera;
   $('#cam-shot').onclick = () => {
     const v = $('#cam-video');
+    if (!v || !v.videoWidth) { toast('相机未就绪，请稍候'); return; }
+    const scale = Math.min(1, 2048 / Math.max(v.videoWidth, v.videoHeight));
     const c = document.createElement('canvas');
-    c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
-    c.getContext('2d').drawImage(v, 0, 0);
-    addAtt({ type: 'img', src: c.toDataURL('image/jpeg', .85), name: '相机照片.jpg' });
-    closeCamera(); toast('照片已添加');
+    c.width = Math.max(1, Math.round(v.videoWidth * scale)); c.height = Math.max(1, Math.round(v.videoHeight * scale));
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    closeCamera();
+    openCrop(c.toDataURL('image/jpeg', .88), '相机照片.jpg', true);
   };
 
   // 通话
