@@ -162,14 +162,20 @@ jobs:
           assert pt2.count(old_back) == 1, pt2.count(old_back)
           pt2 = pt2.replace(old_back, "            } else {\n                navigator.exitApp()\n            }\n        }\n    }\n\n    private suspend fun onBackClick() {")
           open(pres2_p, 'w', encoding='utf-8').write(pt2)
-          act_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserActivity.kt'
-          at = open(act_p, encoding='utf-8').read()
-          anchor_act = "        presenter.onViewAttached(this)"
-          assert at.count(anchor_act) == 1, at.count(anchor_act)
-          pill_code = "\n        val doubaoBackBtn = android.widget.TextView(this).apply {\n            text = \"返回豆包\"\n            textSize = 12f\n            setTextColor(0xFFFFFFFF.toInt())\n            gravity = android.view.Gravity.CENTER\n            val padH = (14 * resources.displayMetrics.density).toInt()\n            val padV = (8 * resources.displayMetrics.density).toInt()\n            setPadding(padH, padV, padH, padV)\n            background = android.graphics.drawable.GradientDrawable().apply {\n                shape = android.graphics.drawable.GradientDrawable.RECTANGLE\n                cornerRadius = 60f\n                setColor(0xE6007AFF.toInt())\n            }\n            elevation = 12f\n            setOnClickListener {\n                startActivity(android.content.Intent(this@BrowserActivity, acr.browser.lightning.MiniMainActivity::class.java).apply {\n                    flags = android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP\n                })\n                finish()\n            }\n        }\n        val doubaoBackLp = android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply {\n            gravity = android.view.Gravity.BOTTOM or android.view.Gravity.END\n            val mSide = (12 * resources.displayMetrics.density).toInt()\n            val mBottom = (76 * resources.displayMetrics.density).toInt()\n            setMargins(mSide, 0, mSide, mBottom)\n        }\n        (window.decorView as android.view.ViewGroup).addView(doubaoBackBtn, doubaoBackLp)"
-          at = at.replace(anchor_act, anchor_act + pill_code, 1)
-          open(act_p, 'w', encoding='utf-8').write(at)
-          print('browser patched: back gesture at history root exits app (exitApp/finishAffinity); floating 返回豆包 pill added to browser activity')
+          om_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/compose/BrowserOverflowMenu.kt'
+          om = open(om_p, encoding='utf-8').read()
+          anchor_ctx = "    Box {\n        var dropDownExpanded by remember { mutableStateOf(false) }"
+          assert om.count(anchor_ctx) == 1, om.count(anchor_ctx)
+          om = om.replace(anchor_ctx, "    Box {\n        val ctx = LocalContext.current\n        var dropDownExpanded by remember { mutableStateOf(false) }", 1)
+          anchor_imp = "import androidx.compose.ui.res.stringResource"
+          assert om.count(anchor_imp) == 1, om.count(anchor_imp)
+          om = om.replace(anchor_imp, anchor_imp + "\nimport android.app.Activity\nimport android.content.Intent\nimport androidx.compose.ui.platform.LocalContext", 1)
+          anchor_item = "            DropdownMenuItem(\n                text = { DropdownText(stringResource(R.string.action_new_tab)) },"
+          assert om.count(anchor_item) == 1, om.count(anchor_item)
+          doubao_item = "            DropdownMenuItem(\n                text = { DropdownText(\"返回豆包\") },\n                onClick = {\n                    dropDownExpanded = false\n                    ctx.startActivity(Intent(ctx, acr.browser.lightning.MiniMainActivity::class.java).apply {\n                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP\n                    })\n                    (ctx as? Activity)?.finish()\n                }\n            )\n"
+          om = om.replace(anchor_item, doubao_item + anchor_item, 1)
+          open(om_p, 'w', encoding='utf-8').write(om)
+          print('browser patched: back gesture at history root exits app (exitApp, all tasks); 返回豆包 integrated as first overflow-menu item')
           const_p = 'lightning-src/app/src/main/java/acr/browser/lightning/constant/Constants.kt'
           cs = open(const_p, encoding='utf-8').read()
           old_mob = '"Mozilla/5.0 (Linux; Android 10; Pixel Build/QP1A.190711.019; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/76.0.3809.132 Mobile Safari/537.36"'
