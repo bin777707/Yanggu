@@ -55,10 +55,10 @@ jobs:
       - name: Fetch offline web games into assets
         run: |
           mkdir -p gamesrc lightning-src/app/src/main/assets/games/minigames lightning-src/app/src/main/assets/games/2048 lightning-src/app/src/main/assets/games/troll-adventure lightning-src/app/src/main/assets/games/stillwater lightning-src/app/src/main/assets/games/familiar
-          curl -sL --retry 3 https://api.github.com/repos/philipposk/MiniGames/zipball -o gamesrc/mg.zip
-          curl -sL --retry 3 https://api.github.com/repos/gabrielecirulli/2048/zipball -o gamesrc/g2048.zip
-          curl -sL --retry 3 https://api.github.com/repos/godup233-hash/html5-mini-games/zipball -o gamesrc/troll.zip
-          curl -sL --retry 3 https://api.github.com/repos/duysqubix/web-arcade/zipball -o gamesrc/arcade.zip
+          curl -fsSL --retry 3 https://codeload.github.com/philipposk/MiniGames/zip/refs/heads/main -o gamesrc/mg.zip
+          curl -fsSL --retry 3 https://codeload.github.com/gabrielecirulli/2048/zip/refs/heads/master -o gamesrc/g2048.zip
+          curl -fsSL --retry 3 https://codeload.github.com/godup233-hash/html5-mini-games/zip/refs/heads/main -o gamesrc/troll.zip
+          curl -fsSL --retry 3 https://codeload.github.com/duysqubix/web-arcade/zip/refs/heads/main -o gamesrc/arcade.zip
           for d in mg g2048 troll arcade; do mkdir -p gamesrc/$d && python3 -m zipfile -e gamesrc/$d.zip gamesrc/$d; done
           cp -r gamesrc/mg/*/. lightning-src/app/src/main/assets/games/minigames/
           cp -r gamesrc/g2048/*/. lightning-src/app/src/main/assets/games/2048/
