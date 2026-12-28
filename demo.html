@@ -1691,6 +1691,7 @@ function openWebChat(c) {
   // 拍照/相册由原生悬浮小药丸接管（临时文件注入网页文件入口）；无原生桥时保持原有直连渲染
   if (nativeBridge()) {
     try {
+      applyTheme();
       window.MiniBridge.postMessage(JSON.stringify({
         action: 'openChatWeb',
         url: c.url || ('https://www.doubao.com/chat/' + c.id),
@@ -1711,6 +1712,7 @@ function openCreationWeb() {
   if (navigator.onLine === false) { switchView('aicreate'); renderAiCreate(); toast('当前离线，已打开本地示例页'); return; }
   if (nativeBridge()) {
     try {
+      applyTheme();
       window.MiniBridge.postMessage(JSON.stringify({ action: 'openChatWeb', url, title: 'AI 创作', cookie: (state.settings && state.settings.cookie) || '' }));
       return;
     } catch {}
@@ -5982,10 +5984,9 @@ window.__nativeShellFail = url => {
       return;
     }
     const c = (state.syncedChats || []).find(x => x.url === url || ('https://www.doubao.com/chat/' + x.id) === url);
-    if (c && state.activeSyncedId === c.id && hasDirectCookie()) {
-      try { window.MiniBridge.postMessage(JSON.stringify({ action: 'closeChatWeb' })); } catch {}
-      openDirectChat(c);
-    }
+    try { window.MiniBridge.postMessage(JSON.stringify({ action: 'closeChatWeb' })); } catch {}
+    if (c && state.activeSyncedId === c.id) { openDirectChat(c); }
+    else { toast('网页版会话加载失败，已返回本地会话'); }
   } catch {}
 };
 function nativeOpenLogin() {

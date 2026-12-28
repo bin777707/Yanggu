@@ -223,7 +223,7 @@ class MiniMainActivity : ComponentActivity() {
                         appThemeDark = dark
                         themeReloadGuard = ""
                         applyShellChromeTheme(dark)
-                        applyWebForceDark(false)
+                        applyWebForceDark(dark)
                         if (chatOpen) forceWebTheme(dark)
                     }
                 } else if (obj.optString("action") == "openAppSettings") {
@@ -370,11 +370,14 @@ class MiniMainActivity : ComponentActivity() {
     }
 
     private inner class ChatWebClient : WebViewClient() {
-        private var shellRetryCount = 0
-        private var shellRetryFailed = false
+        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            forceWebTheme(appThemeDark)
+        }
+
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
-            if (!shellRetryFailed) { shellRetryCount = 0 }
+            if (!shellRetryFailed) { shellRetryCount = 0; shellPageFailed = false }
             shellRetryFailed = false
             injectCleanScript()
             forceWebTheme(appThemeDark)
@@ -400,6 +403,7 @@ class MiniMainActivity : ComponentActivity() {
                     Handler(Looper.getMainLooper()).postDelayed({ try { v?.reload() } catch (t: Throwable) { } }, 1000L + shellRetryCount * 800L)
                     return
                 }
+                shellPageFailed = true
                 hideChatLoading()
                 try { Toast.makeText(this@MiniMainActivity, "网页版对话加载失败，已切换为直连阅读模式", Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
                 if (u.isNotEmpty() && shellFailNotifiedUrl != u) { shellFailNotifiedUrl = u; notifyShellFail(u) }
@@ -593,12 +597,13 @@ class MiniMainActivity : ComponentActivity() {
             }
             // 与主界面共用同一 Cookie 存储，网页版登录态互通
             try { CookieManager.getInstance().setAcceptCookie(true) } catch (t: Throwable) { }
+            try { CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true) } catch (t: Throwable) { }
             webChromeClient = ChatChromeClient()
             webViewClient = ChatWebClient()
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         chatWebView = wv
-        applyWebForceDark(false)
+        applyWebForceDark(appThemeDark)
         root.addView(wv)
         // 浮动小药丸：半透明白底细边框，贴近网页自身视觉；只跟随输入法上浮，不设原生顶栏
         val pillBg = GradientDrawable().apply {
@@ -628,21 +633,6 @@ class MiniMainActivity : ComponentActivity() {
         val camBtn = pillBtn("拍照") { takeChatPhoto() }
         chatChromeTexts.add(camBtn)
         pill.addView(camBtn)
-        val themeBtn = pillBtn("主题") {
-            appThemeDark = !appThemeDark
-            applyShellChromeTheme(appThemeDark)
-            applyWebForceDark(false)
-            if (chatOpen) forceWebTheme(appThemeDark)
-            try {
-                if (::webView.isInitialized) {
-                    webView.onResume()
-                    webView.evaluateJavascript("window.__nativeSetTheme&&window.__nativeSetTheme(" + appThemeDark + ")", null)
-                }
-            } catch (t: Throwable) { }
-            nativeToast(if (appThemeDark) "已切换为深色主题" else "已切换为浅色主题")
-        }
-        chatChromeTexts.add(themeBtn)
-        pill.addView(themeBtn)
         chatPill = pill
         chatPillBg = pillBg
         val pillLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
@@ -727,6 +717,9 @@ class MiniMainActivity : ComponentActivity() {
         ensureChatShell()
         shellFailNotifiedUrl = ""
         probeRetryUrl = ""
+        shellRetryCount = 0
+        shellRetryFailed = false
+        applyWebForceDark(appThemeDark)""
         applyShellChromeTheme(appThemeDark)
         try {
             if (cookie.isNotBlank()) {
@@ -745,7 +738,8 @@ class MiniMainActivity : ComponentActivity() {
         chatRoot?.visibility = View.VISIBLE
         try { webView.onPause() } catch (t: Throwable) { }
         val target = url.ifEmpty { "https://www.doubao.com/chat/" }
-        if (chatWebView?.url != target) {
+        if (chatWebView?.url != target || shellPageFailed) {
+            shellPageFailed = false
             showChatLoading()
             // 兜底：6 秒后无论如何撤下加载层，绝不把用户困在 loading 上
             Handler(Looper.getMainLooper()).postDelayed({ if (chatOpen) hideChatLoading() }, 6000)
@@ -830,6 +824,7 @@ class MiniMainActivity : ComponentActivity() {
             chatBackBg?.setStroke(dp(1), stroke)
             val tc = Color.parseColor(if (dark) "#F2F2F5" else "#1F2328")
             chatChromeTexts.forEach { it.setTextColor(tc) }
+            try { chatRoot?.setBackgroundColor(Color.parseColor(if (dark) "#000000" else "#FFFFFF")) } catch (t: Throwable) { }
             chatLoading?.setBackgroundColor(Color.parseColor(if (dark) "#111113" else "#FFFFFF"))
             chatLoadTip?.setTextColor(Color.parseColor(if (dark) "#8E8E93" else "#9AA0A6"))
             if (Build.VERSION.SDK_INT >= 21) {
@@ -846,6 +841,7 @@ class MiniMainActivity : ComponentActivity() {
             val off = try { cls.getField("FORCE_DARK_BEHAVIOR_FORCE_DARK_OFF").getInt(null) } catch (t: Throwable) { 0 }
             val on = try { cls.getField("FORCE_DARK_BEHAVIOR_FORCE_DARK_ON").getInt(null) } catch (t: Throwable) { 1 }
             m.invoke(null, wv.settings, if (dark) on else off)
+            try { cls.getMethod("setForceDark", android.webkit.WebSettings::class.java, Boolean::class.javaPrimitiveType).invoke(null, wv.settings, dark) } catch (t: Throwable) { }
         } catch (t: Throwable) { }
     }
 
@@ -853,10 +849,35 @@ class MiniMainActivity : ComponentActivity() {
     private fun forceWebTheme(dark: Boolean) {
         val wv = chatWebView ?: return
         val js = "(function(){try{var dark=" + dark + ";var root=document.documentElement;" +
-            "if(root)root.style.colorScheme=dark?'dark':'light';" +
-            "[root,document.body].forEach(function(el){if(!el)return;var c=String(el.className||'');" +
-            "if(/(^|\\s)(dark|light|theme-dark|theme-light)(\\s|$)/.test(c)){el.classList.toggle('dark',dark);el.classList.toggle('light',!dark);el.classList.toggle('theme-dark',dark);el.classList.toggle('theme-light',!dark);}});" +
-            "" +
+            "if(root){root.style.colorScheme=dark?'dark':'light';root.setAttribute('data-theme',dark?'dark':'light');}" +
+            "[root,document.body].forEach(function(el){if(!el)return;try{el.classList.toggle('dark',dark);el.classList.toggle('light',!dark);el.classList.toggle('theme-dark',dark);el.classList.toggle('theme-light',!dark);}catch(e){}});" +
+            "}catch(e){}})()"
+        wv.evaluateJavascript(js, null)
+        injectDarkVars(dark)
+    }
+
+    // Dark-Reader 式动态翻转：把网页 :root 的 CSS 变量颜色按明度翻转（原文存档防二次翻转），
+    // 与 Chromium 强制深色算法叠加，让豆包网页跟随软件的亮/暗状态（进会话前按 appThemeDark 启用）
+    private fun injectDarkVars(dark: Boolean) {
+        val wv = chatWebView ?: return
+        val js = "(function(){try{" +
+            "var st=document.getElementById('__miniDarkVars');" +
+            "if(!" + dark + "){if(st)st.remove();try{delete window.__miniOrigVars;}catch(e){}return;}" +
+            "if(!st){st=document.createElement('style');st.id='__miniDarkVars';(document.head||document.documentElement).appendChild(st);}" +
+            "var root=document.documentElement;" +
+            "if(!window.__miniOrigVars)window.__miniOrigVars={};" +
+            "var cs=getComputedStyle(root);for(var i=0;i<cs.length;i++){var p=cs[i];if(p.indexOf('--')===0&&!(p in window.__miniOrigVars)){var v=cs.getPropertyValue(p).trim();if(v)window.__miniOrigVars[p]=v;}}" +
+            "function hc(h){h=h.replace('#','');if(h.length===3)h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);if(h.length<6)return null;return[parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];}" +
+            "function hsl2rgb(h,s,l){function f(p,q,t){t=((t%1)+1)%1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;}if(s===0)return[l,l,l];var q=l<0.5?l*(1+s):l+s-l*s;var p=2*l-q;return[f(p,q,h+1/3),f(p,q,h),f(p,q,h-1/3)];}" +
+            "function flip(v){var m=v.match(/^#([0-9a-fA-F]{3,8})$/),rgb=null,a='';" +
+            "if(m){var c=hc(m[1]);if(!c)return null;rgb=c;if(m[1].length===8)a=','+(parseInt(m[1].substr(6,2),16)/255).toFixed(3);}" +
+            "else{m=v.match(/^rgba?\\(([^)]+)\\)$/i);if(m){var ps=m[1].split(',');rgb=[parseFloat(ps[0]),parseFloat(ps[1]),parseFloat(ps[2])];if(ps[3]!=null)a=','+ps[3].trim();}}" +
+            "if(!rgb){m=v.match(/^hsla?\\(([^)]+)\\)$/i);if(!m)return null;var q=m[1].split(',');var c2=hsl2rgb(parseFloat(q[0])/360,parseFloat(q[1])/100,parseFloat(q[2])/100);rgb=[c2[0]*255,c2[1]*255,c2[2]*255];}" +
+            "var r=rgb[0]/255,g=rgb[1]/255,b=rgb[2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,s=0,h=0;" +
+            "if(mx!==mn){var d=mx-mn;s=l>0.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=(g-b)/d+(g<b?6:0);else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h/=6;}" +
+            "var oc=hsl2rgb(h,s,1-l);return 'rgb('+Math.round(oc[0]*255)+','+Math.round(oc[1]*255)+','+Math.round(oc[2]*255)+a+')';}" +
+            "var rules='';for(var p in window.__miniOrigVars){var fv=flip(window.__miniOrigVars[p]);if(fv)rules+=p+':'+fv+' !important;';}" +
+            "if(rules)st.textContent=':root{'+rules+'}';" +
             "}catch(e){}})()"
         wv.evaluateJavascript(js, null)
     }
@@ -879,6 +900,9 @@ class MiniMainActivity : ComponentActivity() {
         }
     }
 
+    private var shellRetryCount = 0
+    private var shellRetryFailed = false
+    private var shellPageFailed = false
     private var shellFailNotifiedUrl = ""
     private var probeRetryUrl = ""
 
@@ -890,6 +914,7 @@ class MiniMainActivity : ComponentActivity() {
         val js = "(function(){try{var b=document.body;if(!b)return'empty';var t=(b.innerText||'').trim();if(t.length>20)return'ok';var els=b.querySelectorAll('div,section,main,canvas,img,video');for(var i=0;i<Math.min(els.length,300);i++){var e=els[i];var r=e.getBoundingClientRect();var s=getComputedStyle(e);if(s.display!=='none'&&s.visibility!=='hidden'&&r.width>180&&r.height>120)return'ok';}return'empty';}catch(e){return''}})()"
         wv.evaluateJavascript(js) { r ->
             if (r == "\"ok\"") {
+                shellPageFailed = false
                 hideChatLoading()
             } else if (r == "\"empty\"" && chatOpen && shellFailNotifiedUrl != u) {
                 if (probeRetryUrl != u) {
@@ -899,6 +924,7 @@ class MiniMainActivity : ComponentActivity() {
                     Handler(Looper.getMainLooper()).postDelayed({ probeChatContent(u) }, 6000)
                 } else {
                     shellFailNotifiedUrl = u
+                    shellPageFailed = true
                     try { Toast.makeText(this, "网页版内容未加载，已切换为直连阅读模式", Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
                     notifyShellFail(u)
                 }
