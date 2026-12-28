@@ -552,10 +552,10 @@ function setHomeMode(mode) {
 
 function connectWebDoubao() {
   if (isNative()) {
-    openExternal('https://www.doubao.com/');
+    openExternal('https://www.doubao.com/chat/');
     toast('已在应用窗口中打开网页版豆包');
   } else {
-    openVia('https://www.doubao.com/');
+    openVia('https://www.doubao.com/chat/');
   }
 }
 
@@ -1709,7 +1709,7 @@ function openExternal(url) {
 }
 
 const VIA_HOME = [
-  ['豆', '豆包', 'https://www.doubao.com/', '#2e6ae0'],
+  ['豆', '豆包', 'https://www.doubao.com/chat/', '#2e6ae0'],
   ['百', '百度', 'https://www.baidu.com/', '#315efb'],
   ['B', 'Bing', 'https://www.bing.com/', '#0c8a7d'],
   ['G', 'GitHub', 'https://github.com/', '#24292e'],
@@ -3010,7 +3010,7 @@ function bindSetPageOnce() {
     else if (a === 'acct-sheet') openAccountSheet();
     else if (a === 'switch-acct') openAccountSheet();
     else if (a === 'logout') showConfirm('退出登录', '退出后可随时重新登录。', '退出登录', true, doLogout);
-    else if (a === 'official') openExternal('https://www.doubao.com/');
+    else if (a === 'official') openExternal('https://www.doubao.com/chat/');
     else if (a === 'default-mode') { state.settings.defaultMode = state.settings.defaultMode === '工作' ? '对话' : '工作'; saveSettings(); renderSetPage(); }
     else if (a === 'clean') { const freed = cleanCacheData(); toast(freed > 0.005 ? '已清理 ' + fmtMB(freed) + ' 缓存' : '没有可清理的缓存'); renderSetPage(); }
     else if (a === 'clean-temp') clearNativeStorage('temp');

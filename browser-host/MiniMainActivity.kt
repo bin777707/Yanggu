@@ -395,8 +395,15 @@ class MiniMainActivity : ComponentActivity() {
     }
 
     @Suppress("DEPRECATION")
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == "com.larus.nova.EXIT_ALL") finishAffinity()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == "com.larus.nova.EXIT_ALL") { finishAffinity(); return }
         webView = WebView(this)
         webView.settings.apply {
             javaScriptEnabled = true
@@ -1756,8 +1763,9 @@ class MiniMainActivity : ComponentActivity() {
 
     private fun openBrowser(rawUrl: String) {
         var url = rawUrl.trim()
-        if (url.isEmpty()) url = "https://www.doubao.com/"
+        if (url.isEmpty()) url = "https://www.doubao.com/chat/"
         if (!url.contains("://")) url = "https://$url"
+        if (url == "https://www.doubao.com" || url == "https://www.doubao.com/") url = "https://www.doubao.com/chat/"
         val uri = Uri.parse(url)
         // 切去完整浏览器前先收起套壳并暂停主界面：返回时落回原生首页，不留套壳残留页，键盘一并收起避免手势冲突
         if (chatOpen) closeChatWeb()

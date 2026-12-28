@@ -230,6 +230,48 @@ jobs:
           nt2 = nt2.replace(anchor_nav2, "    override fun toastHint(msg: String) {\n        try { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show() } catch (t: Throwable) { }\n    }\n\n" + anchor_nav2, 1)
           open(nav2_p, 'w', encoding='utf-8').write(nt2)
           print('browser patched3: root back requires second quick swipe (hint toast), homepage/blank treated as root')
+          pres4_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
+          pt4 = open(pres4_p, encoding='utf-8').read()
+          anchor_imp4 = "import acr.browser.lightning.constant.SCHEME_HOMEPAGE"
+          assert pt4.count(anchor_imp4) == 1, pt4.count(anchor_imp4)
+          pt4 = pt4.replace(anchor_imp4, anchor_imp4 + "\nimport kotlinx.coroutines.flow.first", 1)
+          anchor_navback = "    private suspend fun onNavigateBack() {"
+          assert pt4.count(anchor_navback) == 1, pt4.count(anchor_navback)
+          helpers4 = "    private fun isHomeTabUrl(u: String?): Boolean {\n        if (u.isNullOrBlank()) return true\n        val s = u.lowercase()\n        return s.startsWith(SCHEME_HOMEPAGE) || s.startsWith(\"about:\")\n    }\n\n    private fun isDoubaoRootUrl(u: String?): Boolean {\n        if (u.isNullOrBlank()) return true\n        val s = u.lowercase()\n        if (!s.contains(\"doubao.com\")) return false\n        val path = s.substringAfter(\"doubao.com\", \"\")\n        val clean = path.substringBefore('?').substringBefore('#')\n        return clean == \"\" || clean == \"/\" || clean == \"/chat\" || clean == \"/chat/\"\n    }\n\n"
+          pt4 = pt4.replace(anchor_navback, helpers4 + anchor_navback, 1)
+          old_branch1 = "            currentTab?.canGoBack() == true && currentTab?.url?.isBlank() != true && currentTab?.url?.startsWith(SCHEME_HOMEPAGE) != true -> currentTab?.goBack()"
+          assert pt4.count(old_branch1) == 1, pt4.count(old_branch1)
+          pt4 = pt4.replace(old_branch1, "            currentTab?.canGoBack() == true && !isDoubaoRootUrl(currentTab?.url) && currentTab?.url?.isBlank() != true && currentTab?.url?.startsWith(SCHEME_HOMEPAGE) != true -> currentTab?.goBack()", 1)
+          old_gate_seg = "            } else if (currentTab?.tabType in listOf(\n                    TabModel.Type.EPHEMERAL,\n                    TabModel.Type.POP_UP\n                )\n            ) {\n                onTabClose(state.value.tabs.indexOfCurrentTab())\n            } else {\n                val now = System.currentTimeMillis()\n                if (now - lastRootBackMs < 2000) {\n                    navigator.exitApp()\n                } else {\n                    lastRootBackMs = now\n                    navigator.toastHint(\"再滑一次返回退出\")\n                }\n            }"
+          assert pt4.count(old_gate_seg) == 1, pt4.count(old_gate_seg)
+          new_gate_seg = "            } else {\n                val now = System.currentTimeMillis()\n                if (now - lastRootBackMs < 2000) {\n                    lastRootBackMs = 0L\n                    if (currentTab?.tabType in listOf(TabModel.Type.EPHEMERAL, TabModel.Type.POP_UP)) {\n                        onTabClose(state.value.tabs.indexOfCurrentTab())\n                    } else {\n                        navigator.exitApp()\n                    }\n                } else {\n                    lastRootBackMs = now\n                    navigator.toastHint(\"再滑一次返回退出\")\n                }\n            }"
+          pt4 = pt4.replace(old_gate_seg, new_gate_seg, 1)
+          anchor_init4 = "            val tabs = model.initializeTabs()"
+          assert pt4.count(anchor_init4) == 1, pt4.count(anchor_init4)
+          pt4 = pt4.replace(anchor_init4, anchor_init4 + "\n            try {\n                val initLast = tabs.lastOrNull()\n                if (initLast != null && initLast.url.contains(\"doubao.com\")) {\n                    tabs.filter { it.id != initLast.id && isHomeTabUrl(it.url) }.forEach { model.deleteTab(it.id) }\n                }\n            } catch (t: Throwable) { }", 1)
+          anchor_new4 = "            } else {\n                createNewTabAndSelect(\n                    tabInitializer = UrlInitializer(action.url),"
+          assert pt4.count(anchor_new4) == 1, pt4.count(anchor_new4)
+          pt4 = pt4.replace(anchor_new4, "            } else {\n                if (action.url.contains(\"doubao.com\")) {\n                    try {\n                        model.tabsListChanges().first().filter { it.id != currentTab?.id && isHomeTabUrl(it.url) }.forEach { model.deleteTab(it.id) }\n                        state.updateSelf { updateTabViewState() }\n                    } catch (t: Throwable) { }\n                }\n                createNewTabAndSelect(\n                    tabInitializer = UrlInitializer(action.url),", 1)
+          old_last4 = "            if (nextTab == null) {\n                val homeTab = model.createTab(homePageInitializer)\n                selectTab(model.selectTab(homeTab.id))\n            }"
+          assert pt4.count(old_last4) == 1, pt4.count(old_last4)
+          pt4 = pt4.replace(old_last4, "            if (nextTab == null) {\n                navigator.closeBrowser()\n            } else if (isHomeTabUrl(currentTab?.url)) {\n                navigator.closeBrowser()\n            }", 1)
+          old_all4 = "            BrowserContract.CloseTabEvent.CLOSE_ALL -> {\n                model.deleteAllTabs()\n                state.updateSelf { updateTabViewState() }\n                val homeTab = model.createTab(homePageInitializer)\n                selectTab(model.selectTab(homeTab.id))\n            }"
+          assert pt4.count(old_all4) == 1, pt4.count(old_all4)
+          pt4 = pt4.replace(old_all4, "            BrowserContract.CloseTabEvent.CLOSE_ALL -> {\n                model.deleteAllTabs()\n                state.updateSelf { updateTabViewState() }\n                navigator.closeBrowser()\n            }", 1)
+          open(pres4_p, 'w', encoding='utf-8').write(pt4)
+          nav4_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserNavigator.kt'
+          nt4 = open(nav4_p, encoding='utf-8').read()
+          anchor_th4 = "    override fun toastHint(msg: String) {"
+          assert nt4.count(anchor_th4) == 1, nt4.count(anchor_th4)
+          nt4 = nt4.replace(anchor_th4, "    private var hintToast: android.widget.Toast? = null\n\n" + anchor_th4, 1)
+          old_th_body = "try { android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show() } catch (t: Throwable) { }"
+          assert nt4.count(old_th_body) == 1, nt4.count(old_th_body)
+          nt4 = nt4.replace(old_th_body, "try { hintToast?.cancel(); val t = android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT); hintToast = t; t.show() } catch (t: Throwable) { }", 1)
+          old_exit_else = "            try { val am = activity.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager; am.appTasks.forEach { it.finishAndRemoveTask() } } catch (t: Throwable) { activity.finishAffinity() }"
+          assert nt4.count(old_exit_else) == 1, nt4.count(old_exit_else)
+          nt4 = nt4.replace(old_exit_else, "            hintToast?.cancel()\n            try {\n                val exitIntent = android.content.Intent(activity, acr.browser.lightning.MiniMainActivity::class.java)\n                exitIntent.action = \"com.larus.nova.EXIT_ALL\"\n                exitIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)\n                activity.startActivity(exitIntent)\n            } catch (t: Throwable) { }\n            try { activity.finishAndRemoveTask() } catch (t: Throwable) { activity.finishAffinity() }", 1)
+          open(nav4_p, 'w', encoding='utf-8').write(nt4)
+          print('browser patched4: doubao-root double-swipe gate for all tab types, leftover home tabs purged on doubao launch, close last/all or land-on-home returns to doubao, exitApp EXIT_ALL kills Mini task + cancels hint toast')
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 
