@@ -39,6 +39,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -1772,7 +1773,7 @@ class MiniMainActivity : ComponentActivity() {
     private fun launchPvz() {
         try {
             val i = packageManager.getLaunchIntentForPackage("com.openpvz.perf")
-            if (i != null) startActivity(i) else toastViaMain("未安装 PVZ 性能版，请先单独安装后再打开")
+            if (i != null) startActivity(i) else toastViaMain("未安装 PVZ 性能版，请从源码页下载安装")
         } catch (t: Throwable) {
             Log.w(TAG, "launch pvz failed", t)
             toastViaMain("打开 PVZ 失败")
@@ -2130,6 +2131,7 @@ class GameActivity : ComponentActivity() {
     private var keypad: LinearLayout? = null
     private var interceptView: View? = null
     private var interceptOn = false
+    private var renderGoneCount = 0
     private var gameId: String = "game"
     private var profile: String = "casual"
     private var rootFrame: FrameLayout? = null
@@ -2159,6 +2161,8 @@ class GameActivity : ComponentActivity() {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mediaPlaybackRequiresUserGesture = false
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
             settings.setSupportZoom(true)
             settings.builtInZoomControls = false
             settings.displayZoomControls = false
@@ -2179,6 +2183,25 @@ class GameActivity : ComponentActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 return loader.shouldInterceptRequest(request.url)
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                renderGoneCount++
+                if (renderGoneCount == 1) {
+                    handler.postDelayed({ try { view.reload() } catch (t: Throwable) { } }, 800)
+                } else {
+                    try { Toast.makeText(this@GameActivity, "游戏进程被回收，请重新打开", Toast.LENGTH_SHORT).show() } catch (t: Throwable) { }
+                    finish()
+                }
+                return true
+            }
+
+            @Suppress("DEPRECATION")
+            override fun onReceivedError(view: WebView, errorCode: Int, description: String, failingUrl: String) {
+                if (failingUrl == view.url) {
+                    Log.w("GameActivity", "load error " + errorCode + " " + description + " " + failingUrl)
+                    try { Toast.makeText(this@GameActivity, "游戏加载失败，请重试", Toast.LENGTH_SHORT).show() } catch (t: Throwable) { }
+                }
             }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

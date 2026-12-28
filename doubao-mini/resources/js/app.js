@@ -1107,8 +1107,8 @@ function closeCamera() {
 
 /* ---------------- 离线游戏库（隐藏入口在「使用规范」页底部） ---------------- */
 const GAMES = [
-  { id: 'mc', name: 'Minecraft 26.2', desc: '触控补丁版 · 虚拟摇杆/视角/挖掘/快捷栏', size: '75 MB', entry: 'games/mc/index.html', orientation: 'landscape', profile: 'mc' },
-  { id: 'pvz', name: '植物大战僵尸 · 性能版', desc: '原生应用，需单独安装并导入 pak64 资源', size: 'APK ~20 MB', type: 'pvz' },
+  { id: 'mc', name: 'Minecraft 26.2', desc: '触控补丁版 · 直接打开离线运行', size: '75 MB', entry: 'games/mc/index.html', orientation: 'landscape', profile: 'mc' },
+  { id: 'pvz', name: '植物大战僵尸 · 性能版', desc: '开源原生游戏 · 官方源码页下载安装，另需 pak64', size: '官方 Release', type: 'pvz' },
   { id: 'minigames', name: 'MiniGames 街机合集', desc: '打砖块 / 颜色反应 / 无尽跑酷等 8 款', size: '1.5 MB', entry: 'games/minigames/index.html', profile: 'casual' },
   { id: 'stillwater', name: 'Stillwater', desc: '3D 环境漫游 · WebGL', size: '7.8 MB', entry: 'games/stillwater/index.html', orientation: 'landscape', profile: 'tour' },
   { id: 'troll', name: 'Troll Adventure', desc: '横版跳跃解谜 · 五个主题世界', size: '0.2 MB', entry: 'games/troll-adventure/index.html', profile: 'platformer' },
@@ -1141,9 +1141,9 @@ function renderGames() {
   if (!list) return;
   list.innerHTML = GAMES.map(g => {
     let badge = '', act = '开始';
-    if (g.id === 'mc') { badge = gameStatus.mc ? '自定义版' : '已内置'; act = '开始游戏'; }
-    else if (g.type === 'pvz') { badge = gameStatus.pvz ? '已安装' : '未安装'; }
-    return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span>' + (g.id === 'mc' ? '<button class="game-btn ghost" data-mc-import>导入我的</button>' : '') + '<button class="game-btn">' + act + '</button></div>';
+    if (g.id === 'mc') { badge = '已内置'; act = '开始游戏'; }
+    else if (g.type === 'pvz') { badge = gameStatus.pvz ? '已安装' : '未安装'; act = gameStatus.pvz ? '打开' : '源码下载'; }
+    return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span><button class="game-btn">' + act + '</button></div>';
   }).join('');
   list.querySelectorAll('.game-row').forEach(row => {
     const btn = row.querySelector('.game-btn');
@@ -1151,17 +1151,15 @@ function renderGames() {
     btn.onclick = () => {
       const g = GAMES.find(x => x.id === row.dataset.gid);
       if (!g) return;
+      if (g.type === 'pvz' && !gameStatus.pvz) { closeGames(); openVia('https://github.com/YuHao2006/pvz_perf/releases/tag/v5.0', 'settings'); return; }
       if (!nativeBridge()) { toast('请在 App 内打开游戏'); return; }
       if (g.type === 'pvz') { window.MiniBridge.postMessage(JSON.stringify({ action: 'launchPvz' })); return; }
       if (g.id === 'mc') {
-        if (gameStatus.mc) window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: 'index.html', imported: true, title: g.name, orientation: 'landscape', gameId: g.id, profile: 'mc' }));
-        else window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: 'landscape', gameId: g.id, profile: 'mc' }));
+        window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: 'landscape', gameId: g.id, profile: 'mc' }));
         return;
       }
       window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: g.orientation || '', gameId: g.id, profile: g.profile || '' }));
     };
-    const imp = row.querySelector('[data-mc-import]');
-    if (imp) imp.onclick = () => { if (nativeBridge()) window.MiniBridge.postMessage(JSON.stringify({ action: 'importGameHtml' })); else toast('请在 App 内导入'); };
   });
 }
 
@@ -3027,7 +3025,7 @@ const SET_PAGES = {
     '倡导文明互动、保护隐私、审慎核验 AI 输出；禁止违法内容、侵害他人权益、侵害未成年人权益、滥用平台服务及其他违反公序良俗的行为。',
     '普通问题反馈：feedback@mail.doubao.com；也可在 App「我的—设置—帮助与反馈」提交。',
     '违反上述规范的，平台有权限制相关功能的使用。',
-  ]) + '<div class="game-lib-entry" data-games>离线游戏库</div>',
+  ]) + '<div class="game-lib-entry" data-games></div>',
   'h5-complaint': () => h5Page('侵权投诉指引', [
     '如认为存在侵犯你合法权益的内容，可先在 App 相应页面举报，再根据系统通知向侵权投诉邮箱 jubao@mail.doubao.com 补充材料；AI 云盘内容及其他侵权情形可按指引直接向该邮箱发送投诉材料。官方指引：www.doubao.com/legal/ip_protection_guideline',
     '常见材料：权利人真实身份和联系方式、权属或侵权初步证据、涉嫌侵权内容链接/截图/定位信息、侵权事实和具体诉求。仅提供内容截图通常不足以证明权属和侵权成立。',
