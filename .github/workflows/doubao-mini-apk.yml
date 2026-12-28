@@ -311,6 +311,14 @@ jobs:
           tw6 = tw6.replace(anchor_pf6, anchor_pf6 + "\n        mainFrameRetryCount = 0", 1)
           open(twc6_p, 'w', encoding='utf-8').write(tw6)
           print('browser patched6: doubao-launch purge also drops previous doubao tabs (no accumulation), root double-swipe always exitApp, doubao main-frame network errors auto-retry x2 delayed reload')
+
+          man7_p = 'lightning-src/app/src/main/AndroidManifest.xml'
+          mt7 = open(man7_p, encoding='utf-8').read()
+          anchor_man7 = 'android:name=".settings.activity.SettingsActivity"'
+          assert mt7.count(anchor_man7) == 1, mt7.count(anchor_man7)
+          mt7 = mt7.replace(anchor_man7, anchor_man7 + '\n            android:taskAffinity="com.anthonycr.browser.AffinityDefault"', 1)
+          open(man7_p, 'w', encoding='utf-8').write(mt7)
+          print('browser patched7: SettingsActivity taskAffinity=AffinityDefault (own task above browser, back returns to browser instead of Mini)')
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 
