@@ -597,7 +597,7 @@ class MiniMainActivity : ComponentActivity() {
             }
             // 与主界面共用同一 Cookie 存储，网页版登录态互通
             try { CookieManager.getInstance().setAcceptCookie(true) } catch (t: Throwable) { }
-            try { CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true) } catch (t: Throwable) { }
+            try { CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) } catch (t: Throwable) { }
             webChromeClient = ChatChromeClient()
             webViewClient = ChatWebClient()
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
