@@ -319,6 +319,34 @@ jobs:
           mt7 = mt7.replace(anchor_man7, anchor_man7 + '\n            android:taskAffinity="com.anthonycr.browser.AffinityDefault"', 1)
           open(man7_p, 'w', encoding='utf-8').write(mt7)
           print('browser patched7: SettingsActivity taskAffinity=AffinityDefault (own task above browser, back returns to browser instead of Mini)')
+          pres8_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/BrowserPresenter.kt'
+          pt8 = open(pres8_p, encoding='utf-8').read()
+          anchor_nav8 = "            state.value.openTabs -> state.updateSelf { copy(openTabs = false) }"
+          assert pt8.count(anchor_nav8) == 1, pt8.count(anchor_nav8)
+          pt8 = pt8.replace(anchor_nav8, "            state.value.findInPage != null -> {\n                currentTab?.clearFindMatches()\n                state.updateSelf { copy(findInPage = null) }\n            }\n\n            state.value.isSearchBarExpanded -> state.updateSelf { copy(isSearchBarExpanded = false) }\n\n" + anchor_nav8, 1)
+          old_others8 = "            BrowserContract.CloseTabEvent.CLOSE_OTHERS -> {\n                val currentTabId = currentTab?.id\n                model.tabsList.filter { it.id != id }.forEach {\n                    model.deleteTab(it.id)\n                    state.updateSelf { updateTabViewState() }\n                    if (currentTabId != id) {\n                        selectTab(model.selectTab(id))\n                    }\n                }\n            }"
+          assert pt8.count(old_others8) == 1, pt8.count(old_others8)
+          pt8 = pt8.replace(old_others8, "            BrowserContract.CloseTabEvent.CLOSE_OTHERS -> {\n                val currentTabId = currentTab?.id\n                model.tabsList.filter { it.id != id }.forEach {\n                    model.deleteTab(it.id)\n                    state.updateSelf { updateTabViewState() }\n                    if (currentTabId != id) {\n                        selectTab(model.selectTab(id))\n                    }\n                }\n                if (isHomeTabUrl(currentTab?.url)) {\n                    navigator.closeBrowser()\n                }\n            }", 1)
+          old_cond8 = "                if (action.url.contains(\"doubao.com\")) {"
+          assert pt8.count(old_cond8) == 2, pt8.count(old_cond8)
+          pt8 = pt8.replace(old_cond8, "                run {")
+          old_warmf8 = "it.id != currentTab?.id && (isHomeTabUrl(it.url) || it.url.contains(\"doubao.com\"))"
+          assert pt8.count(old_warmf8) == 2, pt8.count(old_warmf8)
+          pt8 = pt8.replace(old_warmf8, "it.id != currentTab?.id && (isHomeTabUrl(it.url) || it.url.contains(\"doubao.com\") || it.url == action.url)")
+          open(pres8_p, 'w', encoding='utf-8').write(pt8)
+          twc8_p = 'lightning-src/app/src/main/java/acr/browser/lightning/browser/tab/TabWebViewClient.kt'
+          tw8 = open(twc8_p, encoding='utf-8').read()
+          old_fields8 = "    private var mainFrameRetryUrl: String? = null\n    private var mainFrameRetryCount = 0"
+          assert tw8.count(old_fields8) == 1, tw8.count(old_fields8)
+          tw8 = tw8.replace(old_fields8, "    private var mainFrameRetryCount = 0\n    private var mainFrameRetryFailed = false", 1)
+          old_urlreset8 = "                if (mainFrameRetryUrl != u) { mainFrameRetryUrl = u; mainFrameRetryCount = 0 }\n"
+          assert tw8.count(old_urlreset8) == 1, tw8.count(old_urlreset8)
+          tw8 = tw8.replace(old_urlreset8, "                mainFrameRetryFailed = true\n", 1)
+          old_pf8 = "    override fun onPageFinished(view: WebView, url: String) {\n        mainFrameRetryCount = 0"
+          assert tw8.count(old_pf8) == 1, tw8.count(old_pf8)
+          tw8 = tw8.replace(old_pf8, "    override fun onPageFinished(view: WebView, url: String) {\n        if (!mainFrameRetryFailed) { mainFrameRetryCount = 0 }\n        mainFrameRetryFailed = false", 1)
+          open(twc8_p, 'w', encoding='utf-8').write(tw8)
+          print('browser patched8: back chain gains find-in-page + expanded-searchbar layers before root gate, close-others landing on home returns to doubao, warm purge generalized (same-url dedupe), retry counter failed-flag (no infinite retry)')
           print('presenter patched: closing last/all tabs opens home tab instead of finishing browser activity')
           PYEOF
 

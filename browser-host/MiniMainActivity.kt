@@ -370,8 +370,12 @@ class MiniMainActivity : ComponentActivity() {
     }
 
     private inner class ChatWebClient : WebViewClient() {
+        private var shellRetryCount = 0
+        private var shellRetryFailed = false
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
+            if (!shellRetryFailed) { shellRetryCount = 0 }
+            shellRetryFailed = false
             injectCleanScript()
             forceWebTheme(appThemeDark)
             Handler(Looper.getMainLooper()).postDelayed({ detectChatPageTheme() }, 900)
@@ -386,9 +390,18 @@ class MiniMainActivity : ComponentActivity() {
             super.onReceivedError(view, request, error)
             val main = if (Build.VERSION.SDK_INT >= 26) request?.isForMainFrame == true else true
             if (main) {
+                val u = request?.url?.toString() ?: view?.url ?: ""
+                val code = error?.errorCode ?: -1
+                val netErr = code == WebViewClient.ERROR_CONNECT || code == WebViewClient.ERROR_IO || code == WebViewClient.ERROR_TIMEOUT || code == WebViewClient.ERROR_HOST_LOOKUP || code == WebViewClient.ERROR_UNKNOWN
+                if (netErr) shellRetryFailed = true
+                if (netErr && u.contains("doubao.com") && shellRetryCount < 2) {
+                    shellRetryCount++
+                    val v = view
+                    Handler(Looper.getMainLooper()).postDelayed({ try { v?.reload() } catch (t: Throwable) { } }, 1000L + shellRetryCount * 800L)
+                    return
+                }
                 hideChatLoading()
                 try { Toast.makeText(this@MiniMainActivity, "网页版对话加载失败，已切换为直连阅读模式", Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
-                val u = request?.url?.toString() ?: view?.url ?: ""
                 if (u.isNotEmpty() && shellFailNotifiedUrl != u) { shellFailNotifiedUrl = u; notifyShellFail(u) }
             }
         }

@@ -2895,6 +2895,8 @@ window.__miniBack = () => {
   if (vis('#ov-call')) { closeCall(); return true; }
   if (vis('#ov-sync')) { closeSync(); return true; }
   if (vis('#ov-camera')) { closeCamera(); return true; }
+  if (vis('#ov-crop')) { closeCrop(); return true; }
+  if (vis('#ov-picker')) { closePicker(); return true; }
   if (vis('#ov-account')) { closeAccountSheet(); return true; }
   if (vis('#ov-model')) { closeModelSheet(); return true; }
   const sbEl = $('#sidebar');
