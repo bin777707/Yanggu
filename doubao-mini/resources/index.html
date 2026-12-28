@@ -139,7 +139,7 @@
       <button class="dr-item" data-nav="new"><span class="dr-ic"><svg class="ico24"><use href="#i-chat"/></svg></span><span>新对话</span></button>
       <button class="dr-item" data-nav="work"><span class="dr-ic"><svg class="ico24"><use href="#i-edit"/></svg></span><span>新工作任务</span></button>
       <button class="dr-item" data-nav="tasks"><span class="dr-ic"><svg class="ico24"><use href="#i-clock"/></svg></span><span>定时任务</span></button>
-      <button class="dr-item" data-nav="plugins"><span class="dr-ic"><svg class="ico24"><use href="#i-layers"/></svg></span><span>插件·技能</span></button>
+      <button class="dr-item" data-nav="plugins"><span class="dr-ic"><svg class="ico24"><use href="#i-layers"/></svg></span><span>技能与插件</span></button>
       <button class="dr-item" id="dr-more-btn"><span class="dr-ic"><svg class="ico24"><use href="#i-dots"/></svg></span><span id="dr-more-label">更多</span></button>
       <div class="dr-more hidden" id="dr-more">
         <button class="dr-item" data-nav="projects"><span class="dr-ic"><svg class="ico24"><use href="#i-folder"/></svg></span><span>项目</span></button>
@@ -150,7 +150,7 @@
     <div class="dr-sep" id="dr-sep"></div>
     <div class="dr-chips hidden" id="dr-chips-row"><button class="dr-chip" id="dr-archived-chip">已归档<span class="dr-chip-x">×</span></button></div>
 
-    <div class="dr-recent-head" id="dr-recent-head"><span id="dr-recent-title">最近</span><button class="dr-done hidden" id="dr-recent-done">完成</button><button class="icon-btn dr-refresh-btn" id="dr-refresh-btn" title="刷新对话列表"><svg class="ico18"><use href="#i-refresh"/></svg></button><button class="icon-btn" id="dr-recent-more" title="更多"><svg class="ico18"><use href="#i-dots"/></svg></button></div>
+    <div class="dr-recent-head" id="dr-recent-head"><span id="dr-recent-title">最近对话</span><button class="dr-done hidden" id="dr-recent-done">完成</button><button class="icon-btn dr-refresh-btn" id="dr-refresh-btn" title="刷新对话列表"><svg class="ico18"><use href="#i-refresh"/></svg></button><button class="icon-btn" id="dr-recent-more" title="更多"><svg class="ico18"><use href="#i-dots"/></svg></button></div>
     <div class="dr-pop hidden" id="dr-recent-menu">
       <button class="dr-pop-item" id="dr-pop-manage"><svg class="ico18"><use href="#i-msglines"/></svg><span>管理对话</span></button>
       <button class="dr-pop-item" id="dr-pop-archived"><svg class="ico18"><use href="#i-archive"/></svg><span>已归档内容</span></button>
@@ -213,14 +213,14 @@
       <div class="dock-slot" id="dock-slot-chat"></div>
     </section>
 
-    <!-- ---- 插件·技能 ---- -->
+    <!-- ---- 技能与插件 ---- -->
     <section class="view hidden" id="view-plugins">
       <div class="sub-head">
         <button class="icon-btn" data-back="home"><svg class="ico20"><use href="#i-chev-l"/></svg></button>
         <div class="sub-seg" id="plug-tabs"><button class="on" data-pt="plug">插件</button><button data-pt="skill">技能</button></div>
         <button class="icon-btn" id="plug-search-btn"><svg class="ico20"><use href="#i-search"/></svg></button>
       </div>
-      <div class="lib-searchrow hidden" id="plug-searchrow"><svg class="ico16"><use href="#i-search"/></svg><input id="plug-search-input" placeholder="搜索插件 / 技能" autocomplete="off"></div>
+      <div class="lib-searchrow hidden" id="plug-searchrow"><svg class="ico16"><use href="#i-search"/></svg><input id="plug-search-input" placeholder="搜索技能与插件" autocomplete="off"></div>
       <div class="sub-scroll">
         <div class="cat-row" id="plug-cats"></div>
         <div class="plug-sec-label" id="plug-sec-label">大家都在用</div>
@@ -390,7 +390,7 @@
 
       <div class="input-card" id="input-card">
         <div class="att-thumbs hidden" id="att-thumbs"></div>
-        <textarea id="input" rows="1" placeholder="发消息或接住电话..."></textarea>
+        <textarea id="input" rows="1" placeholder="发消息或按住说话…"></textarea>
         <div class="input-row">
           <div class="in-left">
             <button class="icon-btn" data-act="camera" title="拍照"><svg class="ico20"><use href="#i-camera"/></svg></button>
