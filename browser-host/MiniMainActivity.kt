@@ -228,6 +228,9 @@ class MiniMainActivity : ComponentActivity() {
                     }
                 } else if (obj.optString("action") == "openAppSettings") {
                     runOnUiThread { openAppSettings() }
+                } else if (obj.optString("action") == "cacheAvatar") {
+                    val u = obj.optString("url")
+                    if (u.isNotEmpty()) Thread { cacheAvatarNative(u) }.start()
                 } else if (obj.optString("action") == "fetchImages") {
                     val ids = obj.optJSONArray("ids") ?: JSONArray()
                     val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
@@ -1587,6 +1590,23 @@ class MiniMainActivity : ComponentActivity() {
             val rest = items
             runOnUiThread { deliverImageList(rest, true) }
         }
+    }
+
+    private fun cacheAvatarNative(url: String) {
+        try {
+            val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+            }
+            if (conn.responseCode !in 200..299) { conn.disconnect(); return }
+            val bmp = BitmapFactory.decodeStream(conn.inputStream)
+            conn.disconnect()
+            if (bmp == null) return
+            val data = bitmapToDataUrl(Bitmap.createScaledBitmap(bmp, 96, 96, true), 82)
+            runOnUiThread {
+                if (::webView.isInitialized) webView.evaluateJavascript("window.__nativeAvatar&&window.__nativeAvatar(" + JSONObject.quote(url) + "," + JSONObject.quote(data) + ")", null)
+            }
+        } catch (t: Throwable) { Log.w(TAG, "cacheAvatar failed", t) }
     }
 
     private fun fetchImages(ids: List<Long>) {

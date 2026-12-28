@@ -101,7 +101,26 @@ function avatarInner(p = curProfile()) {
   if (p && validAvatarUrl(p.avatarUrl)) return `<img src="${escHtml(p.avatarUrl)}" alt="">`;
   return escHtml(accInitials(p && p.name));
 }
+window.__nativeAvatar = (url, data) => {
+  try {
+    if (!data) return;
+    const prof = state.profile;
+    if (prof && prof.avatarUrl === url) { prof.avatarData = data; prof.avatarSrc = url; store.set('profile', prof); renderAccount(); }
+  } catch {}
+};
 async function cacheAvatarImage(p) {
+  try {
+    const url = p.avatarUrl;
+    if (!url || p.avatarSrc === url) return;
+    if (nativeBridge()) {
+      try { window.MiniBridge.postMessage(JSON.stringify({ action: 'cacheAvatar', url })); } catch {}
+      setTimeout(() => { const pr = state.profile; if (pr && pr.avatarUrl === url && !pr.avatarData) cacheAvatarImageWeb(p); }, 6000);
+      return;
+    }
+    cacheAvatarImageWeb(p);
+  } catch {}
+}
+async function cacheAvatarImageWeb(p) {
   try {
     const url = p.avatarUrl;
     if (!url || p.avatarSrc === url) return;
@@ -274,23 +293,8 @@ function openWebChat(c) {
   renderChatList($('#sb-search-input').value);
   if (navigator.onLine === false) { openDirectChat(c); return; }
   cacheConvMessages(c);
-  // 套壳模式：中间页直接内嵌网页版该会话（原生白底加载层遮住网页 loading），
-  // 拍照/相册由原生悬浮小药丸接管（临时文件注入网页文件入口）；无原生桥时保持原有直连渲染
-  if (nativeBridge()) {
-    try {
-      applyTheme();
-      window.MiniBridge.postMessage(JSON.stringify({
-        action: 'openChatWeb',
-        url: c.url || ('https://www.doubao.com/chat/' + c.id),
-        title: c.title || '网页版对话',
-        cookie: (state.settings && state.settings.cookie) || '',
-      }));
-      return;
-    } catch {}
-  }
-  if (hasDirectCookie()) { openDirectChat(c); return; }
-  if (isNative()) { openExternal(c.url); toast('已在独立窗口打开网页版对话'); return; }
-  openVia(c.url);
+  // 本地直连层：会话一律走直连渲染（缓存先行、联网再拉取），不再套壳网页
+  openDirectChat(c);
 }
 
 /* AI 创作页：与会话相同的套壳逻辑（内嵌网页版创作页 + 原生屏蔽多余元素） */
@@ -648,6 +652,8 @@ function texLite(raw) {
   s = s.replace(/\^\{([^{}]*)\}/g, (m, a) => '<sup>' + texLite(a) + '</sup>');
   s = s.replace(/_([A-Za-z0-9])/g, '<sub>$1</sub>');
   s = s.replace(/\^([A-Za-z0-9])/g, '<sup>$1</sup>');
+  s = s.replace(/\^\\([A-Za-z]+)/g, (m, name) => '<sup>' + (TEX_GREEK[name] || TEX_SYM[name] || name) + '</sup>');
+  s = s.replace(/_\\([A-Za-z]+)/g, (m, name) => '<sub>' + (TEX_GREEK[name] || TEX_SYM[name] || name) + '</sub>');
   s = s.replace(/\\([A-Za-z]+)/g, (m, name) => TEX_GREEK[name] || TEX_SYM[name] || '');
   s = s.replace(/\\[A-Za-z]*\{([^{}]*)\}/g, (m, a) => texLite(a));
   s = s.replace(/\\[,;:!]/g, ' ');
@@ -665,15 +671,22 @@ function mdInline(t) {
   return s;
 }
 function mdPara(lines) {
-  const items = lines.filter(l => l.trim() !== '');
-  if (!items.length) return '';
   const isNum = l => /^\s*\d+[.)]\s/.test(l);
   const isBul = l => /^\s*•\s/.test(l) || /^\s*[-*]\s/.test(l);
-  if (items.every(l => isNum(l) || isBul(l))) {
-    const tag = items.every(isNum) ? 'ol' : 'ul';
-    return '<' + tag + '>' + items.map(l => '<li>' + l.replace(/^\s*(?:\d+[.)]|•|[-*])\s+/, '') + '</li>').join('') + '</' + tag + '>';
-  }
-  return '<p>' + items.join('<br>') + '</p>';
+  const out = []; let buf = [], list = null;
+  const flushP = () => { if (buf.length) { out.push('<p>' + buf.join('<br>') + '</p>'); buf = []; } };
+  const flushL = () => { if (list && list.items.length) out.push('<' + list.tag + '>' + list.items.map(t => '<li>' + t + '</li>').join('') + '</' + list.tag + '>'); list = null; };
+  lines.forEach(l => {
+    if (!l.trim()) { flushP(); flushL(); return; }
+    if (isNum(l) || isBul(l)) {
+      flushP();
+      const tag = isNum(l) ? 'ol' : 'ul';
+      if (!list || list.tag !== tag) { flushL(); list = { tag, items: [] }; }
+      list.items.push(l.replace(/^\s*(?:\d+[.)]|•|[-*])\s+/, ''));
+    } else { flushL(); buf.push(l); }
+  });
+  flushP(); flushL();
+  return out.join('');
 }
 function md(src) {
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -5054,11 +5067,16 @@ function uiTone(k){try{const a=new Audio(k==='done'?__toneDone:__toneStart);a.vo
   };
   $('#btn-mic').onclick = () => $('#btn-voice').click();
   let holdSR = null, holdText = '', holdStream = null, holdActive = false, holdHadSR = false;
+  let holdRec = null, holdChunks = [], holdStartY = 0, holdCancelled = false;
   function holdStart(e) {
     const t = $('#input');
     if (t.dataset.voiceMode !== '1' || holdActive) return;
     e.preventDefault();
     holdActive = true; holdText = ''; holdHadSR = false;
+    holdChunks = []; holdCancelled = false; holdStartY = (e.clientY || 0);
+    try { if (t.setPointerCapture && e.pointerId != null) t.setPointerCapture(e.pointerId); } catch {}
+    try { window.MiniBridge?.postMessage?.(JSON.stringify({ action: 'mediaPerms', for: 'mic' })); } catch {}
+    const hh0 = $('#hold-hint'); if (hh0) { hh0.classList.remove('hidden'); hh0.classList.remove('cancel'); const tx0 = hh0.querySelector('.hold-hint-txt'); if (tx0) tx0.textContent = '松开结束 · 上滑取消'; }
     t.classList.add('holding'); t.placeholder = '松开结束…';
     uiTone('start');
     try {
@@ -5074,7 +5092,7 @@ function uiTone(k){try{const a=new Audio(k==='done'?__toneDone:__toneStart);a.vo
     } catch {}
     try {
       const p = navigator.mediaDevices && navigator.mediaDevices.getUserMedia({ audio: true });
-      if (p && p.then) p.then(s => { holdStream = s; }).catch(() => { if (!holdHadSR) toast('语音转文字不可用，可点右上角电话与豆包语音聊天'); });
+      if (p && p.then) p.then(s => { holdStream = s; try { const mt = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || ''; holdRec = new MediaRecorder(s, mt ? { mimeType: mt } : undefined); holdRec.ondataavailable = ev => { if (ev.data && ev.data.size) holdChunks.push(ev.data); }; holdRec.start(200); } catch {} }).catch(() => { if (!holdHadSR && !holdRec) toast('语音转文字不可用，可点右上角电话与豆包语音聊天'); });
       else if (!holdHadSR) toast('语音转文字不可用，可点右上角电话与豆包语音聊天');
     } catch { if (!holdHadSR) toast('语音转文字不可用，可点右上角电话与豆包语音聊天'); }
   }
@@ -5087,12 +5105,41 @@ function uiTone(k){try{const a=new Audio(k==='done'?__toneDone:__toneStart);a.vo
     holdSR = null;
     try { if (holdStream) holdStream.getTracks().forEach(tr => tr.stop()); } catch {}
     holdStream = null;
+    const hh2 = $('#hold-hint'); if (hh2) { hh2.classList.add('hidden'); hh2.classList.remove('cancel'); }
     uiTone('done');
-    if (holdText.trim()) { const txt = holdText; setVoiceMode(false); t.value = txt; autoGrow(); }
-    else { t.placeholder = '按住说话'; if (holdHadSR) toast('未听到内容，再试一次'); }
+    const finishVoice = blob => {
+      if (holdCancelled) { t.placeholder = '按住说话'; toast('已取消发送'); return; }
+      if (holdText.trim()) { const txt = holdText; setVoiceMode(false); t.value = txt; autoGrow(); return; }
+      if (blob && blob.size > 1024) {
+        const rd = new FileReader();
+        rd.onload = () => {
+          addAtt({ type: 'file', name: '语音消息.' + (blob.type.includes('mp4') ? 'm4a' : 'webm'), size: blob.size, src: rd.result });
+          setVoiceMode(false);
+          t.value = '请把这段语音转成文字，逐字复述并回答其中的问题';
+          autoGrow(); sendMsg(); toast('已按语音消息发送');
+        };
+        rd.readAsDataURL(blob);
+        return;
+      }
+      t.placeholder = '按住说话'; if (holdHadSR) toast('未听到内容，再试一次');
+    };
+    if (holdRec) {
+      const rec = holdRec; holdRec = null;
+      rec.onstop = () => { let b = null; try { b = new Blob(holdChunks, { type: rec.mimeType || 'audio/webm' }); } catch {} holdChunks = []; finishVoice(b); };
+      try { rec.stop(); } catch { finishVoice(null); }
+    } else finishVoice(null);
   }
   const inpHold = $('#input');
   inpHold.addEventListener('pointerdown', holdStart);
+  window.addEventListener('pointermove', e => {
+    if (!holdActive) return;
+    const c = (e.clientY || 0) < holdStartY - 70;
+    if (c !== holdCancelled) {
+      holdCancelled = c;
+      const hh = $('#hold-hint');
+      if (hh) { hh.classList.toggle('cancel', c); const tx = hh.querySelector('.hold-hint-txt'); if (tx) tx.textContent = c ? '松开取消发送' : '松开结束 · 上滑取消'; }
+    }
+  }, { passive: true });
   inpHold.addEventListener('pointerup', holdEnd);
   inpHold.addEventListener('pointerleave', holdEnd);
   inpHold.addEventListener('pointercancel', holdEnd);
