@@ -719,7 +719,7 @@ class MiniMainActivity : ComponentActivity() {
         probeRetryUrl = ""
         shellRetryCount = 0
         shellRetryFailed = false
-        applyWebForceDark(appThemeDark)""
+        applyWebForceDark(appThemeDark)
         applyShellChromeTheme(appThemeDark)
         try {
             if (cookie.isNotBlank()) {
