@@ -4502,6 +4502,20 @@ window.__nativeLogin = payload => {
   toast('浏览器登录成功，Cookie 已导入，正在同步账户数据…');
   if (changed) syncDirect();
 };
+window.__nativeSetTheme = dark => {
+  try {
+    state.settings.theme = dark ? 'dark' : 'light';
+    saveSettings();
+    applyTheme();
+  } catch {}
+};
+window.__nativeSetTheme = dark => {
+  try {
+    state.settings.theme = dark ? 'dark' : 'light';
+    saveSettings();
+    applyTheme();
+  } catch {}
+};
 window.__nativeShellFail = url => {
   try {
     const c = (state.syncedChats || []).find(x => x.url === url || ('https://www.doubao.com/chat/' + x.id) === url);

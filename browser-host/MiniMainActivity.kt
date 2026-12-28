@@ -144,7 +144,7 @@ class MiniMainActivity : ComponentActivity() {
                     } catch (t: Throwable) {
                         Log.w(TAG, "chat camera decode failed", t)
                         try { src.delete() } catch (t2: Throwable) { }
-                        runOnUiThread { toastViaMain("照片处理失败，请重试") }
+                        runOnUiThread { nativeToast("照片处理失败，请重试") }
                     }
                 }.start()
             } else {
@@ -359,6 +359,11 @@ class MiniMainActivity : ComponentActivity() {
             }
         }
 
+        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+            super.onProgressChanged(view, newProgress)
+            if (newProgress >= 90) hideChatLoading()
+        }
+
         override fun onPermissionRequest(request: PermissionRequest?) {
             request?.grant(request.resources)
         }
@@ -371,6 +376,7 @@ class MiniMainActivity : ComponentActivity() {
             forceWebTheme(appThemeDark)
             Handler(Looper.getMainLooper()).postDelayed({ detectChatPageTheme() }, 900)
             Handler(Looper.getMainLooper()).postDelayed({ detectChatPageTheme() }, 2600)
+            Handler(Looper.getMainLooper()).postDelayed({ probeChatContent(url) }, 2600)
             Handler(Looper.getMainLooper()).postDelayed({ probeChatContent(url) }, 4200)
             // 原生加载层撤下：网页自身的 loading 画面不直接展示给用户
             Handler(Looper.getMainLooper()).postDelayed({ hideChatLoading() }, 450)
@@ -601,6 +607,21 @@ class MiniMainActivity : ComponentActivity() {
         val camBtn = pillBtn("拍照") { takeChatPhoto() }
         chatChromeTexts.add(camBtn)
         pill.addView(camBtn)
+        val themeBtn = pillBtn("主题") {
+            appThemeDark = !appThemeDark
+            applyShellChromeTheme(appThemeDark)
+            applyWebForceDark(false)
+            if (chatOpen) forceWebTheme(appThemeDark)
+            try {
+                if (::webView.isInitialized) {
+                    webView.onResume()
+                    webView.evaluateJavascript("window.__nativeSetTheme&&window.__nativeSetTheme(" + appThemeDark + ")", null)
+                }
+            } catch (t: Throwable) { }
+            nativeToast(if (appThemeDark) "已切换为深色主题" else "已切换为浅色主题")
+        }
+        chatChromeTexts.add(themeBtn)
+        pill.addView(themeBtn)
         chatPill = pill
         chatPillBg = pillBg
         val pillLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
@@ -684,6 +705,8 @@ class MiniMainActivity : ComponentActivity() {
     private fun openChatWeb(url: String, _title: String, cookie: String = "") {
         ensureChatShell()
         shellFailNotifiedUrl = ""
+        probeRetryUrl = ""
+        applyShellChromeTheme(appThemeDark)
         try {
             if (cookie.isNotBlank()) {
                 val cm = CookieManager.getInstance()
@@ -830,13 +853,13 @@ class MiniMainActivity : ComponentActivity() {
                 else -> null
             }
             if (detected != null) {
-                applyShellChromeTheme(detected)
                 if (detected != appThemeDark) forceWebTheme(appThemeDark)
             }
         }
     }
 
     private var shellFailNotifiedUrl = ""
+    private var probeRetryUrl = ""
 
     private fun probeChatContent(url: String?) {
         val wv = chatWebView ?: return
@@ -845,10 +868,19 @@ class MiniMainActivity : ComponentActivity() {
         if (!u.contains("doubao.com")) return
         val js = "(function(){try{var b=document.body;if(!b)return'empty';var t=(b.innerText||'').trim();if(t.length>20)return'ok';var els=b.querySelectorAll('div,section,main,canvas,img,video');for(var i=0;i<Math.min(els.length,300);i++){var e=els[i];var r=e.getBoundingClientRect();var s=getComputedStyle(e);if(s.display!=='none'&&s.visibility!=='hidden'&&r.width>180&&r.height>120)return'ok';}return'empty';}catch(e){return''}})()"
         wv.evaluateJavascript(js) { r ->
-            if (r == "\"empty\"" && chatOpen && shellFailNotifiedUrl != u) {
-                shellFailNotifiedUrl = u
-                try { Toast.makeText(this, "网页版内容未加载，已切换为直连阅读模式", Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
-                notifyShellFail(u)
+            if (r == "\"ok\"") {
+                hideChatLoading()
+            } else if (r == "\"empty\"" && chatOpen && shellFailNotifiedUrl != u) {
+                if (probeRetryUrl != u) {
+                    probeRetryUrl = u
+                    try { Toast.makeText(this, "网页加载较慢，正在自动重试", Toast.LENGTH_SHORT).show() } catch (t: Throwable) { }
+                    try { wv.reload() } catch (t: Throwable) { }
+                    Handler(Looper.getMainLooper()).postDelayed({ probeChatContent(u) }, 6000)
+                } else {
+                    shellFailNotifiedUrl = u
+                    try { Toast.makeText(this, "网页版内容未加载，已切换为直连阅读模式", Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
+                    notifyShellFail(u)
+                }
             }
         }
     }
@@ -896,35 +928,65 @@ class MiniMainActivity : ComponentActivity() {
         chatCropTemp = null
     }
 
+    private fun nativeToast(msg: String) {
+        try { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() } catch (t: Throwable) { }
+    }
+
     private fun saveChatCrop() {
         val bmp = chatCropBitmap ?: return
         val box = chatCropBox ?: return
         val cropped = box.cropBitmap(bmp)
         if (cropped == null) {
-            toastViaMain("裁剪失败，请重试")
+            nativeToast("裁剪失败，请重试")
             return
         }
         Thread {
             try {
-                val dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: tempPhotoDir()
-                dir.mkdirs()
-                val f = File(dir, "IMG_" + System.currentTimeMillis() + ".jpg")
-                val ok = f.outputStream().use { os -> cropped.compress(Bitmap.CompressFormat.JPEG, 92, os) }
-                try { cropped.recycle() } catch (t: Throwable) { }
-                if (ok && f.exists() && f.length() > 0) {
+                val name = "IMG_" + System.currentTimeMillis() + ".jpg"
+                var ok = false
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    var uri: android.net.Uri? = null
                     try {
-                        MediaScannerConnection.scanFile(this@MiniMainActivity, arrayOf(f.absolutePath), arrayOf("image/jpeg"), null)
-                    } catch (t: Throwable) { }
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/DoubaoMini")
+                            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                        }
+                        uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        if (uri != null) {
+                            contentResolver.openOutputStream(uri)?.use { os -> ok = cropped.compress(Bitmap.CompressFormat.JPEG, 92, os) }
+                            values.clear()
+                            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                            contentResolver.update(uri, values, null, null)
+                        }
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "save to MediaStore failed", t)
+                        try { uri?.let { contentResolver.delete(it, null, null) } } catch (t2: Throwable) { }
+                        ok = false
+                    }
+                }
+                if (!ok) {
+                    val dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: tempPhotoDir()
+                    dir.mkdirs()
+                    val f = File(dir, name)
+                    ok = f.outputStream().use { os -> cropped.compress(Bitmap.CompressFormat.JPEG, 92, os) }
+                    if (ok && f.exists() && f.length() > 0) {
+                        try { MediaScannerConnection.scanFile(this@MiniMainActivity, arrayOf(f.absolutePath), arrayOf("image/jpeg"), null) } catch (t: Throwable) { }
+                    }
+                }
+                try { cropped.recycle() } catch (t: Throwable) { }
+                if (ok) {
                     runOnUiThread {
                         hideChatCrop(true)
-                        toastViaMain("已保存到系统相册，在网页输入框的 + 号中选择上传")
+                        nativeToast("已保存到系统相册，在网页输入框的 + 号中选择上传")
                     }
                 } else {
-                    runOnUiThread { toastViaMain("保存失败，请重试") }
+                    runOnUiThread { nativeToast("保存失败，请重试") }
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "save cropped photo failed", t)
-                runOnUiThread { toastViaMain("保存失败，请重试") }
+                runOnUiThread { nativeToast("保存失败，请重试") }
             }
         }.start()
     }
@@ -1243,16 +1305,15 @@ class MiniMainActivity : ComponentActivity() {
         // 屏蔽：全屏 loading 遮罩、页眉、贴左窄侧栏；跳过含输入框/主区域的元素，绝不做整块几何扫描（曾误杀对话主体导致白屏）
         val js = "(function(){try{" +
             "var hide=function(el){if(el)el.style.setProperty('display','none','important')};" +
-            "var danger=function(el){try{return !!el.querySelector('textarea,[contenteditable=\"true\"],main')}catch(e){return false}};" +
+            "var danger=function(el){try{var root=document.getElementById('root');if(root&&(el===root||el.contains(root)))return true;return !!el.querySelector('textarea,[contenteditable=\"true\"],main')}catch(e){return false}};" +
             "document.querySelectorAll('[class*=loading],[class*=Loading],[class*=splash],[class*=Splash]').forEach(function(el){var r=el.getBoundingClientRect();if(!danger(el)&&getComputedStyle(el).position==='fixed'&&r.width>=window.innerWidth*0.9&&r.height>=window.innerHeight*0.9)hide(el)});" +
             "document.querySelectorAll('header,[role=banner]').forEach(function(el){if(!danger(el))hide(el)});" +
             "document.querySelectorAll('aside,[class*=sidebar],[class*=Sidebar],[class*=sider],[class*=Sider]').forEach(function(el){var r=el.getBoundingClientRect();if(!danger(el)&&r.left<=30&&r.width>0&&r.width<340)hide(el)});" +
             "" +
             "}catch(e){}})()"
-        wv.evaluateJavascript(js, null)
         val h = Handler(Looper.getMainLooper())
-        h.postDelayed({ wv.evaluateJavascript(js, null) }, 1100)
-        h.postDelayed({ wv.evaluateJavascript(js, null) }, 2800)
+        h.postDelayed({ wv.evaluateJavascript(js, null) }, 1500)
+        h.postDelayed({ wv.evaluateJavascript(js, null) }, 3200)
     }
 
     /* ---------------- 存储管理 ---------------- */
