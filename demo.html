@@ -2572,7 +2572,6 @@ function closeCamera() {
 /* ---------------- 离线游戏库（隐藏入口在「使用规范」页底部） ---------------- */
 const GAMES = [
   { id: 'mc', name: 'Minecraft 26.2', desc: '触控补丁版 · 直接打开离线运行', size: '75 MB', entry: 'games/mc/index.html', orientation: 'landscape', profile: 'mc' },
-  { id: 'pvz', name: '植物大战僵尸 · 性能版', desc: '开源原生游戏 · 官方源码页下载安装，另需 pak64', size: '官方 Release', type: 'pvz' },
   { id: 'minigames', name: 'MiniGames 街机合集', desc: '打砖块 / 颜色反应 / 无尽跑酷等 8 款', size: '1.5 MB', entry: 'games/minigames/index.html', profile: 'casual' },
   { id: 'stillwater', name: 'Stillwater', desc: '3D 环境漫游 · WebGL', size: '7.8 MB', entry: 'games/stillwater/index.html', orientation: 'landscape', profile: 'tour' },
   { id: 'troll', name: 'Troll Adventure', desc: '横版跳跃解谜 · 五个主题世界', size: '0.2 MB', entry: 'games/troll-adventure/index.html', profile: 'platformer' },
@@ -2580,7 +2579,7 @@ const GAMES = [
   { id: 'familiar', name: 'Familiar', desc: '3D 室内漫游 · WebGL', size: '29.7 MB', entry: 'games/familiar/index.html', profile: 'tour' },
 ];
 let gamesBuilt = false;
-let gameStatus = { mc: false, pvz: false };
+let gameStatus = { mc: false };
 function ensureGamesPanel() {
   if (gamesBuilt) return;
   gamesBuilt = true;
@@ -2606,7 +2605,6 @@ function renderGames() {
   list.innerHTML = GAMES.map(g => {
     let badge = '', act = '开始';
     if (g.id === 'mc') { badge = '已内置'; act = '开始游戏'; }
-    else if (g.type === 'pvz') { badge = gameStatus.pvz ? '已安装' : '未安装'; act = gameStatus.pvz ? '打开' : '源码下载'; }
     return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span><button class="game-btn">' + act + '</button></div>';
   }).join('');
   list.querySelectorAll('.game-row').forEach(row => {
@@ -2615,9 +2613,7 @@ function renderGames() {
     btn.onclick = () => {
       const g = GAMES.find(x => x.id === row.dataset.gid);
       if (!g) return;
-      if (g.type === 'pvz' && !gameStatus.pvz) { closeGames(); openVia('https://github.com/YuHao2006/pvz_perf/releases/tag/v5.0', 'settings'); return; }
       if (!nativeBridge()) { toast('请在 App 内打开游戏'); return; }
-      if (g.type === 'pvz') { window.MiniBridge.postMessage(JSON.stringify({ action: 'launchPvz' })); return; }
       if (g.id === 'mc') {
         window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: 'landscape', gameId: g.id, profile: 'mc' }));
         return;

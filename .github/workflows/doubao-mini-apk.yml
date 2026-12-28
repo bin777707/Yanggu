@@ -134,8 +134,6 @@ jobs:
                       android:theme="@android:style/Theme.Material.NoActionBar" />
                   '''
           s = s.replace('</application>', act + gameact + prov + '    </application>', 1)
-          s, nq = re.subn(r'(<application)', '<queries><package android:name="com.openpvz.perf" /></queries>\n    \\1', s, count=1)
-          assert nq == 1
           perms = '''
               <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />

@@ -266,8 +266,6 @@ class MiniMainActivity : ComponentActivity() {
                     Thread { deliverGameStatus() }.start()
                 } else if (obj.optString("action") == "importGameHtml") {
                     runOnUiThread { importGameHtml() }
-                } else if (obj.optString("action") == "launchPvz") {
-                    runOnUiThread { launchPvz() }
                 } else if (obj.optString("action") == "fetchImages") {
                     val ids = obj.optJSONArray("ids") ?: JSONArray()
                     val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
@@ -1763,22 +1761,12 @@ class MiniMainActivity : ComponentActivity() {
 
     private fun deliverGameStatus() {
         val mc = File(filesDir, "games/mc/index.html").exists()
-        val pvz = try { packageManager.getLaunchIntentForPackage("com.openpvz.perf") != null } catch (t: Throwable) { false }
-        val payload = JSONObject().put("mc", mc).put("pvz", pvz).toString()
+        val payload = JSONObject().put("mc", mc).toString()
         runOnUiThread {
             if (::webView.isInitialized) webView.evaluateJavascript("window.__gameStatus&&window.__gameStatus(" + JSONObject.quote(payload) + ")", null)
         }
     }
 
-    private fun launchPvz() {
-        try {
-            val i = packageManager.getLaunchIntentForPackage("com.openpvz.perf")
-            if (i != null) startActivity(i) else toastViaMain("未安装 PVZ 性能版，请从源码页下载安装")
-        } catch (t: Throwable) {
-            Log.w(TAG, "launch pvz failed", t)
-            toastViaMain("打开 PVZ 失败")
-        }
-    }
 
     private fun openGame(entry: String, title: String, orient: String, imported: Boolean, gameId: String, profile: String) {
         try {
@@ -2178,11 +2166,32 @@ class GameActivity : ComponentActivity() {
         buildBall(root)
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/games/", ImportedGamesPathHandler(File(filesDir, "games")))
             .addPathHandler("/games-import/", ImportedGamesPathHandler(File(filesDir, "games/mc")))
             .build()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                return loader.shouldInterceptRequest(request.url)
+                val u = request.url
+                if (u.host != "appassets.androidplatform.net") {
+                    return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
+                }
+                var target = u
+                if (u.path?.endsWith("/") == true) {
+                    target = u.buildUpon().path(u.path + "index.html").build()
+                }
+                val resp = loader.shouldInterceptRequest(target)
+                    ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
+                if (target.path?.startsWith("/assets/games/mc/") == true) {
+                    try {
+                        val headers = mutableMapOf<String, String>()
+                        resp.responseHeaders?.let { headers.putAll(it) }
+                        headers["Cross-Origin-Opener-Policy"] = "same-origin"
+                        headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+                        headers["Cross-Origin-Resource-Policy"] = "same-origin"
+                        resp.responseHeaders = headers
+                    } catch (t: Throwable) { }
+                }
+                return resp
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -2216,9 +2225,18 @@ class GameActivity : ComponentActivity() {
         })
         val imported = intent.getBooleanExtra("imported", false)
         val entry = intent.getStringExtra("entry") ?: ""
-        val url = if (imported) "https://appassets.androidplatform.net/games-import/" + entry.trimStart('/')
-            else "https://appassets.androidplatform.net/assets/" + entry.trimStart('/')
-        webView.loadUrl(url)
+        if (imported) {
+            webView.loadUrl("https://appassets.androidplatform.net/games-import/" + entry.trimStart('/'))
+        } else if (entry.startsWith("games/mc/")) {
+            webView.loadUrl("https://appassets.androidplatform.net/assets/" + entry.trimStart('/'))
+            scheduleMcWatchdog()
+        } else {
+            val url = "https://appassets.androidplatform.net/" + entry.trimStart('/')
+            Thread {
+                ensureLocalGamesCopied()
+                runOnUiThread { webView.loadUrl(url) }
+            }.start()
+        }
         webView.requestFocus()
     }
 
@@ -2520,6 +2538,57 @@ class GameActivity : ComponentActivity() {
             setMargins(dp(8), 0, dp(8), dp(12))
         }
         root.addView(kp, lp)
+    }
+
+    private fun ensureLocalGamesCopied() {
+        try {
+            val destBase = File(filesDir, "games")
+            val marker = File(destBase, ".copied_v1")
+            if (marker.exists() && File(destBase, "minigames/index.html").exists()) return
+            destBase.mkdirs()
+            copyAssetTree("games", destBase)
+            try { marker.writeText("ok") } catch (t: Throwable) { }
+        } catch (t: Throwable) { Log.w("GameActivity", "copy games failed", t) }
+    }
+
+    private fun copyAssetTree(assetPath: String, destDir: File) {
+        val names = assets.list(assetPath) ?: return
+        for (name in names) {
+            if (name == "mc") continue
+            try {
+                val childAsset = assetPath + "/" + name
+                val dest = File(destDir, name)
+                val sub = assets.list(childAsset)
+                if (sub != null && sub.isNotEmpty()) {
+                    dest.mkdirs()
+                    copyAssetTree(childAsset, dest)
+                } else {
+                    dest.parentFile?.mkdirs()
+                    assets.open(childAsset).use { input -> dest.outputStream().use { out -> input.copyTo(out) } }
+                }
+            } catch (t: Throwable) { Log.w("GameActivity", "copy asset failed: " + name, t) }
+        }
+    }
+
+    private fun scheduleMcWatchdog() {
+        val check = object : Runnable {
+            var round = 0
+            override fun run() {
+                round++
+                try {
+                    webView.evaluateJavascript("(document.body ? document.body.innerText.slice(0, 400) : '')") { result ->
+                        try {
+                            if (result != null && result.contains("Loading Eaglercraft")) {
+                                val msg = if (round <= 1) "仍在加载运行时，WASM 较重，低端机可能需要数分钟" else "还在加载中，请再耐心等等或返回重试"
+                                Toast.makeText(this@GameActivity, msg, Toast.LENGTH_LONG).show()
+                            }
+                        } catch (t: Throwable) { }
+                    }
+                } catch (t: Throwable) { }
+                if (round < 2) handler.postDelayed(this, 45000)
+            }
+        }
+        handler.postDelayed(check, 25000)
     }
 
     override fun onDestroy() {
