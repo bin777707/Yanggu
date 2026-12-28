@@ -395,7 +395,7 @@ html[data-theme="light"] .send-btn{background:#111;color:#fff}
 .user-card .u-meta{flex:1;min-width:0}
 .user-card .u-meta small{display:block;color:var(--tx-3);font-size:12px;margin-top:2px}
 .set-foot{margin-top:26px;text-align:center;color:var(--tx-3);font-size:11.5px;line-height:1.9}
-.about-blank-zone{height:38vh;min-height:180px;width:100%}
+.about-blank-zone{height:38vh;min-height:180px;width:100%;background:var(--card)}
 
 /* 设置子页通用 */
 .page-title-note{color:var(--tx-3);font-size:13.5px;line-height:1.7;margin:14px 6px 0}
@@ -476,11 +476,29 @@ html[data-theme="light"] .set-pop{background:#fff;box-shadow:0 10px 28px rgba(0,
 .set-pop button:hover{background:rgba(127,127,135,.14)}
 
 /* 白色 H5 条款页 */
-.h5-page{background:#fff;color:#191919;min-height:100%}
+.h5-page{background:var(--card);color:var(--tx);min-height:100%}
 .h5-body{max-width:640px;margin:0 auto;padding:30px 24px 60px}
 .h5-body h1{font-size:26px;font-weight:800;line-height:1.4;margin-bottom:22px;font-family:sans-serif}
-.h5-body p{font-size:15px;line-height:1.9;margin-bottom:14px;color:#222}
+.h5-body p{font-size:15px;line-height:1.9;margin-bottom:14px;color:var(--tx-2)}
 .h5-body .h5-link{color:#2b7fff}
+
+/* ---------------- Markdown 正文渲染（直连消息） ---------------- */
+.m-text .md-h{font-weight:700;line-height:1.45;margin:14px 0 8px;color:var(--tx)}
+.m-text h3.md-h{font-size:19px}
+.m-text h4.md-h{font-size:17px}
+.m-text h5.md-h,.m-text h6.md-h{font-size:15.5px}
+.m-text .tex{font-family:Georgia,'Times New Roman',serif;font-style:italic;padding:0 1px}
+.m-text .tex sub,.m-text .tex sup,.m-text .tex-block sub,.m-text .tex-block sup{font-size:.72em}
+.m-text .tex-block{display:block;text-align:center;margin:10px 0;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.6}
+.tex-frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;margin:0 .18em;line-height:1.25}
+.tex-frac-bar{display:block;border-top:1px solid currentColor;margin:1px 0}
+.md-table{border-collapse:collapse;margin:10px 0;max-width:100%;font-size:14px;display:block;overflow-x:auto}
+.md-table th,.md-table td{border:1px solid var(--line);padding:6px 10px;text-align:left;white-space:nowrap}
+.md-table th{background:var(--card2);font-weight:700}
+.m-text a{color:var(--blue)}
+.m-text hr{border:none;border-top:1px solid var(--line);margin:12px 0}
+.m-text ol,.m-text ul{padding-left:22px;margin:6px 0}
+.m-text li{margin:3px 0;line-height:1.6}
 
 /* ---------------- 底部弹层/确认框 ---------------- */
 .sheet-wrap{position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}

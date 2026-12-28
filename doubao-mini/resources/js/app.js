@@ -619,26 +619,105 @@ function brain(text, atts) {
   return `我收到了你的消息：「${text.slice(0, 40)}${text.length > 40 ? '…' : ''}」\n\n这是**本地演示回复**。登录你的豆包账号后，这里会是真正的豆包在回答 —— 点侧栏头像或设置里的「同步登录账户」试试。`;
 }
 
+const TEX_GREEK = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω' };
+const TEX_SYM = { infty: '∞', cdot: '·', times: '×', div: '÷', approx: '≈', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', equiv: '≡', propto: '∝', pm: '±', mp: '∓', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', Leftarrow: '⇐', uparrow: '↑', downarrow: '↓', angle: '∠', perp: '⊥', parallel: '∥', in: '∈', notin: '∉', subset: '⊂', supset: '⊃', cup: '∪', cap: '∩', emptyset: '∅', nabla: '∇', partial: '∂', sum: 'Σ', prod: 'Π', int: '∫', sqrt: '√', ast: '∗', circ: '°', degree: '°', prime: '′', forall: '∀', exists: '∃', neg: '¬', land: '∧', lor: '∨', oplus: '⊕', otimes: '⊗', to: '→', gets: '←', implies: '⇒', iff: '⇔' };
+function texCe(s) {
+  let out = '', prev = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch >= '0' && ch <= '9') {
+      let j = i; while (j < s.length && s[j] >= '0' && s[j] <= '9') j++;
+      out += '<sub>' + s.slice(i, j) + '</sub>'; prev = '9'; i = j - 1;
+    } else if (ch === '+' || ch === '-') {
+      let j = i; while (j < s.length && (s[j] === '+' || s[j] === '-')) j++;
+      const isCharge = prev !== '' && (j >= s.length || s[j] === ')' || s[j] === ',' || s[j] === '.');
+      out += (isCharge ? '<sup>' + s.slice(i, j) + '</sup>' : ch);
+      prev = ch; i = j - 1;
+    } else { out += ch; prev = ch; }
+  }
+  return out;
+}
+function texLite(raw) {
+  let s = String(raw);
+  s = s.replace(/\\ce\{([^{}]*)\}/g, (m, f) => texCe(f));
+  s = s.replace(/\\(?:boldSymbol|boldsymbol|mathbf|bm|bf)\{([^{}]*)\}/g, (m, a) => '<b>' + texLite(a) + '</b>');
+  s = s.replace(/\\(?:frac|tfrac|dfrac)\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => '<span class="tex-frac">' + texLite(a) + '<span class="tex-frac-bar"></span>' + texLite(b) + '</span>');
+  s = s.replace(/\\sqrt\{([^{}]*)\}/g, (m, a) => '√' + texLite(a));
+  s = s.replace(/\\text(?:rm|sf|tt|normal)?\{([^{}]*)\}/g, (m, a) => a);
+  s = s.replace(/_\{([^{}]*)\}/g, (m, a) => '<sub>' + texLite(a) + '</sub>');
+  s = s.replace(/\^\{([^{}]*)\}/g, (m, a) => '<sup>' + texLite(a) + '</sup>');
+  s = s.replace(/_([A-Za-z0-9])/g, '<sub>$1</sub>');
+  s = s.replace(/\^([A-Za-z0-9])/g, '<sup>$1</sup>');
+  s = s.replace(/\\([A-Za-z]+)/g, (m, name) => TEX_GREEK[name] || TEX_SYM[name] || '');
+  s = s.replace(/\\[A-Za-z]*\{([^{}]*)\}/g, (m, a) => texLite(a));
+  s = s.replace(/\\[,;:!]/g, ' ');
+  s = s.replace(/\\(.)/g, '$1');
+  s = s.replace(/[{}]/g, '');
+  return s;
+}
+function mdInline(t) {
+  let s = t;
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(?<![\w*])\*([^\s*][^*]*?[^\s*]|[^\s*])\*(?![\w*])/g, '<em>$1</em>');
+  s = s.replace(/(?<![A-Za-z0-9])_([^_\n]+)_(?![A-Za-z0-9])/g, '<em>$1</em>');
+  s = s.replace(/~~([^~]+)~~/g, '<s>$1</s>');
+  return s;
+}
+function mdPara(lines) {
+  const items = lines.filter(l => l.trim() !== '');
+  if (!items.length) return '';
+  const isNum = l => /^\s*\d+[.)]\s/.test(l);
+  const isBul = l => /^\s*•\s/.test(l) || /^\s*[-*]\s/.test(l);
+  if (items.every(l => isNum(l) || isBul(l))) {
+    const tag = items.every(isNum) ? 'ol' : 'ul';
+    return '<' + tag + '>' + items.map(l => '<li>' + l.replace(/^\s*(?:\d+[.)]|•|[-*])\s+/, '') + '</li>').join('') + '</' + tag + '>';
+  }
+  return '<p>' + items.join('<br>') + '</p>';
+}
 function md(src) {
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const codes = [];
+  const codes = [], maths = [], blocks = [], heads = [];
   let s = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, c) => {
     codes.push(`<pre><code>${c.replace(/\n$/, '')}</code></pre>`);
     return `\u0000${codes.length - 1}\u0000`;
   });
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => { maths.push('<span class="tex tex-block">' + texLite(t.trim()) + '</span>'); return `\u0001${maths.length - 1}\u0001`; });
+  s = s.replace(/\$([^$\n]+?)\$/g, (_, t) => { maths.push('<span class="tex">' + texLite(t) + '</span>'); return `\u0001${maths.length - 1}\u0001`; });
   s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/^(#{1,6})\s+(.+)$/gm, (_, h, t) => { const lv = Math.min(h.length + 2, 6); heads.push(`<h${lv} class="md-h">${mdInline(t.trim())}</h${lv}>`); return `\u0003${heads.length - 1}\u0003`; });
+  s = s.replace(/(?:^[ \t]*\|.*\|[ \t]*\n?)+/gm, block => {
+    const rows = block.trim().split('\n').map(r => r.trim()).filter(Boolean);
+    if (rows.length < 2) return block;
+    const isSep = r => /^\|?[\s:|-]+\|?$/.test(r) && r.includes('-');
+    if (!isSep(rows[1])) return block;
+    const cells = r => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => mdInline(c.trim()));
+    const head = cells(rows[0]);
+    const body = rows.slice(2).filter(r => !isSep(r)).map(cells);
+    blocks.push('<table class="md-table"><thead><tr>' + head.map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' + body.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>');
+    return `\u0002${blocks.length - 1}\u0002`;
+  });
+  s = mdInline(s);
+  s = s.replace(/(?<![\w"=\/])https?:\/\/[^\s<]+/g, u => { const m = u.match(/^(.*?)([.,;:!?)\]]*)$/); const url = m[1], tail = m[2] || ''; return `<a href="${url}" target="_blank" rel="noopener">${url}</a>${tail}`; });
   s = s.replace(/^&gt; (.*)$/gm, '<p style="opacity:.75;border-left:3px solid var(--line-2);padding-left:10px">$1</p>');
+  s = s.replace(/^[ \t]*(-{3,}|\*{3,}|_{3,})[ \t]*$/gm, () => { blocks.push('<hr>'); return `\u0002${blocks.length - 1}\u0002`; });
   s = s.split(/\n{2,}/).map(p => {
-    if (p.includes('\u0000')) return p;
     const lines = p.split('\n');
-    if (lines.every(l => /^\d+\.\s/.test(l) || /^\u2022\s/.test(l) || l === ''))
-      return '<ul>' + lines.filter(Boolean).map(l => `<li>${l.replace(/^(\d+\.|\u2022)\s/, '')}</li>`).join('') + '</ul>';
-    return '<p>' + lines.join('<br>') + '</p>';
+    const isPh = l => /^[\u0000-\u0003]\d+[\u0000-\u0003]$/.test(l.trim());
+    if (lines.some(isPh)) {
+      const out = []; let buf = [];
+      const flush = () => { if (buf.length) { out.push(mdPara(buf)); buf = []; } };
+      lines.forEach(l => { if (isPh(l)) { flush(); out.push(l.trim()); } else if (l.trim()) buf.push(l); });
+      flush();
+      return out.join('');
+    }
+    return mdPara(lines);
   }).join('');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
+  return s.replace(/\u0002(\d+)\u0002/g, (_, i) => blocks[+i])
+    .replace(/\u0003(\d+)\u0003/g, (_, i) => heads[+i])
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => maths[+i])
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
 }
-
 function attsHTML(atts = []) {
   return atts.map(a => {
     if (a.type === 'img') return `<div class="m-thumbs"><img src="${a.src}"></div>`;
@@ -926,6 +1005,7 @@ window.__nativePhoto = (dataUrl, nameOrReason) => {
 
 async function openCamera() {
   closePops();
+  closeCamera();
   if (nativeBridge()) {
     toast('正在打开相机…');
     try { window.MiniBridge.postMessage(JSON.stringify({ action: 'takePhoto' })); return; }
@@ -941,6 +1021,7 @@ async function openInAppCamera() {
     v.srcObject = stream;
     ov._stream = stream;
     ov.classList.remove('hidden');
+    try { if (v.play) v.play().catch(() => {}); } catch {}
   } catch { toast('无法访问摄像头（请允许相机权限）'); }
 }
 function closeCamera() {
@@ -967,8 +1048,17 @@ function pkItemEl(it) {
   const k = String(it.id), on = pickerSel.has(k);
   b.className = 'pk-item' + (on ? ' sel' : '');
   const src = it.thumb || it.uri || '';
-  b.innerHTML = (src ? '<img loading="lazy" src="' + src + '" alt="" onerror="this.style.opacity=0">' : '<span class="pk-nothumb"></span>') +
-    (on ? '<span class="pk-badge">' + (order.indexOf(k) + 1) + '</span>' : '');
+  if (src) {
+    const im = document.createElement('img');
+    im.loading = 'lazy'; im.alt = '';
+    let triedFull = false;
+    im.onerror = () => { if (!triedFull && it.uri && im.src !== it.uri) { triedFull = true; im.src = it.uri; } else { im.style.display = 'none'; } };
+    im.src = src;
+    b.appendChild(im);
+  } else {
+    const sp = document.createElement('span'); sp.className = 'pk-nothumb'; b.appendChild(sp);
+  }
+  if (on) { const bd = document.createElement('span'); bd.className = 'pk-badge'; bd.textContent = order.indexOf(k) + 1; b.appendChild(bd); }
   b.onclick = () => {
     if (pickerSel.has(k)) pickerSel.delete(k);
     else {

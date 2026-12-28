@@ -719,6 +719,7 @@ class MiniMainActivity : ComponentActivity() {
         probeRetryUrl = ""
         shellRetryCount = 0
         shellRetryFailed = false
+        shellProbeOk = false
         applyWebForceDark(appThemeDark)
         applyShellChromeTheme(appThemeDark)
         try {
@@ -744,6 +745,9 @@ class MiniMainActivity : ComponentActivity() {
             // 兜底：6 秒后无论如何撤下加载层，绝不把用户困在 loading 上
             Handler(Looper.getMainLooper()).postDelayed({ if (chatOpen) hideChatLoading() }, 6000)
             chatWebView?.loadUrl(target)
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (chatOpen && !shellProbeOk && probeRetryUrl != target) probeChatContent(target)
+            }, 9000)
         } else {
             hideChatLoading()
             injectCleanScript()
@@ -903,6 +907,7 @@ class MiniMainActivity : ComponentActivity() {
     private var shellRetryCount = 0
     private var shellRetryFailed = false
     private var shellPageFailed = false
+    private var shellProbeOk = false
     private var shellFailNotifiedUrl = ""
     private var probeRetryUrl = ""
 
@@ -911,10 +916,11 @@ class MiniMainActivity : ComponentActivity() {
         if (!chatOpen) return
         val u = url ?: wv.url ?: return
         if (!u.contains("doubao.com")) return
-        val js = "(function(){try{var b=document.body;if(!b)return'empty';var t=(b.innerText||'').trim();if(t.length>20)return'ok';var els=b.querySelectorAll('div,section,main,canvas,img,video');for(var i=0;i<Math.min(els.length,300);i++){var e=els[i];var r=e.getBoundingClientRect();var s=getComputedStyle(e);if(s.display!=='none'&&s.visibility!=='hidden'&&r.width>180&&r.height>120)return'ok';}return'empty';}catch(e){return''}})()"
+        val js = "(function(){try{var b=document.body;if(!b)return'empty';var t=(b.innerText||'').trim();var inter=b.querySelectorAll('textarea,[contenteditable],button,[role=button],a,img,video');var vis=0;for(var i=0;i<inter.length;i++){var e=inter[i];var r=e.getBoundingClientRect();var s=getComputedStyle(e);if(s.display!=='none'&&s.visibility!=='hidden'&&r.width>24&&r.height>16){if(e.tagName==='IMG'&&(!e.complete||e.naturalWidth===0))continue;vis++;if(vis>=2)return'ok';}}if(t.length>80)return'ok';return'empty';}catch(e){return''}})()"
         wv.evaluateJavascript(js) { r ->
             if (r == "\"ok\"") {
                 shellPageFailed = false
+                shellProbeOk = true
                 hideChatLoading()
             } else if (r == "\"empty\"" && chatOpen && shellFailNotifiedUrl != u) {
                 if (probeRetryUrl != u) {
