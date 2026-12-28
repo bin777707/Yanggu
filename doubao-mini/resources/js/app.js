@@ -162,13 +162,16 @@ function clearNativeStorage(what) {
 
 /* ---------------- Toast ---------------- */
 let toastT;
+function hideToast() { try { const el = $('#toast'); if (el) el.classList.remove('show'); } catch {} clearTimeout(toastT); }
 function toast(msg) {
   const el = $('#toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('show'), 2200);
+  toastT = setTimeout(() => el.classList.remove('show'), 1800);
 }
+try { document.addEventListener('pointerdown', hideToast, true); } catch {}
+try { document.addEventListener('contextmenu', e => { e.preventDefault(); }); } catch {}
 
 /* ---------------- 视图切换 ---------------- */
 const TITLES = { home: '豆包', chat: '对话', plugins: '技能与插件', aicreate: 'AI 创作', tasks: '定时任务', library: '资料库', projects: '项目', settings: '设置', via: '浏览器' };
@@ -1168,7 +1171,7 @@ async function openCall(videoMode) {
     loop();
     $('#ca-mic').classList.remove('off');
   } catch {
-    toast('麦克风不可用，进入演示通话');
+    toast('麦克风未授权，通话为本地预览模式');
     $('#call-video').classList.add('hidden');
     $('#orb').style.visibility = '';
     $('#orb').classList.add('speaking');
@@ -1226,7 +1229,7 @@ const PLUGS = [
   ['可视化图表', '把数据变成专业图表', '已使用 7.1万 次', '#2b7fff', '图', '金融', 'skill'],
 ];
 let plugTab = 'plug', plugCat = '精选', plugQuery = '';
-const plugState = {};
+const plugState = store.get('plugState', {});
 function renderPlugins() {
   const cats = $('#plug-cats');
   cats.innerHTML = '';
@@ -1252,7 +1255,8 @@ function renderPlugins() {
     row.querySelector('.plug-desc').title = desc;
     row.querySelector('.plug-btn').onclick = () => {
       plugState[name] = !plugState[name];
-      toast(plugState[name] ? `已连接「${name}」（演示）` : `已断开「${name}」`);
+      store.set('plugState', plugState);
+      toast(plugState[name] ? `已连接「${name}」` : `已断开「${name}」`);
       renderPlugins();
     };
     list.appendChild(row);
@@ -2020,20 +2024,21 @@ function doLogout() {
 function openAccountSheet() {
   const p = curProfile();
   const svcVal = hasDirectCookie() ? '已登录' : '未登录';
-  const devCount = (p.devices && p.devices.length) ? p.devices.length : (p.demo ? 4 : 1);
+  const devCount = 1 + ((p.devices && p.devices.length) ? p.devices.length : 0);
+  const permN = window.__nativePermStatus ? ['camera', 'mic', 'photos'].filter(k => window.__nativePermStatus[k]).length : null;
   $('#acct-rows').innerHTML = `
     <div class="s-row plain" data-acct-act="current">
       <span class="avatar" style="width:44px;height:44px">${avatarInner(p)}</span>
       <span class="s-label">${escHtml(p.name)}<small>${escHtml(p.plan || '免费版')} · ${escHtml(p.phone || '未绑定手机号')}</small></span>
       <span class="ri ri-b1" style="border-radius:50%"><svg class="ico16"><use href="#i-check"/></svg></span>
     </div>
-    ${sRow({ icon: ri('plus', 'ri-gr'), label: '添加账号', act: 'acct-add', plain: true })}
+    ${sRow({ icon: ri('plus', 'ri-b1'), label: '添加账号', act: 'acct-add', plain: true })}
     <div style="height:10px"></div>
     ${sRow({ icon: ri('user', 'ri-pu'), label: '个人资料', act: 'acct-profile', plain: true })}
     ${sRow({ icon: ri('phone', 'ri-gn'), label: '手机号', val: p.phone || '未同步', act: 'acct-profile' })}
     ${sRow({ icon: ri('music', 'ri-gy'), label: '抖音', val: '去绑定', act: 'acct-bind' })}
     ${sRow({ icon: ri('devices', 'ri-gn'), label: '登录设备管理', val: String(devCount), act: 'acct-logindev' })}
-    ${sRow({ icon: ri('shield', 'ri-b1'), label: '授权管理', val: '1', act: 'acct-privacy' })}
+    ${sRow({ icon: ri('shield', 'ri-b1'), label: '授权管理', val: permN == null ? '查看' : permN + ' 项已授权', act: 'acct-privacy' })}
     ${sRow({ icon: ri('desktop', 'ri-cy'), label: '浏览器登录（直连同步）', val: svcVal, act: 'acct-sync' })}
     <div style="height:10px"></div>
     ${sRow({ icon: ri('exit', 'ri-rd'), label: '注销豆包账号', act: 'acct-cancel', danger: true, plain: true })}
@@ -2057,7 +2062,7 @@ function bindAccountSheet() {
     else if (act === 'acct-logindev') { closeAccountSheet(); switchView('settings'); openSetPage('loginDevices', true); }
     else if (act === 'acct-privacy') { closeAccountSheet(); switchView('settings'); openSetPage('privacy', true); }
     else if (act === 'acct-bind') { closeAccountSheet(); openVia('https://www.doubao.com/chat/'); }
-    else if (act === 'acct-cancel') showConfirm('注销豆包账号', '注销后账号数据将被清除，15 天内可登录恢复。确定要注销吗？', '确认注销', true, () => toast('注销申请已提交（演示）'));
+    else if (act === 'acct-cancel') showConfirm('注销豆包账号', '注销后账号数据将被清除，15 天内可登录恢复。确定要注销吗？', '确认注销', true, () => { doLogout(); toast('本机登录态已清除；账号注销请在官网账户设置完成'); });
     else if (act === 'acct-logout') showConfirm('退出登录', '退出后可随时重新登录。', '退出登录', true, doLogout);
   });
 }
@@ -2114,14 +2119,14 @@ const SET_PAGES = {
         <span class="s-val">管理</span><svg class="ico16 chev"><use href="#i-chev-r"/></svg>
       </button>
       ${card(
-        sRow({ icon: ri('sparkle', 'ri-gr'), label: '订阅豆包', val: '享更多额度', nav: 'sub', plain: true }) +
+        sRow({ icon: ri('sparkle', 'ri-or'), label: '订阅豆包', val: '享更多额度', nav: 'sub', plain: true }) +
         sRow({ icon: ri('recycle', 'ri-b1'), label: '订阅与额度管理', nav: 'submanage' })
       )}
       ${card(
         sRow({ icon: '<span class="ri" style="background:transparent;padding:0;border-radius:50%;overflow:hidden"><img src="' + botAvatar() + '" alt=""></span>', label: '豆包形象', nav: 'avatar', plain: true }) +
         sRow({ icon: ri('speaker', 'ri-pu'), label: '声音', nav: 'voice' }) +
         sRow({ icon: ri('moon', 'ri-pu'), label: '外观主题', val: themeModeLabel(), nav: 'fontbg' }) +
-        sRow({ icon: ri('aa', 'ri-gr'), label: '字号与背景', nav: 'fontbg' }) +
+        sRow({ icon: ri('aa', 'ri-pu'), label: '字号与背景', nav: 'fontbg' }) +
         sRow({ icon: ri('brain', 'ri-b1'), label: '记忆', val: () => effSw('memory') ? '已开启' : '未开启', nav: 'memory' }) +
         sRow({ icon: ri('bell', 'ri-pu'), label: '通知设置', nav: 'notify' })
       )}
@@ -2156,7 +2161,7 @@ const SET_PAGES = {
         sRow({ icon: ri('headset', 'ri-gn'), label: '我的智能设备', nav: 'smartdev' })
       )}
       ${card(
-        sRow({ icon: ri('switchacct', 'ri-gr'), label: '切换账号', act: 'switch-acct', plain: true }) +
+        sRow({ icon: ri('switchacct', 'ri-b1'), label: '切换账号', act: 'switch-acct', plain: true }) +
         sRow({ icon: ri('exit', 'ri-rd'), label: '退出登录', act: 'logout', danger: true })
       )}
       <div class="set-foot">Version: 17.0.0<br><span class="bl">由豆包大模型提供支持</span></div>
@@ -2196,7 +2201,7 @@ const SET_PAGES = {
       ${setHead('订阅与额度管理')}
       <p class="page-title-note" style="font-family:var(--serif);font-size:16px;color:var(--tx)">豆包订阅</p>
       ${card(
-        sRow({ icon: ri('sparkle', 'ri-gr'), label: '订阅豆包', val: '享更多特权', nav: 'sub', plain: true }) +
+        sRow({ icon: ri('sparkle', 'ri-or'), label: '订阅豆包', val: '享更多特权', nav: 'sub', plain: true }) +
         sRow({ icon: ri('wallet', 'ri-b1'), label: '购买豆包礼品卡', nav: 'giftcard' }) +
         sRow({ icon: ri('recycle', 'ri-b1'), label: '额度消耗明细', nav: 'quotaDetail' }) +
         sRow({ icon: ri('sparkle', 'ri-pu'), label: '业务权益', nav: 'benefits' }) +
@@ -2525,9 +2530,9 @@ const SET_PAGES = {
         <div style="font-family:var(--serif);font-size:36px;font-weight:700;margin-top:6px">0.00</div>
       </div>
       ${card(
-        sRow({ icon: ri('plus', 'ri-gn'), label: '充值', act: 'wallet-toast', plain: true }) +
-        sRow({ icon: ri('doc', 'ri-gr'), label: '账单明细', act: 'wallet-toast' }) +
-        sRow({ icon: ri('lock', 'ri-b1'), label: '支付设置', act: 'wallet-toast' })
+        sRow({ icon: ri('plus', 'ri-gn'), label: '充值', nav: 'giftcard', plain: true }) +
+        sRow({ icon: ri('doc', 'ri-b1'), label: '账单明细', act: 'wallet-bill' }) +
+        sRow({ icon: ri('lock', 'ri-pu'), label: '支付设置', act: 'wallet-pay' })
       )}
     </div>`;
   },
@@ -2540,9 +2545,11 @@ const SET_PAGES = {
   },
 
   archived() {
+    const list = (state.chats || []).filter(c => c.archived);
+    const rows = list.map(c => `<button class="s-row plain" data-open-chat="${escHtml(c.id)}"><span class="s-label">${escHtml(c.title || '对话')}<small>${(c.msgs || []).length} 条消息</small></span><span class="s-val">查看</span></button>`).join('');
     return `<div class="set-col">
       ${setHead('已归档内容')}
-      <div class="empty-state" style="padding-top:22vh"><p>暂无归档内容</p></div>
+      ${list.length ? `<div class="set-card">${rows}</div>` : '<div class="empty-state" style="padding-top:22vh"><p>暂无归档内容<br>在最近对话中归档的对话会显示在这里</p></div>'}
     </div>`;
   },
 
@@ -2565,7 +2572,7 @@ const SET_PAGES = {
       <div class="set-sec-label" style="margin-top:22px">系统权限</div>
       ${card(
         sRow({ icon: ri('shield', 'ri-or'), label: allOk ? '关键权限已授予' : '未授予权限', val: '去设置', act: 'perm', plain: true }) +
-        sRow({ icon: ri('camera', 'ri-gr'), label: '相机权限', val: pv(st.camera), act: 'perm' }) +
+        sRow({ icon: ri('camera', 'ri-b1'), label: '相机权限', val: pv(st.camera), act: 'perm' }) +
         sRow({ icon: ri('image', 'ri-gn'), label: '存储权限', val: pv(st.photos), act: 'perm' }) +
         sRow({ icon: ri('mic', 'ri-pu'), label: '麦克风权限', val: pv(st.mic), act: 'perm' }) +
         sRow({ icon: ri('globe', 'ri-b1'), label: '位置权限', val: '去设置', act: 'perm' }) +
@@ -2620,17 +2627,13 @@ const SET_PAGES = {
   loginDevices() {
     const p = curProfile();
     const thisDevice = /Windows/i.test(navigator.userAgent) ? '本机 · Windows' : /Macintosh|Mac OS/i.test(navigator.userAgent) ? '本机 · Mac' : /Android/i.test(navigator.userAgent) ? '本机 · Android' : '本机 · 当前设备';
-    const extras = (p.devices && p.devices.length) ? p.devices : (p.demo ? [
-      { name: 'Android 手机', time: '2 小时前活跃（演示）' },
-      { name: '网页版浏览器', time: '昨天活跃（演示）' },
-      { name: '平板电脑', time: '3 天前活跃（演示）' },
-    ] : []);
+    const extras = (p.devices && p.devices.length) ? p.devices : [];
     return `<div class="set-col">
       ${setHead('登录设备管理')}
-      <p class="page-title-note">当前登录 ${1 + extras.length} 台设备</p>
+      <p class="page-title-note">当前登录 ${1 + extras.length} 台设备${extras.length ? '' : '（网页版登录后可同步更多设备）'}</p>
       ${card(
         `<div class="s-row plain"><span class="s-label">${escHtml(thisDevice)}<small>刚刚活跃 · 当前设备</small></span><span class="s-val" style="color:var(--green)">当前设备</span></div>` +
-        extras.map(dv => `<div class="s-row"><span class="s-label">${escHtml(dv.name)}<small>${escHtml(dv.time || dv.lastActive || '已登录')}</small></span><button class="s-val" data-act="device-kick" style="background:none;border:none;font-size:14px">退出</button></div>`).join('')
+        extras.map(dv => `<div class="s-row"><span class="s-label">${escHtml(dv.name)}<small>${escHtml(dv.time || dv.lastActive || '已登录')}</small></span><button class="s-val" data-act="device-kick" data-dname="${escHtml(dv.name)}" style="background:none;border:none;font-size:14px">退出</button></div>`).join('')
       )}
     </div>`;
   },
@@ -2867,7 +2870,7 @@ function renderFindResults(q) {
   const kw = (q || '').trim();
   if (!kw) { box.innerHTML = '<div class="empty-state" style="padding-top:16vh"><p>输入关键词查找对话</p></div>'; return; }
   const rows = [];
-  state.chats.filter(c => c.id !== 'main' && c.title.includes(kw)).forEach(c => rows.push(`<button class="s-row plain" data-open-chat="${escHtml(c.id)}"><span class="dr-conv-ic"><svg class="ico16"><use href="#i-chat"/></svg></span><span class="s-label">${escHtml(c.title)}</span><span class="s-val">本地</span></button>`));
+  state.chats.filter(c => c.id !== 'main').forEach(c => { const hit = (c.msgs || []).find(m => (m.text || '').includes(kw)); if (!c.title.includes(kw) && !hit) return; const snip = (!c.title.includes(kw) && hit) ? `<small>${escHtml((hit.text || '').slice(0, 40))}</small>` : ''; rows.push(`<button class="s-row plain" data-open-chat="${escHtml(c.id)}"><span class="dr-conv-ic"><svg class="ico16"><use href="#i-chat"/></svg></span><span class="s-label">${escHtml(c.title)}${snip}</span><span class="s-val">本地</span></button>`); });
   state.syncedChats.filter(c => c.title.includes(kw)).forEach(c => rows.push(`<button class="s-row" data-open-svc="${escHtml(c.id)}"><span class="dr-conv-ic"><svg class="ico16"><use href="#i-chat"/></svg></span><span class="s-label">${escHtml(c.title)}</span><span class="s-val">网页版</span></button>`));
   box.innerHTML = rows.length ? `<div class="set-card">${rows.join('')}</div>` : '<div class="empty-state" style="padding-top:16vh"><p>没有找到相关对话</p></div>';
 }
@@ -2948,8 +2951,8 @@ function bindSetPageOnce() {
     if (a === 'sethome') exitSettings();
     else if (a === 'set-more') showPopMenu(actEl, [
       { icon: 'i-trash', label: '删除聊天记录', danger: true, fn: () => showConfirm('删除聊天记录', '确定删除全部聊天记录吗？此操作不可恢复。', '删除', true, () => { state.chats = state.chats.filter(c => c.id === 'main'); state.chats.forEach(c => { c.msgs = []; }); state.syncedChats = []; state.activeId = 'main'; saveChats(); renderChatList(''); renderMsgs(); toast('聊天记录已删除'); }) },
-      { icon: 'i-warn', label: '举报', fn: () => toast('已提交举报（演示）') },
-      { icon: 'i-share', label: '分享', fn: () => toast('分享链接已生成（演示）') },
+      { icon: 'i-warn', label: '举报', fn: () => openSetPage('feedback') },
+      { icon: 'i-share', label: '分享', fn: async () => { const link = 'https://www.doubao.com/chat/'; if (navigator.share) { try { await navigator.share({ title: '豆包', text: '来和豆包聊聊', url: link }); return; } catch (e) {} } copyText(link); toast('豆包链接已复制'); } },
     ]);
     else if (a === 'acct-sheet') openAccountSheet();
     else if (a === 'switch-acct') openAccountSheet();
@@ -2964,19 +2967,19 @@ function bindSetPageOnce() {
     else if (a === 'newtopic-go') newChat();
     else if (a === 'sub-menu') { const m = $('#sub-pop'); if (m) m.classList.toggle('hidden'); }
     else if (a === 'sub-about') { const m = $('#sub-pop'); if (m) m.classList.add('hidden'); openSetPage('h5-model'); }
-    else if (a === 'sub-buy') toast('演示环境暂不支持真实支付');
-    else if (a === 'gift-buy') toast('演示环境暂不支持真实支付');
-    else if (a === 'gift-redeem') { const v = ($('#gift-code')?.value || '').trim(); toast(v ? '兑换码无效（演示）' : '请输入礼品卡兑换码'); }
+    else if (a === 'sub-buy') { toast('请在网页版豆包完成订阅开通'); openVia('https://www.doubao.com/chat/'); }
+    else if (a === 'gift-buy') { toast('请在网页版豆包购买礼品卡'); openVia('https://www.doubao.com/chat/'); }
+    else if (a === 'gift-redeem') { const v = ($('#gift-code')?.value || '').trim(); toast(v ? '兑换码无效，请检查后重试' : '请输入礼品卡兑换码'); }
     else if (a === 'avatar-save') { refreshBotFaces(); toast('形象已保存'); }
     else if (a === 'avatar-change') openSetPage('voice');
     else if (a === 'voice-use') toast('已使用音色：' + state.settings.voiceName);
-    else if (a === 'voice-clone') toast('克隆我的声音（演示）：录制 10 秒音频后生成专属音色');
+    else if (a === 'voice-clone') { toast('声音克隆需在网页版录制约 10 秒音频生成'); openVia('https://www.doubao.com/chat/'); }
     else if (a === 'font-preview') { switchView('chat'); toast('当前字号：' + ['小', '标准', '大'][state.settings.fontScale]); }
     else if (a === 'instr-save') { state.settings.customInstr = $('#custom-instr')?.value || ''; saveSettings(); toast('自定义指令已保存'); }
     else if (a === 'memory-manage') openSetPage('memorylist');
     else if (a === 'memory-clear') showConfirm('清除全部记忆', '清除后豆包将不再记住你的偏好。', '清除', true, () => { setSw('memory', false); toast('记忆已清除'); renderSetPage(); });
     else if (a === 'notify-sys') showConfirm('系统推送通知', '去开启后，可在系统设置中允许豆包发送通知。', '去设置', false, () => openSystemSettings());
-    else if (a === 'privacy-soon') toast('该设置为演示项，暂无实际效果');
+    else if (a === 'privacy-soon') toast('该功能暂未开放');
     else if (a === 'share-copy') { copyText('https://www.doubao.com/chat/' + (actEl.dataset.sid || '')); toast('对话链接已复制'); }
     else if (a === 'perm') {
       const label = actEl.querySelector('.s-label')?.textContent || '权限';
@@ -2985,15 +2988,16 @@ function bindSetPageOnce() {
     }
     else if (a === 'wm-doc') { state.settings.wmDoc = state.settings.wmDoc === '有水印' ? '无水印（公众账号）' : '有水印'; saveSettings(); renderSetPage(); }
     else if (a === 'wm-img') { state.settings.wmImg = state.settings.wmImg === '有水印' ? '无水印（公众账号）' : '有水印'; saveSettings(); renderSetPage(); }
-    else if (a === 'minor-contact') toast('紧急联系人（演示）：未成年人模式下用于联系监护人');
-    else if (a === 'wallet-toast') toast('钱包功能（演示）');
-    else if (a === 'device-connect') toast('正在搜索电脑设备（演示）');
+    else if (a === 'minor-contact') openSetPage('minor');
+    else if (a === 'wallet-bill') toast('暂无账单记录');
+    else if (a === 'wallet-pay') showConfirm('支付设置', '支付方式与自动续费请在网页版豆包中管理。', '去网页版', false, () => openVia('https://www.doubao.com/chat/'));
+    else if (a === 'device-connect') { toast('电脑连接请在网页版豆包操作'); openVia('https://www.doubao.com/chat/'); }
     else if (a === 'device-soon') toast('专属云电脑即将推出');
-    else if (a === 'device-kick') showConfirm('退出该设备', '退出后该设备将无法登录当前账号。', '退出', true, () => { toast('已退出该设备（演示）'); renderSetPage(); });
+    else if (a === 'device-kick') showConfirm('退出该设备', '退出后该设备将无法登录当前账号。', '退出', true, () => { const nm = actEl.dataset.dname; const pf = state.profile; if (pf && pf.devices) { pf.devices = pf.devices.filter(d => d.name !== nm); store.set('profile', pf); } toast('已退出该设备'); renderSetPage(); });
     else if (a === 'cloud-use') { newChat(); $('#input').value = '使用云电脑帮我：'; autoGrow(); }
     else if (a === 'cloud-prompt') { newChat(); $('#input').value = actEl.dataset.prompt || ''; autoGrow(); }
-    else if (a === 'help-service') toast('在线客服 7×24 小时（演示）');
-    else if (a === 'feedback-send') { const v = ($('#feedback-text')?.value || '').trim(); toast(v ? '反馈已提交（演示）' : '请填写反馈内容'); if (v) setBack(); }
+    else if (a === 'help-service') openSetPage('feedback');
+    else if (a === 'feedback-send') { const v = ($('#feedback-text')?.value || '').trim(); if (!v) { toast('请填写反馈内容'); } else { const fb = store.get('feedbacks', []); fb.unshift({ t: v, ts: Date.now() }); store.set('feedbacks', fb); toast('反馈已提交，感谢反馈'); setBack(); } }
   });
   host.addEventListener('input', e => {
     if (e.target.id === 'find-input') renderFindResults(e.target.value);
@@ -4819,17 +4823,67 @@ function wire() {
   const __toneStart='data:audio/mpeg;base64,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LjEwMFVVVVVVVVVVVVVVVVVVVVVVVUBgABeOP+AAv8Bj8xSZNBkvcCJgt/Y5F69yPzuEJQBst+YM/92j2RnoVu1qTEFNRTMu//NExK8NAIYBR93AAjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqWEW0jwFAGi3NaTEFNRTMu//NExM4LgH4Bvgv4hjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvbawFbt/+AAiPZ99a9IAHr6HEBi04PvKH4IOUQg+H1g+fKAnEAYgg4uH4nfIUHJR1tdTEFNRTMu//NExNgK2H4CXgp0ojEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVIQnERAaNHBQ1TEFNRTMu//NExLYCcHIkAABSgTEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX6xUVVTEFNRTMu//NExN4MaGJqXghEKjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExLUCMGowAABSoTEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExLAA0ADcAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 const __toneDone='data:audio/mpeg;base64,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//NExGIMqIZRngv0pi4P6PB8+nKO8NPbA5JiiCKVvVobHpXpAA3LvwAMsrRWlAzK8DP9WegRDqaFB2KB0FwJEymQeQKeQV0Iv6+5OBFnya0rNH0t3pGQACdu/AAWI1Km//NExIIRIJYGPg66irMDL1KWzVvQMmeAZx/K4OSu7GaUFcqCp325UShQO6r9JZ7/CnIrd0VRoAACXb9bJGykskPWEPncfVcwOGjBXoJIxIOcWLWcnYDKFI5z33/v+csZ//NExJAMeH4lngjyaupMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVqQm2/AAXmiecntcq0WwYKuQx9LQXEHNHOvYHI/LAVWMf99zzrUkmNp1f/761TEFNRTMu//NExLEMqIYaPgl0MjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVXEQLuAoFIyXZlsTEFNRTMu//NExNELAIoGWAj2ojEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq4AAqAB/9DKEVTEFNRTMu//NExNkLIH4JXgs0ijEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExLYCeH4EAAFepDEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExLUCGAY2QAhEAlVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAAF4AAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 function uiTone(k){try{const a=new Audio(k==='done'?__toneDone:__toneStart);a.volume=.45;const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
-  $('#btn-voice').onclick = () => {
+  function setVoiceMode(on) {
     const t = $('#input');
-    const on = t.dataset.voiceMode === '1';
-    t.dataset.voiceMode = on ? '' : '1';
-    t.placeholder = on ? '发消息或按住说话…' : '按住说话';
-    t.readOnly = !on;
+    t.dataset.voiceMode = on ? '1' : '';
+    t.placeholder = on ? '按住说话' : '发消息或按住说话…';
+    t.readOnly = on;
+    t.style.webkitUserSelect = on ? 'none' : '';
+    t.style.userSelect = on ? 'none' : '';
     $('#btn-mic').classList.toggle('hidden', on);
     $('#btn-voice').classList.toggle('hidden', !on);
-    uiTone(on ? 'done' : 'start'); toast(on ? '已切换为文字输入' : '按住说话（演示）');
+    if (!on) t.focus();
+  }
+  $('#btn-voice').onclick = () => {
+    const was = $('#input').dataset.voiceMode === '1';
+    setVoiceMode(!was);
+    uiTone(was ? 'done' : 'start');
+    if (was) toast('已切换为文字输入');
   };
   $('#btn-mic').onclick = () => $('#btn-voice').click();
+  let holdSR = null, holdText = '', holdStream = null, holdActive = false, holdHadSR = false;
+  function holdStart(e) {
+    const t = $('#input');
+    if (t.dataset.voiceMode !== '1' || holdActive) return;
+    e.preventDefault();
+    holdActive = true; holdText = ''; holdHadSR = false;
+    t.classList.add('holding'); t.placeholder = '松开结束…';
+    uiTone('start');
+    try {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        holdHadSR = true;
+        holdSR = new SR();
+        holdSR.lang = 'zh-CN'; holdSR.interimResults = true; holdSR.continuous = true;
+        holdSR.onresult = ev => { let s = ''; for (const r of ev.results) s += r[0].transcript; holdText = s; t.value = s; autoGrow(); };
+        holdSR.onerror = () => {};
+        holdSR.start();
+      }
+    } catch {}
+    try {
+      const p = navigator.mediaDevices && navigator.mediaDevices.getUserMedia({ audio: true });
+      if (p && p.then) p.then(s => { holdStream = s; }).catch(() => { if (!holdHadSR) toast('语音转文字不可用，可点右上角电话与豆包语音聊天'); });
+      else if (!holdHadSR) toast('语音转文字不可用，可点右上角电话与豆包语音聊天');
+    } catch { if (!holdHadSR) toast('语音转文字不可用，可点右上角电话与豆包语音聊天'); }
+  }
+  function holdEnd() {
+    if (!holdActive) return;
+    holdActive = false;
+    const t = $('#input');
+    t.classList.remove('holding');
+    try { if (holdSR) holdSR.stop(); } catch {}
+    holdSR = null;
+    try { if (holdStream) holdStream.getTracks().forEach(tr => tr.stop()); } catch {}
+    holdStream = null;
+    uiTone('done');
+    if (holdText.trim()) { const txt = holdText; setVoiceMode(false); t.value = txt; autoGrow(); }
+    else { t.placeholder = '按住说话'; if (holdHadSR) toast('未听到内容，再试一次'); }
+  }
+  const inpHold = $('#input');
+  inpHold.addEventListener('pointerdown', holdStart);
+  inpHold.addEventListener('pointerup', holdEnd);
+  inpHold.addEventListener('pointerleave', holdEnd);
+  inpHold.addEventListener('pointercancel', holdEnd);
 
   // 文件：图片单选进裁剪编辑器（可跳过），多选直接添加；文档可多选
   $('#file-album').onchange = e => {
@@ -4873,7 +4927,13 @@ function uiTone(k){try{const a=new Audio(k==='done'?__toneDone:__toneStart);a.vo
   $('#ca-end').onclick = () => $('#ov-callend').classList.remove('hidden');
   $('#callend-cancel').onclick = () => $('#ov-callend').classList.add('hidden');
   $('#callend-ok').onclick = () => { $('#ov-callend').classList.add('hidden'); closeCall(); };
-  $('#call-more').onclick = () => toast('通话更多（演示）');
+  $('#call-more').onclick = e => showPopMenu(e.currentTarget, [
+    { icon: 'i-mic', label: '麦克风开/关', fn: () => toggleMic() },
+    { icon: 'i-chat', label: '字幕开/关', fn: () => $('#call-word').click() },
+    { icon: 'i-image', label: '切换情景', fn: () => $('#call-scene').click() },
+    { icon: 'i-x', label: '结束通话', danger: true, fn: () => $('#ov-callend').classList.remove('hidden') },
+  ]);
+  $('#call-word').onclick = () => { const p = $('#speak-pill'); const off = p.classList.toggle('hidden'); $('#call-word').style.opacity = off ? '.55' : ''; toast(off ? '字幕已关闭' : '字幕已开启'); };
   const scenePill = $('#call-scene-pill');
   if (scenePill) scenePill.onclick = () => $('#call-scene').click();
   $('#ca-mic').onclick = toggleMic;
@@ -4891,7 +4951,7 @@ function uiTone(k){try{const a=new Audio(k==='done'?__toneDone:__toneStart);a.vo
       }
     } catch { toast('摄像头不可用'); }
   };
-  $('#ca-share').onclick = () => toast('共享屏幕在独立应用中可用');
+  $('#ca-share').onclick = async () => { try { const ds = await navigator.mediaDevices.getDisplayMedia({ video: true }); const v = $('#call-video'); v.srcObject = ds; v.classList.remove('hidden'); $('#orb').style.visibility = 'hidden'; toast('屏幕共享中'); const tr = ds.getVideoTracks && ds.getVideoTracks()[0]; if (tr) tr.onended = () => { v.classList.add('hidden'); v.srcObject = null; $('#orb').style.visibility = ''; }; } catch { toast('屏幕共享不可用'); } };
   let scene = 0;
   $('#call-scene').onclick = () => {
     scene = (scene + 1) % 3;
