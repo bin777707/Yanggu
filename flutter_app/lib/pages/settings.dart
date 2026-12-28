@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../crypto.dart';
+import '../reminder.dart';
 import '../orientation.dart';
 import '../window_keeper.dart';
 import '../models.dart';
@@ -535,6 +536,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                _section('提醒'),
+                _reminderCard(s),
+                const SizedBox(height: 14),
                 _section('数据备份'),
                 cardBox(
                   child: Column(
@@ -659,6 +663,72 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+
+  /// 写日记提醒：开关 + 时间
+  Future<void> _reminderSet(bool on) async {
+    final s = widget.store.data.settings;
+    if (on && !(await DiaryReminder.requestPermission())) {
+      if (mounted) await _tipDialog('没有通知权限，无法发出提醒。请在系统设置中允许书忆发送通知。');
+      return;
+    }
+    s.diaryReminderOn = on;
+    widget.changed();
+    await DiaryReminder.apply(s);
+  }
+
+  Future<void> _reminderTime() async {
+    final s = widget.store.data.settings;
+    final p = DiaryReminder.parseHm(s.diaryReminderTime);
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: p.$1, minute: p.$2));
+    if (t == null) return;
+    s.diaryReminderTime = '${two(t.hour)}:${two(t.minute)}';
+    widget.changed();
+    if (s.diaryReminderOn) await DiaryReminder.apply(s);
+  }
+
+  Future<void> _tipDialog(String msg) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          backgroundColor: pal.bg,
+          content: ScriptText(msg, style: TextStyle(color: pal.ink, height: 1.5)),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: ScriptText('好', style: TextStyle(color: pal.primary)))],
+        ),
+      );
+
+  Widget _reminderCard(Settings s) => cardBox(
+        child: Column(
+          children: [
+            PressScale(
+              onTap: () => _reminderSet(!s.diaryReminderOn),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ScriptText('写日记提醒', style: TextStyle(fontSize: 15, color: pal.ink)),
+                          const SizedBox(height: 2),
+                          ScriptText(
+                              Platform.isAndroid
+                                  ? '到点发出通知。点开通知，回看上次这个时间前后写下的内容'
+                                  : '到点时窗口会自动弹到前台并显示回顾。电脑版需要保持应用在运行',
+                              style: TextStyle(fontSize: 12, color: pal.muted, height: 1.4)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ShuyiSwitch(value: s.diaryReminderOn, onChanged: (v) => _reminderSet(v)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            _row('提醒时间', s.diaryReminderTime, _reminderTime),
+          ],
+        ),
+      );
 
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 0, 8),

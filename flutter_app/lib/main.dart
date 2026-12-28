@@ -12,6 +12,7 @@ import 'pages/calendar.dart';
 import 'pages/editor.dart';
 import 'pages/settings.dart';
 import 'pages/timeline.dart';
+import 'reminder.dart';
 import 'launcher_icon.dart';
 import 'orientation.dart';
 import 'models.dart';
@@ -129,7 +130,33 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _syncIcon();
+    // 写日记提醒：到点（Windows）或点击通知（Android）时，显示“上次这个时候写了什么”
+    DiaryReminder.attach(store, onRemind: _openReview, onTap: _openReview);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (await DiaryReminder.takeLaunchTap()) _openReview();
+    });
     // 注意：存储整理不在启动时自动执行（会读取全部照片，拖慢启动），改为在设定页手动触发
+  }
+
+  /// 提醒回顾：打开上次在提醒时间前后写下的内容；没有则提示
+  void _openReview() {
+    final ctx = _navKey.currentContext;
+    if (ctx == null) return;
+    final s = store.data.settings;
+    final d = DiaryReminder.lastNear(store.data.diaries, s.diaryReminderTime, DateTime.now());
+    if (d == null) {
+      showDialog<void>(
+        context: ctx,
+        builder: (c) => AlertDialog(
+          backgroundColor: pal.bg,
+          content: ScriptText('该写日记啦。上次这个时间前后（${s.diaryReminderTime}）还没有写过内容。',
+              style: TextStyle(color: pal.ink, height: 1.5)),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: ScriptText('好', style: TextStyle(color: pal.primary)))],
+        ),
+      );
+      return;
+    }
+    openDetail(ctx, store, changed, d.id);
   }
 
   @override

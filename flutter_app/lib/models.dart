@@ -197,6 +197,8 @@ class Settings {
     this.winLandscape,
     this.winPortrait,
     this.winLastMode = 'portrait',
+    this.diaryReminderOn = false,
+    this.diaryReminderTime = '21:00',
   }) : fonts = fonts ?? <FontEntry>[];
 
   String theme;
@@ -219,6 +221,8 @@ class Settings {
   List<int>? winLandscape;
   List<int>? winPortrait;
   String winLastMode; // 上次使用的窗口方向：landscape / portrait
+  bool diaryReminderOn; // 写日记提醒开关
+  String diaryReminderTime; // 写日记提醒时间 HH:mm
 
   Map<String, dynamic> toJson() => {
         'theme': theme,
@@ -240,6 +244,8 @@ class Settings {
         'pureBlack': pureBlack,
         'sideBarOnRight': sideBarOnRight,
         'orientation': orientation,
+        'diaryReminderOn': diaryReminderOn,
+        'diaryReminderTime': diaryReminderTime,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -271,6 +277,8 @@ class Settings {
       winLandscape: _rectOf(j['winLandscape']),
       winPortrait: _rectOf(j['winPortrait']),
       winLastMode: j['winLastMode'] == 'landscape' ? 'landscape' : 'portrait',
+      diaryReminderOn: j['diaryReminderOn'] == true,
+      diaryReminderTime: RegExp(r'^\d{2}:\d{2}$').hasMatch('${j['diaryReminderTime'] ?? ''}') ? '${j['diaryReminderTime']}' : '21:00',
     );
   }
 }
