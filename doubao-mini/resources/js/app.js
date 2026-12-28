@@ -1122,7 +1122,7 @@ function ensureGamesPanel() {
   const d = document.createElement('div');
   d.className = 'overlay hidden';
   d.id = 'ov-games';
-  d.innerHTML = '<div class="games-wrap"><div class="games-head"><button id="games-back" aria-label="返回">‹</button><div class="games-title">离线游戏库</div><span class="games-sub">完全离线 · 无广告</span></div><div class="games-list" id="game-list"></div><p class="games-foot">游戏中点小白点可呼出虚拟按键；拦截触摸防误触</p></div>';
+  d.innerHTML = '<div class="games-wrap"><div class="games-head"><button id="games-back" aria-label="返回">‹</button><div class="games-title">离线游戏库</div><span class="games-sub">完全离线 · 无广告</span></div><div class="games-list" id="game-list"></div><p class="games-foot">点小白点呼出虚拟按键（小白点和键位面板都可拖动）；拦截触摸防误触</p></div>';
   document.body.appendChild(d);
   d.querySelector('#games-back').onclick = closeGames;
 }
@@ -1141,7 +1141,7 @@ function renderGames() {
   list.innerHTML = GAMES.map(g => {
     let badge = '', act = '开始';
     if (g.id === 'mc') { badge = '已内置'; act = '开始游戏'; }
-    return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span><button class="game-btn">' + act + '</button></div>';
+    return '<div class="game-row" data-gid="' + g.id + '"><div class="game-info"><div class="game-name">' + escHtml(g.name) + (badge ? '<span class="game-badge">' + badge + '</span>' : '') + '</div><div class="game-desc">' + escHtml(g.desc) + '</div></div><span class="game-size">' + escHtml(g.size) + '</span><button class="game-btn">' + act + '</button>' + (g.id === 'mc' ? '<button class="game-btn ghost" data-ext="1">浏览器</button>' : '') + '</div>';
   }).join('');
   list.querySelectorAll('.game-row').forEach(row => {
     const btn = row.querySelector('.game-btn');
@@ -1155,6 +1155,13 @@ function renderGames() {
         return;
       }
       window.MiniBridge.postMessage(JSON.stringify({ action: 'openGame', entry: g.entry, title: g.name, orientation: g.orientation || '', gameId: g.id, profile: g.profile || '' }));
+    };
+    const ext = row.querySelector('[data-ext]');
+    if (ext) ext.onclick = () => {
+      if (!nativeBridge()) { toast('请在 App 内打开'); return; }
+      closeGames();
+      toast('正在用外部浏览器打开 Minecraft…');
+      try { window.MiniBridge.postMessage(JSON.stringify({ action: 'openMcExternal' })); } catch {}
     };
   });
 }

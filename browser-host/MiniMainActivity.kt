@@ -266,6 +266,8 @@ class MiniMainActivity : ComponentActivity() {
                     Thread { deliverGameStatus() }.start()
                 } else if (obj.optString("action") == "importGameHtml") {
                     runOnUiThread { importGameHtml() }
+                } else if (obj.optString("action") == "openMcExternal") {
+                    openMcExternal()
                 } else if (obj.optString("action") == "fetchImages") {
                     val ids = obj.optJSONArray("ids") ?: JSONArray()
                     val wanted = List(ids.length()) { ids.optLong(it) }.filter { it > 0 }
@@ -1768,6 +1770,38 @@ class MiniMainActivity : ComponentActivity() {
     }
 
 
+    private fun openMcExternal() {
+        Thread {
+            try {
+                val dir = File(cacheDir, "games/mc").apply { mkdirs() }
+                val out = File(dir, "index.html")
+                if (!out.exists() || out.length() < 1000000) {
+                    assets.open("games/mc/index.html").use { input -> out.outputStream().use { o -> input.copyTo(o) } }
+                }
+                runOnUiThread {
+                    try {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.miniphoto", out)
+                        val i = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "text/html")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            startActivity(Intent.createChooser(i, "打开 Minecraft"))
+                        } catch (t2: Throwable) {
+                            startActivity(i)
+                        }
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "open mc external failed", t)
+                        toastViaMain("打开外部浏览器失败")
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "copy mc external failed", t)
+                runOnUiThread { toastViaMain("释放游戏文件失败，请重试") }
+            }
+        }.start()
+    }
+
     private fun openGame(entry: String, title: String, orient: String, imported: Boolean, gameId: String, profile: String) {
         try {
             val i = Intent(this, GameActivity::class.java).apply {
@@ -2116,6 +2150,9 @@ private class ImportedGamesPathHandler(private val base: File) : WebViewAssetLoa
 class GameActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var ball: View? = null
+    private var ballFade: Runnable? = null
+    private var panelTx = 0f
+    private var panelTy = 0f
     private var keypad: LinearLayout? = null
     private var interceptView: View? = null
     private var interceptOn = false
@@ -2179,19 +2216,15 @@ class GameActivity : ComponentActivity() {
                 if (u.path?.endsWith("/") == true) {
                     target = u.buildUpon().path(u.path + "index.html").build()
                 }
-                val resp = loader.shouldInterceptRequest(target)
+                // MC 单文件已去除 Rocket Loader 类型残留，wasm 由页面内存解码，不需要
+                // 跨源隔离头（外部浏览器无隔离头可正常运行）；COEP 可能拦截 data/blob worker。
+                return loader.shouldInterceptRequest(target)
                     ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
-                if (target.path?.startsWith("/assets/games/mc/") == true) {
-                    try {
-                        val headers = mutableMapOf<String, String>()
-                        resp.responseHeaders?.let { headers.putAll(it) }
-                        headers["Cross-Origin-Opener-Policy"] = "same-origin"
-                        headers["Cross-Origin-Embedder-Policy"] = "require-corp"
-                        headers["Cross-Origin-Resource-Policy"] = "same-origin"
-                        resp.responseHeaders = headers
-                    } catch (t: Throwable) { }
-                }
-                return resp
+            }
+
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                try { Log.w("GameActivity", "console " + consoleMessage.message() + " @ " + consoleMessage.sourceId() + ":" + consoleMessage.lineNumber()) } catch (t: Throwable) { }
+                return true
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -2251,51 +2284,114 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun buildBall(root: FrameLayout) {
-        val size = dp(52)
-        val b = View(this).apply {
+        val size = dp(46)
+        val b = TextView(this).apply {
+            text = "键"
+            textSize = 16f
+            setTextColor(Color.parseColor("#555555"))
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.WHITE)
-                setStroke(dp(1), Color.parseColor("#22000000"))
+                setStroke(dp(1), Color.parseColor("#33000000"))
             }
-            alpha = 0.9f
+            alpha = 0.35f
             elevation = dp(6).toFloat()
+            isClickable = true
         }
         ball = b
+        val prefs = getSharedPreferences("gameui", Context.MODE_PRIVATE)
+        val startL = prefs.getInt("ball_l", -1)
+        val startT = prefs.getInt("ball_t", -1)
         val lp = FrameLayout.LayoutParams(size, size).apply {
-            gravity = Gravity.BOTTOM or Gravity.END
-            rightMargin = dp(16)
-            bottomMargin = dp(110)
+            gravity = Gravity.TOP or Gravity.START
+            if (startL >= 0 && startT >= 0) {
+                leftMargin = startL
+                topMargin = startT
+            } else {
+                leftMargin = dp(16)
+                topMargin = dp(140)
+            }
         }
         root.addView(b, lp)
+        if (startL < 0) {
+            root.post {
+                try {
+                    val p = b.layoutParams as? FrameLayout.LayoutParams
+                    if (p != null && root.width > size) {
+                        p.leftMargin = root.width - size - dp(10)
+                        p.topMargin = (root.height / 2 - size / 2).coerceIn(0, maxOf(0, root.height - size))
+                        b.layoutParams = p
+                    }
+                } catch (t: Throwable) { }
+            }
+        }
+        fun wake() {
+            try { b.animate().cancel() } catch (t: Throwable) { }
+            b.alpha = 0.95f
+            ballFade?.let { handler.removeCallbacks(it) }
+            val fade = Runnable {
+                try { b.animate().alpha(0.35f).setDuration(400).start() } catch (t: Throwable) { b.alpha = 0.35f }
+            }
+            ballFade = fade
+            handler.postDelayed(fade, 1600)
+        }
         var downX = 0f
         var downY = 0f
-        var startTx = 0f
-        var startTy = 0f
+        var startLm = 0
+        var startTm = 0
         var downT = 0L
+        var movedPx = 0f
         b.setOnTouchListener { v, e ->
+            val p = v.layoutParams as? FrameLayout.LayoutParams
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    try { v.parent?.requestDisallowInterceptTouchEvent(true) } catch (t: Throwable) { }
                     downX = e.rawX
                     downY = e.rawY
                     downT = SystemClock.uptimeMillis()
-                    startTx = v.translationX
-                    startTy = v.translationY
+                    startLm = p?.leftMargin ?: 0
+                    startTm = p?.topMargin ?: 0
+                    movedPx = 0f
+                    wake()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    v.translationX = startTx + (e.rawX - downX)
-                    v.translationY = startTy + (e.rawY - downY)
+                    if (p != null) {
+                        val rw = maxOf(root.width, dp(240))
+                        val rh = maxOf(root.height, dp(320))
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        movedPx = maxOf(Math.abs(dx), Math.abs(dy))
+                        if (movedPx > dp(6).toFloat()) {
+                            p.leftMargin = (startLm + dx.toInt()).coerceIn(0, maxOf(0, rw - size))
+                            p.topMargin = (startTm + dy.toInt()).coerceIn(0, maxOf(0, rh - size))
+                            v.layoutParams = p
+                        }
+                    }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    val moved = maxOf(Math.abs(e.rawX - downX), Math.abs(e.rawY - downY))
-                    if (moved < dp(14).toFloat() && SystemClock.uptimeMillis() - downT < 400) toggleKeypad()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val isTap = e.actionMasked == MotionEvent.ACTION_UP && movedPx < dp(14).toFloat() &&
+                        SystemClock.uptimeMillis() - downT < 500
+                    if (isTap) {
+                        toggleKeypad()
+                    } else if (p != null) {
+                        val rw = maxOf(root.width, dp(240))
+                        p.leftMargin = if (p.leftMargin + size / 2 < rw / 2) dp(10) else maxOf(dp(10), rw - size - dp(10))
+                        v.layoutParams = p
+                        try {
+                            getSharedPreferences("gameui", Context.MODE_PRIVATE).edit()
+                                .putInt("ball_l", p.leftMargin).putInt("ball_t", p.topMargin).apply()
+                        } catch (t: Throwable) { }
+                    }
+                    wake()
                     true
                 }
                 else -> true
             }
         }
+        handler.postDelayed({ wake() }, 900)
     }
 
     private fun toggleKeypad() {
@@ -2412,7 +2508,7 @@ class GameActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#2E2E33"))
+                setColor(Color.parseColor("#B32E2E33"))
                 setStroke(dp(1), Color.parseColor("#44FFFFFF"))
             }
             val lp = LinearLayout.LayoutParams(0, dp(48), if (wide) 1.6f else 1f)
@@ -2471,7 +2567,7 @@ class GameActivity : ComponentActivity() {
             visibility = View.GONE
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(Color.parseColor("#E6141418"))
+                setColor(Color.parseColor("#A6141418"))
             }
             val pp = dp(10)
             setPadding(pp, pp, pp, pp)
@@ -2483,7 +2579,7 @@ class GameActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#2E2E33"))
+                setColor(Color.parseColor("#B32E2E33"))
             }
             val lp = LinearLayout.LayoutParams(0, dp(40), 1f)
             lp.setMargins(dp(4), dp(4), dp(4), dp(4))
@@ -2510,6 +2606,47 @@ class GameActivity : ComponentActivity() {
         top.addView(resetBtn)
         top.addView(backBtn)
         top.addView(hideBtn)
+        val handleWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val handle = View(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(Color.parseColor("#88FFFFFF"))
+            }
+            val hp = LinearLayout.LayoutParams(dp(56), dp(6))
+            hp.setMargins(0, 0, 0, dp(8))
+            layoutParams = hp
+        }
+        handleWrap.addView(handle)
+        var hdX = 0f
+        var hdY = 0f
+        var hsTx = 0f
+        var hsTy = 0f
+        handle.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    try { v.parent?.parent?.requestDisallowInterceptTouchEvent(true) } catch (t: Throwable) { }
+                    hdX = e.rawX
+                    hdY = e.rawY
+                    hsTx = panelTx
+                    hsTy = panelTy
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val rh = maxOf(root.height, dp(320))
+                    panelTx = (hsTx + (e.rawX - hdX)).coerceIn(-dp(120).toFloat(), dp(120).toFloat())
+                    panelTy = (hsTy + (e.rawY - hdY)).coerceIn(-(rh * 3 / 4).toFloat(), dp(40).toFloat())
+                    kp.translationX = panelTx
+                    kp.translationY = panelTy
+                    true
+                }
+                else -> true
+            }
+        }
+        kp.addView(handleWrap)
         kp.addView(top)
         val rows = profileSlots(profile.ifEmpty { "casual" })
         for (rowSlots in rows) {
@@ -2526,7 +2663,7 @@ class GameActivity : ComponentActivity() {
             if (any) kp.addView(row)
         }
         val hint = TextView(this).apply {
-            text = "长按按键可改键或隐藏，设置按游戏自动记忆"
+            text = "拖动面板顶部小条移动面板 · 长按按键可改键或隐藏，自动记忆"
             textSize = 11f
             setTextColor(Color.parseColor("#AAAAAA"))
             gravity = Gravity.CENTER
@@ -2538,6 +2675,8 @@ class GameActivity : ComponentActivity() {
             setMargins(dp(8), 0, dp(8), dp(12))
         }
         root.addView(kp, lp)
+        kp.translationX = panelTx
+        kp.translationY = panelTy
     }
 
     private fun ensureLocalGamesCopied() {
@@ -2571,15 +2710,24 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun scheduleMcWatchdog() {
+        val diagJs = "(function(){var t=document.getElementById('boot_status');var s=t?t.textContent:'';" +
+            "var l='';try{l=(window.__log||[]).slice(-3).join(' | ')}catch(e){}" +
+            "var er='';try{er=window.__err||''}catch(e){}" +
+            "return s+' || '+l+' || '+er;})()"
         val check = object : Runnable {
             var round = 0
             override fun run() {
                 round++
                 try {
-                    webView.evaluateJavascript("(document.body ? document.body.innerText.slice(0, 400) : '')") { result ->
+                    webView.evaluateJavascript(diagJs) { result ->
                         try {
                             if (result != null && result.contains("Loading Eaglercraft")) {
-                                val msg = if (round <= 1) "仍在加载运行时，WASM 较重，低端机可能需要数分钟" else "还在加载中，请再耐心等等或返回重试"
+                                val plain = result.replace("\\\"", "\"").replace("\"", "").trim()
+                                val tail = if (plain.length > 150) plain.takeLast(150) else plain
+                                val msg = if (round <= 1)
+                                    "MC 仍在加载运行时，请稍候…（" + tail + "）"
+                                else
+                                    "MC 卡在加载页。诊断：" + tail + " 可返回游戏库改用「浏览器」打开"
                                 Toast.makeText(this@GameActivity, msg, Toast.LENGTH_LONG).show()
                             }
                         } catch (t: Throwable) { }
