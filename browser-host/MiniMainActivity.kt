@@ -2160,8 +2160,8 @@ class GameActivity : ComponentActivity() {
             settings.allowContentAccess = false
             settings.mediaPlaybackRequiresUserGesture = false
             settings.setSupportZoom(true)
-            builtInZoomControls = false
-            displayZoomControls = false
+            settings.builtInZoomControls = false
+            settings.displayZoomControls = false
         }
         root.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         interceptView = View(this).apply {
