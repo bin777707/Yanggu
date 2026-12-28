@@ -17,7 +17,25 @@ void openDetail(BuildContext context, Store store, VoidCallback changed, String 
   Navigator.push(context, slideRoute(DetailPage(store: store, changed: changed, id: id)));
 }
 
-/// 写日记 / 编辑日记
+/// 笔记中的一个段落：文字段，或引用 images 中的某一张照片（按索引）
+class _NoteBlock {
+  _NoteBlock.text(String text)
+      : ctrl = TextEditingController(text: text),
+        imageIndex = null;
+
+  _NoteBlock.image(int index)
+      : ctrl = null,
+        imageIndex = index;
+
+  TextEditingController? ctrl;
+  int? imageIndex;
+
+  bool get isImage => imageIndex != null;
+
+  void dispose() => ctrl?.dispose();
+}
+
+/// 记录：写日记 / 写笔记（同一页内切换）；编辑已有记录时类型不可更改
 class EditorPage extends StatefulWidget {
   const EditorPage({super.key, required this.store, required this.changed, this.diary});
 
@@ -39,8 +57,17 @@ class _EditorPageState extends State<EditorPage> {
   late List<String> images;
   late String date;
   late String time;
+  late String kind; // 'diary' 或 'note'
+  late List<_NoteBlock> blocks;
 
   bool get isNew => widget.diary == null;
+  bool get isNote => kind == 'note';
+
+  BoxDecoration get _boxDeco => BoxDecoration(
+        color: pal.primary.withOpacity(0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: pal.primary.withOpacity(0.35), width: 1),
+      );
 
   @override
   void initState() {
@@ -55,13 +82,87 @@ class _EditorPageState extends State<EditorPage> {
     images = List<String>.from(d?.images ?? <String>[]);
     date = d?.date ?? dayKey(DateTime.now());
     time = d?.time ?? nowTime();
+    kind = d?.kind ?? 'diary';
+    blocks = <_NoteBlock>[];
+    if (d != null && d.blocks.isNotEmpty) {
+      for (final b in d.blocks) {
+        if (b['t'] == 'i') {
+          blocks.add(_NoteBlock.image((b['i'] as num).toInt()));
+        } else {
+          blocks.add(_NoteBlock.text('${b['v'] ?? ''}'));
+        }
+      }
+    }
+    if (blocks.isEmpty) blocks.add(_NoteBlock.text(''));
   }
 
   @override
   void dispose() {
     content.dispose();
     tags.dispose();
+    for (final b in blocks) {
+      b.dispose();
+    }
     super.dispose();
+  }
+
+  /// 笔记的纯文字（用于列表预览与搜索）
+  String _noteText() => blocks
+      .where((b) => !b.isImage)
+      .map((b) => b.ctrl!.text.trim())
+      .where((s) => s.isNotEmpty)
+      .join('\n');
+
+  /// 笔记的段落数据：文字段保留内容，照片段只保存索引
+  List<Map<String, dynamic>> _noteBlocksJson() {
+    final out = <Map<String, dynamic>>[];
+    for (final b in blocks) {
+      if (b.isImage) {
+        if (b.imageIndex! < images.length) out.add({'t': 'i', 'i': b.imageIndex});
+      } else {
+        final v = b.ctrl!.text;
+        if (v.trim().isNotEmpty) out.add({'t': 'x', 'v': v});
+      }
+    }
+    return out;
+  }
+
+  /// 切换写日记 / 写笔记：正文与照片会带过去
+  void _switchKind(String k) {
+    if (k == kind) return;
+    setState(() {
+      if (k == 'note') {
+        blocks = [_NoteBlock.text(content.text)];
+        for (var i = 0; i < images.length; i++) {
+          blocks.add(_NoteBlock.image(i));
+        }
+        blocks.add(_NoteBlock.text(''));
+      } else {
+        content.text = _noteText();
+        for (final b in blocks) {
+          b.dispose();
+        }
+        blocks = [_NoteBlock.text('')];
+      }
+      kind = k;
+    });
+  }
+
+  void _addTextBlock() {
+    setState(() => blocks.add(_NoteBlock.text('')));
+  }
+
+  /// 删除一张照片：同时移除引用它的段落，并修正其余段落的索引
+  void _removeImage(int k) {
+    setState(() {
+      images.removeAt(k);
+      blocks.removeWhere((b) => b.imageIndex == k);
+      for (final b in blocks) {
+        final i = b.imageIndex;
+        if (i != null && i > k) b.imageIndex = i - 1;
+      }
+      if (blocks.isEmpty) blocks.add(_NoteBlock.text(''));
+    });
   }
 
   /// 选择模板：插入到正文末尾（正文为空则直接替换），之后可自由修改
@@ -119,7 +220,7 @@ class _EditorPageState extends State<EditorPage> {
     );
     if (t == null || !mounted) return;
     final current = content.text.trimRight();
-    final next = current.isEmpty ? t.body : '$current' + '\n\n' + t.body;
+    final next = current.isEmpty ? t.body : '$current\n\n${t.body}';
     setState(() {
       content.text = next;
       content.selection = TextSelection.collapsed(offset: next.length);
@@ -132,13 +233,16 @@ class _EditorPageState extends State<EditorPage> {
     if (picked.length > 1 && mounted) toast(context, '正在处理 ${picked.length} 张照片…');
     for (final x in picked) {
       images.add(await widget.store.importImage(x.path));
+      if (isNote) blocks.add(_NoteBlock.image(images.length - 1));
     }
+    // 笔记：照片之后留一个文字段，方便接着写
+    if (isNote && blocks.last.isImage) blocks.add(_NoteBlock.text(''));
     await widget.store.purgeTemp();
     if (mounted) setState(() {});
   }
 
   void _save() {
-    final text = content.text.trim();
+    final text = isNote ? _noteText() : content.text.trim();
     if (text.isEmpty && images.isEmpty) {
       toast(context, '先写一点什么吧');
       return;
@@ -146,6 +250,7 @@ class _EditorPageState extends State<EditorPage> {
     final tagList = tags.text.split(RegExp(r'\s+')).map((t) => t.replaceFirst('#', '').trim()).where((t) => t.isNotEmpty).toList();
     final now = DateTime.now().millisecondsSinceEpoch;
     final store = widget.store;
+    final blockData = isNote ? _noteBlocksJson() : <Map<String, dynamic>>[];
     if (isNew) {
       store.data.diaries.insert(
         0,
@@ -161,6 +266,8 @@ class _EditorPageState extends State<EditorPage> {
           images: images,
           favorite: favorite,
           updatedAt: now,
+          kind: kind,
+          blocks: blockData,
         ),
       );
     } else {
@@ -173,6 +280,7 @@ class _EditorPageState extends State<EditorPage> {
         ..tags = tagList
         ..images = images
         ..favorite = favorite
+        ..blocks = blockData
         ..updatedAt = now;
     }
     store.data.settings.lastCategory = category;
@@ -182,14 +290,199 @@ class _EditorPageState extends State<EditorPage> {
 
   Widget _choices(List<Widget> chips, int cols) => gridChips(chips, cols);
 
+  Widget _title(String s) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: ScriptText(s, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)),
+      );
+
+  Widget _dateRow() => Row(
+        children: [
+          Icon(Icons.event_outlined, size: 16, color: pal.muted),
+          const SizedBox(width: 6),
+          ScriptText(cnDate(date), style: TextStyle(fontSize: 13.5, color: pal.ink)),
+          const Spacer(),
+          ScriptText(time, style: TextStyle(fontSize: 12.5, color: pal.muted)),
+        ],
+      );
+
+  Widget _removeBadge(VoidCallback onTap, {double right = 2, double top = 2}) => Positioned(
+        right: right,
+        top: top,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 22,
+            height: 22,
+            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+            child: const Icon(Icons.close, size: 14, color: Colors.white),
+          ),
+        ),
+      );
+
+  /// 写日记：正文 + 照片缩略图
+  Widget _diaryCard() {
+    final wordCount = content.text.replaceAll(RegExp(r'\s'), '').runes.length;
+    return cardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _dateRow(),
+          const SizedBox(height: 12),
+          Container(
+            decoration: _boxDeco,
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: content,
+              minLines: 7,
+              maxLines: null,
+              onChanged: (_) => setState(() {}),
+              style: bodyStyle(size: 16.5),
+              decoration: InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                hintText: '今天有什么想记下来的？\n一句心情、一段散步、一点温柔…',
+                hintStyle: TextStyle(color: pal.muted, fontSize: 15, height: 1.6),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              ScriptText('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+              const Spacer(),
+              filledButton('模板', _pickTemplate, ghost: true),
+              const SizedBox(width: 8),
+              filledButton('＋ 添加图片', _pickPhotos, ghost: true),
+            ],
+          ),
+          if (images.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < images.length; i++)
+                  Stack(
+                    children: [
+                      SizedBox(width: 96, height: 96, child: diaryImage(images[i], height: 96, radius: 12)),
+                      _removeBadge(() => _removeImage(i)),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 写笔记单个段落：文字框，或一张可删除的照片
+  Widget _noteBlockView(int idx) {
+    final b = blocks[idx];
+    if (b.isImage) {
+      final k = b.imageIndex!;
+      if (k >= images.length) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Stack(
+          children: [
+            diaryImage(images[k], height: 200, radius: 14),
+            _removeBadge(() => _removeImage(k), right: 6, top: 6),
+          ],
+        ),
+      );
+    }
+    return TextField(
+      controller: b.ctrl,
+      minLines: 1,
+      maxLines: null,
+      onChanged: (_) => setState(() {}),
+      style: bodyStyle(size: 16.5),
+      decoration: InputDecoration(
+        isCollapsed: true,
+        border: InputBorder.none,
+        hintText: idx == 0 ? '写点什么…文字和图片可以交替穿插' : null,
+        hintStyle: TextStyle(color: pal.muted, fontSize: 15, height: 1.6),
+        contentPadding: const EdgeInsets.symmetric(vertical: 6),
+      ),
+    );
+  }
+
+  /// 写笔记：文字段与照片段按顺序排列，可以图文交错
+  Widget _noteCard() {
+    final wordCount = _noteText().replaceAll(RegExp(r'\s'), '').runes.length;
+    return cardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _dateRow(),
+          const SizedBox(height: 12),
+          for (var i = 0; i < blocks.length; i++) _noteBlockView(i),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              ScriptText('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+              const Spacer(),
+              filledButton('＋ 文字', _addTextBlock, ghost: true),
+              const SizedBox(width: 8),
+              filledButton('＋ 图片', _pickPhotos, ghost: true),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 心情、天气（仅日记）、分类、标签、收藏
+  Widget _metaCard() => cardBox(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!isNote) ...[
+              _title('此刻心情'),
+              _choices([for (final m in moods) choiceChip(m.label, mood == m.id, () => setState(() => mood = m.id), icon: m.icon)], 3),
+              const SizedBox(height: 18),
+              _title('今日天气'),
+              _choices([for (final w in weathers) choiceChip(w.label, weather == w.id, () => setState(() => weather = w.id), icon: w.icon)], 3),
+              const SizedBox(height: 18),
+            ],
+            _title('分类与标签'),
+            _choices([for (final c in widget.store.data.categories) choiceChip(c, category == c, () => setState(() => category = c))], 4),
+            const SizedBox(height: 12),
+            Container(
+              decoration: _boxDeco,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              child: TextField(
+                controller: tags,
+                style: TextStyle(fontSize: 14, color: pal.ink),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: '标签，用空格分开（如：散步 晚风）',
+                  hintStyle: TextStyle(fontSize: 14, color: pal.muted),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => favorite = !favorite),
+              child: Row(
+                children: [
+                  Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFF1A80B), size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(child: ScriptText(isNote ? '收藏这篇笔记' : '收藏这篇日记', style: TextStyle(fontSize: 14.5, color: pal.ink))),
+                  ShuyiSwitch(value: favorite, onChanged: (v) => setState(() => favorite = v)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final wordCount = content.text.replaceAll(RegExp(r'\s'), '').runes.length;
-    final boxDeco = BoxDecoration(
-      color: pal.primary.withOpacity(0.07),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: pal.primary.withOpacity(0.35), width: 1),
-    );
     // Scaffold 提供 Material 祖先（去掉文字下划线警告）并处理顶部安全区
     // 电脑版快捷键：Ctrl+S 保存（文本框获得焦点时也生效）
     return CallbackShortcuts(
@@ -197,163 +490,52 @@ class _EditorPageState extends State<EditorPage> {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
       },
       child: Scaffold(
-      backgroundColor: pal.bg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-        children: [
-          topBar(
-            title: isNew ? '写日记' : '编辑日记',
-            back: true,
-            onBack: () => Navigator.maybePop(context),
-            actions: [
-              GestureDetector(
-                onTap: _save,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(children: [Icon(Icons.check_rounded, color: pal.deep, size: 20), const SizedBox(width: 4), ScriptText('保存', style: TextStyle(color: pal.deep, fontSize: 15, fontWeight: FontWeight.w700))]),
+        backgroundColor: pal.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              topBar(
+                title: isNew ? '记录' : (isNote ? '编辑笔记' : '编辑日记'),
+                back: true,
+                onBack: () => Navigator.maybePop(context),
+                actions: [
+                  GestureDetector(
+                    onTap: _save,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(children: [
+                        Icon(Icons.check_rounded, color: pal.deep, size: 20),
+                        const SizedBox(width: 4),
+                        ScriptText('保存', style: TextStyle(color: pal.deep, fontSize: 15, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ),
+                ],
+              ),
+              // 新建时可在"写日记 / 写笔记"之间切换；编辑已有记录时类型固定
+              if (isNew)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: segmented(const ['写日记', '写笔记'], isNote ? 1 : 0, (i) => _switchKind(i == 1 ? 'note' : 'diary')),
+                ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                  children: [
+                    fadeSwitcher(key: kind, child: isNote ? _noteCard() : _diaryCard()),
+                    const SizedBox(height: 14),
+                    _metaCard(),
+                  ],
                 ),
               ),
             ],
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-              children: [
-                // 第一张卡：日期 + 正文 + 图片
-                cardBox(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.event_outlined, size: 16, color: pal.muted),
-                          const SizedBox(width: 6),
-                          ScriptText(cnDate(date), style: TextStyle(fontSize: 13.5, color: pal.ink)),
-                          const Spacer(),
-                          ScriptText(time, style: TextStyle(fontSize: 12.5, color: pal.muted)),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        decoration: boxDeco,
-                        padding: const EdgeInsets.all(12),
-                        child: TextField(
-                          controller: content,
-                          minLines: 7,
-                          maxLines: null,
-                          onChanged: (_) => setState(() {}),
-                          style: bodyStyle(size: 16.5),
-                          decoration: InputDecoration(
-                            isCollapsed: true,
-                            border: InputBorder.none,
-                            hintText: '今天有什么想记下来的？\n一句心情、一段散步、一点温柔…',
-                            hintStyle: TextStyle(color: pal.muted, fontSize: 15, height: 1.6),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          ScriptText('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
-                          const Spacer(),
-                          filledButton('模板', _pickTemplate, ghost: true),
-                          const SizedBox(width: 8),
-                          filledButton('＋ 添加图片', _pickPhotos, ghost: true),
-                        ],
-                      ),
-                      if (images.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (var i = 0; i < images.length; i++)
-                              Stack(
-                                children: [
-                                  SizedBox(width: 96, height: 96, child: diaryImage(images[i], height: 96, radius: 12)),
-                                  Positioned(
-                                    right: 2,
-                                    top: 2,
-                                    child: GestureDetector(
-                                      onTap: () => setState(() => images.removeAt(i)),
-                                      child: Container(
-                                        width: 22,
-                                        height: 22,
-                                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                                        child: const Icon(Icons.close, size: 14, color: Colors.white),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // 第二张卡：心情 / 天气 / 分类 / 标签 / 收藏
-                cardBox(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _title('此刻心情'),
-                      _choices([for (final m in moods) choiceChip(m.label, mood == m.id, () => setState(() => mood = m.id), icon: m.icon)], 3),
-                      const SizedBox(height: 18),
-                      _title('今日天气'),
-                      _choices([for (final w in weathers) choiceChip(w.label, weather == w.id, () => setState(() => weather = w.id), icon: w.icon)], 3),
-                      const SizedBox(height: 18),
-                      _title('分类与标签'),
-                      _choices([for (final c in widget.store.data.categories) choiceChip(c, category == c, () => setState(() => category = c))], 4),
-                      const SizedBox(height: 12),
-                      Container(
-                        decoration: boxDeco,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                        child: TextField(
-                          controller: tags,
-                          style: TextStyle(fontSize: 14, color: pal.ink),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: '标签，用空格分开（如：散步 晚风）',
-                            hintStyle: TextStyle(fontSize: 14, color: pal.muted),
-                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => favorite = !favorite),
-                        child: Row(
-                          children: [
-                            AnimatedSwitcher(duration: kFast, transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c), child: Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, key: ValueKey(favorite), size: 22, color: const Color(0xFFF1A80B))),
-                            const SizedBox(width: 8),
-                            Expanded(child: ScriptText('收藏这篇日记', style: TextStyle(fontSize: 14.5, color: pal.ink))),
-                            ShuyiSwitch(value: favorite, onChanged: (v) => setState(() => favorite = v)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      ),
+        ),
       ),
     );
   }
-
-  Widget _title(String s) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: ScriptText(s, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)),
-      );
 }
 
 /// 日记详情：完整正文、配图、信息底栏
@@ -389,7 +571,7 @@ class _DetailPageState extends State<DetailPage> {
         child: Column(
           children: [
             topBar(
-              title: '日记详情',
+              title: d.kind == 'note' ? '笔记详情' : '日记详情',
               back: true,
               onBack: () => Navigator.pop(context),
               actions: [
@@ -425,10 +607,24 @@ class _DetailPageState extends State<DetailPage> {
                         const SizedBox(height: 10),
                         Row(children: [moodBadge(d.mood), const SizedBox(width: 8), weatherTag(d.weather), const SizedBox(width: 8), softPill(d.category), const SizedBox(width: 8), ScriptText(m.label, style: TextStyle(fontSize: 12, color: pal.muted))]),
                         const SizedBox(height: 16),
-                        ScriptText(d.content, style: bodyStyle(size: 16, height: 1.75)),
-                        for (final img in d.images) ...[
-                          const SizedBox(height: 14),
-                          diaryImage(img, height: 240, radius: 16),
+                        if (d.kind == 'note' && d.blocks.isNotEmpty) ...[
+                          // 笔记：按段落顺序显示，文字与照片交错
+                          for (final b in d.blocks)
+                            if (b['t'] == 'i') ...[
+                              if ((b['i'] as num).toInt() < d.images.length) ...[
+                                const SizedBox(height: 14),
+                                diaryImage(d.images[(b['i'] as num).toInt()], height: 240, radius: 16),
+                              ],
+                            ] else ...[
+                              const SizedBox(height: 10),
+                              ScriptText('${b['v'] ?? ''}', style: bodyStyle(size: 16, height: 1.75)),
+                            ],
+                        ] else ...[
+                          ScriptText(d.content, style: bodyStyle(size: 16, height: 1.75)),
+                          for (final img in d.images) ...[
+                            const SizedBox(height: 14),
+                            diaryImage(img, height: 240, radius: 16),
+                          ],
                         ],
                         if (d.tags.isNotEmpty) ...[
                           const SizedBox(height: 14),

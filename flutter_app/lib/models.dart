@@ -15,8 +15,11 @@ class Diary {
     this.favorite = false,
     this.location = '',
     int? updatedAt,
+    this.kind = 'diary',
+    List<Map<String, dynamic>>? blocks,
   })  : tags = tags ?? <String>[],
         images = images ?? <String>[],
+        blocks = blocks ?? <Map<String, dynamic>>[],
         updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
 
   String id;
@@ -31,6 +34,8 @@ class Diary {
   bool favorite;
   String location;
   int updatedAt;
+  String kind; // 'diary' 日记 / 'note' 笔记
+  List<Map<String, dynamic>> blocks; // 笔记段落：{'t':'x','v':文字} 或 {'t':'i','i':照片索引}
 
   int get charCount => content.replaceAll(RegExp(r'\s'), '').runes.length;
 
@@ -47,6 +52,8 @@ class Diary {
         'favorite': favorite,
         'location': location,
         'updatedAt': updatedAt,
+        'kind': kind,
+        'blocks': blocks,
       };
 
   factory Diary.fromJson(Map<String, dynamic> j) => Diary(
@@ -62,6 +69,8 @@ class Diary {
         favorite: j['favorite'] == true,
         location: '${j['location'] ?? ''}',
         updatedAt: (j['updatedAt'] as num?)?.toInt(),
+        kind: '${j['kind'] ?? 'diary'}',
+        blocks: [for (final b in ((j['blocks'] ?? []) as List)) Map<String, dynamic>.from(b as Map)],
       );
 }
 

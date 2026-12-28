@@ -587,7 +587,7 @@ class _SideBarState extends State<SideBar> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                ScriptText('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
+                ScriptText('记录', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 16),
                 _tabsBlock(),
               ],
@@ -833,7 +833,7 @@ class _BottomBarState extends State<BottomBar> {
                   width: 74,
                   child: Align(
                     alignment: Alignment.center,
-                    child: ScriptText('写日记', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
+                    child: ScriptText('记录', style: TextStyle(fontSize: 11, color: pal.deep, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
