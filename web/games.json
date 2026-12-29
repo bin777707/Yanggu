@@ -189,6 +189,15 @@
             "x": 44,
             "y": 84,
             "size": 15
+          },
+          {
+            "t": "btn",
+            "label": "重开",
+            "sub": "R",
+            "code": "KeyR",
+            "x": 92,
+            "y": 30,
+            "size": 11
           }
         ]
       },
@@ -825,9 +834,19 @@
       "pad": {
         "pointers": "both",
         "keepTouch": true,
-        "controls": []
+        "controls": [
+          {
+            "t": "btn",
+            "label": "重开",
+            "sub": "R",
+            "code": "KeyR",
+            "x": 92,
+            "y": 18,
+            "size": 12
+          }
+        ]
       },
-      "note": "直接滑动屏幕即可，无需虚拟按键。"
+      "note": "滑动合并数字；右上「重开」对应键盘 R。"
     },
     {
       "id": "spectral-horn",
@@ -909,38 +928,6 @@
       "perf": 0.9
     },
     {
-      "id": "404-flappingbird",
-      "title": "404 Flapping Bird",
-      "zh": "404 小鸟",
-      "tagline": "点屏拍翅膀 · 躲水管",
-      "tags": [
-        "休闲",
-        "反应"
-      ],
-      "orient": "portrait",
-      "accent": [
-        "#ffd166",
-        "#241a05"
-      ],
-      "glyph": "🐤",
-      "gm": true,
-      "pad": {
-        "keepTouch": true,
-        "controls": [
-          {
-            "t": "btn",
-            "label": "拍",
-            "sub": "按住上升",
-            "code": "Space",
-            "x": 88,
-            "y": 70,
-            "size": 22
-          }
-        ]
-      },
-      "note": "点屏幕或按住右下「拍」都能扇翅膀；手指按住时是持续上升，松手下落。"
-    },
-    {
       "id": "30s-shooter",
       "title": "30s Shooter",
       "zh": "30 秒射击",
@@ -1011,6 +998,72 @@
       },
       "note": "一根手指在画面上划就能出招（竖屏）。",
       "perf": 0.9
+    },
+    {
+      "id": "backstabber-hero",
+      "title": "Backstabber Hero",
+      "zh": "背刺英雄",
+      "tagline": "像素动作 · 捅后背",
+      "tags": [
+        "动作",
+        "平台"
+      ],
+      "orient": "landscape",
+      "accent": [
+        "#ff9f5a",
+        "#2a1408"
+      ],
+      "glyph": "🗡",
+      "gm": true,
+      "pad": {
+        "keepTouch": true,
+        "controls": []
+      },
+      "note": "游戏自带屏幕按键（左下/右下），所以这里不再叠按键；桌面键盘是方向键 + 空格跳 + Z 捅。",
+      "perf": 0.85
+    },
+    {
+      "id": "backspace-magic",
+      "title": "Backspace Magic",
+      "zh": "退格魔法",
+      "tagline": "地牢回合制 · 丢魔法",
+      "tags": [
+        "角色扮演",
+        "解谜"
+      ],
+      "orient": "landscape",
+      "accent": [
+        "#9de2b6",
+        "#0d221a"
+      ],
+      "glyph": "📜",
+      "gm": true,
+      "pad": {
+        "controls": [
+          {
+            "t": "dpad",
+            "keys": {
+              "up": "ArrowUp",
+              "down": "ArrowDown",
+              "left": "ArrowLeft",
+              "right": "ArrowRight"
+            },
+            "x": 13,
+            "y": 66,
+            "size": 34
+          },
+          {
+            "t": "btn",
+            "label": "确认",
+            "sub": "Enter",
+            "code": "Enter",
+            "x": 88,
+            "y": 72,
+            "size": 17
+          }
+        ]
+      },
+      "note": "方向键移动/选菜单，回车确认（选魔法、拾取、对话都靠它）。"
     }
   ]
 }

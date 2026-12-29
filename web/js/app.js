@@ -78,14 +78,27 @@
     });
   }
 
+  /* 卡片：用 padding-bottom 撑比例（老 WebView 也认），
+   * 中文名 + 原名 + 一句话都画在卡片里，避免出现“只有一句灰字”的空卡。 */
+  function hexA(hex, alpha) {
+    var h = String(hex || '#6ee7d7').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+  }
+
   function cardArt(g) {
     var a = (g.accent && g.accent[0]) || '#6ee7d7';
     var b = (g.accent && g.accent[1]) || '#1b3a44';
-    return '<div class="card-art">' +
-      '<div class="glow" style="background:radial-gradient(circle at 50% 40%,' + a + ',transparent 70%)"></div>' +
+    var glyph = g.glyph || '◆';
+    var style = 'background:' +
+      'radial-gradient(120% 90% at 18% 0%,' + hexA(a, 0.30) + ' 0%,transparent 62%),' +
+      'linear-gradient(158deg,' + b + ' 0%,#080f12 100%)';
+    return '<div class="art" style="' + style + '">' +
       '<div class="grain"></div>' +
-      '<div class="glyph" style="color:' + a + '">' + (g.glyph || '◆') + '</div>' +
-      '<div class="tagline">' + (g.tagline || '') + '</div>' +
+      '<div class="glyph">' + glyph + '</div>' +
+      '<div class="name">' + (g.zh || g.title) + '</div>' +
+      '<div class="en">' + (g.tagline || g.title || '') + '</div>' +
       '</div>';
   }
 
@@ -102,13 +115,11 @@
       return '<div class="card" data-id="' + g.id + '">' +
         cardArt(g) +
         '<div class="badges">' +
-        (S.fav[g.id] ? '<span class="badge fav">★</span>' : '') +
         (g.gm ? '<span class="badge gm">GM</span>' : '') +
-        (g.orient === 'landscape' ? '<span class="badge">横</span>' : '') +
+        (g.orient === 'portrait' ? '<span class="badge">竖</span>' : '') +
         '</div>' +
         '<button class="fav-btn' + (S.fav[g.id] ? ' on' : '') + '" data-fav="' + g.id + '">' +
         (S.fav[g.id] ? '★' : '☆') + '</button>' +
-        '<div class="card-body"><h3>' + (g.zh || g.title) + '</h3><p>' + (g.title || '') + '</p></div>' +
         '</div>';
     }).join('');
     if (!list.length) grid.innerHTML = '<p style="color:#7f9296;font-size:12px;padding:24px 8px">暂无游戏</p>';
@@ -216,6 +227,7 @@
     S.loading = true;
     S.loadingAt = Date.now();
     S.cur = game;
+    S.lastId = game.id;
     S.errors = [];
     store(LS.last, game.id);
     $('#loading').hidden = false;
@@ -394,14 +406,9 @@
     if (stage) stage.classList.toggle('paused', !!v);
     if (!w) return;
     try { if (w.__Y && w.__Y.setPaused) w.__Y.setPaused(!!v); } catch (e) {}
-    try {
-      var d = w.document;
-      var ev = new w.Event(v ? 'blur' : 'focus');
-      w.dispatchEvent(ev);
-      if (v) { if (d && d.activeElement && d.activeElement.blur) d.activeElement.blur(); }
-      else if (d && d.body && d.body.focus) d.body.focus();
-    } catch (e) {}
-    try { if (v) w.blur(); else w.focus(); } catch (e) {}
+    /* 只冻结时间，不派发 blur / 不抢焦点：
+     * 斯巴达这类游戏 blur 会自己进暂停画面，而它的暂停画面只认 P 键，
+     * 我们关面板时没法通用地把它弄回来（上一版就是这么卡在 [P] to Resume 的）。 */
   }
 
   /* ---------------- 面板 ---------------- */
@@ -490,6 +497,14 @@
     $('#btnBack').addEventListener('click', function () { openSheet('sheetMenu'); });
     $('#btnMenu').addEventListener('click', function () { openSheet('sheetMenu'); });
     $('#btnInfo').addEventListener('click', function () { openSheet('sheetInfo'); });
+    var br = $('#btnRand');
+    if (br) br.addEventListener('click', function () {
+      if (!S.games.length) return;
+      var pool = S.games.filter(function (g) { return g.id !== (S.lastId || ''); });
+      if (!pool.length) pool = S.games;
+      var g = pool[Math.floor(Math.random() * pool.length)];
+      openGame(g);
+    });
     var bs = $('#btnSet');
     if (bs) bs.addEventListener('click', function () { openSheet('sheetSet'); });
     $('#scrim').addEventListener('click', function () { closeSheet(); });
