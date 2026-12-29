@@ -2397,6 +2397,7 @@ class GameActivity : ComponentActivity() {
                 listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
                 listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("wd", KeyEvent.KEYCODE_D, "D")),
                 listOf(s("space", KeyEvent.KEYCODE_SPACE, "空格")),
+                listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter")),
                 arrows)
             "norman" -> listOf(
                 listOf(s("up", KeyEvent.KEYCODE_DPAD_UP, "↑"), s("down", KeyEvent.KEYCODE_DPAD_DOWN, "↓")),
@@ -2404,12 +2405,17 @@ class GameActivity : ComponentActivity() {
                 listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("p", KeyEvent.KEYCODE_P, "暂停P")))
             "spartan" -> listOf(wasd, listOf(
                 s("j", KeyEvent.KEYCODE_J, "攻击J"), s("k", KeyEvent.KEYCODE_K, "防御K"),
-                s("space", KeyEvent.KEYCODE_SPACE, "空格")))
+                s("space", KeyEvent.KEYCODE_SPACE, "空格")),
+                listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("p", KeyEvent.KEYCODE_P, "暂停P")))
             "bounce" -> listOf(wasd, listOf(
                 s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
             "edge" -> listOf(arrows, listOf(
                 s("z", KeyEvent.KEYCODE_Z, "撤销Z"), s("r", KeyEvent.KEYCODE_R, "重开R"),
                 s("space", KeyEvent.KEYCODE_SPACE, "空格")))
+            "spacehuggers" -> listOf(wasd, listOf(s("space", KeyEvent.KEYCODE_Z, "射击Z")))
+            "celestial" -> listOf(
+                listOf(s("left", KeyEvent.KEYCODE_DPAD_LEFT, "←"), s("right", KeyEvent.KEYCODE_DPAD_RIGHT, "→")),
+                listOf(s("r", KeyEvent.KEYCODE_R, "重开R"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
             else -> listOf(arrows, listOf(
                 s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("space", KeyEvent.KEYCODE_SPACE, "空格"),
                 s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
@@ -2489,6 +2495,7 @@ class GameActivity : ComponentActivity() {
         val slotIds = slots.map { it.first.id }
         val hasW = slotIds.contains("wu")
         val hasArrows = slotIds.contains("up")
+        val hasPair = !hasW && !hasArrows && slotIds.contains("left") && slotIds.contains("right")
         if (hasW) {
             addBtn("wa", 52, bl, 20, 0, 0, 64)
             addBtn("wd", 52, bl, 132, 0, 0, 64)
@@ -2499,6 +2506,9 @@ class GameActivity : ComponentActivity() {
             addBtn("right", 52, bl, 132, 0, 0, 64)
             addBtn("down", 52, bl, 76, 0, 0, 64)
             addBtn("up", 52, bl, 76, 0, 0, 120)
+        } else if (hasPair) {
+            addBtn("left", 52, bl, 20, 0, 0, 64)
+            addBtn("right", 52, bl, 76, 0, 0, 64)
         }
         if (hasW && hasArrows) {
             addBtn("left", 44, br, 0, 0, 140, 56)
@@ -2513,6 +2523,7 @@ class GameActivity : ComponentActivity() {
         val placed = mutableSetOf<String>()
         if (hasW) placed.addAll(listOf("wu", "wa", "ws", "wd"))
         if (hasArrows) placed.addAll(listOf("up", "down", "left", "right"))
+        if (hasPair) placed.addAll(listOf("left", "right"))
         if (slotIds.contains("space")) placed.add("space")
         var idx = 0
         for ((slot, code) in slots) {
@@ -2628,7 +2639,7 @@ class GameActivity : ComponentActivity() {
     private fun ensureLocalGamesCopied() {
         try {
             val destBase = File(filesDir, "games")
-            val marker = File(destBase, ".copied_v3")
+            val marker = File(destBase, ".copied_v4")
             if (marker.exists() && File(destBase, "minigames/index.html").exists()) return
             destBase.mkdirs()
             copyAssetTree("games", destBase)

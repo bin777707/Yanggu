@@ -1116,7 +1116,11 @@ const GAMES = [
   { id: 'holesq', name: 'Black Hole Square', desc: '点触解谜 · js13k 2021', size: '42 KB', entry: 'games/black-hole-square/index.html', profile: 'none' },
   { id: 'spartan', name: 'The Last Spartan', desc: '砍杀生存 · js13k 2020', size: '35 KB', entry: 'games/spartan/index.html', orientation: 'landscape', profile: 'spartan' },
   { id: 'bounce', name: 'Bounce Back', desc: '回旋镖 roguelike · js13k 2019', size: '110 KB', entry: 'games/bounceback/index.html', orientation: 'landscape', profile: 'bounce' },
-  { id: 'edge', name: 'Edge Not Found', desc: '无限循环推箱子 · js13k 2020', size: '95 KB', entry: 'games/edge/index.html', profile: 'edge' },
+  { id: 'edge', name: 'Edge Not Found', desc: '无限循环推箱子 · js13k 2020', size: '95 KB', entry: 'games/edge/index.html', orientation: 'portrait', profile: 'edge' },
+  { id: 'spacehuggers', name: 'Space Huggers', desc: 'roguelike 平台射击 · js13k 2017', size: '227 KB', entry: 'games/spacehuggers/index.html', orientation: 'landscape', profile: 'spacehuggers' },
+  { id: 'golf13k', name: 'Golf 13K', desc: '迷你高尔夫 · js13k', size: '17 KB', entry: 'games/golf13k/index.html', orientation: 'landscape', profile: 'none' },
+  { id: 'celestial', name: 'Celestial Lighthouse', desc: '圆形重力放置解谜 · js13k 2021', size: '128 KB', entry: 'games/celestial/index.html', orientation: 'portrait', profile: 'celestial' },
+  { id: 'backgammonics', name: 'Backgammonics', desc: '西洋双陆棋 · 对战 AI', size: '672 KB', entry: 'games/backgammonics/index.html', profile: 'none' },
 ];
 let gamesBuilt = false;
 let gameStatus = { mc: false };
