@@ -15,12 +15,16 @@ public object CloudFlareHelper {
 
     private const val CF_CLEARANCE = "cf_clearance"
 
+    // CF challenge pages are a few KB; a bounded peek prevents buffering an
+    // arbitrarily large 403/503 body into memory on the OkHttp thread.
+    private const val MAX_PEEK_BYTES = 512L * 1024L
+
     public fun checkResponseForProtection(response: Response): Int {
         if (response.code != HTTP_FORBIDDEN && response.code != HTTP_UNAVAILABLE) {
             return PROTECTION_NOT_DETECTED
         }
         val content = try {
-            response.peekBody(Long.MAX_VALUE).use {
+            response.peekBody(MAX_PEEK_BYTES).use {
                 Jsoup.parse(it.byteStream(), Charsets.UTF_8.name(), response.request.url.toString())
             }
         } catch (_: IllegalStateException) {

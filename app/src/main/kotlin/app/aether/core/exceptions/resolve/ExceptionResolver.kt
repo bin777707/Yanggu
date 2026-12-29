@@ -108,9 +108,18 @@ class ExceptionResolver private constructor(
         browserActionContract.launch(e)
     }
 
-    private suspend fun resolveCF(e: CloudFlareProtectedException): Boolean = suspendCoroutine { cont ->
-        continuations[CloudFlareActivity.TAG] = cont
-        cloudflareContract.launch(e)
+    private suspend fun resolveCF(e: CloudFlareProtectedException): Boolean {
+        if (continuations.containsKey(CloudFlareActivity.TAG)) {
+            // A CloudFlare resolution is already pending. Registering another
+            // continuation under the same fixed tag would strand the previous
+            // one forever: its await() never resumes and the calling screen
+            // freezes. Report "not resolved" so the caller can retry later.
+            return false
+        }
+        return suspendCoroutine { cont ->
+            continuations[CloudFlareActivity.TAG] = cont
+            cloudflareContract.launch(e)
+        }
     }
 
     private suspend fun resolveAuthException(source: MangaSource): Boolean = suspendCoroutine { cont ->

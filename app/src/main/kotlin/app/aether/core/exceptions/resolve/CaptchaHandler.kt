@@ -26,6 +26,7 @@ import coil3.request.allowHardware
 import coil3.request.lifecycle
 import coil3.size.Scale
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -71,6 +72,7 @@ class CaptchaHandler @Inject constructor(
 ) : EventListener() {
 
 	private val exceptionMap = MutableScatterMap<MangaSource, CloudFlareProtectedException>()
+	private val inFlightResolutions = MutableScatterMap<MangaSource, Deferred<Boolean>>()
 	private val mutex = Mutex()
 
 	@CheckResult
@@ -107,8 +109,35 @@ class CaptchaHandler @Inject constructor(
 		if (source == UnknownMangaSource) {
 			return@withContext false
 		}
-		if (exception != null && webViewExecutor.tryResolveCaptcha(exception, RESOLVE_TIMEOUT)) {
-			return@withContext true
+		if (exception != null) {
+			// Share a single WebView resolution attempt per source. Sources behind
+			// aggressive Cloudflare protection (e.g. hitomi.la) fail dozens of image
+			// and list requests in one burst; queueing an individual 20 s attempt per
+			// error monopolizes the shared WebViewExecutor mutex and stalls every
+			// other network-dependent operation behind it, which reads as the whole
+			// app freezing for minutes.
+			val deferred = mutex.withLock {
+				val existing = inFlightResolutions[source]
+				if (existing != null && !existing.isCompleted) {
+					existing
+				} else {
+					processLifecycleScope.async {
+						webViewExecutor.tryResolveCaptcha(exception, RESOLVE_TIMEOUT)
+					}.also { inFlightResolutions[source] = it }
+				}
+			}
+			val resolved = try {
+				deferred.await()
+			} finally {
+				mutex.withLock {
+					if (inFlightResolutions[source] === deferred && deferred.isCompleted) {
+						inFlightResolutions.remove(source)
+					}
+				}
+			}
+			if (resolved) {
+				return@withContext true
+			}
 		}
 		mutex.withLock {
 			var removedException: CloudFlareProtectedException? = null
