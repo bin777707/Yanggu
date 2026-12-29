@@ -22,7 +22,10 @@
         <p>js13kGames 离线精选 · <span id="cnt">18</span> 款</p>
       </div>
     </div>
-    <button id="btnInfo" class="icon-btn" aria-label="说明">ⓘ</button>
+    <div class="top-btns">
+      <button id="btnSet" class="icon-btn" aria-label="设置">⚙</button>
+      <button id="btnInfo" class="icon-btn" aria-label="说明">ⓘ</button>
+    </div>
   </header>
   <nav id="chips" class="chips"></nav>
   <main id="grid" class="grid"></main>
@@ -84,6 +87,22 @@
   <div class="sheet-in">
     <div class="sheet-bar"><i></i></div>
     <div id="gmBody" class="gm-body"></div>
+    <button class="sheet-close" data-close>完成</button>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+
+<div id="sheetSet" class="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <h2>显示设置</h2>
+    <p class="set-now" id="qualityNow">渲染 1.00×</p>
+    <div class="menu-list">
+      <button class="m-item" data-act="hires"><b>高清渲染</b><span id="hiresState2">关（渲染 1.00×，省电）</span></button>
+      <button class="m-item" data-act="flow"><b>流畅模式</b><span id="flowState2">关</span></button>
+    </div>
+    <p class="set-tip">高清渲染把画面按 2× 像素渲染，字和线条更清楚，但更耗电、老机会掉帧；<br>流畅模式再把渲染分辨率降 20%，两个都关就是最省性能的状态。<br>改动在进入游戏时生效，游戏里改会自动重新载入。</p>
     <button class="sheet-close" data-close>完成</button>
     <div class="sheet-safe"></div>
   </div>

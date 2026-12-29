@@ -152,7 +152,7 @@
           id: game.id,
           desktop: !(game.pad && game.pad.keepTouch),
           touch: !!(game.pad && game.pad.keepTouch),
-          dpr: S.set.hires ? (window.devicePixelRatio || 1) : 1
+          dpr: S.set.hires ? Math.min(window.devicePixelRatio || 1, 2) : 1
         };
         var head = '<base href="' + base + '">' +
           '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">' +
@@ -383,6 +383,25 @@
   }
 
   /* ---------------- 面板 ---------------- */
+  function qualityText() {
+    var real = window.devicePixelRatio || 1;
+    var now = S.set.hires ? Math.min(real, 2) : 1;
+    var p = S.cur ? framePerf(S.cur) : 1;
+    return '渲染 ' + now.toFixed(2) + '× · 分辨率 ' + Math.round(p * 100) + '%';
+  }
+  function syncSetLabels() {
+    var hi = S.set.hires
+      ? '开（渲染 ' + Math.min(window.devicePixelRatio || 1, 2).toFixed(2) + '×，更清晰更吃性能）'
+      : '关（渲染 1.00×，省电）';
+    ['#hiresState', '#hiresState2'].forEach(function (sel) { var el = $(sel); if (el) el.textContent = hi; });
+    ['#flowState', '#flowState2'].forEach(function (sel) {
+      var el = $(sel);
+      if (el) el.textContent = S.set.flow ? '开（分辨率再降 20%）' : '关';
+    });
+    var q = $('#qualityNow');
+    if (q) q.textContent = qualityText();
+  }
+
   function openSheet(id) {
     closeSheet(true);
     var s = document.getElementById(id);
@@ -391,10 +410,9 @@
     $('#scrim').hidden = false;
     S.sheet = id;
     requestAnimationFrame(function () { s.classList.add('on'); });
-    if (id === 'sheetMenu') {
+    if (id === 'sheetMenu' || id === 'sheetSet') {
       $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
-      $('#hiresState').textContent = S.set.hires ? '开（清晰但更吃性能）' : '关（流畅优先）';
-      $('#flowState').textContent = S.set.flow ? '开（再降 20% 分辨率）' : '关';
+      syncSetLabels();
       var po = $('#padOpacity'), ps = $('#padScale');
       po.value = S.set.opacity; $('#padOpacityV').textContent = Math.round(S.set.opacity * 100) + '%';
       ps.value = S.set.scale; $('#padScaleV').textContent = Math.round(S.set.scale * 100) + '%';
@@ -426,6 +444,7 @@
     lines.push('应用：13K 街机厅');
     lines.push('游戏：' + (S.cur ? S.cur.id : '-'));
     lines.push('屏幕：' + window.innerWidth + '×' + window.innerHeight + ' dpr=' + (window.devicePixelRatio || 1));
+    lines.push('画质：' + qualityText());
     lines.push('桥接：' + (window.App ? 'Android' : 'Browser'));
     try {
       var w = S.frame && S.frame.contentWindow;
@@ -443,35 +462,83 @@
     $('#btnBack').addEventListener('click', function () { openSheet('sheetMenu'); });
     $('#btnMenu').addEventListener('click', function () { openSheet('sheetMenu'); });
     $('#btnInfo').addEventListener('click', function () { openSheet('sheetInfo'); });
+    var bs = $('#btnSet');
+    if (bs) bs.addEventListener('click', function () { openSheet('sheetSet'); });
     $('#scrim').addEventListener('click', function () { closeSheet(); });
     $('#loadRetry').addEventListener('click', function () { reloadFrame(); });
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { closeSheet(); }); });
 
-    $$('#sheetMenu .m-item').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var act = b.dataset.act;
-        if (act === 'resume') closeSheet();
-        else if (act === 'restart') { closeSheet(); restartGame(); }
-        else if (act === 'gm') openGM();
-        else if (act === 'pads') {
-          S.set.visible = !S.set.visible;
-          store(LS.set, S.set);
-          if (S.cur) setupPad(S.cur);
-          $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
-      $('#hiresState').textContent = S.set.hires ? '开（清晰但更吃性能）' : '关（流畅优先）';
-      $('#flowState').textContent = S.set.flow ? '开（再降 20% 分辨率）' : '关';
-        } else if (act === 'layout') {
+    function handleAct(act) {
+      if (act === 'resume') { closeSheet(); return; }
+      if (act === 'restart') { closeSheet(); restartGame(); return; }
+      if (act === 'gm') {
+        if (!S.cur) { toast('先进入一款游戏'); return; }
+        openGM();
+        return;
+      }
+      if (act === 'pads') {
+        S.set.visible = !S.set.visible;
+        store(LS.set, S.set);
+        if (S.cur) setupPad(S.cur);
+        $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
+        syncSetLabels();
+        return;
+      }
+      if (act === 'layout') {
+        if (!S.cur) { toast('先进入一款游戏再调整按键'); return; }
+        closeSheet();
+        setupPad(S.cur);
+        Pad.setEditing(true);
+        $('#editBar').hidden = false;
+        $('#hud').classList.remove('dim');
+        hint('把按键拖到顺手的位置，完成后点「完成」', 4000);
+        return;
+      }
+      if (act === 'hires') {
+        S.set.hires = !S.set.hires;
+        store(LS.set, S.set);
+        syncSetLabels();
+        if (S.cur) {
           closeSheet();
-          if (!S.cur) return;
-          setupPad(S.cur);
-          Pad.setEditing(true);
-          $('#editBar').hidden = false;
-          $('#hud').classList.remove('dim');
-          hint('把按键拖到顺手的位置，完成后点「完成」', 4000);
-        } else if (act === 'reload') { closeSheet(); reloadFrame(); }
-        else if (act === 'diag') showDiag();
-        else if (act === 'quit') { closeSheet(); closeGame(); }
-      });
+          toast(S.set.hires ? '高清渲染：开，正在重新载入' : '高清渲染：关，正在重新载入', 2600);
+          reloadFrame();
+        } else {
+          toast(S.set.hires ? '高清渲染：开（下次进游戏生效）' : '高清渲染：关（下次进游戏生效）', 2600);
+        }
+        return;
+      }
+      if (act === 'flow') {
+        S.set.flow = !S.set.flow;
+        store(LS.set, S.set);
+        syncSetLabels();
+        if (!S.cur) {
+          toast(S.set.flow ? '流畅模式：开（下次进游戏生效）' : '流畅模式：关');
+        } else if (hasPointerPad(S.cur) && S.set.flow) {
+          toast('这款游戏的触屏瞄准层会错位，流畅模式对它不生效', 3000);
+        } else {
+          applyFrameScale(S.frame, S.cur);
+          toast(S.set.flow ? '流畅模式：开（分辨率再降 20%）' : '流畅模式：关');
+        }
+        return;
+      }
+      if (act === 'reload') {
+        closeSheet();
+        if (S.cur) reloadFrame(); else toast('先进入一款游戏');
+        return;
+      }
+      if (act === 'diag') {
+        if (!S.cur) { toast('先进入一款游戏'); return; }
+        showDiag();
+        return;
+      }
+      if (act === 'quit') {
+        closeSheet();
+        if (S.cur) closeGame(); else toast('已经在游戏库了');
+        return;
+      }
+    }
+    $$('#sheetMenu .m-item, #sheetSet .m-item').forEach(function (b) {
+      b.addEventListener('click', function () { handleAct(b.dataset.act); });
     });
     $('#editDone').addEventListener('click', function () {
       Pad.setEditing(false);
