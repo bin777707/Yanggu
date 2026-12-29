@@ -22,22 +22,25 @@ def load_games():
 
 
 def gm_items(game_id):
+    """从 gm/<id>.js 里按顺序抽 items（type / label / desc），不依赖具体写法。"""
     path = os.path.join(WEB, "gm", game_id + ".js")
     if not os.path.exists(path):
-        return []
+        return [], None
     src = open(path, encoding="utf-8").read()
-    out = []
-    for m in re.finditer(r"type:\s*'(toggle|button|slider|select)'\s*,\s*(?:id:\s*'[^']*'\s*,\s*)?label:\s*'([^']*)'\s*,\s*desc:\s*'([^']*)'", src):
-        out.append((m.group(1), m.group(2), m.group(3)))
-    for m in re.finditer(r"type:\s*'(toggle|button|slider|select)'\s*,\s*label:\s*'([^']*)'\s*,\s*desc:\s*'([^']*)'", src):
-        out.append((m.group(1), m.group(2), m.group(3)))
+    items = []
+    for m in re.finditer(r"type:\s*'(toggle|button|slider|select)'\s*,(.{0,400}?)(?=label:|\n\s*\})", src, re.S):
+        kind = m.group(1)
+        tail = src[m.end():m.end() + 500]
+        lm = re.search(r"label:\s*'([^']*)'", tail)
+        dm = re.search(r"desc:\s*'([^']*)'", tail)
+        if lm:
+            items.append((kind, lm.group(1), dm.group(1) if dm else ""))
     note = None
     mn = re.search(r"note:\s*'([^']*)'", src)
     if mn:
         note = mn.group(1)
-    # 去重保序
     seen, uniq = set(), []
-    for it in out:
+    for it in items:
         if it in seen:
             continue
         seen.add(it)
