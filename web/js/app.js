@@ -63,9 +63,9 @@
 
   function renderChips() {
     var el = $('#chips');
-    var tags = ['all'].concat(tagList());
+    var tags = ['all', '★'].concat(tagList());
     el.innerHTML = tags.map(function (t) {
-      var label = t === 'all' ? '全部' : t;
+      var label = t === 'all' ? '全部' : (t === '★' ? '★ 收藏' : t);
       return '<button class="chip' + (S.filter === t ? ' on' : '') + '" data-tag="' + t + '">' + label + '</button>';
     }).join('');
     el.querySelectorAll('.chip').forEach(function (c) {
@@ -228,9 +228,11 @@
           }
           var need = game.orient;
           var land = window.innerWidth > window.innerHeight;
-          if (need === 'landscape' && !land) hint('建议横屏游玩 · 点右上角可转屏', 3600);
-          if (need === 'portrait' && land) hint('建议竖屏游玩', 3000);
-          setTimeout(function () { hint(''); }, 4200);
+          var msg = [];
+          if (need === 'landscape' && !land) msg.push('建议横屏游玩');
+          if (need === 'portrait' && land) msg.push('建议竖屏游玩');
+          if (game.note) msg.push(game.note);
+          if (msg.length) hint(msg.join('\n'), 5600);
         };
         frame.onload = function () {
           setTimeout(finish, 120);

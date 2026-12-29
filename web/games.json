@@ -7,55 +7,132 @@
       "title": "Norman the Necromancer",
       "zh": "亡灵法师诺曼",
       "tagline": "点哪打哪 · 召唤亡灵",
-      "tags": ["动作", "指针"],
+      "tags": [
+        "动作",
+        "指针"
+      ],
       "orient": "landscape",
-      "accent": ["#b39cff", "#2a1a5e"],
+      "accent": [
+        "#b39cff",
+        "#2a1a5e"
+      ],
       "glyph": "☠",
       "gm": true,
       "pad": {
         "pointers": "pointer",
         "controls": [
-          { "t": "layer", "x": 50, "y": 0, "w": 100, "h": 100, "label": "拖动瞄准 · 抬手施法" },
-          { "t": "btn", "x": 93, "y": 26, "size": 12, "label": "空格", "code": "Space" }
+          {
+            "t": "layer",
+            "x": 50,
+            "y": 0,
+            "w": 100,
+            "h": 100,
+            "label": "拖动瞄准 · 抬手施法"
+          },
+          {
+            "t": "btn",
+            "x": 93,
+            "y": 26,
+            "size": 12,
+            "label": "空格",
+            "code": "Space"
+          }
         ]
       },
-      "note": "怪物全屏移动，直接用手指指哪打哪，抬手即施法；⌨ 空格 = 原版跳跃/闪避。"
+      "note": "手指在画面上滑动 = 移动施法指针，诺曼会一直朝指针处召唤；右上角「空格」对应原版空格键。"
     },
     {
       "id": "radius-raid",
       "title": "Radius Raid",
       "zh": "环径突袭",
       "tagline": "双摇杆 · 无尽弹幕",
-      "tags": ["射击", "动作"],
+      "tags": [
+        "射击",
+        "动作"
+      ],
       "orient": "landscape",
-      "accent": ["#ff6b8b", "#3b0a1c"],
+      "accent": [
+        "#ff6b8b",
+        "#3b0a1c"
+      ],
       "glyph": "◎",
       "gm": true,
       "pad": {
         "pointers": "mouse",
         "controls": [
-          { "t": "stick", "x": 14, "y": 68, "size": 34, "label": "移动", "keys": { "up": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD" } },
-          { "t": "layer", "x": 58, "y": 18, "w": 42, "h": 82, "label": "瞄准/开火" }
+          {
+            "t": "stick",
+            "x": 14,
+            "y": 68,
+            "size": 34,
+            "label": "移动",
+            "keys": {
+              "up": "KeyW",
+              "down": "KeyS",
+              "left": "KeyA",
+              "right": "KeyD"
+            }
+          },
+          {
+            "t": "layer",
+            "x": 58,
+            "y": 18,
+            "w": 42,
+            "h": 82,
+            "label": "瞄准/开火"
+          }
         ]
       },
-      "note": "左侧摇杆移动，右侧区域按下即朝该方向开火，可拖动连续射击。"
+      "note": "左下摇杆走位；右侧区域按住就是朝那个方向开火，拖动可以边打边转。"
     },
     {
       "id": "spacehuggers",
       "title": "Space Huggers",
       "zh": "太空抱抱",
       "tagline": "横版射击 · 救出小家伙",
-      "tags": ["射击", "平台"],
+      "tags": [
+        "射击",
+        "平台"
+      ],
       "orient": "landscape",
-      "accent": ["#5ad2ff", "#08283d"],
+      "accent": [
+        "#5ad2ff",
+        "#08283d"
+      ],
       "glyph": "🚀",
       "gm": true,
       "pad": {
         "pointers": "mouse",
         "controls": [
-          { "t": "stick", "x": 13, "y": 66, "size": 32, "label": "移动", "keys": { "up": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD" } },
-          { "t": "layer", "x": 60, "y": 10, "w": 40, "h": 90, "label": "瞄准" },
-          { "t": "btn", "x": 90, "y": 74, "size": 15, "label": "开火", "code": "Space" }
+          {
+            "t": "stick",
+            "x": 13,
+            "y": 66,
+            "size": 32,
+            "label": "移动",
+            "keys": {
+              "up": "KeyW",
+              "down": "KeyS",
+              "left": "KeyA",
+              "right": "KeyD"
+            }
+          },
+          {
+            "t": "layer",
+            "x": 60,
+            "y": 10,
+            "w": 40,
+            "h": 90,
+            "label": "瞄准"
+          },
+          {
+            "t": "btn",
+            "x": 90,
+            "y": 74,
+            "size": 15,
+            "label": "开火",
+            "code": "Space"
+          }
         ]
       },
       "note": "左下摇杆移动，右侧区域瞄准，右下大红钮开火。"
@@ -65,17 +142,49 @@
       "title": "Bounce Back",
       "zh": "弹跳突围",
       "tagline": "平台跳跃 · 一碰就死",
-      "tags": ["平台", "动作"],
+      "tags": [
+        "平台",
+        "动作"
+      ],
       "orient": "landscape",
-      "accent": ["#ffd166", "#3a2a06"],
+      "accent": [
+        "#ffd166",
+        "#3a2a06"
+      ],
       "glyph": "▲",
       "gm": true,
       "pad": {
         "pointers": "mouse",
         "controls": [
-          { "t": "stick", "x": 13, "y": 66, "size": 32, "label": "移动", "keys": { "up": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD" } },
-          { "t": "btn", "x": 88, "y": 62, "size": 17, "label": "跳", "code": "Space" },
-          { "t": "btn", "x": 91, "y": 30, "size": 11, "label": "重来", "code": "Escape" }
+          {
+            "t": "stick",
+            "x": 13,
+            "y": 66,
+            "size": 32,
+            "label": "移动",
+            "keys": {
+              "up": "KeyW",
+              "down": "KeyS",
+              "left": "KeyA",
+              "right": "KeyD"
+            }
+          },
+          {
+            "t": "btn",
+            "x": 88,
+            "y": 62,
+            "size": 17,
+            "label": "跳",
+            "code": "Space"
+          },
+          {
+            "t": "btn",
+            "x": 91,
+            "y": 30,
+            "size": 11,
+            "label": "重来",
+            "code": "Escape"
+          }
         ]
       },
       "note": "WASD 移动 + 空格起跳（长按跳更高），Esc 重开本关。"
@@ -85,17 +194,49 @@
       "title": "ONOFF",
       "zh": "开与关",
       "tagline": "一键翻转 · 光影解谜",
-      "tags": ["解谜", "平台"],
+      "tags": [
+        "解谜",
+        "平台"
+      ],
       "orient": "landscape",
-      "accent": ["#8ef6c4", "#06301f"],
+      "accent": [
+        "#8ef6c4",
+        "#06301f"
+      ],
       "glyph": "⏻",
       "gm": true,
       "pad": {
         "pointers": "both",
         "controls": [
-          { "t": "dpad", "x": 14, "y": 66, "size": 34, "keys": { "up": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD" } },
-          { "t": "btn", "x": 87, "y": 66, "size": 20, "label": "翻转", "sub": "空格", "code": "Space" },
-          { "t": "btn", "x": 93, "y": 30, "size": 11, "label": "确认", "code": "Enter" }
+          {
+            "t": "dpad",
+            "x": 14,
+            "y": 66,
+            "size": 34,
+            "keys": {
+              "up": "KeyW",
+              "down": "KeyS",
+              "left": "KeyA",
+              "right": "KeyD"
+            }
+          },
+          {
+            "t": "btn",
+            "x": 87,
+            "y": 66,
+            "size": 20,
+            "label": "翻转",
+            "sub": "空格",
+            "code": "Space"
+          },
+          {
+            "t": "btn",
+            "x": 93,
+            "y": 30,
+            "size": 11,
+            "label": "确认",
+            "code": "Enter"
+          }
         ]
       },
       "note": "A/D 走动，W 跳，空格把世界翻到另一面。"
@@ -105,17 +246,50 @@
       "title": "Edge Not Found",
       "zh": "无界方块",
       "tagline": "推方块 · 抽象解谜",
-      "tags": ["解谜", "触屏"],
+      "tags": [
+        "解谜",
+        "触屏"
+      ],
       "orient": "portrait",
-      "accent": ["#b0f2ff", "#0a2b36"],
+      "accent": [
+        "#b0f2ff",
+        "#0a2b36"
+      ],
       "glyph": "▢",
       "gm": true,
       "pad": {
         "pointers": "both",
         "controls": [
-          { "t": "dpad", "x": 24, "y": 78, "size": 38, "keys": { "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight" } },
-          { "t": "btn", "x": 76, "y": 72, "size": 17, "label": "撤销", "sub": "Z", "code": "KeyZ" },
-          { "t": "btn", "x": 76, "y": 88, "size": 14, "label": "重开", "sub": "R", "code": "KeyR" }
+          {
+            "t": "dpad",
+            "x": 24,
+            "y": 78,
+            "size": 38,
+            "keys": {
+              "up": "ArrowUp",
+              "down": "ArrowDown",
+              "left": "ArrowLeft",
+              "right": "ArrowRight"
+            }
+          },
+          {
+            "t": "btn",
+            "x": 76,
+            "y": 72,
+            "size": 17,
+            "label": "撤销",
+            "sub": "Z",
+            "code": "KeyZ"
+          },
+          {
+            "t": "btn",
+            "x": 76,
+            "y": 88,
+            "size": 14,
+            "label": "重开",
+            "sub": "R",
+            "code": "KeyR"
+          }
         ]
       },
       "note": "方向键移动并推动方块，Z 撤销一步，R 重开本关。"
@@ -125,18 +299,48 @@
       "title": "Celestial Lighthouse",
       "zh": "天体灯塔",
       "tagline": "物理摆放 · 点亮夜空",
-      "tags": ["解谜", "触屏"],
+      "tags": [
+        "解谜",
+        "触屏"
+      ],
       "orient": "portrait",
-      "accent": ["#9bb7ff", "#141c3a"],
+      "accent": [
+        "#9bb7ff",
+        "#141c3a"
+      ],
       "glyph": "✦",
       "gm": true,
       "pad": {
         "pointers": "both",
         "keepTouch": true,
         "controls": [
-          { "t": "btn", "x": 16, "y": 90, "size": 14, "label": "左转", "sub": "←", "code": "ArrowLeft" },
-          { "t": "btn", "x": 34, "y": 90, "size": 14, "label": "右转", "sub": "→", "code": "ArrowRight" },
-          { "t": "btn", "x": 88, "y": 86, "size": 12, "label": "重来", "sub": "R", "code": "KeyR" }
+          {
+            "t": "btn",
+            "x": 16,
+            "y": 90,
+            "size": 14,
+            "label": "左转",
+            "sub": "←",
+            "code": "ArrowLeft"
+          },
+          {
+            "t": "btn",
+            "x": 34,
+            "y": 90,
+            "size": 14,
+            "label": "右转",
+            "sub": "→",
+            "code": "ArrowRight"
+          },
+          {
+            "t": "btn",
+            "x": 88,
+            "y": 86,
+            "size": 12,
+            "label": "重来",
+            "sub": "R",
+            "code": "KeyR"
+          }
         ]
       },
       "note": "画面里直接拖动/放置物件，左下两个钮旋转视角。"
@@ -146,18 +350,58 @@
       "title": "The Last Spartan",
       "zh": "最后的斯巴达",
       "tagline": "横版格斗 · 一夫当关",
-      "tags": ["动作", "格斗"],
+      "tags": [
+        "动作",
+        "格斗"
+      ],
       "orient": "landscape",
-      "accent": ["#e2604f", "#2a0a06"],
+      "accent": [
+        "#e2604f",
+        "#2a0a06"
+      ],
       "glyph": "⚔",
       "gm": true,
       "pad": {
         "pointers": "mouse",
         "controls": [
-          { "t": "dpad", "x": 14, "y": 64, "size": 34, "keys": { "up": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD" } },
-          { "t": "btn", "x": 82, "y": 72, "size": 18, "label": "攻击", "sub": "J", "code": "KeyJ" },
-          { "t": "btn", "x": 93, "y": 52, "size": 15, "label": "防御", "sub": "K", "code": "KeyK" },
-          { "t": "btn", "x": 72, "y": 88, "size": 12, "label": "确认", "code": "Enter" }
+          {
+            "t": "dpad",
+            "x": 14,
+            "y": 64,
+            "size": 34,
+            "keys": {
+              "up": "KeyW",
+              "down": "KeyS",
+              "left": "KeyA",
+              "right": "KeyD"
+            }
+          },
+          {
+            "t": "btn",
+            "x": 82,
+            "y": 72,
+            "size": 18,
+            "label": "攻击",
+            "sub": "J",
+            "code": "KeyJ"
+          },
+          {
+            "t": "btn",
+            "x": 93,
+            "y": 52,
+            "size": 15,
+            "label": "防御",
+            "sub": "K",
+            "code": "KeyK"
+          },
+          {
+            "t": "btn",
+            "x": 72,
+            "y": 88,
+            "size": 12,
+            "label": "确认",
+            "code": "Enter"
+          }
         ]
       },
       "note": "WASD 走位，J 挥剑，K 举盾，Enter 开打/重来。"
@@ -167,17 +411,37 @@
       "title": "Backgammonics",
       "zh": "双陆棋",
       "tagline": "骰子棋盘 · 对战 AI",
-      "tags": ["棋牌", "触屏"],
+      "tags": [
+        "棋牌",
+        "触屏"
+      ],
       "orient": "landscape",
-      "accent": ["#ffa94d", "#3a2206"],
+      "accent": [
+        "#ffa94d",
+        "#3a2206"
+      ],
       "glyph": "⚂",
       "gm": true,
       "pad": {
         "pointers": "both",
         "keepTouch": true,
         "controls": [
-          { "t": "btn", "x": 92, "y": 26, "size": 11, "label": "确认", "code": "Enter" },
-          { "t": "btn", "x": 92, "y": 46, "size": 11, "label": "菜单", "code": "Escape" }
+          {
+            "t": "btn",
+            "x": 92,
+            "y": 26,
+            "size": 11,
+            "label": "确认",
+            "code": "Enter"
+          },
+          {
+            "t": "btn",
+            "x": 92,
+            "y": 46,
+            "size": 11,
+            "label": "菜单",
+            "code": "Escape"
+          }
         ]
       },
       "note": "棋盘直接点按落子，右上角两个钮对应 Enter / Esc。"
@@ -187,12 +451,22 @@
       "title": "Black Hole Square",
       "zh": "黑洞方块",
       "tagline": "滑动吸星 · 清空宇宙",
-      "tags": ["解谜", "触屏"],
+      "tags": [
+        "解谜",
+        "触屏"
+      ],
       "orient": "portrait",
-      "accent": ["#7ee0ff", "#0d1a20"],
+      "accent": [
+        "#7ee0ff",
+        "#0d1a20"
+      ],
       "glyph": "◼",
       "gm": true,
-      "pad": { "pointers": "both", "keepTouch": true, "controls": [] },
+      "pad": {
+        "pointers": "both",
+        "keepTouch": true,
+        "controls": []
+      },
       "note": "全触屏：点方块吸走它，左右滑动切换关卡。"
     },
     {
@@ -200,12 +474,22 @@
       "title": "Troll Adventure",
       "zh": "巨魔冒险",
       "tagline": "横版闯关 · 收集金币",
-      "tags": ["平台", "触屏"],
+      "tags": [
+        "平台",
+        "触屏"
+      ],
       "orient": "landscape",
-      "accent": ["#7bd88f", "#0a2a16"],
+      "accent": [
+        "#7bd88f",
+        "#0a2a16"
+      ],
       "glyph": "🧌",
       "gm": true,
-      "pad": { "pointers": "both", "keepTouch": true, "controls": [] },
+      "pad": {
+        "pointers": "both",
+        "keepTouch": true,
+        "controls": []
+      },
       "note": "游戏自带触屏按钮，直接玩。"
     },
     {
@@ -213,18 +497,59 @@
       "title": "CLAWSTRIKE",
       "zh": "利爪出击",
       "tagline": "猫爪乱斗 · 2025 冠军",
-      "tags": ["动作", "格斗"],
+      "tags": [
+        "动作",
+        "格斗"
+      ],
       "orient": "landscape",
-      "accent": ["#ff9f45", "#3a1602"],
+      "accent": [
+        "#ff9f45",
+        "#3a1602"
+      ],
       "glyph": "🐾",
       "gm": true,
       "pad": {
         "pointers": "both",
         "controls": [
-          { "t": "dpad", "x": 13, "y": 66, "size": 32, "keys": { "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight" } },
-          { "t": "btn", "x": 84, "y": 74, "size": 16, "label": "抓", "sub": "空格", "code": "Space" },
-          { "t": "btn", "x": 94, "y": 50, "size": 14, "label": "跳", "sub": "↑", "code": "ArrowUp" },
-          { "t": "btn", "x": 72, "y": 88, "size": 12, "label": "互动", "sub": "E", "code": "KeyE" }
+          {
+            "t": "dpad",
+            "x": 13,
+            "y": 66,
+            "size": 32,
+            "keys": {
+              "up": "ArrowUp",
+              "down": "ArrowDown",
+              "left": "ArrowLeft",
+              "right": "ArrowRight"
+            }
+          },
+          {
+            "t": "btn",
+            "x": 84,
+            "y": 74,
+            "size": 16,
+            "label": "抓",
+            "sub": "空格",
+            "code": "Space"
+          },
+          {
+            "t": "btn",
+            "x": 94,
+            "y": 50,
+            "size": 14,
+            "label": "跳",
+            "sub": "↑",
+            "code": "ArrowUp"
+          },
+          {
+            "t": "btn",
+            "x": 72,
+            "y": 88,
+            "size": 12,
+            "label": "互动",
+            "sub": "E",
+            "code": "KeyE"
+          }
         ]
       },
       "note": "方向键移动，空格出爪，↑ 起跳，E 互动/拾取。"
@@ -234,19 +559,55 @@
       "title": "Ninja vs EVILCORP",
       "zh": "忍者大战邪恶公司",
       "tagline": "爬塔动作 · 2020 冠军",
-      "tags": ["动作", "平台"],
+      "tags": [
+        "动作",
+        "平台"
+      ],
       "orient": "landscape",
-      "accent": ["#6ee7ff", "#062a3a"],
+      "accent": [
+        "#6ee7ff",
+        "#062a3a"
+      ],
       "glyph": "🥷",
       "gm": true,
       "pad": {
         "pointers": "both",
         "keepTouch": true,
         "controls": [
-          { "t": "btn", "x": 10, "y": 76, "size": 16, "label": "◀", "code": "ArrowLeft" },
-          { "t": "btn", "x": 30, "y": 76, "size": 16, "label": "▶", "code": "ArrowRight" },
-          { "t": "btn", "x": 86, "y": 74, "size": 19, "label": "跳/砍", "sub": "空格", "code": "Space" },
-          { "t": "btn", "x": 68, "y": 88, "size": 12, "label": "互动", "sub": "T", "code": "KeyT" }
+          {
+            "t": "btn",
+            "x": 10,
+            "y": 76,
+            "size": 16,
+            "label": "◀",
+            "code": "ArrowLeft"
+          },
+          {
+            "t": "btn",
+            "x": 30,
+            "y": 76,
+            "size": 16,
+            "label": "▶",
+            "code": "ArrowRight"
+          },
+          {
+            "t": "btn",
+            "x": 86,
+            "y": 74,
+            "size": 19,
+            "label": "跳/砍",
+            "sub": "空格",
+            "code": "Space"
+          },
+          {
+            "t": "btn",
+            "x": 68,
+            "y": 88,
+            "size": 12,
+            "label": "互动",
+            "sub": "T",
+            "code": "KeyT"
+          }
         ]
       },
       "note": "左右移动，空格跳跃挥刀（按住可二段跳），T 互动。"
@@ -256,16 +617,30 @@
       "title": "Path to Glory",
       "zh": "荣耀之路",
       "tagline": "骰子肉鸽 · 2023 冠军",
-      "tags": ["棋牌", "触屏"],
+      "tags": [
+        "棋牌",
+        "触屏"
+      ],
       "orient": "landscape",
-      "accent": ["#ffd166", "#33240a"],
+      "accent": [
+        "#ffd166",
+        "#33240a"
+      ],
       "glyph": "🎲",
       "gm": true,
       "pad": {
         "pointers": "both",
         "keepTouch": true,
         "controls": [
-          { "t": "btn", "x": 94, "y": 22, "size": 11, "label": "菜单", "sub": "P", "code": "KeyP" }
+          {
+            "t": "btn",
+            "x": 94,
+            "y": 22,
+            "size": 11,
+            "label": "菜单",
+            "sub": "P",
+            "code": "KeyP"
+          }
         ]
       },
       "note": "全触屏：拖动骰子/点选卡牌，P 暂停。"
@@ -275,16 +650,41 @@
       "title": "Greeble",
       "zh": "格里布尔",
       "tagline": "小怪物远征 · 2017 冠军",
-      "tags": ["平台", "动作"],
+      "tags": [
+        "平台",
+        "动作"
+      ],
       "orient": "landscape",
-      "accent": ["#b5e853", "#16290a"],
+      "accent": [
+        "#b5e853",
+        "#16290a"
+      ],
       "glyph": "🐛",
       "gm": true,
       "pad": {
         "pointers": "both",
         "controls": [
-          { "t": "dpad", "x": 13, "y": 64, "size": 32, "keys": { "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight" } },
-          { "t": "btn", "x": 86, "y": 70, "size": 18, "label": "攻击", "sub": "空格", "code": "Space" }
+          {
+            "t": "dpad",
+            "x": 13,
+            "y": 64,
+            "size": 32,
+            "keys": {
+              "up": "ArrowUp",
+              "down": "ArrowDown",
+              "left": "ArrowLeft",
+              "right": "ArrowRight"
+            }
+          },
+          {
+            "t": "btn",
+            "x": 86,
+            "y": 70,
+            "size": 18,
+            "label": "攻击",
+            "sub": "空格",
+            "code": "Space"
+          }
         ]
       },
       "note": "方向键移动，空格攻击/跳跃。"
@@ -294,13 +694,23 @@
       "title": "2048",
       "zh": "2048",
       "tagline": "经典数字方块",
-      "tags": ["解谜", "触屏"],
+      "tags": [
+        "解谜",
+        "触屏"
+      ],
       "orient": "any",
-      "accent": ["#f2b179", "#3a2410"],
+      "accent": [
+        "#f2b179",
+        "#3a2410"
+      ],
       "glyph": "2048",
       "gm": true,
       "boot": "window.__Y_GM={gm:null};(function(){var Orig=GameManager;function Patched(a,b,c,d){Orig.call(this,a,b,c,d);window.__Y_GM.gm=this;}Patched.prototype=Orig.prototype;GameManager=Patched;})();",
-      "pad": { "pointers": "both", "keepTouch": true, "controls": [] },
+      "pad": {
+        "pointers": "both",
+        "keepTouch": true,
+        "controls": []
+      },
       "note": "直接滑动屏幕即可，无需虚拟按键。"
     }
   ]
