@@ -1,9 +1,11 @@
 # 上次构建：APK 内含资源清单
 
-- 提交：`4a32ee1`
+- 提交：`c6f8690`
 - APK：1.2M
-- assets 文件数：223
+- assets 文件数：227
 - 内置游戏目录：
+  - assets/games/13-curses/
+  - assets/games/13-the-damned/
   - assets/games/2048/
   - assets/games/30s-shooter/
   - assets/games/404-flappingbird/
