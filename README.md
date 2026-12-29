@@ -52,7 +52,13 @@ cd android && gradle assembleDebug
 
 ## 游戏清单
 
-见 `web/games.json`（含每款的走向、按键映射与修改器开关）。游戏版权归各作者所有，均使用其公开仓库中的原始文件与许可。
+完整的 16 款清单（画面方向、虚拟按键映射、每款修改器条目）见 [docs/games.md](docs/games.md)。
+数据源是 `web/games.json` 与 `web/gm/*.js`，`python3 tools/gen_docs.py` 可重新生成。
+游戏版权归各作者所有，均使用其公开仓库中的原始文件与许可。
+
+## 下载
+
+最新 APK：<https://github.com/bin777707/Yanggu/releases/tag/mini13k-v1>（Debug 签名，直接安装即可）
 
 ## 浏览器预览
 

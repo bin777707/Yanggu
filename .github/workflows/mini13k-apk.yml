@@ -57,6 +57,29 @@ jobs:
           echo "--- 权限声明（应为空）---"
           unzip -p out/mini13k-arcade-debug.apk AndroidManifest.xml | strings | grep -i 'uses-permission' || echo '无权限声明'
 
+      - name: 记录构建信息
+        run: |
+          set -e
+          mkdir -p build-info
+          {
+            echo "# 上次构建：APK 内含资源清单"
+            echo
+            echo "- 提交：\`${GITHUB_SHA:0:7}\`"
+            echo "- APK：$(du -h out/mini13k-arcade-debug.apk | cut -f1)"
+            echo "- assets 文件数：$(unzip -l out/mini13k-arcade-debug.apk | grep -ac ' assets/' || true)"
+            echo "- 内置游戏目录："
+            unzip -l out/mini13k-arcade-debug.apk | grep -ao 'assets/games/[^/]*/' | sort -u | sed 's/^/  - /'
+            echo "- 入口文件："
+            unzip -l out/mini13k-arcade-debug.apk | grep -aE 'assets/(index.html|games.json|js/app.js|host/prelude.js)' | awk '{print "  - " $4}'
+            echo "- 权限声明：$( (unzip -p out/mini13k-arcade-debug.apk AndroidManifest.xml | strings | grep -ac uses-permission) || true) 条"
+          } > build-info/last-apk.md
+          cat build-info/last-apk.md
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add build-info/last-apk.md
+          git commit -m "chore(mini13k): 记录 APK 内容清单 [skip ci]" || echo "无变化"
+          git push || echo "推送失败（可能无权限），忽略"
+
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
