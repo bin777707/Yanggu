@@ -1,0 +1,28 @@
+# 上次构建：APK 内含资源清单
+
+- 提交：`443ca08`
+- APK：1.2M
+- assets 文件数：213
+- 内置游戏目录：
+  - assets/games/2048/
+  - assets/games/backgammonics/
+  - assets/games/black-hole-square/
+  - assets/games/bounceback/
+  - assets/games/celestial/
+  - assets/games/clawstrike/
+  - assets/games/edge/
+  - assets/games/greeble/
+  - assets/games/ninja-vs-evilcorp/
+  - assets/games/norman/
+  - assets/games/onoff/
+  - assets/games/path-to-glory/
+  - assets/games/radius-raid/
+  - assets/games/spacehuggers/
+  - assets/games/spartan/
+  - assets/games/troll-adventure/
+- 入口文件：
+  - assets/games.json
+  - assets/host/prelude.js
+  - assets/index.html
+  - assets/js/app.js
+- 权限声明：0 条
