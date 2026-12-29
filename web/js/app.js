@@ -449,6 +449,11 @@
     fetch('games.json').then(function (r) { return r.json(); }).then(function (data) {
       S.games = data.games || [];
       $('#cnt').textContent = S.games.length;
+      // 第一次打开时把诺曼放进收藏（用户点名的偏爱款）
+      if (!store(LS.fav)) {
+        S.fav = { norman: 1 };
+        store(LS.fav, S.fav);
+      }
       renderChips();
       renderGrid();
       var last = store(LS.last);

@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|
 | 1 | 亡灵法师诺曼 | Norman the Necromancer | 横屏 | 指针区域「拖动瞄准 · 抬手施法」 + 「空格」按钮 | 5 项 |
 | 2 | 环径突袭 | Radius Raid | 横屏 | 摇杆（KeyW / KeyS / KeyA / KeyD） + 指针区域「瞄准/开火」 | 3 项 |
-| 3 | 太空抱抱 | Space Huggers | 横屏 | 摇杆（KeyW / KeyS / KeyA / KeyD） + 指针区域「瞄准」 + 「开火」按钮 | 4 项 |
+| 3 | 太空抱抱 | Space Huggers | 横屏 | 摇杆（KeyW / KeyS / KeyA / KeyD） + 指针区域「瞄准」 + 「开火」按钮 | 5 项 |
 | 4 | 弹跳突围 | Bounce Back | 横屏 | 摇杆（KeyW / KeyS / KeyA / KeyD） + 「跳」按钮 + 「重来」按钮 | 4 项 |
 | 5 | 开与关 | ONOFF | 横屏 | 方向键（KeyW / KeyS / KeyA / KeyD） + 「翻转」按钮 + 「确认」按钮 | 4 项 |
 | 6 | 无界方块 | Edge Not Found | 竖屏 | 方向键（ArrowUp / ArrowDown / ArrowLeft / ArrowRight） + 「撤销」按钮 + 「重开」按钮 | 4 项 |
@@ -59,11 +59,12 @@
 - 操作：摇杆（KeyW / KeyS / KeyA / KeyD） + 指针区域「瞄准」 + 「开火」按钮
 - 提示：左下摇杆移动，右侧区域瞄准，右下大红钮开火。
 - 修改器：
-  - **自动开火** — 按住空格的效果，每秒连射
-  - **免死模式** — 持续把 player.isDead 复位，被撞也能爬回来
-  - **立刻复活一次** — 把玩家从死亡状态拉起来
+  - **命数锁 99** — 持续把 playerLives 顶到 99
+  - **免死模式** — 把 players[0].isDead 一直复位
+  - **自动开火** — 按住空格，持续射击
+  - **立刻复活** — 把玩家从死亡状态拉起来
   - **子弹时间** — 0.4× 流速，弹幕躲得开
-- 修改器说明：引擎全局 player 可读写：免死、自动开火、一击必杀。
+- 修改器说明：直接改全局 playerLives 与 players[0]，不用碰运气。
 
 ### 弹跳突围 · Bounce Back
 
