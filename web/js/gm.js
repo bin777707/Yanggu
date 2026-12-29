@@ -82,6 +82,16 @@
           return stop;
         },
         log: function (m) { log(m); },
+        /* 让某个表达式持续生效（游戏重开/复活后数值不会被冲掉），适合滑杆 */
+        sticky: function (id, expr) {
+          var self = this;
+          self.__st = self.__st || {};
+          var s = self.__st[id] = self.__st[id] || { t: null };
+          s.expr = expr;
+          if (!s.t) {
+            s.t = self.every(700, function () { self.ev(s.expr); });
+          }
+        },
         /* 面板尺寸 */
         size: function () {
           var r = Y();

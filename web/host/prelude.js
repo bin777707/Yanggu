@@ -23,6 +23,18 @@
     } catch (e) {}
   }
 
+  /* ---------- 1.5 渲染分辨率 ----------
+   * 手机 DPR 常在 2.5~3.5，canvas 按 DPR 放大后像素量是 1x 的 6~12 倍，
+   * 这是低端机「卡到离谱」的头号原因。默认把 devicePixelRatio 压到 cfg.dpr（1），
+   * 想更清晰可在菜单里开「高清渲染」。 */
+  try {
+    var want = typeof cfg.dpr === 'number' && cfg.dpr > 0 ? cfg.dpr : 1;
+    var real = w.devicePixelRatio || 1;
+    if (want < real) {
+      Object.defineProperty(w, 'devicePixelRatio', { configurable: true, get: function () { return want; } });
+    }
+  } catch (e) {}
+
   /* ---------- 2. 错误回传 ---------- */
   function report(kind, msg) {
     try { if (w.parent && w.parent !== w && w.parent.__Y_ON_GAME_ERROR) w.parent.__Y_ON_GAME_ERROR(kind, String(msg)); } catch (e) {}

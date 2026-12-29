@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
-        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(false);
         }
@@ -155,7 +155,7 @@ public class MainActivity extends Activity {
             if (type == null) type = "application/octet-stream";
 
             Map<String, String> headers = new HashMap<>();
-            headers.put("Cache-Control", "no-store");
+            headers.put("Cache-Control", "max-age=86400");
             headers.put("Access-Control-Allow-Origin", "*");
 
             String encoding = null;

@@ -58,28 +58,53 @@
       "glyph": "◎",
       "gm": true,
       "pad": {
-        "pointers": "mouse",
         "controls": [
           {
             "t": "stick",
-            "x": 14,
-            "y": 68,
-            "size": 34,
-            "label": "移动",
             "keys": {
               "up": "KeyW",
               "down": "KeyS",
               "left": "KeyA",
               "right": "KeyD"
-            }
+            },
+            "x": 14,
+            "y": 68,
+            "size": 34
           },
           {
             "t": "layer",
             "x": 58,
-            "y": 18,
+            "y": 20,
             "w": 42,
-            "h": 82,
+            "h": 80,
             "label": "瞄准/开火"
+          },
+          {
+            "t": "btn",
+            "label": "连发",
+            "sub": "F",
+            "code": "KeyF",
+            "x": 82,
+            "y": 8,
+            "size": 9
+          },
+          {
+            "t": "btn",
+            "label": "暂停",
+            "sub": "P",
+            "code": "KeyP",
+            "x": 90,
+            "y": 8,
+            "size": 9
+          },
+          {
+            "t": "btn",
+            "label": "静音",
+            "sub": "M",
+            "code": "KeyM",
+            "x": 93,
+            "y": 8,
+            "size": 9
           }
         ]
       },
@@ -102,36 +127,35 @@
       "glyph": "🚀",
       "gm": true,
       "pad": {
-        "pointers": "mouse",
         "controls": [
           {
             "t": "stick",
-            "x": 13,
-            "y": 66,
-            "size": 32,
-            "label": "移动",
             "keys": {
               "up": "KeyW",
               "down": "KeyS",
               "left": "KeyA",
               "right": "KeyD"
-            }
+            },
+            "x": 13,
+            "y": 66,
+            "size": 32
           },
           {
             "t": "layer",
-            "x": 60,
+            "x": 58,
             "y": 10,
-            "w": 40,
+            "w": 42,
             "h": 90,
-            "label": "瞄准"
+            "label": "瞄准 / 点按投掷"
           },
           {
             "t": "btn",
-            "x": 90,
-            "y": 74,
-            "size": 15,
-            "label": "开火",
-            "code": "Space"
+            "label": "跳",
+            "sub": "空格",
+            "code": "Space",
+            "x": 44,
+            "y": 84,
+            "size": 15
           }
         ]
       },
@@ -154,36 +178,44 @@
       "glyph": "▲",
       "gm": true,
       "pad": {
-        "pointers": "mouse",
         "controls": [
           {
             "t": "stick",
-            "x": 13,
-            "y": 66,
-            "size": 32,
-            "label": "移动",
             "keys": {
               "up": "KeyW",
               "down": "KeyS",
               "left": "KeyA",
               "right": "KeyD"
-            }
+            },
+            "x": 13,
+            "y": 66,
+            "size": 32
+          },
+          {
+            "t": "layer",
+            "x": 52,
+            "y": 12,
+            "w": 48,
+            "h": 88,
+            "label": "瞄准 / 点按投掷"
           },
           {
             "t": "btn",
-            "x": 88,
-            "y": 62,
-            "size": 17,
-            "label": "跳",
-            "code": "Space"
+            "label": "冲刺",
+            "sub": "空格",
+            "code": "Space",
+            "x": 44,
+            "y": 84,
+            "size": 15
           },
           {
             "t": "btn",
-            "x": 91,
+            "label": "菜单",
+            "sub": "Esc",
+            "code": "Escape",
+            "x": 46,
             "y": 30,
-            "size": 11,
-            "label": "重来",
-            "code": "Escape"
+            "size": 10
           }
         ]
       },
@@ -258,37 +290,36 @@
       "glyph": "▢",
       "gm": true,
       "pad": {
-        "pointers": "both",
         "controls": [
           {
             "t": "dpad",
-            "x": 24,
-            "y": 78,
-            "size": 38,
             "keys": {
               "up": "ArrowUp",
               "down": "ArrowDown",
               "left": "ArrowLeft",
               "right": "ArrowRight"
-            }
+            },
+            "x": 24,
+            "y": 78,
+            "size": 38
           },
           {
             "t": "btn",
-            "x": 76,
-            "y": 72,
-            "size": 17,
             "label": "撤销",
-            "sub": "Z",
-            "code": "KeyZ"
+            "sub": "退格",
+            "code": "Backspace",
+            "x": 76,
+            "y": 66,
+            "size": 16
           },
           {
             "t": "btn",
-            "x": 76,
-            "y": 88,
-            "size": 14,
             "label": "重开",
             "sub": "R",
-            "code": "KeyR"
+            "code": "KeyR",
+            "x": 76,
+            "y": 87,
+            "size": 12
           }
         ]
       },
@@ -362,45 +393,54 @@
       "glyph": "⚔",
       "gm": true,
       "pad": {
-        "pointers": "mouse",
         "controls": [
           {
             "t": "dpad",
-            "x": 14,
-            "y": 64,
-            "size": 34,
             "keys": {
               "up": "KeyW",
               "down": "KeyS",
               "left": "KeyA",
               "right": "KeyD"
-            }
+            },
+            "x": 13,
+            "y": 62,
+            "size": 32
           },
           {
             "t": "btn",
-            "x": 82,
-            "y": 72,
-            "size": 18,
+            "label": "跳",
+            "sub": "空格",
+            "code": "Space",
+            "x": 73,
+            "y": 80,
+            "size": 17
+          },
+          {
+            "t": "btn",
             "label": "攻击",
             "sub": "J",
-            "code": "KeyJ"
+            "code": "KeyJ",
+            "x": 88,
+            "y": 68,
+            "size": 17
           },
           {
             "t": "btn",
-            "x": 93,
-            "y": 52,
-            "size": 15,
             "label": "防御",
             "sub": "K",
-            "code": "KeyK"
+            "code": "KeyK",
+            "x": 92,
+            "y": 40,
+            "size": 14
           },
           {
             "t": "btn",
-            "x": 72,
-            "y": 88,
-            "size": 12,
             "label": "确认",
-            "code": "Enter"
+            "sub": "Enter",
+            "code": "Enter",
+            "x": 71,
+            "y": 94,
+            "size": 11
           }
         ]
       },
@@ -509,46 +549,54 @@
       "glyph": "🐾",
       "gm": true,
       "pad": {
-        "pointers": "both",
         "controls": [
           {
             "t": "dpad",
-            "x": 13,
-            "y": 66,
-            "size": 32,
             "keys": {
               "up": "ArrowUp",
               "down": "ArrowDown",
               "left": "ArrowLeft",
               "right": "ArrowRight"
-            }
+            },
+            "x": 13,
+            "y": 66,
+            "size": 32
           },
           {
             "t": "btn",
+            "label": "出爪",
+            "sub": "空格",
+            "code": "Space",
             "x": 84,
             "y": 74,
-            "size": 16,
-            "label": "抓",
-            "sub": "空格",
-            "code": "Space"
+            "size": 16
           },
           {
             "t": "btn",
-            "x": 94,
-            "y": 50,
-            "size": 14,
             "label": "跳",
             "sub": "↑",
-            "code": "ArrowUp"
+            "code": "ArrowUp",
+            "x": 94,
+            "y": 50,
+            "size": 13
           },
           {
             "t": "btn",
-            "x": 72,
-            "y": 88,
-            "size": 12,
-            "label": "互动",
+            "label": "喵",
             "sub": "E",
-            "code": "KeyE"
+            "code": "KeyE",
+            "x": 72,
+            "y": 90,
+            "size": 11
+          },
+          {
+            "t": "btn",
+            "label": "重来",
+            "sub": "R",
+            "code": "KeyR",
+            "x": 94,
+            "y": 26,
+            "size": 10
           }
         ]
       },
@@ -571,42 +619,41 @@
       "glyph": "🥷",
       "gm": true,
       "pad": {
-        "pointers": "both",
         "keepTouch": true,
         "controls": [
           {
             "t": "btn",
+            "label": "◀",
+            "code": "ArrowLeft",
             "x": 10,
             "y": 76,
-            "size": 16,
-            "label": "◀",
-            "code": "ArrowLeft"
+            "size": 16
           },
           {
             "t": "btn",
-            "x": 30,
-            "y": 76,
-            "size": 16,
             "label": "▶",
-            "code": "ArrowRight"
+            "code": "ArrowRight",
+            "x": 28,
+            "y": 76,
+            "size": 16
           },
           {
             "t": "btn",
-            "x": 86,
-            "y": 74,
-            "size": 19,
             "label": "跳/砍",
             "sub": "空格",
-            "code": "Space"
+            "code": "Space",
+            "x": 86,
+            "y": 74,
+            "size": 19
           },
           {
             "t": "btn",
+            "label": "重试",
+            "sub": "R",
+            "code": "KeyR",
             "x": 68,
-            "y": 88,
-            "size": 12,
-            "label": "互动",
-            "sub": "T",
-            "code": "KeyT"
+            "y": 90,
+            "size": 11
           }
         ]
       },
@@ -629,17 +676,34 @@
       "glyph": "🎲",
       "gm": true,
       "pad": {
-        "pointers": "both",
         "keepTouch": true,
         "controls": [
           {
             "t": "btn",
-            "x": 94,
-            "y": 22,
-            "size": 11,
+            "label": "翻滚",
+            "sub": "空格",
+            "code": "Space",
+            "x": 86,
+            "y": 74,
+            "size": 15
+          },
+          {
+            "t": "btn",
+            "label": "格挡",
+            "sub": "Shift",
+            "code": "ShiftLeft",
+            "x": 92,
+            "y": 50,
+            "size": 13
+          },
+          {
+            "t": "btn",
             "label": "菜单",
             "sub": "P",
-            "code": "KeyP"
+            "code": "KeyP",
+            "x": 94,
+            "y": 22,
+            "size": 10
           }
         ]
       },
@@ -662,28 +726,36 @@
       "glyph": "🐛",
       "gm": true,
       "pad": {
-        "pointers": "both",
         "controls": [
           {
             "t": "dpad",
-            "x": 13,
-            "y": 64,
-            "size": 32,
             "keys": {
               "up": "ArrowUp",
               "down": "ArrowDown",
               "left": "ArrowLeft",
               "right": "ArrowRight"
-            }
+            },
+            "x": 13,
+            "y": 64,
+            "size": 32
           },
           {
             "t": "btn",
-            "x": 86,
-            "y": 70,
-            "size": 18,
-            "label": "攻击",
+            "label": "跳跃",
             "sub": "空格",
-            "code": "Space"
+            "code": "Space",
+            "x": 86,
+            "y": 76,
+            "size": 17
+          },
+          {
+            "t": "btn",
+            "label": "崩解",
+            "sub": "X",
+            "code": "KeyX",
+            "x": 92,
+            "y": 48,
+            "size": 14
           }
         ]
       },

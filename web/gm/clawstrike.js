@@ -1,10 +1,23 @@
-/* CLAWSTRIKE —— 专用修改器（压缩单文件，走输入自动化） */
+/* CLAWSTRIKE —— 专用修改器（压缩单文件，内部对象摸不到，走输入自动化 + 时间控制） */
 GM.define('clawstrike', {
-  note: '原版压缩得很彻底，内部对象摸不到；这里用自动出爪与时间控制。',
+  note: '原版压缩得很彻底，内部对象摸不到；这里的“数值”作用在自动化频率与流速上。',
+  ms: 160,
   items: [
     {
-      id: 'auto', type: 'toggle', label: '自动出爪', desc: '每 0.16 秒按一次空格',
-      on: function (G) { this._t = G.every(160, function () { G.tap('Space', 30); }); },
+      id: 'interval', type: 'slider', label: '自动出爪间隔(ms)', min: 60, max: 600, step: 10, value: 160,
+      apply: function (v) { GM.defs['clawstrike'].ms = v; }, applyNow: false
+    },
+    {
+      id: 'auto', type: 'toggle', label: '自动出爪', desc: '按上面设的间隔连续出爪',
+      on: function (G) {
+        var d = this;
+        this._t = G.every(30, function () {
+          var now = Date.now();
+          if (now - (d._last || 0) < (d.ms || 160)) return;
+          d._last = now;
+          G.tap('Space', 30);
+        });
+      },
       off: function (G) { if (this._t) { this._t(); this._t = null; } }
     },
     {

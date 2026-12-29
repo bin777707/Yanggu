@@ -3,6 +3,12 @@ GM.define('edge', {
   note: '直接调用游戏自己的 loadLevel() 跳关，或把箱子/玩家搬到想要的位置。',
   items: [
     {
+      id: 'lv', type: 'slider', label: '跳到第几关', min: 1, max: 40, step: 1, value: 1,
+      apply: function (v, G) {
+        G.sticky('lv', 'if(typeof loadLevel==="function"&&typeof levels!=="undefined")loadLevel(Math.min(' + (v - 1) + ',levels.length-1));');
+      }
+    },
+    {
       id: 'skip', type: 'button', label: '跳过本关 →', desc: 'level += 1 并载入',
       run: function (G) {
         G.ev('loadLevel(Math.min(level+1, (levels?levels.length-1:level)))');

@@ -151,7 +151,8 @@
         var cfg = {
           id: game.id,
           desktop: !(game.pad && game.pad.keepTouch),
-          touch: !!(game.pad && game.pad.keepTouch)
+          touch: !!(game.pad && game.pad.keepTouch),
+          dpr: S.set.hires ? (window.devicePixelRatio || 1) : 1
         };
         var head = '<base href="' + base + '">' +
           '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">' +
@@ -178,13 +179,22 @@
   }
 
   function openGame(game) {
-    if (S.loading) return;
+    // 防连点：4 秒内不重复进入；超过就当上一次卡死了，允许重新开
+    if (S.loading && Date.now() - (S.loadingAt || 0) < 4000 && S.cur && S.cur.id === game.id) return;
     S.loading = true;
+    S.loadingAt = Date.now();
     S.cur = game;
     S.errors = [];
     store(LS.last, game.id);
     $('#loading').hidden = false;
+    $('#loadRetry').hidden = true;
     $('#loadTxt').textContent = '正在载入 ' + (game.zh || game.title) + ' …';
+    clearTimeout(S.loadTimer);
+    S.loadTimer = setTimeout(function () {
+      if (!S.loading) return;
+      $('#loadRetry').hidden = false;
+      $('#loadTxt').textContent = '载入有点久：' + (game.zh || game.title);
+    }, 6000);
     $('#player').hidden = false;
     $('#lib').style.display = 'none';
     $('#menuTitle').textContent = game.zh || game.title;
@@ -207,6 +217,8 @@
         var finish = function () {
           if (done) return;
           done = true;
+          clearTimeout(S.loadTimer);
+          $('#loadRetry').hidden = true;
           $('#loading').hidden = true;
           S.loading = false;
           setupPad(game);
@@ -262,6 +274,8 @@
     $('#stage').appendChild(f);
     S.frame = f;
     var fin = function () {
+      clearTimeout(S.loadTimer);
+      $('#loadRetry').hidden = true;
       $('#loading').hidden = true;
       S.loading = false;
       setupPad(game);
@@ -325,6 +339,16 @@
     toast('已重新开始');
   }
 
+  /* 画面白屏/卡死时：整体重建当前游戏 */
+  function reloadFrame() {
+    if (!S.cur) return;
+    clearTimeout(S.loadTimer);
+    S.loading = false;
+    S.loadingAt = 0;
+    openGame(S.cur);
+    toast('正在重新载入');
+  }
+
   /* ---------------- 面板 ---------------- */
   function openSheet(id) {
     closeSheet(true);
@@ -336,6 +360,7 @@
     requestAnimationFrame(function () { s.classList.add('on'); });
     if (id === 'sheetMenu') {
       $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
+      $('#hiresState').textContent = S.set.hires ? '开（清晰但更吃性能）' : '关（流畅优先）';
       var po = $('#padOpacity'), ps = $('#padScale');
       po.value = S.set.opacity; $('#padOpacityV').textContent = Math.round(S.set.opacity * 100) + '%';
       ps.value = S.set.scale; $('#padScaleV').textContent = Math.round(S.set.scale * 100) + '%';
@@ -385,6 +410,7 @@
     $('#btnMenu').addEventListener('click', function () { openSheet('sheetMenu'); });
     $('#btnInfo').addEventListener('click', function () { openSheet('sheetInfo'); });
     $('#scrim').addEventListener('click', function () { closeSheet(); });
+    $('#loadRetry').addEventListener('click', function () { reloadFrame(); });
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { closeSheet(); }); });
 
     $$('#sheetMenu .m-item').forEach(function (b) {
@@ -398,6 +424,7 @@
           store(LS.set, S.set);
           if (S.cur) setupPad(S.cur);
           $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
+      $('#hiresState').textContent = S.set.hires ? '开（清晰但更吃性能）' : '关（流畅优先）';
         } else if (act === 'layout') {
           closeSheet();
           if (!S.cur) return;
@@ -406,7 +433,8 @@
           $('#editBar').hidden = false;
           $('#hud').classList.remove('dim');
           hint('把按键拖到顺手的位置，完成后点「完成」', 4000);
-        } else if (act === 'diag') showDiag();
+        } else if (act === 'reload') { closeSheet(); reloadFrame(); }
+        else if (act === 'diag') showDiag();
         else if (act === 'quit') { closeSheet(); closeGame(); }
       });
     });

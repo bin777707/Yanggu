@@ -43,6 +43,7 @@
   <div id="loading" class="loading">
     <div class="spin"></div>
     <p id="loadTxt">正在载入…</p>
+    <button id="loadRetry" class="load-retry" hidden>卡住了？点这里重试</button>
   </div>
   <div id="hint" class="hint"></div>
   <div id="toast" class="toast"></div>
@@ -68,6 +69,8 @@
         <label class="m-row"><span>透明度</span><input id="padOpacity" type="range" min="0.2" max="1" step="0.05"><em id="padOpacityV"></em></label>
         <label class="m-row"><span>大小</span><input id="padScale" type="range" min="0.7" max="1.5" step="0.05"><em id="padScaleV"></em></label>
       </div>
+      <button class="m-item" data-act="hires"><b>高清渲染</b><span id="hiresState">关（流畅优先）</span></button>
+      <button class="m-item" data-act="reload"><b>重新载入画面</b><span>游戏白屏/卡死时用这个</span></button>
       <button class="m-item" data-act="layout"><b>调整按键位置</b><span>拖动到自己顺手的地方</span></button>
       <button class="m-item" data-act="diag"><b>诊断信息</b><span>游戏报错 / 画面尺寸</span></button>
       <button class="m-item danger" data-act="quit"><b>退出游戏</b><span>返回游戏库</span></button>
