@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backgammonics · Learn backgammon</title>
+<meta name="description" content="Learn backgammon by playing. Nine levels of opponent, and a coach that grades every move and explains why.">
+<meta name="theme-color" content="#1f7a4d">
+
+<link rel="canonical" href="https://killedbyapixel.github.io/Backgammonics/">
+
+<!-- Social sharing (Open Graph is used by Facebook, Slack, LinkedIn…; Twitter reads its own tags first). -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Backgammonics">
+<meta property="og:title" content="Backgammonics · Learn backgammon with a coach that explains every move">
+<meta property="og:description" content="Free, in your browser. Play an opponent from beginner to world class, with hints, move grades and plain-language explanations.">
+<meta property="og:url" content="https://killedbyapixel.github.io/Backgammonics/">
+<meta property="og:image" content="https://killedbyapixel.github.io/Backgammonics/social.png">
+<meta property="og:image:width" content="1800">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="A backgammon board next to the Backgammonics coach panel and game graph">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Backgammonics · Learn backgammon with a coach that explains every move">
+<meta name="twitter:description" content="Free, in your browser. Play an opponent from beginner to world class, with hints, move grades and plain-language explanations.">
+<meta name="twitter:image" content="https://killedbyapixel.github.io/Backgammonics/social.png">
+<meta name="twitter:image:alt" content="A backgammon board next to the Backgammonics coach panel and game graph">
+
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<noscript><p style="margin:24px;font:16px system-ui">Backgammonics needs JavaScript to run. Please enable it, or open the page in a current browser.</p></noscript>
+<div class="app">
+  <main class="board-col">
+    <header class="topbar">
+      <h1 class="brand"><img class="logo" src="icon-192.png" alt="" width="28" height="28">Backgammonics</h1>
+      <button id="coachBadge" class="coach-badge" type="button" aria-label="Show the coach's comments" hidden></button>
+      <div class="players">
+        <div class="player" id="p1" title="Pip count, and checkers borne off">
+          <span class="chk-icon light"></span><span class="pname">Light</span><span class="count">167</span><span class="off">0 off</span>
+        </div>
+        <div class="player" id="p2" title="Pip count, and checkers borne off">
+          <span class="chk-icon dark"></span><span class="pname">Dark</span><span class="count">167</span><span class="off">0 off</span>
+        </div>
+        <div class="player session" id="score" title="Points won in the games against the AI" hidden></div>
+      </div>
+    </header>
+
+    <div id="board" class="board-wrap"></div>
+
+    <div id="message" class="message"></div>
+    <div id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="controls">
+      <button id="btnRoll" class="primary" aria-label="Roll the dice" aria-keyshortcuts="Space" title="Roll the dice (Space)">🎲 Roll</button>
+      <span id="dicePick" class="dice-pick" title="Or set the dice by hand: pick one of each. At the start the first is Light's die." hidden></span>
+      <button id="btnDouble" aria-keyshortcuts="D" title="Offer to double the stake before you roll: the other side takes, or passes and loses the game" hidden disabled>Double</button>
+      <button id="btnUndo" aria-label="Take back to your last decision" aria-keyshortcuts="U" title="Go back to your last roll, with the same dice, to play it differently (U)">↶ Take back</button>
+      <button id="btnHint" aria-label="Hint: the coach's best plays" aria-keyshortcuts="H" title="Show the coach's best plays for your roll (H)">💡 Hint</button>
+      <button id="btnThreat" aria-label="Their idea: what the other side hopes to roll" aria-keyshortcuts="O" title="What does the other side hope to roll after your play, and what can it hit? (O)">👁 Their idea</button>
+      <button id="btnAI" aria-label="AI move: let the AI play for the side to move" title="Let the AI roll and play for the side to move">🤖 AI move</button>
+      <button id="btnResign">Resign</button>
+      <button id="btnNew">New game</button>
+    </div>
+
+    <div class="nav">
+      <button data-nav="first" aria-label="Go to the start of the game" title="Start (Home)">⏮</button>
+      <button data-nav="prev" aria-label="Back one move" title="Back (←)">◀</button>
+      <span id="moveLabel" class="move-label">Start</span>
+      <button data-nav="next" aria-label="Forward one move" title="Forward (→)">▶</button>
+      <button data-nav="last" aria-label="Go to the latest position" title="Latest (End)">⏭</button>
+    </div>
+    <div id="variations" class="variations"></div>
+  </main>
+
+  <aside class="side">
+    <section id="scorePanel" class="card score-panel" hidden></section>
+    <section class="card coach">
+      <h2>Coach <span id="coachStatus" class="muted small"></span></h2>
+      <div class="winbar" id="winbar" role="img" aria-label="Chance of winning: not read yet." title="Chance of winning the game, according to the coach">
+        <div class="winbar-fill" id="winFill"></div>
+        <span id="winLabelL" class="wl wl-l"></span>
+        <span id="winLabelR" class="wl wl-r"></span>
+      </div>
+      <p id="stake" class="score-est" title="The average result from here in points: a gammon counts double, a backgammon three times."></p>
+      <p id="luck" class="luck" hidden></p>
+      <p id="coachNote" class="muted" hidden></p>
+      <div id="feedback" class="feedback"></div>
+      <div id="hintBox" class="hint-box" hidden></div>
+      <div id="threatBox" class="threat-box" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2>Game graph <span class="muted small">click to jump</span></h2>
+      <div id="graph" class="graph" role="img" aria-label="Win chance graph"></div>
+      <div class="legend">
+        <span><i class="lg-wr"></i>Win chance</span>
+        <span><i class="lg-dot" style="background:#e07b2c"></i>Mistake</span>
+        <span><i class="lg-luck"></i>Very lucky or unlucky roll</span>
+      </div>
+      <div id="review" class="review"></div>
+    </section>
+
+    <section class="card">
+      <h2>Show on board</h2>
+      <div id="toggles" class="toggles"></div>
+      <p class="muted small keys">Keys: <kbd>Tab</kbd> reaches the board, then the arrows move around it and <kbd>Enter</kbd> picks a checker up and puts it down · <kbd>Space</kbd> roll · <kbd>Backspace</kbd> put a checker back · <kbd>D</kbd> double · <kbd>U</kbd> take back · <kbd>H</kbd> hint · <kbd>O</kbd> their idea · <kbd>←</kbd> <kbd>→</kbd> step through the game · <kbd>R</kbd> repeat the last announcement · <kbd>S</kbd> speech on or off · <kbd>Esc</kbd> put away a hint or a preview. The letters above switch what is shown on the board.</p>
+    </section>
+
+  </aside>
+
+  <div class="more">
+    <section class="card">
+      <h2>Settings</h2>
+      <div class="settings">
+        <label>AI strength <select id="optLevel"></select></label>
+        <label class="inline"><input type="checkbox" id="optAutoRoll"> Roll for me</label>
+        <small class="muted help">Your dice roll by themselves after a count of 3 (click the button to roll sooner, or double during the count). Off, you click <b>Click to roll</b> on the board.</small>
+        <label class="inline"><input type="checkbox" id="optLadder"> Change AI strength after each game</label>
+        <small class="muted help">Win and the next game is a level up; lose and it's a level down.</small>
+        <label>Coach depth
+          <select id="optCoach">
+            <option value="quick">Quick</option>
+            <option value="normal">Normal</option>
+            <option value="deep">Deep (slower)</option>
+          </select>
+        </label>
+        <label>Coach explains for <select id="optCoachFor"></select></label>
+        <label class="inline"><input type="checkbox" id="optGradeAI"> Grade the AI's plays too</label>
+        <label class="inline"><input type="checkbox" id="optFindYourself"> Find better moves yourself</label>
+        <small class="muted help">After a mistake the coach doesn't name its play: try again, or ask to see it.</small>
+        <label class="inline"><input type="checkbox" id="optSound"> Sound</label>
+        <label class="inline"><input type="checkbox" id="optShortcuts"> Single-key shortcuts</label>
+        <small class="muted help">Letter keys like H (hint) and D (double). Turn off if they get pressed by accident, say by speech input.</small>
+        <label class="inline"><input type="checkbox" id="optSpeak"> Speak announcements</label>
+        <small class="muted help" id="speakNote" hidden>Speech isn't available in this browser.</small>
+        <div class="row">
+          <button id="btnExport">Save game</button>
+          <button id="btnImport">Load game</button>
+          <input type="file" id="fileInput" aria-label="Load a saved game file" accept=".txt,text/plain" hidden>
+          <button id="btnResetScore" title="Set the score of your games against the AI back to 0 to 0">Reset score</button>
+        </div>
+        <small class="muted help" id="saveNote" hidden></small>
+      </div>
+    </section>
+
+        <section class="card learn">
+      <h2>Learn</h2>
+      <details open>
+        <summary>The rules in one minute</summary>
+        <p>Each side has <b>15 checkers</b> and the board has 24 points. You move your checkers around towards your <b>home board</b>, the six points at the bottom right, and then take them off. The first side to bear off all 15 wins.</p>
+        <p>Each turn you roll two dice. Each die is a separate move: with a 5 and a 3 you can move one checker 5 and another 3, or one checker 8 in two steps. <b>Doubles</b> are played four times: a double 4 gives four moves of 4.</p>
+        <p>A checker may land on an empty point, on a point where you already have checkers, or on a point where the other side has a single checker. It may not land on a point where the other side has two or more: that point is closed to you.</p>
+        <p>You must play both dice if you can. If only one can be played, you must play the higher one when either could be.</p>
+        <p>Click or tap <b>Click to roll</b> on the board to roll the dice. The checkers that can move are ringed: click or tap one to pick it up, then the point it goes to. Nothing moves until you choose where. Your turn ends by itself when the dice are played; <b>Take back</b> returns to your roll if you want to play it differently. Turn on <b>Destinations</b> to see where the checker you picked up can land.</p>
+      </details>
+      <details>
+        <summary>Hitting and coming in from the bar</summary>
+        <p>A single checker on a point is a <b>blot</b>. If the other side lands on it, it is <b>hit</b> and goes to the bar in the middle of the board.</p>
+        <p>A checker on the bar must come in before anything else moves. It enters in the other side's home board, on the point that matches a die: a 6 enters on their 6-point, a 3 on their 3-point. If that point is closed, that die cannot be used. If neither die can, you lose the turn.</p>
+        <p>Being hit costs you the distance the checker had travelled, and the turn spent coming back in. Hitting is often right, but a hit that leaves your own blot in reach can cost more than it wins.</p>
+        <p>Turn on <b>Shots</b> to see each blot that can be hit, and how many of the 36 rolls hit it.</p>
+      </details>
+      <details>
+        <summary>Making points and walls</summary>
+        <p>Two or more checkers on a point <b>make</b> it. The other side cannot land there, and the checkers on it cannot be hit.</p>
+        <p>Points in your home board make it harder for a hit checker to come in. Points next to each other make a <b>wall</b> that the other side's checkers have to get around. Six in a row, a full <b>prime</b>, cannot be passed at all.</p>
+        <p>Both safe play and bold play have a price. Spreading your checkers to make points leaves blots on the way. Playing safe can leave you with no points to build on.</p>
+        <p>Turn on <b>Points to make</b> while you choose a play to see which points this roll lets you make.</p>
+      </details>
+      <details>
+        <summary>The race and the pip count</summary>
+        <p>Once the two sides' checkers have passed each other, nothing can be hit any more and the game is a <b>race</b>.</p>
+        <p>The <b>pip count</b> is how far a side has to go: each checker counts as the number of its point, and a checker on the bar counts 25. At the start each side has 167. A roll averages a little over 8 pips, counting doubles.</p>
+        <p>In a race the side with the lower count is ahead, and the lead matters more the shorter the race gets. The coach mentions the race beside another reason for its verdict on a play, when the race bears on it.</p>
+        <p>Turn on <b>Pip counts</b> to see both counts beside the board.</p>
+      </details>
+      <details>
+        <summary>Bearing off</summary>
+        <p>Once all 15 of your checkers are in your home board you can bear them off. A die takes off a checker from the point of that number: a 4 takes one off your 4-point.</p>
+        <p>If there is no checker on that point, you move a checker from a higher point down by that number. If there is none higher either, you take off a checker from your highest point instead.</p>
+        <p>A checker of yours that is hit while you bear off goes to the bar, and you must bring it all the way round again before you can bear off more. A blot left in your home board while the other side still has a checker back there can cost you the game.</p>
+      </details>
+      <details>
+        <summary>Gammons and backgammons</summary>
+        <p>A normal win is worth the stake on the cube. It is worth more when the loser has not got far enough.</p>
+        <p>A <b>gammon</b> is a win before the loser has borne off any checker. It counts <b>double</b>.</p>
+        <p>A <b>backgammon</b> is a gammon where the loser still has a checker on the bar or in the winner's home board. It counts <b>triple</b>.</p>
+        <p>This is why the coach also shows what a position is worth in points: it can be worth more than its win chance suggests if gammons are likely. The coach tells you when a play gave up or won gammon chances.</p>
+      </details>
+      <details>
+        <summary>The doubling cube</summary>
+        <p>The cube starts in the middle. In the middle the cube reads 1: the game is worth 1 until someone doubles. Before you roll, you may <b>double</b>: the game is now worth twice as much. The other side must <b>take</b> and play on for the higher stake, or <b>pass</b> and lose the game at the stake it was.</p>
+        <p>After a take the cube belongs to the side that took it, and only that side may double again. While the cube is in the middle, either side may double. In this version the cube stops at 64, there is no match length, and the running score against the AI is kept between visits. You can turn the cube off in the new game window.</p>
+        <p>When to take: passing costs 1 point and taking risks 2, so taking pays if you win about <b>one game in four</b> or more. As a rule of thumb, that is a take. It is only a rule of thumb: gammons against you make a take worse, and owning the cube afterwards makes it better.</p>
+        <p>When to double: if you wait until you are sure to win, the other side passes and you win only the old stake. A good double comes while the other side still has a real choice to make. <b>Hint</b> says what the coach would do with the cube before you roll, and the coach grades doubles, takes and passes as it grades checker plays.</p>
+      </details>
+      <details>
+        <summary>Reading notation</summary>
+        <p>Players write a play as the points it moves between: <b>13/8 6/5</b> is one checker from the 13-point to the 8-point and one from the 6-point to the 5-point (<b>*</b> marks a hit, <b>bar</b> entering, <b>off</b> bearing off). The page uses words instead; choose <b>Strong player</b> in Settings (Coach explains for) to see plays written this way.</p>
+      </details>
+      <details>
+        <summary>Keyboard</summary>
+        <p><kbd>Tab</kbd> to the board, then <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move around it and <kbd>Enter</kbd> picks a checker up and puts it down. The board says what is on each point when you reach it. When the dice wait to be rolled, one more <kbd>Tab</kbd> reaches them, and <kbd>Enter</kbd> or <kbd>Space</kbd> rolls.</p>
+        <p><kbd>Space</kbd> roll · <kbd>Backspace</kbd> put a checker back · <kbd>D</kbd> double · <kbd>T</kbd> take and <kbd>P</kbd> pass when a double is offered · <kbd>U</kbd> take back · <kbd>H</kbd> hint · <kbd>O</kbd> their idea · <kbd>Esc</kbd> put away a hint or a preview<br>
+        <kbd>←</kbd> <kbd>→</kbd> step through the game when the board does not have the focus (on the board they move its cursor); <kbd>Home</kbd> <kbd>End</kbd> <kbd>PgUp</kbd> and <kbd>PgDn</kbd> do too, on the board, its buttons or the graph (elsewhere they scroll the page).</p>
+        <p>These switch what is shown on the board: <kbd>P</kbd> pip counts · <kbd>X</kbd> shots · <kbd>M</kbd> points to make · <kbd>V</kbd> destinations · <kbd>L</kbd> last play · <kbd>B</kbd> best play · <kbd>G</kbd> grades · <kbd>N</kbd> point numbers.</p>
+        <p><kbd>R</kbd> repeats the last announcement and <kbd>S</kbd> turns spoken announcements on or off. The letter keys can be turned off in Settings (Single-key shortcuts).</p>
+      </details>
+    </section>
+
+    <footer class="credits">
+      © 2026 Frank Force · free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0</a><br>
+      The AI and the coach use the neural network of <a href="https://www.gnu.org/software/gnubg/" target="_blank" rel="noopener">GNU Backgammon</a> · <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">notices</a>.
+    </footer>
+  </div>
+</div>
+
+<dialog id="newGameDlg">
+  <form method="dialog">
+    <h2>New game</h2>
+    <fieldset>
+      <legend>You play</legend>
+      <div class="seg">
+        <label><input type="radio" name="color" value="1"><span>Light</span></label>
+        <label><input type="radio" name="color" value="2"><span>Dark</span></label>
+        <label><input type="radio" name="color" value="0"><span>Both (study)</span></label>
+      </div>
+      <p class="muted small">The first roll decides who starts.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Opponent strength</legend>
+      <div id="levelList" class="levels"></div>
+    </fieldset>
+    <fieldset>
+      <label class="inline"><input type="checkbox" name="cube"> Doubling cube</label>
+      <p class="muted small">Before rolling, either side may offer to double the stake. The other side takes, or passes and loses the game.</p>
+    </fieldset>
+    <menu>
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="ok" class="primary">Start</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="doubleDlg" tabindex="-1" aria-labelledby="doubleTitle" aria-describedby="doubleText doubleRule doubleKeys">
+  <div class="offer">
+    <h2 id="doubleTitle">Take or pass?</h2>
+    <p id="doubleText"></p>
+    <p id="doubleRule">As a rule of thumb, take if you still win about one game in four.</p>
+    <p id="doubleKeys" class="muted small">Press <kbd>T</kbd> to take or <kbd>P</kbd> to pass.</p>
+    <menu>
+      <button id="btnPass" aria-keyshortcuts="P">Pass</button>
+      <button id="btnTake" class="primary" aria-keyshortcuts="T">Take</button>
+    </menu>
+  </div>
+</dialog>
+</body>
+</html>

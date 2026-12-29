@@ -1,0 +1,1405 @@
+// Page controller: wires the game record, the turn in progress, the opponent
+// engine, the coach and the board view together. Its areas are modules in
+// src/page/, each made below by its make<Name>(hooks) in the section it came
+// from; what stays here, in order: the imports; the settings' defaults, the
+// page's constants (COACH_DEPTHS, MARK, PACE) and its state variables; the
+// `page` object the modules share (with page.timers); the engines (the
+// opponent, the coach's queue) and the board's view; small helpers (the
+// sides' names, whose turn it is, flash); the game flow (newGame,
+// afterChange, proceed, roll, commitPlay, done, onPoint, undoStep, takeBack,
+// resign), with the dice in the air (page.diceRoll) made in it; the AI
+// opponent (page.ai); what the coach's reads and grades do on the page
+// (coachFailed, onRead, announceLuck, announceGrade), then the coach on
+// request (page.coachActions), the coach's card (page.coachCard), game over
+// (page.review) and the cube (page.cubeUI); navigation (goTo, nav); the
+// top-level render and what it draws itself (the board, the players, the
+// graph's label, the flagged counts, the buttons and variations, the status
+// line); persistence (page.persist) and the keys (page.keys); the dialogs'
+// and controls' set-up; the boot; and window.gammon, the hooks for tests and
+// the console.
+import { APP_NAME } from './name.js';
+import { Position, BAR, legalPlays, applySteps, formatPlay, parsePlay } from './board.js';
+import { Game } from './game.js';
+import { Turn } from './turn.js';
+import { loadScore, resetScore, SETTINGS_VERSION } from './session.js';
+import { tookBefore, keepLine } from './cube-flow.js';
+import { Engine, EnginePool } from './engine-client.js';
+import { LEVELS } from './levels.js';
+import { GRADES, gradesNode, gradeOf, luckLabel } from './coach.js';
+import { CoachQueue } from './coach-queue.js';
+import { shots, makeable } from './concepts.js';
+import { COACH_FOR, resolveLevel, gradeLabel, levelGrade, verdict, luckText, playWords } from './wording.js';
+import { rng, rollDice, openingRoll } from './dice.js';
+import { BoardView, slotOf, pointOf } from './view.js';
+import { initAnnouncer, announce as say, hush, setSpeech, speechAvailable } from './announce.js';
+import { pickupPhrase, playPhrase, cubeLabel, resultPhrase, positionPhrase, stepWords, forEar, diceWords } from './access.js';
+import { renderGraph } from './graph.js';
+import { checkerSound, playSound, setSoundEnabled, SOUNDS, ZZFXSound } from './sound.js';
+import { makeTimers } from './page/timers.js';
+import { makePersist } from './page/persist.js';
+import { makeAITurn } from './page/ai-turn.js';
+import { makeDiceRoll } from './page/dice-roll.js';
+import { makeCoachActions } from './page/coach-actions.js';
+import { makeCoachCard } from './page/coach-card.js';
+import { makeReview } from './page/review.js';
+import { makeCubeUI } from './page/cube-ui.js';
+import { makeKeys, TOGGLES } from './page/keys.js';
+
+const $ = s => document.querySelector(s);
+// Everything announced is said for the ear: plays and rolls in words, not notation (access.js forEar).
+const announce = (text, opts) => say(forEar(text), opts);
+
+document.title = `${APP_NAME} · Learn backgammon`;
+
+// Coach depth: plies read for every position of the game (engine options).
+const COACH_DEPTHS = {
+  quick: { plies: 0 },
+  normal: { plies: 2 },
+  deep: { plies: 2, wide: true },
+};
+const MARK = { shot: '#d2413a', make: '#2f9e61' };
+
+const DEFAULTS = {
+  v: SETTINGS_VERSION,       // saved with the settings: a save without it is an old one (session.js migrateSettings)
+  human: 1,                  // 1 or 2 against the AI; 0 = study mode (you play both sides)
+  level: 2,
+  cube: true,                // the doubling cube, for the next new game (a game keeps the setting it started with)
+  autoRoll: false,           // "Roll for me": your dice roll by themselves, the cube in play or not (off: you click "Click to roll")
+  ladder: true,              // after each game against the AI, move its level up for a win, down for a loss
+  coachDepth: 'normal',
+  coachFor: 'auto',
+  gradeAI: false,
+  findYourself: false,       // after a flagged play, the coach keeps its play to itself until asked
+  speak: false,
+  sound: true,
+  shortcuts: true,           // single-letter keys (H hint, D double, P pip counts…); can be turned off (WCAG 2.1.4)
+  show: { pips: true, shots: false, make: false, targets: true, last: true, hints: false, grades: true, numbers: true },
+};
+
+// How long things take, in ms; all 0 with ?fast in the address (for tests).
+// done: between the player's last checker and the play being made by itself; only: the same for a roll with one legal play.
+// count: "Roll for me"'s countdown before it rolls, in seconds (one tracked timer a second).
+const PACE = { pass: 1200, aiRoll: 450, aiStep: 420, done: 350, only: 900, count: 3 };
+let fast = new URLSearchParams(location.search).has('fast');
+
+let settings = structuredClone(DEFAULTS);
+let game = null;
+let turn = null, turnNode = null;   // the play being made on the board, and the roll node it belongs to
+let resumePaths = null;      // a saved, unfinished turn to put back on the board
+let live = true;             // the game is being played on (not stepped through): rolls and the AI go ahead off the end of a line too
+let diceRand, aiRand = Math.random; // seeded by newGame({ seed }) for repeatable tests
+let score = { you: 0, ai: 0 };   // a game is added once: game.root.scored (cube-flow.js scoreGame)
+let flashMsg = null, flashTimer = 0;
+let flowTimer = null;        // the roll, the pass or the finished play that happens by itself
+let picked = [0, 0];         // study mode: the dice chosen by hand so far
+let coachOff = false;        // the engine's data didn't load: it plays by pip count, and the coach says nothing
+let coachNote = '';          // why the coach is off
+let overShown = null;        // the finished position whose result was announced
+let swallowClick = false;    // a board click that only ended an armed preview or a play kept shown by a tap
+let restoring = false;       // setHTML is putting the focus back after a redraw: not a focus of the player's
+let lastPointer = '';        // the last pointer used (mouse, touch, pen), or '' after a key
+let locatePt = null;         // a point the player is hovering in the coach's text (a slot): ringed on the board
+let prompted = null;         // the node whose "what to do now" was said
+let autoRolled = null;   // the roll node "Roll for me" made: the play before keeps its arrows there until a checker moves
+
+// ------------------------------------------------------------------ page
+// The page's modules (src/page/*.js), one entry each, made by its
+// make<Name>(hooks): page.timers (src/page/timers.js, here), page.diceRoll
+// (src/page/dice-roll.js, in the dice in the air section below), page.ai
+// (src/page/ai-turn.js, in the AI opponent section below), page.coachActions
+// (src/page/coach-actions.js) and page.coachCard (src/page/coach-card.js), at
+// the end of the coach section below, page.review (src/page/review.js, in the
+// game over section below; it has no state of its own: the score and
+// overShown stay here), page.cubeUI (src/page/cube-ui.js, in the cube section
+// below; its one piece of state, dlgFrom, nothing else reads), page.persist
+// (src/page/persist.js, in the persistence section below), and page.keys
+// (src/page/keys.js, in the keys section below; no state of its own: prompted
+// and picked stay here, and TOGGLES, the toggle-key table, is imported).
+// Beside them, getters of the old names over the module state this file and
+// other modules read: aiNode (page.ai's), rolling (page.diceRoll's), hintOn,
+// threat, peek, pinned, armed and ending (page.coachActions': what the coach
+// shows on request). A getter over a module's state (these, the timers' isBusy, any
+// page.<module>.<getter>) throws if read before that module is made: nothing
+// that runs at load reads one before its section.
+// Each factory is given only the hooks it needs, never `page`; a module that
+// reads or writes this file's variables is given accessors for them in an
+// object of its own named `vars` (persist, ai, diceRoll, coachActions,
+// coachCard, review, cubeUI, keys); its own state it keeps and shows through
+// getters (page.ai.node, page.diceRoll.rolling, page.coachActions.peek). The
+// card writes one of the actions' (armed, on a first tap of Try) through
+// their setter, and this file another (pinned, on a tap of a chip). Two hooks
+// reach the same thing by another road and are equivalent: the timers'
+// isFast() and the dice's vars.fast both read `fast`,
+// and persist's stopCoach() is the coach.stop() of the queue others get whole.
+// A module reaches another module's functions only through the hooks made
+// here (page.timers.later), never by importing it.
+const page = {
+  get aiNode() { return page.ai.node; },
+  get rolling() { return page.diceRoll.rolling; },
+  get hintOn() { return page.coachActions.hintOn; },
+  get threat() { return page.coachActions.threat; },
+  get peek() { return page.coachActions.peek; },
+  get armed() { return page.coachActions.armed; },
+  get pinned() { return page.coachActions.pinned; },
+  get ending() { return page.coachActions.ending; },
+  // Everything the page does by itself after a pause (src/page/timers.js):
+  // settle() waits for it, as for the AI's turn; settle({ coach: true }) for the coach as well.
+  timers: makeTimers({
+    isFast: () => fast,
+    isBusy: () => page.ai.thinking,
+    isCoachBusy: () => coach.busy,
+    onCheck: () => announceLuck(),
+    onCoachIdle: () => flushCoachRender(),
+  }),
+};
+const { later, drop, runTimers, idleCheck, settle } = page.timers;
+
+const COACHES = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
+const opponent = new Engine('opponent');
+const coach = new CoachQueue(new EnginePool('coach', COACHES).engines, {
+  game: () => game,
+  // With the cube in the game every read takes it into account.
+  options: () => ({ ...(COACH_DEPTHS[settings.coachDepth] || COACH_DEPTHS.normal), cubeful: game.cubeOn }),
+  onRead, onGrade: announceGrade, onFallback: coachFailed, onSettle: idleCheck,
+});
+// A worker that broke is replaced by its engine's next search (engine-client.js).
+// The opponent: the search in hand came back empty (aiStalled), and "AI move"
+// asks again, on a new worker. A coach engine: the coach goes off for good,
+// rather than reading on with a worker that has broken once; that also ends
+// everything it had in hand, so settle({ coach: true }) resolves.
+Engine.onError = (name, msg) => {
+  if (name.startsWith('coach')) coachFailed(`The coach is off: it stopped working (${msg}). Reload the page to get it back.`);
+  else flash(`The ${name} engine stopped working (${msg}). Press "AI move" to try again, or reload the page.`, 'bad');
+};
+// Every worker reports the same failed download: say it once. A browser that
+// won't start workers: the AI plays by pip count on the page, and the coach is off.
+Engine.onWarning = (name, msg, { noWorker = false } = {}) => coachFailed(noWorker ? 'The coach is off: this browser could not start it. The AI plays by pip count.' : undefined);
+const view = new BoardView($('#board'), { onPoint, onCursor: slot => onCursor(slot), onDice });
+
+// ------------------------------------------------------------------ helpers
+
+// The two sides by the colour of their checkers (view.js LOOK: side 1 light, side 2 dark).
+const SIDE_NAME = { 1: 'Light', 2: 'Dark' };
+const aiSide = () => settings.human ? 3 - settings.human : 0;
+const humanActs = side => !settings.human || side === settings.human;
+const level = () => LEVELS[settings.level];
+const who = c => !settings.human ? SIDE_NAME[c] : c === settings.human ? 'You' : 'AI';
+// A side inside a sentence ("for you", "the AI wants").
+const whoIn = c => !settings.human ? SIDE_NAME[c] : c === settings.human ? 'you' : 'the AI';
+const capital = s => s[0].toUpperCase() + s.slice(1);
+// The two sides as speech names them, from the one place that knows: "You", "The AI", "Light".
+const name = c => capital(whoIn(c));
+const plural = (n, w) => `${n} ${n === 1 ? w : w + 's'}`;
+const diceText = diceWords;
+
+// Whose decision a position is: the side to move, or after a double the other side, which answers it.
+const actor = node => node.phase === 'answer' ? 3 - node.pos.turn : node.pos.turn;
+
+// The AI acts here by itself: its roll (or its double), its play, or its
+// answer to a double, at the end of a line or while the game is being played on.
+function isAITurn(node = game.current) {
+  const ai = aiSide();
+  return !!ai && (node.phase === 'roll' || node.phase === 'play' || node.phase === 'answer') && actor(node) === ai && (live || !node.children.length);
+}
+
+function flash(text, kind = '', quiet = false) {
+  flashMsg = { text, kind };
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { flashMsg = null; renderStatus(); }, 5000);
+  if (game) renderStatus();
+  if (!quiet) announce(text);
+}
+
+// What a node did, for the move label and the variation chips.
+function nodeText(n, short = false) {
+  const name = short ? '' : `${who(n.side)} `;
+  if (n.kind === 'roll') return short ? diceText(n.dice) : `${name}rolled ${diceText(n.dice)}`;
+  if (n.kind === 'play') {
+    // Below Strong a play on the turn line is "rolled 5 and 1": the play itself is on the board (and in a chip, in words).
+    if (coachLevel() !== 'strong') return short ? playWords(n.steps, coachLevel()) : `${name}rolled ${diceText(n.dice)}`;
+    return `${name}${short ? '' : diceText(n.dice) + ': '}${formatPlay(n.steps)}`;
+  }
+  return name + { double: 'doubled', take: 'took', pass: 'passed', resign: 'resigned' }[n.kind];
+}
+
+// ------------------------------------------------------------------ game flow
+
+// g: a game made elsewhere (a position set up by a test), else a new one.
+function newGame(g = new Game({ cube: settings.cube })) {
+  resetCoachHeight();
+  cancelAI();
+  coach.stop();
+  clearCoachViews();
+  game = g;
+  turn = null; turnNode = null; resumePaths = null; overShown = null; live = true; prompted = null;
+  flashMsg = null; autoRolled = null;
+  afterChange();
+}
+
+function afterChange() {
+  locatePt = null;
+  counting = 0;   // a countdown is its node's (proceed starts the next)
+  if (page.aiNode && game.current !== page.aiNode) cancelAI();
+  syncTurn();
+  save();
+  coach.schedule();
+  render();
+  proceed();
+  idleCheck();
+}
+
+// Keeps the turn in progress in step with the game: one for every roll the
+// player (not the AI) is to play.
+function syncTurn() {
+  const node = game.current, paths = resumePaths;
+  if (turn && turnNode === node) return;
+  turn = null; turnNode = null; resumePaths = null;
+  if (node.phase !== 'play' || page.aiNode || !humanActs(node.pos.turn)) return;
+  turn = new Turn(node.pos, node.dice);
+  turnNode = node;
+  if (paths) try { turn.resume(paths); } catch { turn = new Turn(node.pos, node.dice); }
+}
+
+// What happens next by itself: the AI's turn, the player's roll with "Roll for
+// me" (after its countdown, autoRolls), the pass when a roll can't be played, or the
+// play when the turn on the board is complete (a roll with one legal play, or
+// a finished turn found on the board after a reload).
+function proceed() {
+  drop(flowTimer); flowTimer = null;
+  const node = game.current;
+  if (page.aiNode || game.isOver(node)) return;
+  if (isAITurn(node)) { aiMove(); return; }
+  if (!live && node.children.length) return;   // looking at an earlier position
+  if (autoRolls(node)) {
+    // "Rolling in 3", 2, 1, then the roll: time to double, or to click the button and roll now.
+    counting = PACE.count;
+    const tick = () => {
+      flowTimer = later(() => {
+        flowTimer = null;
+        if (game.current !== node) return;
+        if (--counting > 0) { render(); tick(); } else { counting = 0; roll(undefined, undefined, true); }
+      }, 1000);
+    };
+    tick();
+  } else if (turn && turnNode === node && turn.forced && !turn.steps.length) {
+    flowTimer = later(() => { flowTimer = null; if (game.current === node && turnNode === node) commitPlay([]); }, PACE.pass);
+  } else if (turn && turnNode === node && turn.complete) endTurnSoon(node);
+  sayPrompt(node);
+}
+
+// The turn on the board is complete: after a pause, so the last checker is
+// seen landing (longer for a play nobody chose), it is made by itself. There
+// is no Done: Take back (or Backspace) during the pause calls it off, Take back
+// afterwards returns to the roll. On the tracked timer: settle() waits for it.
+function endTurnSoon(node) {
+  drop(flowTimer);
+  flowTimer = later(() => { flowTimer = null; if (game.current === node && turnNode === node) done(true); }, turn.forced ? PACE.only : PACE.done);
+}
+// The turn is no longer complete (a checker put back): the play is not made.
+function holdTurn() { drop(flowTimer); flowTimer = null; }
+
+// "Now": the game stands at the end of its line and a side is to roll (or to
+// double). The board then draws none of the play before's dice (the button to
+// roll is the only thing like dice there), but keeps its arrows, so the player
+// sees where the other side moved, until the roll; after a roll "Roll for me"
+// made (autoRolled), until the first checker moves. A finished game is not
+// now: its last play keeps its arrows and dice.
+// The present is the end of the line, or a position gone back to in play
+// (`live`: a take-back, Try again), not one being stepped through.
+const present = node => node === game.current && (live || !node.children.length) && !game.isOver(node);
+const isNow = node => present(node) && node.phase === 'roll';
+const atEnd = present;
+// The arrows of the play before are up at the end of the line (see isNow);
+// dice in the air are the roll begun (not on the record until they settle).
+const keepsArrows = node => atEnd(node) && (node.phase === 'roll' && node.kind === 'play' && node.steps.length > 0 && !page.rolling
+  || node === autoRolled && node.parent.kind === 'play' && node.parent.steps.length > 0 && !(turn && turnNode === node && turn.steps.length));
+
+function canRoll(node = game.current) {
+  if (page.aiNode || page.rolling) return false;   // dice in the air: the roll is already made
+  return node.phase === 'opening' || (node.phase === 'roll' && humanActs(node.pos.turn));
+}
+const canDouble = (node = game.current) => !page.aiNode && !page.rolling && game.canDouble(node) && humanActs(node.pos.turn);
+// A double is waiting for the player's answer (in study mode, either side's):
+// the take-or-pass dialog is up. Not while stepping through an earlier position.
+const mustAnswer = (node = game.current) => !page.aiNode && node.phase === 'answer' && humanActs(actor(node)) && (live || !node.children.length);
+const canDone = () => !page.aiNode && !!turn && turnNode === game.current && turn.complete;
+
+// Dice already rolled here are rolled again: taking back never gives new dice.
+function replayDice(node) {
+  const c = node.lastChild && node.lastChild.kind === 'roll' ? node.lastChild : node.children.find(n => n.kind === 'roll');
+  return c ? c.dice : null;
+}
+const freshDice = node => replayDice(node) || (node.phase === 'opening' ? openingRoll(diceRand) : rollDice(diceRand));
+
+// ------------------------------------------------------------------ the dice in the air
+// The roll effect, the dice in the air (page.rolling) and cancelRoll()
+// (src/page/dice-roll.js). Its hooks are all made above, or hoisted.
+page.diceRoll = makeDiceRoll({
+  vars: {
+    get fast() { return fast; },
+  },
+  later, drop, render, renderBoard,
+});
+const { cancelRoll, rollEffect } = page.diceRoll;
+
+// The half the dice to roll are on: the roller's; at the opening the player's.
+const rollSide = node => node.phase === 'opening' ? settings.human || 1 : node.pos.turn;
+const diceOk = (node, d) => d.every(v => Number.isInteger(v) && v >= 1 && v <= 6) && !(node.phase === 'opening' && d[0] === d[1]);
+
+// The player's roll: the dice clicked, the Roll button, Space, or "Roll for
+// me". With two numbers the dice are set (study mode, tests).
+// auto: the page rolled for the player ("Roll for me"), who has done nothing:
+// what is being said or shown (a discarded save, say) stays.
+// The dice are decided here, shown in the air (rollEffect), and then made:
+// true means the roll is on its way, and a second call returns false.
+function roll(d1, d2, auto = false) {
+  const node = game.current;
+  if (!canRoll(node)) return false;
+  const set = d1 != null && d2 != null;
+  const dice = set ? [d1, d2] : freshDice(node);
+  if (!diceOk(node, dice)) {
+    flash(node.phase === 'opening' && d1 === d2 ? 'The opening roll can\'t be a double: each side rolls one die and the higher one starts.' : 'Each die is a number from 1 to 6.', 'bad');
+    return false;
+  }
+  if (!auto) { hush(); flashMsg = null; }   // the player has moved on: the line says what the roll means
+  holdTurn(); counting = 0;   // a countdown the click overtook ends here
+  picked = [0, 0];
+  playSound('dice');
+  if (!rollEffect(rollSide(node), dice, () => rolled(node, dice, auto))) return rolled(node, dice, auto);
+  return true;
+}
+
+// The dice on the board were clicked, or Enter or Space pressed on them.
+function onDice() {
+  if (swallowClick) { swallowClick = false; return; }   // the tap only ended a kept preview
+  if (roll()) focusBoard();
+}
+
+// The dice have settled: the roll goes on the record and the turn begins.
+function rolled(node, dice, auto = false) {
+  if (game.current !== node) return false;
+  const next = game.roll(dice);
+  if (!next) { render(); return false; }
+  autoRolled = auto ? next : null;
+  live = true;
+  clearCoachViews();
+  sayRoll(next);
+  if (next.cubeGrade) next.announced = false;   // the same roll again: a missed double is said again
+  afterChange();
+  announceGrade(next);
+  return true;
+}
+
+// Ends a turn with the play made: the player's finished turn, the AI's last checker, or a pass.
+// mine: the player chose it. Playing on from a tried line keeps that line: no
+// more "Back to my move" (on the node reached: a play tried before is the same node).
+// only: the roll had one legal play, made for the player: said as that.
+function commitPlay(steps, mine = false, only = false) {
+  const node = game.current;
+  const next = game.play(steps);
+  if (!next) return false;
+  if (mine) keepLine(next);
+  live = true;
+  clearCoachViews();
+  // The same play again after Try again: its grade is said again.
+  if (next.grade) next.announced = false;
+  announce(only ? `Only one play: ${stepWords(steps)}.` : playPhrase(name(node.pos.turn), steps, node.dice));
+  afterChange();
+  announceGrade(next);
+  if (game.isOver()) gameOver();
+  return true;
+}
+
+// The complete turn on the board is made. The page calls it by itself
+// (auto: what is being said goes on), and it is a hook for tests.
+function done(auto = false) {
+  if (!canDone()) return false;
+  if (!auto) hush();
+  flashMsg = null;
+  return commitPlay(turn.steps, true, turn.forced);
+}
+
+// A click on the board: picks a checker up, puts it down, or moves it.
+function onPoint(slot) {
+  if (swallowClick) { swallowClick = false; return; }
+  if (page.armed) { disarm(); return; } // (keyboard) the board only ends the preview
+  if (page.aiNode || page.rolling) return;   // the AI's turn, from its roll to its last checker, or dice in the air: clicks do nothing
+  const node = game.current;
+  if (!turn || turnNode !== node) {
+    if (autoRolls(node)) return;   // the countdown's line already says what comes (a flash would freeze it)
+    if (canRoll(node)) flash(`${rollWords(node)} first.`);
+    else if (node.phase === 'play') flash('It\'s the AI\'s turn in this position. Press "AI move" to let it play, or step forward.');
+    return;
+  }
+  const side = node.pos.turn, before = turn.steps.length;
+  const r = turn.click(pointOf(side, slot));
+  if (r === 'moved') {
+    hush();
+    checkerSound(turn.steps.slice(before).some(s => s.hit));
+    save();
+    // The last checker ends the turn: the play is said whole when it is made, a moment later.
+    if (turn.complete) endTurnSoon(node); else announce(`Moved ${stepWords(turn.steps.slice(before))}.`);
+  } else if (r === 'selected') {
+    announce(pickupPhrase(turn.targets()));
+  } else if (r === 'cleared') announce('Put down.');
+  else if (r === 'none' && !turn.complete && typeof slot === 'number' && node.pos.pts[side][pointOf(side, slot)]) {
+    playSound('illegal');
+    announce('That checker cannot move.');
+  } else if (r === 'none' && !turn.complete) announce('Nothing to move here.');
+  render();
+}
+
+// Keyboard users keep their place: the board takes focus back when a button they pressed is done with.
+const focusBoard = () => { if (lastPointer === '') view.focusBoard(); };
+
+function undoStep() {
+  if (page.aiNode || !turn || turnNode !== game.current || turn.forced || !turn.steps.length) return false;
+  turn.undo();
+  holdTurn();
+  playSound('undo');
+  save(); render();
+  announce('Checker put back.');
+  return true;
+}
+
+// Where Take back goes: the player's last decision; in study mode either side's.
+function takeBackTarget() {
+  const cur = game.current;
+  if (settings.human) return game.decisionBefore(cur, settings.human);
+  const a = game.decisionBefore(cur, 1), b = game.decisionBefore(cur, 2);
+  return !a ? b : !b ? a : a.depth > b.depth ? a : b;
+}
+
+function takeBack() {
+  // In the middle of your own turn: first the checkers moved so far go back (same dice).
+  if (!page.aiNode && turn && turnNode === game.current && !turn.forced && turn.steps.length) {
+    while (turn.steps.length) turn.undo();
+    holdTurn();
+    playSound('undo');
+    save(); render();
+    announce('All checkers put back.');
+    return true;
+  }
+  const target = takeBackTarget();
+  if (!target) return false;
+  cancelAI();
+  clearCoachViews();
+  playSound('undo');
+  game.goTo(target);
+  overShown = null; live = true; prompted = null;   // the prompt for what to do now is said again
+  announce(`Taken back. ${positionPhrase(target, name)}`);
+  afterChange();
+  return true;
+}
+
+function resign() {
+  if (game.isOver()) return false;
+  if (!settings.human) { flash('In study mode there is no opponent to resign to.'); return false; }
+  cancelAI();
+  const next = game.resign(settings.human);
+  if (!next) { afterChange(); return false; }
+  keepLine(next);   // a resignation is always real, whatever line it is made on
+  live = true;
+  afterChange();
+  gameOver();
+  return true;
+}
+
+// ------------------------------------------------------------------ AI opponent
+// The AI's turn and cancelAI() (src/page/ai-turn.js). Made here rather than in
+// the page object above: its hooks name helpers made after that. save is
+// page.persist's, answered and offer page.cubeUI's, made further down:
+// reached when called.
+page.ai = makeAITurn({
+  vars: {
+    get game() { return game; },
+    get settings() { return settings; },
+    get rolling() { return page.rolling; },
+    get aiRand() { return aiRand; },
+    set turn(t) { turn = t; },
+    set turnNode(n) { turnNode = n; },
+    set live(on) { live = on; },
+  },
+  opponent, coach, PACE, later, drop, idleCheck, cancelRoll, rollEffect,
+  isAITurn, level, actor, aiSide, who, diceText, freshDice, sayRoll: node => sayRoll(node), syncTurn, save: () => save(), coachFailed,
+  answered: (take, mine) => answered(take, mine), offer: mine => offer(mine), commitPlay, render, renderBoard, renderPlayers, flash,
+  playSound, checkerSound,
+});
+const { aiMove } = page.ai;
+// Overtakes the AI's turn and the dice in the air (page.ai's cancelAI).
+function cancelAI() { page.ai.cancelAI(); }
+
+// ------------------------------------------------------------------ coach
+
+// The reading in the background, the grades and the luck are in coach-queue.js.
+// Every play is graded (the totals after a game are for both sides); isGraded
+// says whose grades are shown and said.
+const isGraded = node => gradesNode(node, settings.human, settings.gradeAI);
+const coachLevel = () => resolveLevel(settings.coachFor, settings.level);
+
+// The engine's data could not be had (the AI plays by pip count), or a coach
+// engine broke: the coach says nothing from here on.
+function coachFailed(why = 'The coach is off: its data could not be loaded.') {
+  if (coachOff) return;
+  coachOff = true;
+  coachNote = why;
+  announce(why);
+  coach.turnOff();
+  clearCoachViews();
+  if (game) render();
+  idleCheck();
+}
+
+// A read arrived: redraw, but not once for every engine's tick.
+let coachRender = 0;
+function onRead() {
+  announceLuck();
+  if (fast) { render(); return; }
+  // setTimeout rather than requestAnimationFrame: rAF stalls in hidden tabs and panes.
+  if (!coachRender) coachRender = setTimeout(() => { coachRender = 0; render(); }, 30);
+}
+function flushCoachRender() {
+  if (!coachRender) return;
+  clearTimeout(coachRender);
+  coachRender = 0;
+  render();
+}
+
+// The AI's double while the player has still to answer it: the coach says nothing that would give the answer away.
+const heldBack = node => node.kind === 'double' && node === game.current && mustAnswer(node);
+
+// How lucky or unlucky the roll just made was, said once when the coach has
+// measured it (not while stepping through an old game, where it is on show).
+function announceLuck() {
+  const n = game.current, r = n.kind === 'roll' ? n : n.kind === 'play' ? n.parent : null;
+  if (!live || coachOff || !r || r.luckSaid) return;
+  const text = luckText(luckLabel(r.luck), name(r.side));
+  if (!text) return;
+  r.luckSaid = true;
+  announce(`${diceText(r.dice)}: ${text}`);
+}
+
+// The coach's verdict on a play or a cube decision in its card, said once.
+// One the player has left behind (taken back, or stepped away from) is not
+// in the card and is not said.
+function announceGrade(node) {
+  if (node.announced || !gradeOf(node) || !settings.show.grades || !isGraded(node) || heldBack(node) || !cardEntries().includes(node)) return;
+  node.announced = true;
+  announce(node.grade ? gradeSpeech(node) : cubeSpeech(node));
+}
+
+const nodeById = id => {
+  for (const stack = [game.root]; stack.length;) {
+    const n = stack.pop();
+    if (n.id === id) return n;
+    stack.push(...n.children);
+  }
+  return null;
+};
+
+// ------------------------------------------------------------------ the coach on request
+// The hint, Their idea, the Try preview, Try it instead, Back to my move and
+// Find better moves yourself, and what the coach shows on request
+// (page.hintOn, page.threat, page.peek, page.pinned, page.armed, page.ending)
+// (src/page/coach-actions.js). Made before the card, which calls into it; what
+// it needs from the card, and cubeHint (page.cubeUI's), is reached when called.
+page.coachActions = makeCoachActions({
+  vars: {
+    get game() { return game; },
+    get settings() { return settings; },
+    get coachOff() { return coachOff; },
+    get turn() { return turn; },
+    get turnNode() { return turnNode; },
+    get aiNode() { return page.aiNode; },
+    set live(on) { live = on; },
+    set overShown(n) { overShown = n; },
+  },
+  coach, whoIn, diceText, coachLevel, canRoll, cubeHint: node => cubeHint(node),
+  feedbackNode: () => feedbackNode(), sideCtx: side => sideCtx(side), cubeSpeech: node => cubeSpeech(node),
+  cancelAI, afterChange, goTo, gameOver: () => gameOver(), render, renderBoard, renderStatus, announce, flash, playSound,
+});
+const {
+  clearCoachViews, hintsFor, hintsWanted, toggleHint, threatPlay, toggleThreat, threatHtml,
+  showPlay, disarm, peekAt, tryInstead, backToMine, retry, reveal,
+} = page.coachActions;
+
+// ------------------------------------------------------------------ the coach's card
+// The card (renderCoach, and its resize listener: setupCoachCard, from
+// setupControls), the words of the coach's verdicts and which plays
+// and cube decisions the card is about (src/page/coach-card.js). Its hooks are
+// made above, or hoisted; cubeHint and tryCube are page.cubeUI's, made
+// further down: reached when called.
+page.coachCard = makeCoachCard({
+  vars: {
+    get game() { return game; },
+    get settings() { return settings; },
+    get turn() { return turn; },
+    get turnNode() { return turnNode; },
+    get aiNode() { return page.aiNode; },
+    get coachOff() { return coachOff; },
+    get coachNote() { return coachNote; },
+    get lastPointer() { return lastPointer; },
+    get threat() { return page.threat; },
+    get peek() { return page.peek; },
+    get armed() { return page.armed; }, set armed(n) { page.coachActions.armed = n; },
+  },
+  $, coach, SIDE_NAME, who, whoIn, diceText, isGraded, coachLevel, heldBack, setHTML, announce,
+  hintsWanted, hintsFor, cubeHint: node => cubeHint(node), threatHtml, peekAt, tryInstead, tryCube: node => tryCube(node), backToMine, retry, reveal,
+});
+const {
+  recentPlays, feedbackNode, cardEntries, cubeFeedbackNode, sideCtx, reasonsFor, answerTexts, chipSpec,
+  gradeSpeech, CUBE_DID, cubeSpeech, renderCoach, resetCoachHeight, setupCoachCard,
+} = page.coachCard;
+
+// ------------------------------------------------------------------ game over
+// Game over, the result and the ladder, and the score panel with the totals
+// and the key moments (src/page/review.js). Its hooks are made above, or
+// hoisted; save and kept are page.persist's, made further down: reached when
+// called.
+page.review = makeReview({
+  vars: {
+    get game() { return game; },
+    get settings() { return settings; },
+    get coachOff() { return coachOff; },
+    get storage() { return storage; },
+    get score() { return score; }, set score(s) { score = s; },
+    get overShown() { return overShown; }, set overShown(n) { overShown = n; },
+  },
+  $, coach, SIDE_NAME, name, diceText, plural, turnOf, coachLevel, reasonsFor, answerTexts, sideCtx, CUBE_DID,
+  setHTML, announce, flash, playSound, save: () => save(), kept: written => kept(written), render, goTo, openNewGame,
+  exportGame: () => exportGame(),
+});
+const { gameOver, resultText, ladderLevel, renderScorePanel } = page.review;
+
+// ------------------------------------------------------------------ the cube
+// The player's double and answer, the double and the answer on the record,
+// the take-or-pass dialog, the Double button, cubeHint and tryCube
+// (src/page/cube-ui.js). Made after the coach's card and the review, whose
+// cubeFeedbackNode, CUBE_DID and gameOver it takes; the AI's turn and the
+// coach's modules, made before it, reach its functions when they call them.
+page.cubeUI = makeCubeUI({
+  vars: {
+    get game() { return game; },
+    get settings() { return settings; },
+    get coachOff() { return coachOff; },
+    set live(on) { live = on; },
+    set overShown(n) { overShown = n; },
+    set flashMsg(m) { flashMsg = m; },
+  },
+  $, coach, SIDE_NAME, name, who, diceText, humanActs, canDouble, mustAnswer, freshDice, focusBoard,
+  cubeFeedbackNode, CUBE_DID, clearCoachViews, cancelAI, announce, announceGrade, afterChange, gameOver, playSound,
+});
+const {
+  double, offer, answer, answered, syncDoubleDlg, syncDoubleBtn, setupCubeControls, cubeHint, tryCube,
+} = page.cubeUI;
+
+// ------------------------------------------------------------------ navigation
+
+function goTo(node, { verdict: sayVerdict = true } = {}) {
+  cancelAI();
+  clearCoachViews();
+  game.goTo(node);
+  live = false;
+  // Stepping through a game: the play, and the coach's verdict on it when there is one.
+  const graded = sayVerdict && !!gradeOf(node) && isGraded(node) && settings.show.grades && !heldBack(node);
+  if (graded) node.announced = true;
+  const over = game.result(node);
+  announce(`${positionPhrase(node, name)}${over ? ` ${resultPhrase(over, name)}` : ''}${graded ? ` ${node.grade ? gradeSpeech(node) : cubeSpeech(node)}` : ''}`);
+  afterChange(); // back at the newest position with the AI to move, it moves
+}
+
+function nav(where) {
+  const cur = game.current;
+  if (where === 'first') goTo(game.root);
+  else if (where === 'prev' && cur.parent) goTo(cur.parent);
+  else if (where === 'next') { const n = cur.lastChild || cur.children[0]; if (n) goTo(n); }
+  else if (where === 'last') { const line = game.line(); goTo(line[line.length - 1]); }
+}
+
+// ------------------------------------------------------------------ rendering
+
+// Replaces an element's HTML only when it changed, so a coach tick doesn't
+// rebuild buttons under the pointer (and take their focus). A focused button
+// that is rebuilt (same id, or same data-act and data-id) keeps the focus.
+function setHTML(el, html) {
+  if (el._html === html) return;
+  el._html = html;
+  const f = document.activeElement;
+  const sel = f && f !== el && el.contains(f) && (f.id ? `#${CSS.escape(f.id)}`
+    : ['act', 'id', 'chip'].filter(k => f.dataset && f.dataset[k]).map(k => `[data-${k}="${CSS.escape(f.dataset[k])}"]`).join(''));
+  el.innerHTML = html;
+  const again = sel && el.querySelector(sel);
+  // The focus put back is not the player's: a chip or Try button given it again shows nothing
+  // (what the card shows was settled before this redraw, or ended by it).
+  restoring = true;
+  try { if (again) again.focus({ preventScroll: true }); } finally { restoring = false; }
+}
+
+// Graph dot for a play or a cube decision flagged at the coach's level.
+function graphMark(node) {
+  const g = gradeOf(node);
+  if (!g || !isGraded(node) || heldBack(node)) return null;
+  const shown = levelGrade(g, coachLevel());
+  return shown.flagged ? { color: shown.color, small: shown.key === 'inaccuracy' } : null;
+}
+
+function render() {
+  renderBoard();
+  renderPlayers();
+  renderCoach();
+  renderScorePanel();
+  renderNav();
+  renderStatus();
+  // The player's chance of winning goes up; in study mode, Light's.
+  renderGraph($('#graph'), game.line(), game.current, goTo, graphMark, { side: settings.human || 1 });
+  labelGraph();
+  renderReview();
+  syncDoubleDlg();
+}
+
+// The graph in words: how far the game has gone, where it stands, and how many plays were flagged.
+function labelGraph() {
+  const line = game.line(), at = line.indexOf(game.current), flagged = line.filter(n => graphMark(n)).length;
+  let read = null;
+  const opening = game.current.phase === 'opening';   // nobody is on roll yet: no chance to give
+  if (!opening) for (let n = game.current, k = 0; n && k < 4 && !read; n = n.parent, k++) if (n.analysis && n.analysis.side1Win != null) read = n;
+  const left = settings.human || 1, p = !read ? null : Math.round((left === 1 ? read.analysis.side1Win : 1 - read.analysis.side1Win) * 100);
+  $('#graph').setAttribute('aria-label', `Win chance graph: ${plural(line.length - 1, 'position')} so far, now at position ${Math.max(at, 0)}. ` +
+    `${opening ? '' : p === null ? 'Not read yet. ' : `Chance for ${whoIn(left)}: ${p} percent. `}${flagged ? `${plural(flagged, 'flagged decision')}.` : 'No flagged decisions.'}`);
+}
+
+// The cube as the board draws it at a node (null without the cube), with what
+// it means in words (access.js cubeLabel). offered: a double waits for its
+// answer, and the cube shows what it would be turned to.
+function cubeShownAt(node, offered) {
+  if (!game.cubeOn) return null;
+  const c = node.pos.cube;
+  const cube = offered ? { value: c.value * 2, owner: c.owner, offered: true } : { ...c, offered: false };
+  return { ...cube, label: cubeLabel(cube, whoIn) };
+}
+
+// Which of the dice shown (two, or four for a double) the steps have used.
+function usedDice(dice, steps) {
+  if (dice[0] === dice[1]) return [0, 1, 2, 3].map(i => i < steps.length);
+  const left = steps.map(s => s.die);
+  return dice.map(d => { const i = left.indexOf(d); if (i >= 0) left.splice(i, 1); return i >= 0; });
+}
+
+// What is on the board: the position with the checkers moved so far this
+// turn (by the player, or by the AI as far as its play has been shown).
+function shown() {
+  const node = game.current;
+  const steps = page.ai.anim && page.ai.anim.node === node ? page.ai.anim.steps : turn && turnNode === node ? turn.steps : null;
+  return { node, steps, pos: steps ? applySteps(node.pos, steps) : node.pos };
+}
+
+// The dice on the board: the roll being played, or the roll that led to an
+// earlier position or to the end of a game, on its own side's half. Not "now"
+// (isNow), where the next side is to roll: only the dice to click are up there.
+// roll: its node.
+function shownDice() {
+  const { node, steps } = shown();
+  if (node.phase === 'play') return { side: node.pos.turn, dice: node.dice, used: usedDice(node.dice, steps || []), roll: node };
+  if (node.kind === 'play' && !isNow(node)) return { side: node.side, dice: node.dice, used: usedDice(node.dice, node.steps), roll: node.parent };
+  return null;
+}
+
+// The player's points (as slots) with a checker that can move now: the dice
+// settled, the turn the player's own, nothing picked up (then the destinations
+// show instead). Not for a roll with nothing to choose, and not while stepping
+// through earlier positions (a roll gone back to for another try is the player's again).
+function movableSlots(node = game.current) {
+  if (page.aiNode || page.rolling || page.peek || !turn || turnNode !== node || turn.selected !== null) return [];
+  if (!live && node.children.length && !node.retry) return [];
+  return turn.movablePoints().map(i => slotOf(node.pos.turn, i));
+}
+
+// A play as the board previews it: a translucent checker where each one ends
+// up, and arrows along the way.
+function ghostsOf(side, steps) {
+  const out = [];
+  for (const st of steps) {
+    const i = out.findIndex(g => g.slot === slotOf(side, st.from));
+    if (i >= 0) out.splice(i, 1);          // the same checker moving on
+    out.push({ slot: slotOf(side, st.to), side });
+  }
+  return out;
+}
+const arrowsOf = (side, steps) => steps.map(st => ({ fromSlot: slotOf(side, st.from), toSlot: slotOf(side, st.to), side }));
+
+// The rolls that hit each of a side's blots (concepts.js), kept for the
+// positions on show: every redraw asks, and each answer plays out 21 rolls.
+const shotCache = new Map();
+function shotsOn(pos, side) {
+  const key = `${side}|${pos.pts[1].join()}|${pos.pts[2].join()}`;
+  if (!shotCache.has(key)) {
+    if (shotCache.size > 200) shotCache.clear();
+    shotCache.set(key, shots(pos, side));
+  }
+  return shotCache.get(key);
+}
+
+// The badges on the board, one to a slot: the points this roll can make,
+// the blots and how many rolls hit them, and a flagged play.
+function boardMarks(node, pos) {
+  const sh = settings.show, side = node.pos.turn, marks = new Map();
+  if (sh.make && !page.aiNode && turn && turnNode === node && !turn.forced) {
+    node.makeable ||= makeable(node.pos, node.dice);
+    for (const i of node.makeable) if (pos.pts[side][i] < 2) marks.set(slotOf(side, i), { color: MARK.make, label: '+' });
+  }
+  // The blots in danger: the mover's as its play stands, or before a roll
+  // those of the side that waits.
+  const risk = node.phase === 'play' ? side : node.phase === 'roll' ? 3 - side : 0;
+  if (risk && (sh.shots || (page.threat === node && threatPlay(node) === node))) {
+    for (const b of shotsOn(pos, risk).blots) if (b.rolls) marks.set(slotOf(risk, b.point), { color: MARK.shot, label: b.rolls });
+  }
+  if (sh.grades && node.kind === 'play' && node.steps.length && node.grade && isGraded(node)) {
+    const g = levelGrade(node.grade, coachLevel());
+    if (g.key === 'mistake' || g.key === 'blunder') marks.set(slotOf(node.side, node.steps.at(-1).to), { color: g.color, label: g.key === 'blunder' ? '??' : '?' });
+  }
+  return [...marks].map(([slot, m]) => ({ slot, ...m }));
+}
+
+function renderBoard() {
+  const sh = settings.show;
+  labelBoard();
+  if (page.peek) {
+    // A play shown (a chip, or Try's preview): the roll it was played from, its dice, and the play in its colour.
+    const n = page.peek.node, by = n.pos.turn, color = page.peek.color, paint = list => color ? list.map(x => ({ ...x, color })) : list;
+    view.render({ pos: n.pos, bottom: settings.human || 1, numbers: sh.numbers, pips: sh.pips, dice: n.dice, used: [], diceSide: by,
+      cube: cubeShownAt(n, false),
+      ghost: paint(ghostsOf(by, page.peek.steps)), last: paint(arrowsOf(by, page.peek.steps)), locate: locatePt });
+    return;
+  }
+  const { node, steps, pos } = shown(), side = node.pos.turn;
+  const s = { pos, bottom: settings.human || 1, numbers: sh.numbers, pips: sh.pips, dice: null, locate: locatePt };
+  const d = shownDice();
+  if (d) {
+    s.dice = d.dice; s.used = d.used; s.diceSide = d.side;
+    const lucky = luckLabel(d.roll.luck);
+    if (lucky) s.diceNote = lucky;
+  }
+  // A cube being offered shows what it would be turned to.
+  if (game.cubeOn) s.cube = cubeShownAt(node, node.phase === 'answer');
+  // Dice in the air: spinning on the roller's half, in place of the last roll, to land on the roll. Else, dice waiting to be clicked.
+  if (page.rolling) { const r = page.rolling; s.dice = r.dice; s.used = []; s.diceSide = r.side; s.rolling = { t: r.t, spins: r.spins }; delete s.diceNote; }
+  else if (canRoll(node)) { s.rollable = true; s.rollSide = rollSide(node); s.rollLabel = rollWords(node); }
+  if (page.ai.anim && page.ai.anim.node === node) s.animate = page.ai.anim.animate;
+  else if (turn && turnNode === node && !page.aiNode) {
+    if (turn.selected !== null) s.selected = slotOf(side, turn.selected);
+    if (sh.targets) s.targets = turn.targets().map(t => slotOf(side, t));
+    s.movable = movableSlots(node);
+  }
+  // The play that led here, until a checker moves. At the end of the line
+  // (not a finished game) only while the side to roll has not rolled
+  // (keepsArrows: "Roll for me"'s roll keeps them until a checker moves).
+  if (sh.last && !(steps && steps.length)) {
+    const p = node.kind === 'play' ? node : node.kind === 'roll' && node.parent.kind === 'play' ? node.parent : null;
+    if (p && (!atEnd(node) || keepsArrows(node))) s.last = arrowsOf(p.side, p.steps);
+  } else if (sh.last && turn && turnNode === node && turn.forced) s.last = arrowsOf(side, steps);
+  // The coach's best play for this roll, until a checker moves.
+  const hints = hintsWanted() ? hintsFor(node) : null;
+  if (hints) node.helped = true; // the best plays were on show here: a good play isn't "found" alone
+  if (hints && hints.length && !(steps && steps.length)) { s.ghost = ghostsOf(side, hints[0].steps); s.last = arrowsOf(side, hints[0].steps); }
+  const marks = boardMarks(node, pos);
+  if (marks.length) s.marks = marks;
+  view.render(s);
+}
+
+function renderPlayers() {
+  const { node, pos } = shown(), over = game.isOver(node);
+  for (const c of [1, 2]) {
+    const el = $('#p' + c);
+    // The AI's level in a span of its own: a phone's layout leaves it out (style.css).
+    const name = el.querySelector('.pname');
+    if (!settings.human || c === settings.human) name.textContent = !settings.human ? SIDE_NAME[c] : 'You';
+    else name.replaceChildren('AI', Object.assign(document.createElement('span'), { className: 'plevel', textContent: ` (${level().name})` }));
+    el.querySelector('.count').textContent = pos.pips(c);
+    el.querySelector('.off').textContent = `${pos.off(c)} off`;
+    el.classList.toggle('turn', !over && node.phase !== 'opening' && actor(node) === c);
+    el.classList.toggle('thinking', !!page.aiNode && page.aiNode.pos.turn === c);
+  }
+  const sc = $('#score');
+  sc.hidden = !settings.human;
+  sc.textContent = `You ${score.you} · AI ${score.ai}`;
+}
+
+// "2 mistakes", "1 inaccuracy", "3 big mistakes".
+const countLabel = (n, label) => `${n} ${n === 1 ? label : label.endsWith('y') ? label.slice(0, -1) + 'ies' : label + 's'}`;
+
+// Under the graph: how many of each side's graded plays and cube decisions were flagged.
+function renderReview() {
+  const el = $('#review'), level = coachLevel(), line = game.line();
+  const row = c => {
+    const counts = {};
+    let n = 0;
+    for (const node of line) {
+      if (node.side !== c || !gradeOf(node) || !isGraded(node) || heldBack(node)) continue;
+      n++;
+      const g = levelGrade(gradeOf(node), level);
+      if (g.flagged) counts[g.key] = (counts[g.key] || 0) + 1;
+    }
+    if (!n) return '';
+    const pills = ['blunder', 'mistake', 'inaccuracy'].filter(k => counts[k])
+      .map(k => `<span class="pill" style="--pill:${GRADES[k].color};--pill-ink:${GRADES[k].ink}">${countLabel(counts[k], gradeLabel(k, level).toLowerCase())}</span>`).join(' ');
+    return `<div class="rv-row"><span class="chk-icon ${c === 1 ? 'light' : 'dark'}"></span><b>${who(c)}</b>${pills || '<span class="muted">no mistakes yet</span>'}</div>`;
+  };
+  setHTML(el, coachOff ? '' : row(1) + row(2));
+}
+
+// The turn a node belongs to: the rolls up to it, and for a double and its
+// answer the roll still to come.
+function turnOf(node) {
+  let turns = node.kind === 'double' || node.kind === 'take' || node.kind === 'pass' ? 1 : 0;
+  for (let n = node; n.parent; n = n.parent) if (n.kind === 'roll') turns++;
+  return turns;
+}
+
+function renderNav() {
+  const node = game.current;
+  $('#moveLabel').textContent = node.parent ? `Turn ${turnOf(node)} · ${nodeText(node)}` : 'Start';
+  $('[data-nav=first]').disabled = $('[data-nav=prev]').disabled = !node.parent;
+  $('[data-nav=next]').disabled = $('[data-nav=last]').disabled = !node.children.length;
+  const mine = !page.aiNode && !!turn && turnNode === node;
+  $('#btnRoll').disabled = !canRoll(node);
+  syncDoubleBtn(node);
+  $('#btnUndo').disabled = !(mine && !turn.forced && turn.steps.length) && !takeBackTarget();
+  // A double is the AI's to answer once: not again when it has (stepping back onto it).
+  $('#btnAI').disabled = !!page.aiNode || !!page.rolling || (node.phase !== 'roll' && node.phase !== 'play' && !(node.phase === 'answer' && actor(node) === aiSide() && tookBefore(node) === null));
+  $('#btnResign').disabled = game.isOver(node) || !settings.human || node.phase === 'opening';
+  $('#btnHint').disabled = coachOff;
+  $('#btnHint').classList.toggle('on', page.hintOn);
+  $('#btnThreat').disabled = coachOff || !threatPlay(node);
+  $('#btnThreat').classList.toggle('on', page.threat === node);
+  // Study mode: the dice can be set by hand, one button for each face of each die.
+  const pick = $('#dicePick');
+  pick.hidden = !!settings.human || !canRoll(node);
+  pick.querySelectorAll('button').forEach(b => b.classList.toggle('on', picked[+b.dataset.die] === +b.dataset.v));
+
+  let html = '';
+  const sibs = node.parent ? node.parent.children : [];
+  if (sibs.length > 1) {
+    html += '<span class="muted">Variations:</span>' + sibs.map((s, i) =>
+      `<button class="chip${s === node ? ' on' : ''}" data-id="${s.id}">${i === 0 ? '★ ' : ''}${nodeText(s, true)}</button>`).join('');
+  }
+  if (node.children.length > 1) {
+    html += '<span class="muted">Continue with:</span>' + node.children.map(s =>
+      `<button class="chip" data-id="${s.id}">${nodeText(s, true)}</button>`).join('');
+  }
+  const v = $('#variations');
+  setHTML(v, html);
+  v.onclick = e => {
+    const id = +(e.target.dataset && e.target.dataset.id);
+    const target = [...sibs, ...node.children].find(n => n.id === id);
+    if (target) goTo(target);
+  };
+}
+
+// The status line: whose turn it is (bold), then what to do, in a few words and
+// no notation. A message that is not about a turn has no bold part. An earlier
+// position (stepping back through the game) says only what stood there, with no
+// bold part and nothing that reads as happening now: "AI to move 5 and 1.",
+// "You to roll." While the AI weighs the player's double, the line says the double.
+// "Your turn." for the player, "AI's turn." for the AI, "Light's turn." in study mode.
+const turnLead = c => !settings.human ? `${SIDE_NAME[c]}'s turn.` : c === settings.human ? 'Your turn.' : "AI's turn.";
+
+// "Roll for me" is about to roll here (proceed): only at a position not rolled
+// from before. Study mode never rolls by itself (the dice may be set by hand),
+// nor does an earlier position, nor one gone back to (a take-back, Try again
+// on a cube decision: the player came back to decide). It rolls with the cube
+// in play too, after a countdown (PACE.count, `counting` the seconds left) in
+// which the player may still double, or click to roll now.
+const autoRolls = node => canRoll(node) && !!settings.human && settings.autoRoll && !node.children.length;
+let counting = 0;
+
+// The button's words: "Rolling in 3" while "Roll for me" counts down; else
+// "Tap to roll" where the screen is worked by a finger (a touch screen first,
+// or the last pointer down a finger: setupControls), else "Click to roll".
+// countLine: the status line's longer form, "Rolling for you in 3".
+let touching = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const rollWords = (node = game.current) => autoRolls(node) ? `Rolling in ${counting || PACE.count}` : `${touching ? 'Tap' : 'Click'} to roll`;
+const countLine = () => `Rolling for you in ${counting || PACE.count}`;
+
+// What a side playing by hand is asked to do with its roll, in the position as
+// it stands (the steps made so far included): a hit checker comes in first;
+// with every checker home and none off yet, bearing off is open.
+function moveLine(pos, c, dice) {
+  const move = `move ${diceText(dice)}.`, own = pos.pts[c];
+  if (own[BAR]) return `One of your checkers was hit. Bring it back in first: ${move}`;
+  if (pos.off(c) === 0 && own.every((n, i) => i < 6 || !n)) return `All your checkers are home. You can bear them off now: ${move}`;
+  return capital(move);
+}
+
+function renderStatus() {
+  const el = $('#message');
+  let lead = '', text = '', kind = '', before = '';
+  const node = game.current, c = node.pos.turn, mine = !!turn && turnNode === node;
+  if (page.peek) text = page.peek.best ? `Coach's choice: ${page.peek.text}.` : `Showing: ${page.peek.text}.`;
+  else if (flashMsg) { text = flashMsg.text; kind = flashMsg.kind; }
+  else if (page.aiNode && page.aiNode.phase === 'answer') { const d = page.aiNode.pos.turn; lead = `${who(d)} doubled.`; text = `${who(3 - d)} to take or pass.`; }
+  else if (page.aiNode) { lead = turnLead(settings.human ? aiSide() : actor(page.aiNode)); text = page.aiNode.phase === 'roll' ? 'Rolling…' : 'Moving…'; }
+  else if (game.isOver(node)) text = `Game over. ${resultText(game.result(node))}`;
+  else if (page.rolling) { lead = node.phase === 'opening' ? '' : turnLead(c); text = 'Rolling…'; }
+  else {
+    // Short, so the line never wraps further and moves the controls below it.
+    if (node.children.length && !live) before = 'Earlier position · ';
+    const first = canDouble(node) ? ', or double first' : '';
+    if (node.phase === 'opening') text = before ? 'The start of the game.' : autoRolls(node) ? `${countLine()}…` : `${rollWords(node)} and see who starts.`;
+    else if (before && node.phase === 'answer') text = `${who(c)} doubled. ${who(3 - c)} to take or pass.`;
+    else if (before && node.phase === 'roll') text = `${who(c)} to roll.`;
+    else if (before && node.phase === 'play') text = `${who(c)} to move ${diceText(node.dice)}.`;
+    else if (node.phase === 'answer') { lead = `${who(c)} doubled.`; text = `${who(3 - c)} to take or pass.`; }
+    else {
+      lead = turnLead(c);
+      const acts = humanActs(c);
+      if (node.phase === 'roll') text = !acts ? 'Rolling…' : autoRolls(node) ? (first ? `${countLine()}${first}.` : `${countLine()}…`) : `${rollWords(node)}${first}.`;
+      else if (!acts) text = 'Moving…';
+      else if (!mine) text = moveLine(node.pos, c, node.dice);
+      else if (turn.forced && !turn.steps.length) text = `${capital(diceText(node.dice))}: no move is possible.`;
+      else if (turn.forced) text = 'Only one move is possible; it is made for you.';
+      else if (turn.complete) text = 'Done.';
+      else text = moveLine(applySteps(node.pos, turn.steps), c, node.dice);
+    }
+  }
+  const plain = before + lead + (lead && text ? ' ' : '') + text;
+  // aria-live: don't re-announce on every redraw, so compare the plain text (and where the bold part is).
+  const bold = el.querySelector('.who');
+  if (el.textContent !== plain || (bold ? bold.textContent : '') !== lead) {
+    el.textContent = before;
+    if (lead) { const b = document.createElement('b'); b.className = 'who'; b.textContent = lead; el.append(b); }
+    el.append(lead && text ? ' ' + text : text);
+  }
+  el.className = `message ${kind}`;
+}
+
+// ------------------------------------------------------------------ persistence
+// Saving and loading, the "not being saved" line, Save game and Load game
+// (src/page/persist.js). Made here rather than in the page object above: its
+// hooks name helpers made after that.
+page.persist = makePersist({
+  vars: {
+    get game() { return game; }, set game(g) { game = g; },
+    get settings() { return settings; }, set settings(s) { settings = s; },
+    get turn() { return turn; }, set turn(t) { turn = t; },
+    get turnNode() { return turnNode; }, set turnNode(n) { turnNode = n; },
+    set resumePaths(p) { resumePaths = p; },
+    set overShown(n) { overShown = n; },
+    set live(on) { live = on; },
+  },
+  DEFAULTS, COACH_DEPTHS, SIDE_NAME, level, plural, flash,
+  saveNote: () => $('#saveNote'),
+  cancelAI, stopCoach: () => coach.stop(), clearCoachViews, resetCoachHeight, syncOptions, afterChange,
+});
+const { storage, save, kept, load, exportGame, importGame } = page.persist;
+
+// ------------------------------------------------------------------ keys
+// The page's keys (setupKeys, from setupControls) and the toggle-key table
+// (TOGGLES, imported above), the board's cursor readout (onCursor) and its
+// name (labelBoard), the prompt for what to do now (sayPrompt) and the roll
+// said (sayRoll) (src/page/keys.js). Made after persistence, whose save it
+// takes; the board's view and the AI's turn, made before it, reach onCursor
+// and sayRoll when they call them.
+page.keys = makeKeys({
+  vars: {
+    get game() { return game; },
+    get settings() { return settings; },
+    get turn() { return turn; },
+    get turnNode() { return turnNode; },
+    get aiNode() { return page.aiNode; },
+    get flowTimer() { return flowTimer; },
+    get prompted() { return prompted; }, set prompted(n) { prompted = n; },
+    set picked(p) { picked = p; },
+  },
+  $, view, SIDE_NAME, name, humanActs, canRoll, canDouble, shown, shownDice, announce,
+  nav, roll, focusBoard, undoStep, double, takeBack, toggleHint, toggleThreat, clearCoachViews, render, syncOptions, save,
+});
+const { sayPrompt, sayRoll, onCursor, labelBoard, setupKeys } = page.keys;
+
+// ------------------------------------------------------------------ dialogs & controls
+
+function openNewGame() {
+  const dlg = $('#newGameDlg'), f = dlg.querySelector('form');
+  f.elements.color.value = String(settings.human);
+  f.elements.level.value = String(ladderLevel()); // a finished game moves the ladder
+  f.elements.cube.checked = settings.cube;
+  dlg.returnValue = ''; // Esc keeps the previous returnValue, which would re-run newGame()
+  holdTurn(); counting = 0;   // nothing rolls or plays by itself behind the dialog; a cancel starts it again (setupDialog)
+  dlg.showModal();
+}
+
+function setupDialog() {
+  $('#levelList').innerHTML = LEVELS.map((l, i) =>
+    `<label class="level"><input type="radio" name="level" value="${i}"><span><b>${i + 1} · ${l.name}</b><small>${l.blurb}</small></span></label>`).join('');
+  const dlg = $('#newGameDlg'), f = dlg.querySelector('form');
+  dlg.addEventListener('close', () => {
+    if (dlg.returnValue !== 'ok') { render(); proceed(); return; }   // cancelled: what was held goes on
+    settings.human = +f.elements.color.value;
+    settings.level = +f.elements.level.value;
+    settings.cube = f.elements.cube.checked;
+    diceRand = undefined; aiRand = Math.random;
+    syncOptions();
+    newGame();
+    focusBoard();
+  });
+}
+
+function syncOptions() {
+  $('#optLevel').value = String(settings.level);
+  $('#optAutoRoll').checked = settings.autoRoll;
+  $('#optLadder').checked = settings.ladder;
+  $('#optCoach').value = settings.coachDepth;
+  $('#optCoachFor').value = settings.coachFor;
+  $('#optGradeAI').checked = settings.gradeAI;
+  $('#optFindYourself').checked = settings.findYourself;
+  $('#optSpeak').checked = settings.speak;
+  $('#optSound').checked = settings.sound;
+  $('#optShortcuts').checked = settings.shortcuts;
+  $('#toggles').querySelectorAll('input').forEach(i => { i.checked = !!settings.show[i.dataset.key]; });
+}
+
+function setupControls() {
+  setupCoachCard();
+  $('#toggles').innerHTML = TOGGLES.map(([key, label, help, k]) =>
+    `<label class="toggle"><input type="checkbox" data-key="${key}" aria-label="${label}" aria-keyshortcuts="${k}" aria-describedby="help-${key}"><span class="sw" aria-hidden="true"></span>` +
+    `<span class="tl">${label} <kbd>${k}</kbd></span><small id="help-${key}">${help}</small></label>`).join('');
+  $('#toggles').addEventListener('change', e => {
+    const key = e.target.dataset.key;
+    if (!key) return;
+    settings.show[key] = e.target.checked;
+    save(); render();
+  });
+  $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name}</option>`).join('');
+  $('#optLevel').onchange = e => { settings.level = +e.target.value; save(); render(); };
+  $('#optAutoRoll').onchange = e => { settings.autoRoll = e.target.checked; afterChange(); };
+  $('#optLadder').onchange = e => { settings.ladder = e.target.checked; save(); render(); };
+  // Another depth: every position is read again.
+  $('#optCoach').onchange = e => { settings.coachDepth = e.target.value; coach.forget(); save(); coach.schedule(); render(); };
+  $('#optCoachFor').innerHTML = COACH_FOR.map(o => `<option value="${o.key}">${o.name}</option>`).join('');
+  $('#optCoachFor').onchange = e => { settings.coachFor = e.target.value; save(); render(); };
+  $('#optGradeAI').onchange = e => { settings.gradeAI = e.target.checked; save(); render(); };
+  $('#optFindYourself').onchange = e => { settings.findYourself = e.target.checked; save(); render(); };
+
+  // Pointing at (or tabbing to) a play's chip shows that play on the board, and a
+  // Try button the coach's play; leaving it puts the board back. A tap keeps a
+  // chip's play shown (pinned) and a first tap on Try its preview (armed), until
+  // the next tap: pointing at or focusing anything else meanwhile changes nothing.
+  const tryOf = el => el && el.closest ? el.closest('[data-act=try]') : null;
+  const chipOf = el => el && el.closest ? el.closest('[data-chip]') : null;
+  const shownBy = el => tryOf(el) || chipOf(el);
+  // Where the mouse last really moved. Chrome sends pointerover (and no pointermove)
+  // to whatever lies under a resting mouse once the card is drawn again, and when the
+  // game moves on another chip may lie there: that is not a point at it, so a
+  // pointerover from a mouse that has not moved since its last pointermove shows
+  // nothing. A real move sends pointerover before its pointermove, so it is not
+  // mistaken for one. The Try button's preview is held the same way.
+  let movedTo = null;
+  document.addEventListener('pointermove', e => { movedTo = { x: e.clientX, y: e.clientY }; }, true);
+  // A finger says "Tap to roll" from then on, a mouse "Click to roll" again (rollWords).
+  document.addEventListener('pointerdown', e => {
+    const was = touching;
+    if (e.pointerType === 'touch') touching = true; else if (e.pointerType === 'mouse') touching = false;
+    if (touching !== was) render();
+  }, true);
+  const resting = e => e.pointerType === 'mouse' && !!movedTo && e.clientX === movedTo.x && e.clientY === movedTo.y;
+  const showFrom = el => {
+    if (page.ending || restoring || page.armed || page.pinned) return;
+    if (!el) showPlay(null);
+    else if (el.dataset.chip) showPlay(chipSpec(el.dataset.chip));
+    else peekAt(nodeById(+el.dataset.id));
+  };
+  for (const id of ['#feedback', '#hintBox', '#threatBox']) {
+    const box = $(id);
+    box.addEventListener('pointerover', e => { if (!resting(e)) showFrom(shownBy(e.target)); });
+    box.addEventListener('pointerout', e => { if (!shownBy(e.relatedTarget)) showFrom(null); });
+    box.addEventListener('focusin', e => {
+      if (restoring) return;
+      const el = shownBy(e.target), was = page.peek;
+      showFrom(el);
+      // Said only when this chip's (or Try's) play is now shown: not when a kept one stays.
+      if (el && page.peek && page.peek !== was) announce(el.dataset.chip ? `Showing: ${page.peek.text}.` : `Coach's choice: ${page.peek.text}.`);
+    });
+    box.addEventListener('focusout', e => { if (!shownBy(e.relatedTarget)) showFrom(null); });
+    // A tap on a chip keeps its play shown, and a second tap on it puts the board back.
+    box.addEventListener('click', e => {
+      const c = chipOf(e.target);
+      if (!c || lastPointer !== 'touch') return;
+      const key = c.dataset.chip, spec = page.pinned === key ? null : chipSpec(key);
+      page.coachActions.pinned = spec ? key : null;
+      showPlay(spec);
+    });
+  }
+  // A tap outside the armed Try button ends its preview, and one outside a chip a
+  // play kept shown; one on the board plays nothing.
+  document.addEventListener('keydown', () => { lastPointer = ''; }, true);
+  document.addEventListener('pointerdown', e => {
+    lastPointer = e.pointerType;
+    swallowClick = false;
+    const onBoard = !!(e.target.closest && e.target.closest('.board-svg'));
+    if (page.pinned && !chipOf(e.target)) {
+      page.coachActions.pinned = null;
+      showPlay(null);
+      if (onBoard) swallowClick = true;
+    }
+    if (!page.armed || tryOf(e.target)) return;
+    disarm();
+    if (onBoard) swallowClick = true;
+  }, true);
+  // Hovering (or focusing) a point the coach names rings it on the board.
+  const locate = slot => { if (slot !== locatePt) { locatePt = slot; renderBoard(); } };
+  const ptOf = el => { const t = el && el.closest ? el.closest('[data-pt]') : null; return t ? slotOf(+t.dataset.side, +t.dataset.pt) : null; };
+  for (const id of ['#feedback', '#hintBox', '#threatBox', '#review', '#scorePanel']) {
+    const box = $(id);
+    box.addEventListener('pointerover', e => locate(ptOf(e.target)));
+    box.addEventListener('pointerout', e => { if (ptOf(e.relatedTarget) === null) locate(null); });
+    box.addEventListener('focusin', e => locate(ptOf(e.target)));
+    box.addEventListener('focusout', () => locate(null));
+  }
+  $('#optSound').onchange = e => { settings.sound = e.target.checked; setSoundEnabled(settings.sound); save(); if (settings.sound) checkerSound(); };
+  $('#optShortcuts').onchange = e => { settings.shortcuts = e.target.checked; save(); };
+  $('#optSpeak').onchange = e => { settings.speak = e.target.checked; setSpeech(settings.speak); save(); announce(settings.speak ? 'Speech on.' : 'Speech off.'); };
+  if (!speechAvailable()) { $('#optSpeak').disabled = true; $('#speakNote').hidden = false; }
+
+  $('#dicePick').innerHTML = [0, 1].map(die => [1, 2, 3, 4, 5, 6].map(v =>
+    `<button data-die="${die}" data-v="${v}" aria-label="${die ? 'Second' : 'First'} die ${v}">${v}</button>`).join('')).join('');
+  $('#dicePick').onclick = e => {
+    const b = e.target.closest && e.target.closest('[data-die]');
+    if (!b) return;
+    picked[+b.dataset.die] = +b.dataset.v;
+    if (picked[0] && picked[1]) { const [a, c] = picked; picked = [0, 0]; if (roll(a, c)) { focusBoard(); return; } }
+    renderNav();
+  };
+
+  // A keyboard user who pressed one of these keeps their place: the button may be disabled by it.
+  const keep = fn => (...a) => { const r = fn(...a); if (r) focusBoard(); return r; };
+  $('#btnRoll').onclick = keep(() => roll());
+  setupCubeControls(keep);
+  $('#btnUndo').onclick = keep(takeBack);
+  $('#btnHint').onclick = toggleHint;
+  $('#btnThreat').onclick = toggleThreat;
+  $('#btnAI').onclick = () => { holdTurn(); counting = 0; aiMove(true); };   // overtakes a countdown
+  $('#btnResign').onclick = resign;
+  $('#btnNew').onclick = openNewGame;
+  $('#btnExport').onclick = exportGame;
+  $('#btnImport').onclick = () => $('#fileInput').click();
+  $('#btnResetScore').onclick = () => { resetScore(storage); score = { you: 0, ai: 0 }; render(); };
+  $('#fileInput').onchange = async e => {
+    const file = e.target.files[0];
+    if (file) importGame(await file.text());
+    e.target.value = '';
+  };
+  document.querySelectorAll('[data-nav]').forEach(btn => { btn.onclick = () => nav(btn.dataset.nav); });
+
+  setupKeys();
+}
+
+// ------------------------------------------------------------------ boot
+
+initAnnouncer($('#announcer'));
+setupControls();
+setupDialog();
+score = loadScore(storage);
+if (!load()) game = new Game({ cube: settings.cube });
+setSoundEnabled(settings.sound);
+setSpeech(settings.speak);
+syncOptions();
+afterChange();
+kept(true);   // storage that keeps nothing (the stand-in in memory, or one that refuses writes) is said from the start
+
+// Hooks for checks from the browser's console and from tests of the page.
+window.gammon = {
+  Engine, EnginePool,
+  // The page's storage (session.js safeStorage). A test makes a write fail by replacing its setItem.
+  get storage() { return storage; },
+  get game() { return game; },
+  get settings() { return settings; },
+  get fast() { return fast; },
+  set fast(on) { fast = !!on; },
+  state() {
+    const node = game.current;
+    return {
+      phase: node.phase, turn: node.pos.turn,
+      dice: node.phase === 'play' ? node.dice.slice() : null,
+      // The dice drawn on the board and whose half they are on (not the dice to click): none
+      // where a side is to roll at the end of the line.
+      shownDice: (d => d && { side: d.side, dice: d.dice.slice() })(shownDice()),
+      // At the end of the line the play before is still drawn with its arrows (keepsArrows).
+      lingering: keepsArrows(node),
+      // The player's own turn in progress; the AI's checkers on their way are not in it.
+      steps: turn && turnNode === node && turn.steps.length ? formatPlay(turn.steps) : '',
+      canRoll: canRoll(node), canDouble: canDouble(node), canDone: canDone(),
+      // The dice are in the air (the roll is not on the record until they settle), and the slots ringed as able to move.
+      rolling: !!page.rolling, movable: movableSlots(node),
+      // The cube (null without it), and whether the player has a double to take or pass.
+      cube: game.cubeOn ? { ...node.pos.cube } : null, mustAnswer: mustAnswer(node),
+      aiThinking: page.ai.thinking,
+      coachBusy: coach.busy, coachOff, notSaved: page.persist.notSaved,
+      // What the coach is showing on request: the hint, their idea, and the play shown on the board
+      // (a chip's or Try's: null when none; armed: Try's kept by a first tap; pinned: the key of a chip's kept by a tap).
+      hint: page.hintOn, threat: page.threat === node,
+      preview: page.peek ? { text: page.peek.text, color: page.peek.color || null, armed: !!page.armed, pinned: page.pinned } : null,
+      over: game.isOver(node), result: game.result(node), score: { ...score },
+    };
+  },
+  // seed: the same dice and the same AI choices every time.
+  newGame({ seed, ...opts } = {}) {
+    for (const k of ['human', 'level', 'cube']) if (opts[k] != null) settings[k] = opts[k];
+    diceRand = seed == null ? undefined : rng(seed);
+    aiRand = seed == null ? Math.random : rng(seed ^ 0x5bd1e995);
+    syncOptions();
+    newGame();
+  },
+  // For tests: a game that starts from a position, the side `turn` about to roll. pts1, pts2: each side's
+  // 25 counts in its own numbering (index 0 its 1-point, 24 the bar). cube: false (none), or { value, owner }.
+  // Such a game is not saved (the game record can only be read back from the usual start).
+  setPosition({ pts1, pts2, turn: side = 1, cube = true, human, level: lv, seed } = {}) {
+    if (human != null) settings.human = human;
+    if (lv != null) settings.level = lv;
+    diceRand = seed == null ? undefined : rng(seed);
+    aiRand = seed == null ? Math.random : rng(seed ^ 0x5bd1e995);
+    const g = new Game({ cube: cube !== false }), pos = new Position();
+    pos.pts[1].set(pts1); pos.pts[2].set(pts2);
+    pos.turn = side;
+    if (cube && typeof cube === 'object') pos.cube = { value: cube.value || 1, owner: cube.owner || 0 };
+    g.root.pos = pos; g.root.phase = 'roll';
+    g.unsaved = true;
+    syncOptions();
+    newGame(g);
+  },
+  roll,
+  // "24/18 13/10": makes the play on the board and ends the turn at once.
+  play(text) {
+    const node = game.current;
+    if (page.aiNode || !turn || turnNode !== node) return false;
+    const p = parsePlay(text, node.pos, node.dice);
+    if (!p || !turn.resume([p.steps]) || !turn.complete) { render(); return false; }
+    return done();
+  },
+  // For tests, read only: the legal plays of the roll on the board, for the side to move ([] without one).
+  // slots: each step as [from, to] in slots, a click on each; after: what state().steps reads once each step is made.
+  legal() {
+    const node = game.current;
+    if (node.phase !== 'play') return [];
+    const side = node.pos.turn;
+    return legalPlays(node.pos, node.dice).map(p => ({
+      text: formatPlay(p.steps),
+      slots: p.steps.map(s => [slotOf(side, s.from), slotOf(side, s.to)]),
+      after: p.steps.map((s, i) => formatPlay(p.steps.slice(0, i + 1))),
+    }));
+  },
+  // With a slot (0-23, 'bar1', 'off2'…): one click on the board. Without: whatever is waiting on a timer happens now.
+  step(slot) { if (slot === undefined) runTimers(); else onPoint(slot); },
+  // done(): the complete turn on the board is made now, without the page's pause (false when it is not complete).
+  undoStep, done: () => done(), takeBack, double, take: () => answer(true), pass: () => answer(false), resign,
+  // settle(): the game has nothing more to do by itself. settle({ coach: true }): and the coach has read everything.
+  settle, goTo, nav, importGame, aiMove,
+  get coachBusy() { return coach.busy; },
+  // A grade the page shows: of the play on the board, else of the latest graded play in the coach's card (the player's last decision), else null.
+  grade() { const cur = game.current, n = cur.grade && isGraded(cur) ? cur : feedbackNode(); return n ? n.grade : null; },
+  // The same for a cube decision (a double, a take, a pass, a roll that missed a double): the latest in the coach's card.
+  cubeGrade() { const n = cubeFeedbackNode(); return n ? n.cubeGrade : null; },
+  // The Hint button; returns the plays it shows (before a roll with the cube in reach: what to do with the cube). Their idea.
+  // Try it instead (tryCube: for a cube decision) and Back to my move, for the play or the cube decision in the coach's card.
+  hint: toggleHint, theirIdea: toggleThreat,
+  tryInstead: () => tryInstead(), tryCube: () => tryCube(), backToMine: () => backToMine(),
+  render, sounds: SOUNDS, playSound, ZZFXSound,
+};

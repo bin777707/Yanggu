@@ -1,0 +1,435 @@
+/* 13K 街机厅 — 主程序 */
+(function () {
+  'use strict';
+
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  var LS = {
+    fav: 'yk.fav', set: 'yk.set', last: 'yk.last'
+  };
+  function store(key, val) {
+    try {
+      if (val === undefined) { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) { return null; }
+  }
+
+  var S = {
+    games: [],
+    filter: 'all',
+    fav: store(LS.fav) || {},
+    set: store(LS.set) || { opacity: 0.92, scale: 1, visible: true },
+    cur: null,
+    frame: null,
+    errors: [],
+    loading: false,
+    prelude: null,
+    gmG: null,
+    sheet: null
+  };
+
+  /* ---------------- 工具 ---------------- */
+  function toast(msg, ms) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove('on'); }, ms || 2200);
+  }
+  function hint(msg, ms) {
+    var h = $('#hint');
+    if (!msg) { h.classList.remove('on'); return; }
+    h.textContent = msg;
+    h.classList.add('on');
+    clearTimeout(hint._t);
+    hint._t = setTimeout(function () { h.classList.remove('on'); }, ms || 3000);
+  }
+  function bridge(fn) {
+    try {
+      if (window.App && window.App[fn]) return window.App[fn].apply(window.App, Array.prototype.slice.call(arguments, 1));
+    } catch (e) {}
+    return null;
+  }
+
+  /* ---------------- 游戏库 ---------------- */
+  function tagList() {
+    var map = {};
+    S.games.forEach(function (g) {
+      (g.tags || []).forEach(function (t) { map[t] = 1; });
+    });
+    return Object.keys(map);
+  }
+
+  function renderChips() {
+    var el = $('#chips');
+    var tags = ['all'].concat(tagList());
+    el.innerHTML = tags.map(function (t) {
+      var label = t === 'all' ? '全部' : t;
+      return '<button class="chip' + (S.filter === t ? ' on' : '') + '" data-tag="' + t + '">' + label + '</button>';
+    }).join('');
+    el.querySelectorAll('.chip').forEach(function (c) {
+      c.addEventListener('click', function () {
+        S.filter = c.dataset.tag;
+        renderChips();
+        renderGrid();
+      });
+    });
+  }
+
+  function cardArt(g) {
+    var a = (g.accent && g.accent[0]) || '#6ee7d7';
+    var b = (g.accent && g.accent[1]) || '#1b3a44';
+    return '<div class="card-art">' +
+      '<div class="glow" style="background:radial-gradient(circle at 50% 40%,' + a + ',transparent 70%)"></div>' +
+      '<div class="grain"></div>' +
+      '<div class="glyph" style="color:' + a + '">' + (g.glyph || '◆') + '</div>' +
+      '<div class="tagline">' + (g.tagline || '') + '</div>' +
+      '</div>';
+  }
+
+  function renderGrid() {
+    var grid = $('#grid');
+    var list = S.games.filter(function (g) {
+      if (S.filter === 'all') return true;
+      if (S.filter === '★') return !!S.fav[g.id];
+      return (g.tags || []).indexOf(S.filter) >= 0;
+    });
+    // 收藏置顶
+    list.sort(function (a, b) { return (S.fav[b.id] ? 1 : 0) - (S.fav[a.id] ? 1 : 0); });
+    grid.innerHTML = list.map(function (g) {
+      return '<div class="card" data-id="' + g.id + '">' +
+        cardArt(g) +
+        '<div class="badges">' +
+        (S.fav[g.id] ? '<span class="badge fav">★</span>' : '') +
+        (g.gm ? '<span class="badge gm">GM</span>' : '') +
+        (g.orient === 'landscape' ? '<span class="badge">横</span>' : '') +
+        '</div>' +
+        '<button class="fav-btn' + (S.fav[g.id] ? ' on' : '') + '" data-fav="' + g.id + '">' +
+        (S.fav[g.id] ? '★' : '☆') + '</button>' +
+        '<div class="card-body"><h3>' + (g.zh || g.title) + '</h3><p>' + (g.title || '') + '</p></div>' +
+        '</div>';
+    }).join('');
+    if (!list.length) grid.innerHTML = '<p style="color:#7f9296;font-size:12px;padding:24px 8px">暂无游戏</p>';
+
+    grid.querySelectorAll('.card').forEach(function (c) {
+      c.addEventListener('click', function (e) {
+        if (e.target.closest('[data-fav]')) return;
+        var g = S.games.filter(function (x) { return x.id === c.dataset.id; })[0];
+        if (g) openGame(g);
+      });
+    });
+    grid.querySelectorAll('[data-fav]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = b.dataset.fav;
+        if (S.fav[id]) delete S.fav[id]; else S.fav[id] = 1;
+        store(LS.fav, S.fav);
+        renderGrid();
+      });
+    });
+  }
+
+  /* ---------------- 打开游戏 ---------------- */
+  function loadPrelude(cb) {
+    if (S.prelude) { cb(S.prelude); return; }
+    fetch('host/prelude.js').then(function (r) { return r.text(); }).then(function (txt) {
+      S.prelude = txt;
+      cb(txt);
+    }).catch(function () { cb(''); });
+  }
+
+  function buildDoc(game, prelude) {
+    return fetch('games/' + game.id + '/' + (game.entry || 'index.html'))
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function (orig) {
+        var base = new URL('games/' + game.id + '/', location.href).href;
+        var cfg = {
+          id: game.id,
+          desktop: !(game.pad && game.pad.keepTouch),
+          touch: !!(game.pad && game.pad.keepTouch)
+        };
+        var head = '<base href="' + base + '">' +
+          '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">' +
+          '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}canvas{touch-action:none}</style>' +
+          '<script>window.__Y_CFG=' + JSON.stringify(cfg) + ';<\/script>' +
+          '<script>' + prelude + '<\/script>';
+        var html = orig;
+        (game.patch || []).forEach(function (p) {
+          try {
+            if (p.all) html = html.split(p.from).join(p.to);
+            else html = html.replace(p.from, p.to);
+          } catch (e) {}
+        });
+        if (game.boot) {
+          var b = '<script>try{' + game.boot + '}catch(e){}<\/script>';
+          if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, function () { return b + '</body>'; });
+          else html = html + b;
+        }
+        if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, function (m) { return m + head; });
+        else if (/<html[^>]*>/i.test(html)) html = html.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + head + '</head>'; });
+        else html = '<!doctype html><html><head>' + head + '</head><body>' + html + '</body></html>';
+        return html;
+      });
+  }
+
+  function openGame(game) {
+    if (S.loading) return;
+    S.loading = true;
+    S.cur = game;
+    S.errors = [];
+    store(LS.last, game.id);
+    $('#loading').hidden = false;
+    $('#loadTxt').textContent = '正在载入 ' + (game.zh || game.title) + ' …';
+    $('#player').hidden = false;
+    $('#lib').style.display = 'none';
+    $('#menuTitle').textContent = game.zh || game.title;
+    bridge('setOrientation', game.orient || 'any');
+
+    var DIRECT = /[?&]direct=1/.test(location.search);
+    if (DIRECT) {
+      teardownFrame();
+      var f0 = document.createElement('iframe');
+      f0.id = 'gameFrame';
+      f0.setAttribute('allow', 'autoplay; fullscreen');
+      f0.src = 'games/' + game.id + '/' + (game.entry || 'index.html');
+      $('#stage').appendChild(f0);
+      S.frame = f0;
+      f0.onload = function () {
+        $('#loading').hidden = true;
+        S.loading = false;
+        setupPad(game);
+      };
+      return;
+    }
+    loadPrelude(function (prelude) {
+      buildDoc(game, prelude).then(function (html) {
+        teardownFrame();
+        var frame = document.createElement('iframe');
+        frame.id = 'gameFrame';
+        frame.setAttribute('allow', 'autoplay; fullscreen');
+        frame.setAttribute('scrolling', 'no');
+        frame.srcdoc = html;
+        $('#stage').appendChild(frame);
+        S.frame = frame;
+        var done = false;
+        var finish = function () {
+          if (done) return;
+          done = true;
+          $('#loading').hidden = true;
+          S.loading = false;
+          setupPad(game);
+          var errs = S.errors.filter(Boolean);
+          if (errs.length) {
+            toast('画面报错：' + errs[0].slice(0, 46), 4200);
+          }
+          var need = game.orient;
+          var land = window.innerWidth > window.innerHeight;
+          if (need === 'landscape' && !land) hint('建议横屏游玩 · 点右上角可转屏', 3600);
+          if (need === 'portrait' && land) hint('建议竖屏游玩', 3000);
+          setTimeout(function () { hint(''); }, 4200);
+        };
+        frame.onload = function () {
+          setTimeout(finish, 120);
+          try {
+            frame.contentWindow.__Y_ON_GAME_ERROR = null;
+          } catch (e) {}
+        };
+        setTimeout(finish, 5000);
+      }).catch(function (e) {
+        S.loading = false;
+        $('#loading').hidden = true;
+        toast('载入失败：' + e.message);
+        closeGame();
+      });
+    });
+  }
+
+  function setupPad(game) {
+    Pad.acc = (game.accent && game.accent[0]) || '#6ee7d7';
+    Pad.settings.opacity = S.set.opacity;
+    Pad.settings.scale = S.set.scale;
+    Pad.settings.visible = S.set.visible;
+    Pad.build($('#pad'), game.pad || { controls: [] }, function () {
+      return S.frame ? S.frame.contentWindow : null;
+    });
+    Pad.applySettings();
+    if (!(game.pad && game.pad.controls && game.pad.controls.length)) {
+      $('#pad').style.display = 'none';
+    } else {
+      $('#pad').style.display = '';
+    }
+  }
+
+  function teardownFrame() {
+    Pad.destroy();
+    if (S.frame) {
+      try { YK.releaseAll(S.frame.contentWindow); } catch (e) {}
+      try { S.frame.parentNode.removeChild(S.frame); } catch (e) {}
+      S.frame = null;
+    }
+    if (S.cur && GM.G) { try { GM.allOff(S.cur.id); } catch (e) {} }
+  }
+
+  function closeGame() {
+    teardownFrame();
+    S.cur = null;
+    S.loading = false;
+    $('#player').hidden = true;
+    $('#lib').style.display = '';
+    bridge('setOrientation', 'portrait');
+    renderGrid();
+  }
+
+  function restartGame() {
+    if (!S.cur) return;
+    var g = S.cur;
+    if (GM.G) { try { GM.allOff(g.id); } catch (e) {} }
+    S.loading = false;
+    openGame(g);
+    toast('已重新开始');
+  }
+
+  /* ---------------- 面板 ---------------- */
+  function openSheet(id) {
+    closeSheet(true);
+    var s = document.getElementById(id);
+    if (!s) return;
+    s.hidden = false;
+    $('#scrim').hidden = false;
+    S.sheet = id;
+    requestAnimationFrame(function () { s.classList.add('on'); });
+    if (id === 'sheetMenu') {
+      $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
+      var po = $('#padOpacity'), ps = $('#padScale');
+      po.value = S.set.opacity; $('#padOpacityV').textContent = Math.round(S.set.opacity * 100) + '%';
+      ps.value = S.set.scale; $('#padScaleV').textContent = Math.round(S.set.scale * 100) + '%';
+    }
+  }
+  function closeSheet(keepScrim) {
+    var s = S.sheet ? document.getElementById(S.sheet) : null;
+    if (s) {
+      s.classList.remove('on');
+      setTimeout(function () { if (!s.classList.contains('on')) s.hidden = true; }, 260);
+    }
+    S.sheet = null;
+    if (!keepScrim) $('#scrim').hidden = true;
+  }
+
+  function openGM() {
+    if (!S.cur || !S.frame) return;
+    var game = S.cur;
+    GM.load(game.id, function () {
+      openSheet('sheetGM');
+      var G = GM.makeG(S.frame, game, function (m) { toast(m, 2600); });
+      S.gmG = G;
+      GM.render(game.id, game, $('#gmBody'), G, function () { closeSheet(); });
+    });
+  }
+
+  function showDiag() {
+    var lines = [];
+    lines.push('应用：13K 街机厅');
+    lines.push('游戏：' + (S.cur ? S.cur.id : '-'));
+    lines.push('屏幕：' + window.innerWidth + '×' + window.innerHeight + ' dpr=' + (window.devicePixelRatio || 1));
+    lines.push('桥接：' + (window.App ? 'Android' : 'Browser'));
+    try {
+      var w = S.frame && S.frame.contentWindow;
+      if (w && w.__Y) lines.push('画面：' + JSON.stringify(w.__Y.info()));
+      lines.push('画面就绪：' + (w && w.__Y_READY ? '是' : '否'));
+    } catch (e) { lines.push('读取画面失败：' + e.message); }
+    lines.push('报错数：' + S.errors.length);
+    S.errors.slice(0, 6).forEach(function (e, i) { lines.push('  ' + (i + 1) + ') ' + e); });
+    $('#diagBody').textContent = lines.join('\n');
+    openSheet('sheetDiag');
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bind() {
+    $('#btnBack').addEventListener('click', function () { openSheet('sheetMenu'); });
+    $('#btnMenu').addEventListener('click', function () { openSheet('sheetMenu'); });
+    $('#btnInfo').addEventListener('click', function () { openSheet('sheetInfo'); });
+    $('#scrim').addEventListener('click', function () { closeSheet(); });
+    $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { closeSheet(); }); });
+
+    $$('#sheetMenu .m-item').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.dataset.act;
+        if (act === 'resume') closeSheet();
+        else if (act === 'restart') { closeSheet(); restartGame(); }
+        else if (act === 'gm') openGM();
+        else if (act === 'pads') {
+          S.set.visible = !S.set.visible;
+          store(LS.set, S.set);
+          if (S.cur) setupPad(S.cur);
+          $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
+        } else if (act === 'diag') showDiag();
+        else if (act === 'quit') { closeSheet(); closeGame(); }
+      });
+    });
+    $('#padOpacity').addEventListener('input', function (e) {
+      S.set.opacity = parseFloat(e.target.value);
+      $('#padOpacityV').textContent = Math.round(S.set.opacity * 100) + '%';
+      Pad.setSettings({ opacity: S.set.opacity });
+      store(LS.set, S.set);
+    });
+    $('#padScale').addEventListener('input', function (e) {
+      S.set.scale = parseFloat(e.target.value);
+      $('#padScaleV').textContent = Math.round(S.set.scale * 100) + '%';
+      if (S.cur) setupPad(S.cur);
+      Pad.setSettings({ scale: S.set.scale });
+      store(LS.set, S.set);
+    });
+
+    // 点画面空白处恢复 HUD 亮度
+    var hudTimer = null;
+    function dimHud() {
+      clearTimeout(hudTimer);
+      hudTimer = setTimeout(function () { $('#hud').classList.add('dim'); }, 3500);
+    }
+    $('#player').addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.hud')) { $('#hud').classList.remove('dim'); dimHud(); }
+    }, true);
+    dimHud();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && S.frame) { try { YK.releaseAll(S.frame.contentWindow); } catch (e) {} }
+    });
+    window.addEventListener('resize', function () {
+      if (S.cur && Pad.root) setupPad(S.cur);
+    });
+  }
+
+  /* 返回键：先在面板层处理，再退出游戏 */
+  window.__onBack = function () {
+    if (S.sheet) { closeSheet(); return true; }
+    if (S.cur) { openSheet('sheetMenu'); return true; }
+    return false;
+  };
+
+  window.__Y_ON_GAME_ERROR = function (kind, msg) {
+    S.errors.push(kind + ': ' + msg);
+  };
+
+  /* ---------------- 启动 ---------------- */
+  function boot() {
+    bind();
+    fetch('games.json').then(function (r) { return r.json(); }).then(function (data) {
+      S.games = data.games || [];
+      $('#cnt').textContent = S.games.length;
+      renderChips();
+      renderGrid();
+      var last = store(LS.last);
+      if (last) {
+        var g = S.games.filter(function (x) { return x.id === last; })[0];
+        if (g) $('#cnt').textContent = S.games.length;
+      }
+    }).catch(function (e) {
+      $('#grid').innerHTML = '<p style="color:#ff9a8a;font-size:12px">games.json 载入失败：' + e.message + '</p>';
+    });
+  }
+
+  boot();
+})();

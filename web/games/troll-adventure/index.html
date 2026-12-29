@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>无厘头大冒险</title>
+    <link rel="stylesheet" href="css/style.css?v=10">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- 主菜单 -->
+        <div id="main-menu" class="screen active">
+            <div class="menu-content">
+                <h1 class="game-title">无厘头<br>大冒险</h1>
+                <p class="game-subtitle">一个充满"惊喜"的闯关游戏</p>
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="btn-start">开始游戏</button>
+                    <button class="btn" id="btn-level-select">选择关卡</button>
+                    <button class="btn" id="btn-settings">设置</button>
+                </div>
+                <div class="menu-footer">
+                    <span id="menu-hint-count">提示券: 3</span>
+                    <span id="menu-total-deaths">总死亡: 0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 关卡选择 -->
+        <div id="level-select" class="screen">
+            <div class="menu-content">
+                <h2 class="screen-title">选择关卡</h2>
+                <div id="level-grid" class="level-grid"></div>
+                <button class="btn btn-back" id="btn-back-menu">返回</button>
+            </div>
+        </div>
+
+        <!-- 设置 -->
+        <div id="settings" class="screen">
+            <div class="menu-content">
+                <h2 class="screen-title">设置</h2>
+                <div class="settings-list">
+                    <div class="setting-item">
+                        <span>音效</span>
+                        <label class="switch">
+                            <input type="checkbox" id="setting-sound" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-item">
+                        <span>音乐</span>
+                        <label class="switch">
+                            <input type="checkbox" id="setting-music" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-item">
+                        <span>震动反馈</span>
+                        <label class="switch">
+                            <input type="checkbox" id="setting-vibrate" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-item">
+                        <span>显示FPS</span>
+                        <label class="switch">
+                            <input type="checkbox" id="setting-fps">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="settings-actions">
+                    <button class="btn btn-danger" id="btn-reset-progress">重置游戏进度</button>
+                </div>
+                <button class="btn btn-back" id="btn-back-menu2">返回</button>
+            </div>
+        </div>
+
+        <!-- 游戏内HUD -->
+        <div id="game-hud" class="hud">
+            <div class="hud-top">
+                <div class="hud-left">
+                    <span id="hud-level-name">第1关</span>
+                    <span id="hud-deaths">死亡: 0</span>
+                </div>
+                <div class="hud-right">
+                    <span id="hud-hints">提示券: 3</span>
+                    <button class="hud-btn" id="btn-pause">⏸</button>
+                </div>
+            </div>
+            <div id="hint-overlay" class="hint-overlay hidden"></div>
+        </div>
+
+        <!-- 暂停菜单 -->
+        <div id="pause-menu" class="screen overlay">
+            <div class="menu-content small">
+                <h2 class="screen-title">暂停</h2>
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="btn-resume">继续游戏</button>
+                    <button class="btn" id="btn-restart">重新开始</button>
+                    <button class="btn" id="btn-use-hint">使用提示</button>
+                    <button class="btn" id="btn-watch-ad-hint">看广告得提示</button>
+                    <button class="btn btn-back" id="btn-quit">返回主菜单</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 卡关弹窗 -->
+        <div id="stuck-popup" class="screen overlay">
+            <div class="menu-content small">
+                <h2 class="screen-title">卡关了？</h2>
+                <p class="popup-text">已经死了 <span id="stuck-death-count">5</span> 次了，需要帮助吗？</p>
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="btn-stuck-hint">使用提示券</button>
+                    <button class="btn" id="btn-stuck-ad">看广告得3张提示券</button>
+                    <button class="btn btn-back" id="btn-stuck-skip">跳过本关</button>
+                    <button class="btn btn-back" id="btn-stuck-continue">继续挑战</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 死亡弹窗 -->
+        <div id="death-popup" class="screen overlay">
+            <div class="menu-content small">
+                <h2 class="death-title" id="death-title">你死了！</h2>
+                <p class="death-reason" id="death-reason">被陷阱坑了</p>
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="btn-retry">再来一次</button>
+                    <button class="btn" id="btn-death-revive">看广告复活</button>
+                    <button class="btn" id="btn-death-hint">看提示</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 通关弹窗 -->
+        <div id="win-popup" class="screen overlay">
+            <div class="menu-content small">
+                <h2 class="win-title">🎉 通关！</h2>
+                <div class="win-stats">
+                    <p>本关死亡: <span id="win-deaths">0</span> 次</p>
+                    <p>用时: <span id="win-time">0</span> 秒</p>
+                </div>
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="btn-next-level">下一关</button>
+                    <button class="btn" id="btn-replay">再玩一次</button>
+                    <button class="btn btn-back" id="btn-win-menu">返回菜单</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 广告模拟弹窗 -->
+        <div id="ad-modal" class="screen overlay">
+            <div class="ad-content">
+                <div class="ad-header">
+                    <span>广告</span>
+                    <span id="ad-countdown">5</span>
+                </div>
+                <div class="ad-body">
+                    <div class="ad-placeholder">
+                        <div class="ad-logo">📺</div>
+                        <p>这是一个激励视频广告位</p>
+                        <p class="ad-small">发布时在此桥接激励视频广告</p>
+                    </div>
+                </div>
+                <button class="btn btn-primary" id="btn-ad-close" disabled>广告结束后领取奖励</button>
+            </div>
+        </div>
+
+        <!-- 提示展示弹窗 -->
+        <div id="hint-modal" class="screen overlay">
+            <div class="menu-content small">
+                <h2 class="screen-title">💡 提示</h2>
+                <p class="hint-text" id="hint-text"></p>
+                <div class="hint-level">
+                    <span>提示等级: </span>
+                    <span id="hint-level-display">1</span> / 4
+                </div>
+                <div class="menu-buttons">
+                    <button class="btn btn-primary" id="btn-hint-stronger">更详细的提示</button>
+                    <button class="btn btn-back" id="btn-hint-close">知道了</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 移动端虚拟按键 -->
+        <div id="touch-controls" class="touch-controls">
+            <div class="touch-left">
+                <button class="touch-btn" id="btn-left">◀</button>
+                <button class="touch-btn" id="btn-right">▶</button>
+            </div>
+            <div class="touch-right">
+                <button class="touch-btn touch-jump" id="btn-jump">跳</button>
+            </div>
+        </div>
+
+        <!-- FPS显示 -->
+        <div id="fps-display" class="fps-display hidden">FPS: 60</div>
+    </div>
+
+    <script src="js/config.js?v=10"></script>
+    <script src="js/utils.js?v=10"></script>
+    <script src="js/storage.js?v=10"></script>
+    <script src="js/audio.js?v=10"></script>
+    <script src="js/input.js?v=10"></script>
+    <script src="js/entities.js?v=10"></script>
+    <script src="js/levels.js?v=10"></script>
+    <script src="js/renderer.js?v=10"></script>
+    <script src="js/hintSystem.js?v=10"></script>
+    <script src="js/adManager.js?v=10"></script>
+    <script src="js/ui.js?v=10"></script>
+    <script src="js/game.js?v=10"></script>
+    <script src="js/main.js?v=10"></script>
+</body>
+</html>

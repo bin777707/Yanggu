@@ -1,0 +1,453 @@
+/* 虚拟按键层：按每款游戏单独配置（games.json 的 pad 字段）
+ * 控件类型：
+ *   stick  摇杆 -> 八向键盘按键
+ *   dpad   十字键 -> 键盘按键
+ *   btn    单个按键 / 屏幕点击
+ *   cursor 指针盘：aim(环绕瞄准) / trackpad(相对移动) / abs(区域映射)
+ */
+(function (global) {
+  'use strict';
+
+  function el(tag, cls, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function vmin() {
+    return Math.min(window.innerWidth, window.innerHeight);
+  }
+
+  var Pad = {
+    controls: [],
+    root: null,
+    acc: '#6ee7d7',
+    settings: { visible: true, opacity: 1, scale: 1 },
+    cursorPos: { x: 0, y: 0, has: false },
+    dot: null,
+    win: null,
+    pointers: 'pointer',
+
+    build: function (root, cfg, getWin) {
+      this.destroy();
+      this.root = root;
+      this.getWin = getWin || function () { return null; };
+      cfg = cfg || {};
+      this.pointers = cfg.pointers || 'pointer';
+      this.cursorPos = { x: window.innerWidth / 2, y: window.innerHeight * 0.42, has: false };
+      root.innerHTML = '';
+      root.style.setProperty('--pad-op', String(this.settings.opacity));
+      var list = cfg.controls || [];
+      for (var i = 0; i < list.length; i++) {
+        this.add(list[i], root);
+      }
+      this.applySettings();
+    },
+
+    applySettings: function () {
+      if (!this.root) return;
+      this.root.style.display = this.settings.visible ? '' : 'none';
+      this.root.style.setProperty('--pad-op', String(this.settings.opacity));
+      this.root.style.setProperty('--pad-scale', String(this.settings.scale));
+    },
+
+    setSettings: function (s) {
+      for (var k in s) this.settings[k] = s[k];
+      this.applySettings();
+    },
+
+    add: function (cfg, root) {
+      var self = this;
+      var u = vmin();
+      var node;
+      var sizePx = (cfg.size || 22) / 100 * u * this.settings.scale;
+
+      if (cfg.t === 'stick') {
+        node = el('div', 'pad-stick', root);
+        node.style.left = cfg.x + '%';
+        node.style.top = cfg.y + '%';
+        node.style.width = node.style.height = sizePx + 'px';
+        var knob = el('div', 'pad-knob', node);
+        var ring = el('div', 'pad-ring', node);
+        if (cfg.label) { var lb = el('span', 'pad-cap', node); lb.textContent = cfg.label; }
+        this.bindStick(node, knob, cfg);
+      } else if (cfg.t === 'dpad') {
+        node = el('div', 'pad-dpad', root);
+        node.style.left = cfg.x + '%';
+        node.style.top = cfg.y + '%';
+        node.style.width = node.style.height = sizePx + 'px';
+        var dirs = [['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']];
+        var keys = cfg.keys || {};
+        for (var i = 0; i < dirs.length; i++) {
+          (function (d) {
+            var b = el('button', 'pad-dir pad-dir-' + d[0], node);
+            b.textContent = d[1];
+            self.bindPress(b, { code: keys[d[0]] });
+          })(dirs[i]);
+        }
+        el('div', 'pad-dpad-hub', node);
+      } else if (cfg.t === 'btn') {
+        node = el('button', 'pad-btn', root);
+        node.style.left = cfg.x + '%';
+        node.style.top = cfg.y + '%';
+        node.style.width = node.style.height = sizePx + 'px';
+        node.style.fontSize = Math.max(11, sizePx * 0.3) + 'px';
+        node.innerHTML = '<span class="pad-btn-l">' + (cfg.label || '') + '</span>' +
+          (cfg.sub ? '<span class="pad-btn-s">' + cfg.sub + '</span>' : '');
+        if (cfg.auto) {
+          // 按住连续触发（如弹幕连射）
+          var timer = null;
+          var start = function (e) {
+            e.preventDefault();
+            self.press(cfg);
+            timer = setInterval(function () { self.press(cfg); }, cfg.auto);
+          };
+          var stop = function () {
+            if (timer) { clearInterval(timer); timer = null; }
+            self.release(cfg);
+          };
+          node.addEventListener('pointerdown', start);
+          node.addEventListener('pointerup', stop);
+          node.addEventListener('pointercancel', stop);
+          node.addEventListener('pointerleave', stop);
+        } else {
+          this.bindPress(node, cfg);
+        }
+      } else if (cfg.t === 'layer') {
+        // 触摸直连区域：手指按在哪，就朝那里发合成指针（适合“指哪打哪”的鼠标游戏）
+        node = el('div', 'pad-layer', root);
+        node.style.left = (cfg.x || 0) + '%';
+        node.style.top = (cfg.y || 0) + '%';
+        node.style.width = (cfg.w || 100) + '%';
+        node.style.height = (cfg.h || 100) + '%';
+        if (cfg.label) {
+          var l3 = el('span', 'pad-layer-cap', node);
+          l3.textContent = cfg.label;
+        }
+        this.bindLayer(node, cfg);
+      } else if (cfg.t === 'cursor') {
+        node = el('div', 'pad-cursor', root);
+        node.style.left = cfg.x + '%';
+        node.style.top = cfg.y + '%';
+        node.style.width = sizePx + 'px';
+        node.style.height = sizePx * (cfg.aspect || 1) + 'px';
+        if (cfg.label) {
+          var l2 = el('span', 'pad-cap', node);
+          l2.textContent = cfg.label;
+        }
+        el('div', 'pad-cursor-cross', node);
+        this.bindCursor(node, cfg);
+      }
+
+      if (node) {
+        node.style.setProperty('--acc', this.acc);
+        this.controls.push({ node: node, cfg: cfg });
+      }
+    },
+
+    press: function (cfg) {
+      var win = this.getWin();
+      if (cfg.code) {
+        YK.key(win, cfg.code, true);
+      } else if (cfg.action === 'click') {
+        var p = this.cursorPos;
+        YK.click(win, p.x, p.y, this.pointers);
+      } else if (cfg.action === 'touchCenter') {
+        YK.touch(win, 'touchstart', window.innerWidth / 2, window.innerHeight / 2);
+        setTimeout(function () { YK.touch(win, 'touchend', window.innerWidth / 2, window.innerHeight / 2); }, 60);
+      }
+    },
+
+    release: function (cfg) {
+      var win = this.getWin();
+      if (cfg.code) YK.key(win, cfg.code, false);
+      else if (cfg.action === 'click') YK.pointer(win, 'pointerup', this.cursorPos.x, this.cursorPos.y, this.pointers);
+    },
+
+    bindPress: function (node, cfg) {
+      var self = this;
+      var active = false;
+      var down = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (active) return;
+        active = true;
+        node.classList.add('on');
+        self.press(cfg);
+      };
+      var up = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (!active) return;
+        active = false;
+        node.classList.remove('on');
+        self.release(cfg);
+      };
+      node.addEventListener('pointerdown', down);
+      node.addEventListener('pointerup', up);
+      node.addEventListener('pointercancel', up);
+      node.addEventListener('pointerleave', up);
+    },
+
+    bindLayer: function (node, cfg) {
+      var self = this;
+      var pid = null;
+      var last = { x: 0, y: 0 };
+      var moved = 0, downAt = 0;
+      var downPos = { x: 0, y: 0 };
+
+      function pos(e) {
+        var r = node.getBoundingClientRect();
+        return { x: e.clientX, y: e.clientY };
+      }
+
+      node.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (pid !== null) return;
+        pid = e.pointerId;
+        node.setPointerCapture(pid);
+        var p = pos(e);
+        last = p; downPos = p; moved = 0; downAt = Date.now();
+        var win = self.getWin();
+        YK.pointer(win, 'pointermove', p.x, p.y, self.pointers);
+        YK.pointer(win, 'pointerdown', p.x, p.y, self.pointers);
+        node.classList.add('on');
+      });
+
+      node.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== pid) return;
+        e.preventDefault();
+        var p = pos(e);
+        moved += Math.abs(p.x - last.x) + Math.abs(p.y - last.y);
+        last = p;
+        YK.pointer(self.getWin(), 'pointermove', p.x, p.y, self.pointers);
+      });
+
+      var up = function (e) {
+        if (pid === null) return;
+        pid = null;
+        node.classList.remove('on');
+        var win = self.getWin();
+        var p = last;
+        YK.pointer(win, 'pointerup', p.x, p.y, self.pointers);
+        // 轻点（几乎没移动）再补一次点击，照顾只认 click 的界面
+        if (cfg.tap && moved < 10 && Date.now() - downAt < 300) {
+          try {
+            var doc = win.document;
+            var el = doc.elementFromPoint(p.x, p.y);
+            if (el && el.click) el.click();
+          } catch (err) {}
+        }
+      };
+      node.addEventListener('pointerup', up);
+      node.addEventListener('pointercancel', up);
+    },
+
+    bindStick: function (node, knob, cfg) {
+      var self = this;
+      var keys = cfg.keys || {};
+      var exact = !!cfg.exact;      // 只允许单方向（平台跳跃更稳）
+      var pid = null;
+      var active = {};
+      var cx = 0, cy = 0, R = 0;
+
+      function setKeys(next) {
+        for (var k in keys) {
+          var code = keys[k];
+          if (!code) continue;
+          if (next[k] && !active[k]) { active[k] = 1; YK.key(self.getWin(), code, true); }
+          else if (!next[k] && active[k]) { delete active[k]; YK.key(self.getWin(), code, false); }
+        }
+      }
+
+      function move(e) {
+        var dx = e.clientX - cx, dy = e.clientY - cy;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        var dead = R * 0.28;
+        var nx = 0, ny = 0;
+        if (len > dead) {
+          var cl = Math.min(len, R);
+          nx = (dx / len) * (cl / R);
+          ny = (dy / len) * (cl / R);
+          knob.style.transform = 'translate(' + (dx / len * Math.min(len, R) * 0.62) + 'px,' + (dy / len * Math.min(len, R) * 0.62) + 'px)';
+        } else {
+          knob.style.transform = 'translate(0,0)';
+        }
+        var next = {};
+        var th = exact ? 0.55 : 0.38;
+        if (nx < -th) next.left = 1;
+        if (nx > th) next.right = 1;
+        if (ny < -th) next.up = 1;
+        if (ny > th) next.down = 1;
+        if (exact && (next.left || next.right) && (next.up || next.down)) {
+          // 取主轴
+          if (Math.abs(nx) >= Math.abs(ny)) { next.up = 0; next.down = 0; }
+          else { next.left = 0; next.right = 0; }
+        }
+        setKeys(next);
+      }
+
+      node.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (pid !== null) return;
+        pid = e.pointerId;
+        node.setPointerCapture(pid);
+        node.classList.add('on');
+        var r = node.getBoundingClientRect();
+        cx = r.left + r.width / 2;
+        cy = r.top + r.height / 2;
+        R = r.width / 2;
+        move(e);
+      });
+      node.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== pid) return;
+        e.preventDefault();
+        move(e);
+      });
+      var end = function (e) {
+        if (pid === null || (e && e.pointerId !== undefined && e.pointerId !== pid)) return;
+        pid = null;
+        node.classList.remove('on');
+        knob.style.transform = 'translate(0,0)';
+        setKeys({});
+      };
+      node.addEventListener('pointerup', end);
+      node.addEventListener('pointercancel', end);
+      this._stickEnd = end;
+    },
+
+    bindCursor: function (node, cfg) {
+      var self = this;
+      var mode = cfg.mode || 'aim';
+      var fire = cfg.fire || 'none';
+      var pid = null;
+      var origin = { x: 0, y: 0 };
+      var last = { x: 0, y: 0 };
+      var moved = 0, downAt = 0, down = false;
+      var R = 0;
+
+      function emitMove(x, y, dx, dy) {
+        YK.pointer(self.getWin(), 'pointermove', x, y, self.pointers, { movementX: dx, movementY: dy, pointerType: 'mouse' });
+      }
+      function showDot(x, y) {
+        self.cursorPos.x = x; self.cursorPos.y = y; self.cursorPos.has = true;
+        if (!self.dot) {
+          self.dot = document.createElement('div');
+          self.dot.className = 'pad-dot';
+          document.body.appendChild(self.dot);
+        }
+        self.dot.style.display = '';
+        self.dot.style.left = x + 'px';
+        self.dot.style.top = y + 'px';
+      }
+
+      node.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (pid !== null) return;
+        pid = e.pointerId;
+        node.setPointerCapture(pid);
+        node.classList.add('on');
+        var r = node.getBoundingClientRect();
+        origin.x = e.clientX; origin.y = e.clientY;
+        last.x = e.clientX; last.y = e.clientY;
+        moved = 0; downAt = Date.now();
+        var vw = window.innerWidth, vh = window.innerHeight;
+        if (mode === 'aim') {
+          R = Math.max(60, Math.min(vw, vh) * (cfg.radius || 0.34));
+        }
+        if (mode === 'abs') {
+          // 指针盘坐标映射到整屏（可配置映射区域）
+          var gx = (e.clientX - r.left) / r.width;
+          var gy = (e.clientY - r.top) / r.height;
+          var map = cfg.map || { x: 0, y: 0, w: 1, h: 1 };
+          var px = (map.x + gx * map.w) * vw;
+          var py = (map.y + gy * map.h) * vh;
+          showDot(px, py);
+          emitMove(px, py, 0, 0);
+        } else if (mode === 'trackpad') {
+          showDot(self.cursorPos.x, self.cursorPos.y);
+          emitMove(self.cursorPos.x, self.cursorPos.y, 0, 0);
+        } else if (mode === 'aim') {
+          showDot(vw / 2, vh / 2);
+          emitMove(vw / 2, vh / 2, 0, 0);
+        }
+        if (fire === 'hold') {
+          down = true;
+          YK.pointer(self.getWin(), 'pointerdown', self.cursorPos.x, self.cursorPos.y, self.pointers);
+        }
+      });
+
+      node.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== pid) return;
+        e.preventDefault();
+        var dx = e.clientX - last.x, dy = e.clientY - last.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        last.x = e.clientX; last.y = e.clientY;
+        var vw = window.innerWidth, vh = window.innerHeight;
+        var px, py;
+        if (mode === 'aim') {
+          var ox = e.clientX - origin.x, oy = e.clientY - origin.y;
+          var len = Math.sqrt(ox * ox + oy * oy);
+          if (len < 6) { px = vw / 2; py = vh / 2; }
+          else {
+            var k = Math.min(len, R) / R;
+            px = vw / 2 + (ox / len) * R * k;
+            py = vh / 2 + (oy / len) * R * k;
+          }
+        } else if (mode === 'abs') {
+          var r = node.getBoundingClientRect();
+          var gx = (e.clientX - r.left) / r.width;
+          var gy = (e.clientY - r.top) / r.height;
+          var map = cfg.map || { x: 0, y: 0, w: 1, h: 1 };
+          px = (map.x + gx * map.w) * vw;
+          py = (map.y + gy * map.h) * vh;
+        } else {
+          var sp = cfg.speed || 1.6;
+          px = Math.min(vw - 2, Math.max(2, self.cursorPos.x + dx * sp));
+          py = Math.min(vh - 2, Math.max(2, self.cursorPos.y + dy * sp));
+        }
+        showDot(px, py);
+        emitMove(px, py, dx, dy);
+      });
+
+      function up(e) {
+        if (pid === null) return;
+        pid = null;
+        node.classList.remove('on');
+        var win = self.getWin();
+        if (fire === 'hold' && down) {
+          down = false;
+          YK.pointer(win, 'pointerup', self.cursorPos.x, self.cursorPos.y, self.pointers);
+        }
+        if (fire === 'tap' && moved < 14 && Date.now() - downAt < 320) {
+          YK.pointer(win, 'pointerdown', self.cursorPos.x, self.cursorPos.y, self.pointers);
+          setTimeout(function () {
+            YK.pointer(win, 'pointerup', self.cursorPos.x, self.cursorPos.y, self.pointers);
+          }, 40);
+        }
+        if (cfg.recenter && mode === 'aim') {
+          showDot(window.innerWidth / 2, window.innerHeight / 2);
+          emitMove(window.innerWidth / 2, window.innerHeight / 2, 0, 0);
+        }
+        if (self.dot && !cfg.keepDot) self.dot.style.display = 'none';
+      }
+      node.addEventListener('pointerup', up);
+      node.addEventListener('pointercancel', up);
+    },
+
+    destroy: function () {
+      for (var i = 0; i < this.controls.length; i++) {
+        var c = this.controls[i];
+        if (c.node && c.node.parentNode) c.node.parentNode.removeChild(c.node);
+      }
+      this.controls = [];
+      if (this.dot && this.dot.parentNode) this.dot.parentNode.removeChild(this.dot);
+      this.dot = null;
+      if (this.root) this.root.innerHTML = '';
+    }
+  };
+
+  global.Pad = Pad;
+})(window);
