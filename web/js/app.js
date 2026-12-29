@@ -178,6 +178,38 @@
       });
   }
 
+  /* 降分辨率渲染：把 iframe 的布局尺寸缩小再拉伸回来，
+   * canvas 实际填充的像素按比例减少 —— 重游戏最省算力的一招。
+   * 只对没有指针层/指针盘的按键类游戏启用（触屏坐标由浏览器换算，安全）。 */
+  function framePerf(game) {
+    var p = game.perf || 1;
+    if (S.set.flow && !hasPointerPad(game)) p *= 0.8;
+    return Math.max(0.5, Math.min(1, p));
+  }
+
+  function hasPointerPad(game) {
+    var list = (game.pad && game.pad.controls) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].t === 'layer' || list[i].t === 'cursor') return true;
+    }
+    return false;
+  }
+
+  function applyFrameScale(frame, game) {
+    var p = framePerf(game);
+    if (p >= 0.999) {
+      frame.style.width = '';
+      frame.style.height = '';
+      frame.style.transform = '';
+      frame.style.transformOrigin = '';
+      return;
+    }
+    frame.style.width = (p * 100).toFixed(2) + '%';
+    frame.style.height = (p * 100).toFixed(2) + '%';
+    frame.style.transformOrigin = '0 0';
+    frame.style.transform = 'scale(' + (1 / p).toFixed(4) + ')';
+  }
+
   function openGame(game) {
     // 防连点：4 秒内不重复进入；超过就当上一次卡死了，允许重新开
     if (S.loading && Date.now() - (S.loadingAt || 0) < 4000 && S.cur && S.cur.id === game.id) return;
@@ -213,6 +245,7 @@
         frame.srcdoc = html;
         $('#stage').appendChild(frame);
         S.frame = frame;
+        applyFrameScale(frame, game);
         var done = false;
         var finish = function () {
           if (done) return;
@@ -361,6 +394,7 @@
     if (id === 'sheetMenu') {
       $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
       $('#hiresState').textContent = S.set.hires ? '开（清晰但更吃性能）' : '关（流畅优先）';
+      $('#flowState').textContent = S.set.flow ? '开（再降 20% 分辨率）' : '关';
       var po = $('#padOpacity'), ps = $('#padScale');
       po.value = S.set.opacity; $('#padOpacityV').textContent = Math.round(S.set.opacity * 100) + '%';
       ps.value = S.set.scale; $('#padScaleV').textContent = Math.round(S.set.scale * 100) + '%';
@@ -425,6 +459,7 @@
           if (S.cur) setupPad(S.cur);
           $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
       $('#hiresState').textContent = S.set.hires ? '开（清晰但更吃性能）' : '关（流畅优先）';
+      $('#flowState').textContent = S.set.flow ? '开（再降 20% 分辨率）' : '关';
         } else if (act === 'layout') {
           closeSheet();
           if (!S.cur) return;

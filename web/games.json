@@ -19,7 +19,6 @@
       "glyph": "☠",
       "gm": true,
       "pad": {
-        "pointers": "pointer",
         "controls": [
           {
             "t": "layer",
@@ -31,11 +30,36 @@
           },
           {
             "t": "btn",
-            "x": 93,
-            "y": 26,
-            "size": 12,
+            "label": "▲",
+            "code": "ArrowUp",
+            "x": 90,
+            "y": 9,
+            "size": 9
+          },
+          {
+            "t": "btn",
+            "label": "▼",
+            "code": "ArrowDown",
+            "x": 90,
+            "y": 21,
+            "size": 9
+          },
+          {
+            "t": "btn",
+            "label": "确认",
+            "sub": "Enter",
+            "code": "Enter",
+            "x": 90,
+            "y": 34,
+            "size": 11
+          },
+          {
+            "t": "btn",
             "label": "空格",
-            "code": "Space"
+            "code": "Space",
+            "x": 90,
+            "y": 62,
+            "size": 13
           }
         ]
       },
@@ -374,7 +398,8 @@
           }
         ]
       },
-      "note": "画面里直接拖动/放置物件，左下两个钮旋转视角。"
+      "note": "画面里直接拖动/放置物件，左下两个钮旋转视角。",
+      "perf": 0.85
     },
     {
       "id": "spartan",
@@ -444,7 +469,8 @@
           }
         ]
       },
-      "note": "WASD 走位，J 挥剑，K 举盾，Enter 开打/重来。"
+      "note": "WASD 走位，J 挥剑，K 举盾，Enter 开打/重来。",
+      "perf": 0.85
     },
     {
       "id": "backgammonics",
@@ -530,7 +556,8 @@
         "keepTouch": true,
         "controls": []
       },
-      "note": "游戏自带触屏按钮，直接玩。"
+      "note": "游戏自带触屏按钮，直接玩。",
+      "perf": 0.85
     },
     {
       "id": "clawstrike",
@@ -600,64 +627,8 @@
           }
         ]
       },
-      "note": "方向键移动，空格出爪，↑ 起跳，E 互动/拾取。"
-    },
-    {
-      "id": "ninja-vs-evilcorp",
-      "title": "Ninja vs EVILCORP",
-      "zh": "忍者大战邪恶公司",
-      "tagline": "爬塔动作 · 2020 冠军",
-      "tags": [
-        "动作",
-        "平台"
-      ],
-      "orient": "landscape",
-      "accent": [
-        "#6ee7ff",
-        "#062a3a"
-      ],
-      "glyph": "🥷",
-      "gm": true,
-      "pad": {
-        "keepTouch": true,
-        "controls": [
-          {
-            "t": "btn",
-            "label": "◀",
-            "code": "ArrowLeft",
-            "x": 10,
-            "y": 76,
-            "size": 16
-          },
-          {
-            "t": "btn",
-            "label": "▶",
-            "code": "ArrowRight",
-            "x": 28,
-            "y": 76,
-            "size": 16
-          },
-          {
-            "t": "btn",
-            "label": "跳/砍",
-            "sub": "空格",
-            "code": "Space",
-            "x": 86,
-            "y": 74,
-            "size": 19
-          },
-          {
-            "t": "btn",
-            "label": "重试",
-            "sub": "R",
-            "code": "KeyR",
-            "x": 68,
-            "y": 90,
-            "size": 11
-          }
-        ]
-      },
-      "note": "左右移动，空格跳跃挥刀（按住可二段跳），T 互动。"
+      "note": "方向键移动，空格出爪，↑ 起跳，E 互动/拾取。",
+      "perf": 0.78
     },
     {
       "id": "path-to-glory",
@@ -784,6 +755,132 @@
         "controls": []
       },
       "note": "直接滑动屏幕即可，无需虚拟按键。"
+    },
+    {
+      "id": "spectral-horn",
+      "title": "Spectral Horn",
+      "zh": "幽灵号角",
+      "tagline": "2026 冠军 · 拖环转向",
+      "tags": [
+        "动作",
+        "指针"
+      ],
+      "orient": "landscape",
+      "accent": [
+        "#7ee3ff",
+        "#101b3a"
+      ],
+      "glyph": "🎺",
+      "gm": true,
+      "pad": {
+        "keepTouch": true,
+        "controls": []
+      },
+      "note": "原版自带完整触屏操作：拖外圈转向、点按钮开炮，菜单也用画面里的按钮。"
+    },
+    {
+      "id": "the-wandering-wraith",
+      "title": "The Wandering Wraith",
+      "zh": "游荡之魂",
+      "tagline": "左右移动 · 空格起跳",
+      "tags": [
+        "动作",
+        "跳跃"
+      ],
+      "orient": "landscape",
+      "accent": [
+        "#c9d6ff",
+        "#141a2c"
+      ],
+      "glyph": "👻",
+      "gm": true,
+      "pad": {
+        "controls": [
+          {
+            "t": "btn",
+            "label": "◀",
+            "code": "ArrowLeft",
+            "x": 10,
+            "y": 76,
+            "size": 16
+          },
+          {
+            "t": "btn",
+            "label": "▶",
+            "code": "ArrowRight",
+            "x": 27,
+            "y": 76,
+            "size": 16
+          },
+          {
+            "t": "btn",
+            "label": "跳",
+            "sub": "空格",
+            "code": "Space",
+            "x": 88,
+            "y": 74,
+            "size": 18
+          }
+        ]
+      },
+      "note": "方向键左右移动、空格跳跃；ESC 开菜单。",
+      "perf": 0.9
+    },
+    {
+      "id": "404-flappingbird",
+      "title": "404 Flapping Bird",
+      "zh": "404 小鸟",
+      "tagline": "点屏拍翅膀 · 躲水管",
+      "tags": [
+        "休闲",
+        "反应"
+      ],
+      "orient": "portrait",
+      "accent": [
+        "#ffd166",
+        "#241a05"
+      ],
+      "glyph": "🐤",
+      "gm": true,
+      "pad": {
+        "keepTouch": true,
+        "controls": [
+          {
+            "t": "btn",
+            "label": "拍",
+            "sub": "按住上升",
+            "code": "Space",
+            "x": 88,
+            "y": 70,
+            "size": 22
+          }
+        ]
+      },
+      "note": "点屏幕或按住右下「拍」都能扇翅膀；手指按住时是持续上升，松手下落。"
+    },
+    {
+      "id": "30s-shooter",
+      "title": "30s Shooter",
+      "zh": "30 秒射击",
+      "tagline": "竖版弹幕 · 手指控位",
+      "tags": [
+        "射击",
+        "弹幕"
+      ],
+      "orient": "portrait",
+      "accent": [
+        "#5ae0ff",
+        "#0a1b2a"
+      ],
+      "glyph": "🔫",
+      "gm": true,
+      "pad": {
+        "pointers": "both",
+        "keepTouch": true,
+        "controls": []
+      },
+      "note": "手指在画面上左右拖动即可控制战机，自动开火；菜单里的关卡按钮直接点。",
+      "perf": 0.9
     }
   ]
 }
