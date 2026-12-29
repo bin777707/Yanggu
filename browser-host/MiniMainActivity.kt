@@ -2126,9 +2126,6 @@ class GameActivity : ComponentActivity() {
     private var gameId: String = "game"
     private var profile: String = "casual"
     private var rootFrame: FrameLayout? = null
-    private var keyOverrides: MutableMap<String, Int> = mutableMapOf()
-    private val longPressers = mutableMapOf<View, Runnable>()
-    private val longFired = mutableSetOf<View>()
     private val handler = Handler(Looper.getMainLooper())
     private val repeaters = mutableMapOf<View, Runnable>()
 
@@ -2139,7 +2136,6 @@ class GameActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         gameId = intent.getStringExtra("gameId") ?: "game"
         profile = intent.getStringExtra("profile") ?: ""
-        keyOverrides = loadKeyOverrides()
         val orient = intent.getStringExtra("orientation") ?: "" 
         if (orient == "landscape") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         else if (orient == "portrait") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -2248,50 +2244,51 @@ class GameActivity : ComponentActivity() {
         val b = TextView(this).apply {
             text = "键"
             textSize = 16f
-            setTextColor(Color.parseColor("#555555"))
+            setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.WHITE)
-                setStroke(dp(1), Color.parseColor("#33000000"))
+                setColor(Color.argb(153, 0, 0, 0))
+                setStroke(dp(1), Color.argb(102, 255, 255, 255))
             }
-            alpha = 0.35f
+            alpha = 0.55f
             elevation = dp(6).toFloat()
             isClickable = true
         }
         ball = b
         val prefs = getSharedPreferences("gameui", Context.MODE_PRIVATE)
-        val startL = prefs.getInt("ball_l", -1)
-        val startT = prefs.getInt("ball_t", -1)
+        val fx = prefs.getInt("ball_fx", -1)
+        val fy = prefs.getInt("ball_fy", -1)
         val lp = FrameLayout.LayoutParams(size, size).apply {
             gravity = Gravity.TOP or Gravity.START
-            if (startL >= 0 && startT >= 0) {
-                leftMargin = startL
-                topMargin = startT
-            } else {
-                leftMargin = dp(16)
-                topMargin = dp(140)
-            }
+            leftMargin = dp(16)
+            topMargin = dp(140)
         }
         root.addView(b, lp)
-        if (startL < 0) {
-            root.post {
-                try {
-                    val p = b.layoutParams as? FrameLayout.LayoutParams
-                    if (p != null && root.width > size) {
-                        p.leftMargin = root.width - size - dp(10)
-                        p.topMargin = (root.height / 2 - size / 2).coerceIn(0, maxOf(0, root.height - size))
-                        b.layoutParams = p
+        root.post {
+            try {
+                val p = b.layoutParams as? FrameLayout.LayoutParams
+                if (p != null && root.width > size && root.height > size) {
+                    val maxL = root.width - size
+                    val maxT = root.height - size
+                    if (fx >= 0 && fy >= 0) {
+                        p.leftMargin = (maxL * fx / 1000).coerceIn(0, maxL)
+                        p.topMargin = (maxT * fy / 1000).coerceIn(0, maxT)
+                    } else {
+                        p.leftMargin = maxOf(0, maxL - dp(10))
+                        p.topMargin = ((root.height - size) / 2).coerceIn(0, maxT)
                     }
-                } catch (t: Throwable) { }
-            }
+                    b.layoutParams = p
+                }
+            } catch (tt: Throwable) { }
         }
         fun wake() {
-            try { b.animate().cancel() } catch (t: Throwable) { }
+            try { b.animate().cancel() } catch (tt: Throwable) { }
             b.alpha = 0.95f
             ballFade?.let { handler.removeCallbacks(it) }
             val fade = Runnable {
-                try { b.animate().alpha(0.35f).setDuration(400).start() } catch (t: Throwable) { b.alpha = 0.35f }
+                try { b.animate().alpha(0.55f).setDuration(400).start() } catch (tt: Throwable) { b.alpha = 0.55f }
             }
             ballFade = fade
             handler.postDelayed(fade, 1600)
@@ -2306,7 +2303,7 @@ class GameActivity : ComponentActivity() {
             val p = v.layoutParams as? FrameLayout.LayoutParams
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    try { v.parent?.requestDisallowInterceptTouchEvent(true) } catch (t: Throwable) { }
+                    try { v.parent?.requestDisallowInterceptTouchEvent(true) } catch (tt: Throwable) { }
                     downX = e.rawX
                     downY = e.rawY
                     downT = SystemClock.uptimeMillis()
@@ -2338,12 +2335,17 @@ class GameActivity : ComponentActivity() {
                         toggleKeypad()
                     } else if (p != null) {
                         val rw = maxOf(root.width, dp(240))
+                        val rh = maxOf(root.height, dp(320))
                         p.leftMargin = if (p.leftMargin + size / 2 < rw / 2) dp(10) else maxOf(dp(10), rw - size - dp(10))
                         v.layoutParams = p
                         try {
+                            val maxL = maxOf(1, rw - size)
+                            val maxT = maxOf(1, rh - size)
                             getSharedPreferences("gameui", Context.MODE_PRIVATE).edit()
-                                .putInt("ball_l", p.leftMargin).putInt("ball_t", p.topMargin).apply()
-                        } catch (t: Throwable) { }
+                                .putInt("ball_fx", (p.leftMargin * 1000 / maxL).coerceIn(0, 1000))
+                                .putInt("ball_fy", (p.topMargin * 1000 / maxT).coerceIn(0, 1000))
+                                .apply()
+                        } catch (tt: Throwable) { }
                     }
                     wake()
                     true
@@ -2384,73 +2386,34 @@ class GameActivity : ComponentActivity() {
         val arrows = listOf(
             s("up", KeyEvent.KEYCODE_DPAD_UP, "↑"), s("down", KeyEvent.KEYCODE_DPAD_DOWN, "↓"),
             s("left", KeyEvent.KEYCODE_DPAD_LEFT, "←"), s("right", KeyEvent.KEYCODE_DPAD_RIGHT, "→"))
+        val wasd = listOf(
+            s("wu", KeyEvent.KEYCODE_W, "W"), s("wa", KeyEvent.KEYCODE_A, "A"),
+            s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D"))
         return when (p) {
-            "arrows" -> listOf(arrows + listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("space", KeyEvent.KEYCODE_SPACE, "空格")))
-            "platformer" -> listOf(
+            "none" -> emptyList()
+            "g2048" -> listOf(arrows)
+            "radius" -> listOf(wasd, listOf(s("p", KeyEvent.KEYCODE_P, "暂停P")))
+            "onoff" -> listOf(
                 listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
-                listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D"), s("space", KeyEvent.KEYCODE_SPACE, "空格")),
+                listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("wd", KeyEvent.KEYCODE_D, "D")),
+                listOf(s("space", KeyEvent.KEYCODE_SPACE, "空格")),
                 arrows)
-            "tour" -> listOf(
-                listOf(s("wu", KeyEvent.KEYCODE_W, "W")),
-                listOf(s("wa", KeyEvent.KEYCODE_A, "A"), s("ws", KeyEvent.KEYCODE_S, "S"), s("wd", KeyEvent.KEYCODE_D, "D")),
-                listOf(s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("shift", KeyEvent.KEYCODE_SHIFT_LEFT, "Shift")),
-                listOf(s("j", KeyEvent.KEYCODE_J, "攻击J"), s("k", KeyEvent.KEYCODE_K, "防御K")),
-                arrows)
-            else -> listOf(arrows, listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
+            "norman" -> listOf(
+                listOf(s("up", KeyEvent.KEYCODE_DPAD_UP, "↑"), s("down", KeyEvent.KEYCODE_DPAD_DOWN, "↓")),
+                listOf(s("space", KeyEvent.KEYCODE_SPACE, "空格")),
+                listOf(s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("p", KeyEvent.KEYCODE_P, "暂停P")))
+            "spartan" -> listOf(wasd, listOf(
+                s("j", KeyEvent.KEYCODE_J, "攻击J"), s("k", KeyEvent.KEYCODE_K, "防御K"),
+                s("space", KeyEvent.KEYCODE_SPACE, "空格")))
+            "bounce" -> listOf(wasd, listOf(
+                s("space", KeyEvent.KEYCODE_SPACE, "空格"), s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
+            "edge" -> listOf(arrows, listOf(
+                s("z", KeyEvent.KEYCODE_Z, "撤销Z"), s("r", KeyEvent.KEYCODE_R, "重开R"),
+                s("space", KeyEvent.KEYCODE_SPACE, "空格")))
+            else -> listOf(arrows, listOf(
+                s("enter", KeyEvent.KEYCODE_ENTER, "Enter"), s("space", KeyEvent.KEYCODE_SPACE, "空格"),
+                s("esc", KeyEvent.KEYCODE_ESCAPE, "Esc")))
         }
-    }
-
-    private fun loadKeyOverrides(): MutableMap<String, Int> {
-        val m = mutableMapOf<String, Int>()
-        try {
-            val raw = getSharedPreferences("gamekeys_" + gameId, Context.MODE_PRIVATE).getString("slots", "") ?: ""
-            raw.split(";").forEach { part ->
-                val kv = part.split("=")
-                if (kv.size == 2) {
-                    val v = kv[1].toIntOrNull()
-                    if (v != null) m[kv[0]] = v
-                }
-            }
-        } catch (t: Throwable) { }
-        return m
-    }
-
-    private fun saveKeyOverrides() {
-        try {
-            val raw = keyOverrides.entries.joinToString(";") { it.key + "=" + it.value }
-            getSharedPreferences("gamekeys_" + gameId, Context.MODE_PRIVATE).edit().putString("slots", raw).apply()
-        } catch (t: Throwable) { }
-    }
-
-    private fun showRebindDialog(slot: KeySlot, btn: TextView) {
-        val names = keyChoices.map { it.first }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("设置按键 · " + slot.label)
-            .setItems(names) { _, which ->
-                val kc = keyChoices[which].second
-                keyOverrides[slot.id] = kc
-                saveKeyOverrides()
-                btn.text = keyLabel(kc)
-            }
-            .setNeutralButton("隐藏此按键") { _, _ ->
-                keyOverrides[slot.id] = -1
-                saveKeyOverrides()
-                rebuildKeysOverlay()
-            }
-            .setPositiveButton("恢复默认") { _, _ ->
-                keyOverrides.remove(slot.id)
-                saveKeyOverrides()
-                rebuildKeysOverlay()
-            }
-            .setNegativeButton("取消", null)
-            .show()
-    }
-
-    private fun rebuildKeysOverlay() {
-        val root = rootFrame ?: return
-        val ov = keysOverlay ?: return
-        root.removeView(ov)
-        buildKeysOverlay(root)
     }
 
     private fun keyButton(slot: KeySlot, code: Int, label: String, sizeDp: Int): TextView {
@@ -2471,8 +2434,8 @@ class GameActivity : ComponentActivity() {
         t.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    try { v.parent?.requestDisallowInterceptTouchEvent(true) } catch (tt: Throwable) { }
                     v.isPressed = true
-                    longFired.remove(v)
                     sendKey(code, KeyEvent.ACTION_DOWN, 0)
                     val r = object : Runnable {
                         var n = 0
@@ -2484,24 +2447,15 @@ class GameActivity : ComponentActivity() {
                     }
                     repeaters[v] = r
                     handler.postDelayed(r, 350)
-                    val lpRun = Runnable {
-                        longFired.add(v)
-                        repeaters.remove(v)?.let { handler.removeCallbacks(it) }
-                        sendKey(code, KeyEvent.ACTION_UP, 0)
-                        showRebindDialog(slot, t)
-                    }
-                    longPressers[v] = lpRun
-                    handler.postDelayed(lpRun, 550)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
                     repeaters.remove(v)?.let { handler.removeCallbacks(it) }
-                    longPressers.remove(v)?.let { handler.removeCallbacks(it) }
-                    if (!longFired.remove(v)) sendKey(code, KeyEvent.ACTION_UP, 0)
+                    sendKey(code, KeyEvent.ACTION_UP, 0)
                     true
                 }
-                else -> false
+                else -> true
             }
         }
         return t
@@ -2513,13 +2467,10 @@ class GameActivity : ComponentActivity() {
         val rows = profileSlots(profile.ifEmpty { "casual" })
         for (rowSlots in rows) {
             for (slot in rowSlots) {
-                val eff = keyOverrides[slot.id]
-                if (eff == -1) continue
-                slots.add(slot to (eff ?: slot.keycode))
+                slots.add(slot to slot.keycode)
             }
         }
-        fun labelFor(slot: KeySlot, code: Int): String =
-            if (keyOverrides[slot.id] == null) slot.label else keyLabel(code)
+        fun labelFor(slot: KeySlot, code: Int): String = slot.label
         fun addBtn(id: String, size: Int, gravity: Int, lm: Int, tm: Int, rm: Int, bm: Int) {
             val found = slots.firstOrNull { it.first.id == id } ?: return
             val btn = keyButton(found.first, found.second, labelFor(found.first, found.second), size)
@@ -2707,8 +2658,6 @@ class GameActivity : ComponentActivity() {
     override fun onDestroy() {
         repeaters.values.forEach { handler.removeCallbacks(it) }
         repeaters.clear()
-        longPressers.values.forEach { handler.removeCallbacks(it) }
-        longPressers.clear()
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
