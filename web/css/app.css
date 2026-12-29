@@ -139,6 +139,18 @@ h1,h2{margin:0;font-weight:650}
   border:1.5px solid rgba(110,231,215,.9);background:rgba(110,231,215,.16);
   box-shadow:0 0 12px rgba(110,231,215,.5);pointer-events:none;display:none}
 
+/* 按键摆位模式 */
+.pad.editing > *{outline:1.5px dashed rgba(110,231,215,.7);outline-offset:2px}
+.pad.editing > *.dragging{outline-color:#ffb457;background-color:rgba(255,180,87,.12)}
+.editbar{position:absolute;left:50%;bottom:calc(var(--safe-b) + 16px);transform:translateX(-50%);z-index:28;
+  display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-radius:14px;
+  background:rgba(8,20,24,.9);border:1px solid rgba(110,231,215,.35);backdrop-filter:blur(8px);
+  font-size:11.5px;color:#bfe3e4}
+.editbar[hidden]{display:none}
+.editbar button{padding:7px 12px;border-radius:10px;font-size:11.5px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.14);color:#e6f5f6}
+.editbar #editDone{background:rgba(110,231,215,.85);color:#04231f;border-color:transparent;font-weight:600}
+
 /* ---------- 面板 ---------- */
 .scrim{position:fixed;inset:0;background:rgba(2,6,8,.6);z-index:30;backdrop-filter:blur(2px)}
 .scrim[hidden]{display:none}

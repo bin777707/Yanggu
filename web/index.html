@@ -46,6 +46,11 @@
   </div>
   <div id="hint" class="hint"></div>
   <div id="toast" class="toast"></div>
+  <div id="editBar" class="editbar" hidden>
+    <span>拖动按键摆位</span>
+    <button id="editReset">复位</button>
+    <button id="editDone">完成</button>
+  </div>
 </section>
 
 <div id="scrim" class="scrim" hidden></div>
@@ -63,6 +68,7 @@
         <label class="m-row"><span>透明度</span><input id="padOpacity" type="range" min="0.2" max="1" step="0.05"><em id="padOpacityV"></em></label>
         <label class="m-row"><span>大小</span><input id="padScale" type="range" min="0.7" max="1.5" step="0.05"><em id="padScaleV"></em></label>
       </div>
+      <button class="m-item" data-act="layout"><b>调整按键位置</b><span>拖动到自己顺手的地方</span></button>
       <button class="m-item" data-act="diag"><b>诊断信息</b><span>游戏报错 / 画面尺寸</span></button>
       <button class="m-item danger" data-act="quit"><b>退出游戏</b><span>返回游戏库</span></button>
     </div>

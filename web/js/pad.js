@@ -28,11 +28,17 @@
     dot: null,
     win: null,
     pointers: 'pointer',
+    editing: false,
+    layout: null,
+    onLayout: null,
 
-    build: function (root, cfg, getWin) {
+    build: function (root, cfg, getWin, opts) {
       this.destroy();
       this.root = root;
       this.getWin = getWin || function () { return null; };
+      this.editing = false;
+      this.layout = (opts && opts.layout) || null;
+      this.onLayout = (opts && opts.onLayout) || null;
       cfg = cfg || {};
       this.pointers = cfg.pointers || 'pointer';
       this.cursorPos = { x: window.innerWidth / 2, y: window.innerHeight * 0.42, has: false };
@@ -40,7 +46,7 @@
       root.style.setProperty('--pad-op', String(this.settings.opacity));
       var list = cfg.controls || [];
       for (var i = 0; i < list.length; i++) {
-        this.add(list[i], root);
+        this.add(list[i], root, i);
       }
       this.applySettings();
     },
@@ -57,7 +63,7 @@
       this.applySettings();
     },
 
-    add: function (cfg, root) {
+    add: function (cfg, root, index) {
       var self = this;
       var u = vmin();
       var node;
@@ -142,8 +148,79 @@
 
       if (node) {
         node.style.setProperty('--acc', this.acc);
-        this.controls.push({ node: node, cfg: cfg });
+        var base = { x: cfg.x || 0, y: cfg.y || 0 };
+        var ov = this.layout && this.layout[index];
+        this.controls.push({ node: node, cfg: cfg, index: index, base: base, pos: ov ? { x: ov[0], y: ov[1] } : { x: base.x, y: base.y } });
+        this.applyPos(this.controls[this.controls.length - 1]);
       }
+    },
+
+    applyPos: function (c) {
+      var px = Math.max(0, Math.min(100, c.pos.x));
+      var py = Math.max(0, Math.min(100, c.pos.y));
+      c.node.style.left = px + '%';
+      c.node.style.top = py + '%';
+    },
+
+    /* 进入/退出“调整按键位置”模式 */
+    setEditing: function (on) {
+      this.editing = !!on;
+      if (!this.root) return;
+      this.root.classList.toggle('editing', this.editing);
+      for (var i = 0; i < this.controls.length; i++) {
+        var c = this.controls[i];
+        if (this.editing && !c.dragBound) this.bindDrag(c);
+      }
+    },
+
+    bindDrag: function (c) {
+      var self = this;
+      c.dragBound = true;
+      var start = null;
+      c.node.addEventListener('pointerdown', function (e) {
+        if (!self.editing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        c.node.setPointerCapture(e.pointerId);
+        start = { cx: e.clientX, cy: e.clientY, x: c.pos.x, y: c.pos.y, id: e.pointerId };
+        c.node.classList.add('dragging');
+      }, true);
+      c.node.addEventListener('pointermove', function (e) {
+        if (!self.editing || !start || e.pointerId !== start.id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var dx = (e.clientX - start.cx) / window.innerWidth * 100;
+        var dy = (e.clientY - start.cy) / window.innerHeight * 100;
+        c.pos.x = start.x + dx;
+        c.pos.y = start.y + dy;
+        self.applyPos(c);
+      }, true);
+      var end = function (e) {
+        if (!self.editing || !start) return;
+        start = null;
+        c.node.classList.remove('dragging');
+        if (self.onLayout) self.onLayout(self.dumpLayout());
+      };
+      c.node.addEventListener('pointerup', end, true);
+      c.node.addEventListener('pointercancel', end, true);
+    },
+
+    dumpLayout: function () {
+      var out = {};
+      for (var i = 0; i < this.controls.length; i++) {
+        var c = this.controls[i];
+        out[c.index] = [Math.round(c.pos.x * 10) / 10, Math.round(c.pos.y * 10) / 10];
+      }
+      return out;
+    },
+
+    resetLayout: function () {
+      for (var i = 0; i < this.controls.length; i++) {
+        var c = this.controls[i];
+        c.pos = { x: c.base.x, y: c.base.y };
+        this.applyPos(c);
+      }
+      if (this.onLayout) this.onLayout(this.dumpLayout());
     },
 
     press: function (cfg) {
@@ -169,6 +246,7 @@
       var self = this;
       var active = false;
       var down = function (e) {
+        if (self.editing) return;
         e.preventDefault();
         e.stopPropagation();
         if (active) return;
@@ -202,6 +280,7 @@
       }
 
       node.addEventListener('pointerdown', function (e) {
+        if (self.editing) return;
         e.preventDefault();
         e.stopPropagation();
         if (pid !== null) return;
@@ -289,6 +368,7 @@
       }
 
       node.addEventListener('pointerdown', function (e) {
+        if (self.editing) return;
         e.preventDefault();
         if (pid !== null) return;
         pid = e.pointerId;
@@ -343,6 +423,7 @@
       }
 
       node.addEventListener('pointerdown', function (e) {
+        if (self.editing) return;
         e.preventDefault();
         e.stopPropagation();
         if (pid !== null) return;

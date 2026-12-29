@@ -20,6 +20,7 @@
     filter: 'all',
     fav: store(LS.fav) || {},
     set: store(LS.set) || { opacity: 0.92, scale: 1, visible: true },
+    layout: store('yk.layout') || {},
     cur: null,
     frame: null,
     errors: [],
@@ -257,6 +258,12 @@
     Pad.settings.visible = S.set.visible;
     Pad.build($('#pad'), game.pad || { controls: [] }, function () {
       return S.frame ? S.frame.contentWindow : null;
+    }, {
+      layout: S.layout[game.id],
+      onLayout: function (l) {
+        S.layout[game.id] = l;
+        store('yk.layout', S.layout);
+      }
     });
     Pad.applySettings();
     if (!(game.pad && game.pad.controls && game.pad.controls.length)) {
@@ -267,6 +274,9 @@
   }
 
   function teardownFrame() {
+    Pad.setEditing(false);
+    var eb = $('#editBar');
+    if (eb) eb.hidden = true;
     Pad.destroy();
     if (S.frame) {
       try { YK.releaseAll(S.frame.contentWindow); } catch (e) {}
@@ -368,10 +378,28 @@
           store(LS.set, S.set);
           if (S.cur) setupPad(S.cur);
           $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
+        } else if (act === 'layout') {
+          closeSheet();
+          if (!S.cur) return;
+          setupPad(S.cur);
+          Pad.setEditing(true);
+          $('#editBar').hidden = false;
+          $('#hud').classList.remove('dim');
+          hint('把按键拖到顺手的位置，完成后点「完成」', 4000);
         } else if (act === 'diag') showDiag();
         else if (act === 'quit') { closeSheet(); closeGame(); }
       });
     });
+    $('#editDone').addEventListener('click', function () {
+      Pad.setEditing(false);
+      $('#editBar').hidden = true;
+      toast('按键位置已保存');
+    });
+    $('#editReset').addEventListener('click', function () {
+      Pad.resetLayout();
+      toast('已复位');
+    });
+
     $('#padOpacity').addEventListener('input', function (e) {
       S.set.opacity = parseFloat(e.target.value);
       $('#padOpacityV').textContent = Math.round(S.set.opacity * 100) + '%';
