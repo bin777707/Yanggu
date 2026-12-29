@@ -60,10 +60,19 @@
             "x": 90,
             "y": 62,
             "size": 13
+          },
+          {
+            "t": "btn",
+            "label": "暂停",
+            "sub": "P",
+            "code": "KeyP",
+            "x": 90,
+            "y": 78,
+            "size": 11
           }
         ]
       },
-      "note": "手指在画面上滑动 = 移动施法指针，诺曼会一直朝指针处召唤；右上角「空格」对应原版空格键。"
+      "note": "拖动瞄准、抬手施法；P 暂停，Esc 之外 ↑↓ 选仪式、Enter 确认、空格推进波次。"
     },
     {
       "id": "radius-raid",
@@ -108,8 +117,8 @@
             "label": "连发",
             "sub": "F",
             "code": "KeyF",
-            "x": 82,
-            "y": 8,
+            "x": 84,
+            "y": 7,
             "size": 9
           },
           {
@@ -117,8 +126,8 @@
             "label": "暂停",
             "sub": "P",
             "code": "KeyP",
-            "x": 90,
-            "y": 8,
+            "x": 94,
+            "y": 7,
             "size": 9
           },
           {
@@ -126,8 +135,8 @@
             "label": "静音",
             "sub": "M",
             "code": "KeyM",
-            "x": 93,
-            "y": 8,
+            "x": 89,
+            "y": 18,
             "size": 9
           }
         ]
@@ -344,10 +353,19 @@
             "x": 76,
             "y": 87,
             "size": 12
+          },
+          {
+            "t": "btn",
+            "label": "确认",
+            "sub": "空格",
+            "code": "Space",
+            "x": 76,
+            "y": 45,
+            "size": 16
           }
         ]
       },
-      "note": "方向键移动并推动方块，Z 撤销一步，R 重开本关。"
+      "note": "方向键移动，空格确认落点，撤销键回退，R 重开本关。"
     },
     {
       "id": "celestial",
@@ -395,10 +413,19 @@
             "label": "重来",
             "sub": "R",
             "code": "KeyR"
+          },
+          {
+            "t": "btn",
+            "label": "菜单",
+            "sub": "Esc",
+            "code": "Escape",
+            "x": 88,
+            "y": 70,
+            "size": 11
           }
         ]
       },
-      "note": "画面里直接拖动/放置物件，左下两个钮旋转视角。",
+      "note": "左右方向键旋转方块，R 重开，Esc 退出。",
       "perf": 0.85
     },
     {
@@ -466,6 +493,15 @@
             "x": 71,
             "y": 94,
             "size": 11
+          },
+          {
+            "t": "btn",
+            "label": "暂停",
+            "sub": "P",
+            "code": "KeyP",
+            "x": 94,
+            "y": 22,
+            "size": 10
           }
         ]
       },
@@ -554,7 +590,17 @@
       "pad": {
         "pointers": "both",
         "keepTouch": true,
-        "controls": []
+        "controls": [
+          {
+            "t": "btn",
+            "label": "暂停",
+            "sub": "Esc",
+            "code": "Escape",
+            "x": 92,
+            "y": 18,
+            "size": 12
+          }
+        ]
       },
       "note": "游戏自带触屏按钮，直接玩。",
       "perf": 0.85
@@ -622,8 +668,17 @@
             "sub": "R",
             "code": "KeyR",
             "x": 94,
-            "y": 26,
+            "y": 12,
             "size": 10
+          },
+          {
+            "t": "btn",
+            "label": "菜单",
+            "sub": "Esc",
+            "code": "Escape",
+            "x": 94,
+            "y": 27,
+            "size": 11
           }
         ]
       },
@@ -727,10 +782,28 @@
             "x": 92,
             "y": 48,
             "size": 14
+          },
+          {
+            "t": "btn",
+            "label": "开始",
+            "sub": "P",
+            "code": "KeyP",
+            "x": 92,
+            "y": 12,
+            "size": 11
+          },
+          {
+            "t": "btn",
+            "label": "重开",
+            "sub": "R",
+            "code": "KeyR",
+            "x": 92,
+            "y": 27,
+            "size": 12
           }
         ]
       },
-      "note": "方向键移动，空格攻击/跳跃。"
+      "note": "标题界面按 P 开始；方向键移动、空格跳、X 崩解，R 回标题。"
     },
     {
       "id": "2048",
@@ -820,6 +893,15 @@
             "x": 88,
             "y": 74,
             "size": 18
+          },
+          {
+            "t": "btn",
+            "label": "菜单",
+            "sub": "Esc",
+            "code": "Escape",
+            "x": 92,
+            "y": 20,
+            "size": 11
           }
         ]
       },
@@ -880,6 +962,54 @@
         "controls": []
       },
       "note": "手指在画面上左右拖动即可控制战机，自动开火；菜单里的关卡按钮直接点。",
+      "perf": 0.9
+    },
+    {
+      "id": "13-the-damned",
+      "title": "13 The Damned",
+      "zh": "十三恶灵",
+      "tagline": "波次防守 · 手指开火",
+      "tags": [
+        "射击",
+        "塔防"
+      ],
+      "orient": "landscape",
+      "accent": [
+        "#8de07a",
+        "#0c1f0e"
+      ],
+      "glyph": "🧟",
+      "gm": true,
+      "pad": {
+        "pointers": "both",
+        "keepTouch": true,
+        "controls": []
+      },
+      "note": "点屏幕放置/开火，手指拖动也能操作；菜单按钮直接点。",
+      "perf": 0.9
+    },
+    {
+      "id": "13-curses",
+      "title": "13 Curses",
+      "zh": "十三诅咒",
+      "tagline": "竖屏划线 · 一指破咒",
+      "tags": [
+        "动作",
+        "一指"
+      ],
+      "orient": "portrait",
+      "accent": [
+        "#c9a6ff",
+        "#170f26"
+      ],
+      "glyph": "🕯",
+      "gm": true,
+      "pad": {
+        "pointers": "both",
+        "keepTouch": true,
+        "controls": []
+      },
+      "note": "一根手指在画面上划就能出招（竖屏）。",
       "perf": 0.9
     }
   ]

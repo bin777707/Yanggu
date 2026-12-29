@@ -246,6 +246,7 @@
         $('#stage').appendChild(frame);
         S.frame = frame;
         applyFrameScale(frame, game);
+        try { frame.contentWindow.__Y && frame.contentWindow.__Y.setPaused(false); } catch (e) {}
         var done = false;
         var finish = function () {
           if (done) return;
@@ -382,6 +383,27 @@
     toast('正在重新载入');
   }
 
+  /* ---------------- 暂停 ---------------- */
+  /* 打开任何面板（菜单 / 修改器 / 诊断）都把游戏冻住：
+   * 1) __Y.setPaused 让 rAF 的时间不再前进 —— 所有游戏通吃；
+   * 2) 顺手把 iframe 失焦，很多 js13k 游戏是 blur 即暂停（greeble 会自己显示 PAUSED）。
+   * 关面板时再恢复。 */
+  function pauseCur(v) {
+    var w = S.frame && S.frame.contentWindow;
+    var stage = $('#stage');
+    if (stage) stage.classList.toggle('paused', !!v);
+    if (!w) return;
+    try { if (w.__Y && w.__Y.setPaused) w.__Y.setPaused(!!v); } catch (e) {}
+    try {
+      var d = w.document;
+      var ev = new w.Event(v ? 'blur' : 'focus');
+      w.dispatchEvent(ev);
+      if (v) { if (d && d.activeElement && d.activeElement.blur) d.activeElement.blur(); }
+      else if (d && d.body && d.body.focus) d.body.focus();
+    } catch (e) {}
+    try { if (v) w.blur(); else w.focus(); } catch (e) {}
+  }
+
   /* ---------------- 面板 ---------------- */
   function qualityText() {
     var real = window.devicePixelRatio || 1;
@@ -409,9 +431,13 @@
     s.hidden = false;
     $('#scrim').hidden = false;
     S.sheet = id;
+    if (S.cur) pauseCur(true);
     requestAnimationFrame(function () { s.classList.add('on'); });
     if (id === 'sheetMenu' || id === 'sheetSet') {
       $('#padState').textContent = S.set.visible ? '显示中' : '已隐藏';
+      if (id === 'sheetMenu' && S.cur) {
+        $('#menuTitle').textContent = (S.cur.zh || S.cur.title) + ' · 已暂停';
+      }
       syncSetLabels();
       var po = $('#padOpacity'), ps = $('#padScale');
       po.value = S.set.opacity; $('#padOpacityV').textContent = Math.round(S.set.opacity * 100) + '%';
@@ -426,6 +452,7 @@
     }
     S.sheet = null;
     if (!keepScrim) $('#scrim').hidden = true;
+    if (!S.sheet && S.cur && !keepScrim) pauseCur(false);
   }
 
   function openGM() {
@@ -445,6 +472,7 @@
     lines.push('游戏：' + (S.cur ? S.cur.id : '-'));
     lines.push('屏幕：' + window.innerWidth + '×' + window.innerHeight + ' dpr=' + (window.devicePixelRatio || 1));
     lines.push('画质：' + qualityText());
+    lines.push('暂停：' + (S.sheet ? '是（面板打开中）' : '否'));
     lines.push('桥接：' + (window.App ? 'Android' : 'Browser'));
     try {
       var w = S.frame && S.frame.contentWindow;

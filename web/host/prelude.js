@@ -79,6 +79,7 @@
     setSpeed: function (v) { advance(); speed = +v || 1; },
     setPaused: function (v) { advance(); paused = !!v; },
     getSpeed: function () { return speed; },
+    getPaused: function () { return paused; },
     /* 读取任意全局（含 let/const 声明的词法全局），失败返回 undefined */
     get: function (expr) {
       try { return (0, eval)(expr); } catch (e) { return undefined; }

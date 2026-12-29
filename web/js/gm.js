@@ -50,10 +50,21 @@
         doc: function () { return doc; },
         raw: function () { return frame.contentWindow; },
         game: game,
+        /* 在游戏里跑一段代码。
+         * 压缩过的游戏常在顶层用 let/const 声明 a、i 这种单字母全局，
+         * 裸 eval 里的 var i 会直接 SyntaxError（Identifier 'i' has already been declared）。
+         * 所以：语句式代码先塞进函数作用域再跑，表达式式代码原样跑，报声明冲突时自动重试包裹版。 */
         ev: function (code) {
           var r = Y();
           if (!r) return undefined;
-          var out = r.run(code);
+          var src = String(code);
+          var stmt = /^\s*(var|let|const|for|if|while|try|switch)\b/.test(src);
+          var out = stmt ? r.run('(function(){' + src + '\n}).call(window)') : r.run(src);
+          if (!out.ok && /already been declared|Unexpected (token|identifier|keyword)|Redeclaration/i.test(String(out.error))) {
+            var wrapped = r.run('(function(){' + src + '\n}).call(window)');
+            if (wrapped.ok) return wrapped.value;
+            out = wrapped;
+          }
           if (!out.ok) log('GM 出错：' + out.error);
           return out.value;
         },
