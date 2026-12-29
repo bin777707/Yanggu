@@ -1,15 +1,16 @@
 # 上次构建：APK 内含资源清单
 
-- 提交：`c6f8690`
-- APK：1.2M
-- assets 文件数：227
+- 提交：`77c4556`
+- APK：1.3M
+- assets 文件数：225
 - 内置游戏目录：
   - assets/games/13-curses/
   - assets/games/13-the-damned/
   - assets/games/2048/
   - assets/games/30s-shooter/
-  - assets/games/404-flappingbird/
   - assets/games/backgammonics/
+  - assets/games/backspace-magic/
+  - assets/games/backstabber-hero/
   - assets/games/black-hole-square/
   - assets/games/bounceback/
   - assets/games/celestial/
