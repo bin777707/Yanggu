@@ -191,21 +191,8 @@
     bridge('setOrientation', game.orient || 'any');
 
     var DIRECT = /[?&]direct=1/.test(location.search);
-    if (DIRECT) {
-      teardownFrame();
-      var f0 = document.createElement('iframe');
-      f0.id = 'gameFrame';
-      f0.setAttribute('allow', 'autoplay; fullscreen');
-      f0.src = 'games/' + game.id + '/' + (game.entry || 'index.html');
-      $('#stage').appendChild(f0);
-      S.frame = f0;
-      f0.onload = function () {
-        $('#loading').hidden = true;
-        S.loading = false;
-        setupPad(game);
-      };
-      return;
-    }
+    if (DIRECT) { openDirect(game); return; }
+
     loadPrelude(function (prelude) {
       buildDoc(game, prelude).then(function (html) {
         teardownFrame();
@@ -227,6 +214,19 @@
           if (errs.length) {
             toast('画面报错：' + errs[0].slice(0, 46), 4200);
           }
+          // 万一 srcdoc 没跑起来，退回兼容模式，别让用户卡在黑屏
+          setTimeout(function () {
+            var alive = false;
+            try {
+              var cw = frame.contentWindow;
+              alive = !!(cw && (cw.__Y_READY || (cw.document && (cw.document.querySelector('canvas') || (cw.document.body && cw.document.body.children.length > 0)))));
+            } catch (e) { alive = false; }
+            if (!alive && S.frame === frame) {
+              S.errors.push('预置模式未初始化，已切换兼容模式');
+              openDirect(game, false);
+            }
+          }, 3200);
+
           var need = game.orient;
           var land = window.innerWidth > window.innerHeight;
           var msg = [];
@@ -249,6 +249,26 @@
         closeGame();
       });
     });
+  }
+
+  /* 兼容模式：直接把游戏页当 iframe src 打开（不注入预置脚本） */
+  function openDirect(game, quiet) {
+    teardownFrame();
+    var f = document.createElement('iframe');
+    f.id = 'gameFrame';
+    f.setAttribute('allow', 'autoplay; fullscreen');
+    f.setAttribute('scrolling', 'no');
+    f.src = 'games/' + game.id + '/' + (game.entry || 'index.html');
+    $('#stage').appendChild(f);
+    S.frame = f;
+    var fin = function () {
+      $('#loading').hidden = true;
+      S.loading = false;
+      setupPad(game);
+      if (!quiet) toast('已切换到兼容模式运行');
+    };
+    f.onload = function () { setTimeout(fin, 120); };
+    setTimeout(fin, 4000);
   }
 
   function setupPad(game) {
