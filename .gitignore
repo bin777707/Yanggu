@@ -12,3 +12,6 @@ node_modules/
 __pycache__/
 *.pyc
 out/
+# 临时下载/审阅目录
+google_drive/
+_review/

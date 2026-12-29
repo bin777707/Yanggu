@@ -8,6 +8,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -98,6 +100,7 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "App");
         setContentView(web);
+        watchSystemBars();
         web.loadUrl(ENTRY);
         immersive();
     }
@@ -171,8 +174,20 @@ public class MainActivity extends Activity {
                 new HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
     }
 
+    /**
+     * 全屏沉浸。Android 11+ 用 WindowInsetsController（setSystemUiVisibility 在部分国产 ROM 上
+     * 会被系统栏重新盖上来），旧版本回落到老标志位。
+     */
     private void immersive() {
         View d = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }
         d.setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -180,6 +195,28 @@ public class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    /** 系统栏一旦冒出来（下拉通知、切后台回来、小白条手势），过一会儿再收回去 */
+    private void watchSystemBars() {
+        View d = getWindow().getDecorView();
+        d.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30 && insets.isVisible(WindowInsets.Type.statusBars())) {
+                v.postDelayed(this::immersive, 1600);
+            }
+            return v.onApplyWindowInsets(insets);
+        });
+        d.setOnSystemUiVisibilityChangeListener(vis -> {
+            if ((vis & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
+                d.postDelayed(this::immersive, 1600);
+            }
+        });
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        immersive();
     }
 
     @Override

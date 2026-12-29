@@ -77,7 +77,8 @@ h1,h2{margin:0;font-weight:650}
   transition:opacity .3s}
 .hud.dim{opacity:.28}
 .hud-btn{width:34px;height:34px;border-radius:11px;font-size:14px;color:#dff2f4;
-  background:rgba(8,18,22,.6);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px)}
+  background:rgba(8,18,22,.74);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);
+  box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.45);text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .loading{position:absolute;inset:0;z-index:16;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:14px;background:rgba(4,8,10,.94);color:var(--dim);font-size:12px}
 .loading[hidden]{display:none}
@@ -96,22 +97,24 @@ h1,h2{margin:0;font-weight:650}
 
 /* ---------- 虚拟控件 ---------- */
 .pad-stick{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
-  background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.09),rgba(255,255,255,.03) 60%,rgba(0,0,0,.12));
-  border:1px solid rgba(255,255,255,.18);touch-action:none;
-  box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.1)}
-.pad-stick.on{border-color:var(--acc);box-shadow:0 0 0 1px rgba(110,231,215,.5),0 0 24px rgba(110,231,215,.22)}
+  background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.14),rgba(9,20,24,.46) 62%,rgba(3,8,10,.62));
+  border:1px solid rgba(255,255,255,.42);touch-action:none;
+  box-shadow:0 0 0 1.5px rgba(0,0,0,.42),0 8px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22)}
+.pad-stick.on{border-color:var(--acc);box-shadow:0 0 0 1.5px rgba(0,0,0,.45),0 0 22px rgba(110,231,215,.35)}
 .pad-knob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;
-  background:linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,.1));
-  border:1px solid rgba(255,255,255,.35);transition:transform .04s linear}
+  background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(190,232,232,.62));
+  border:1px solid rgba(255,255,255,.55);transition:transform .04s linear;
+  box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .pad-ring{position:absolute;left:50%;top:50%;width:76%;height:76%;margin:-38% 0 0 -38%;border-radius:50%;
-  border:1px dashed rgba(255,255,255,.12)}
+  border:1px dashed rgba(255,255,255,.3)}
 .pad-cap{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);font-size:9.5px;color:rgba(230,245,246,.6);
-  letter-spacing:.5px;white-space:nowrap}
+  letter-spacing:.5px;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 .pad-dpad{position:absolute;transform:translate(-50%,-50%);touch-action:none}
 .pad-dpad-hub{position:absolute;left:50%;top:50%;width:30%;height:30%;transform:translate(-50%,-50%);border-radius:26%;
-  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+  background:rgba(8,18,22,.5);border:1px solid rgba(255,255,255,.26)}
 .pad-dir{position:absolute;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(230,245,246,.75);
-  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:14px}
+  background:rgba(9,20,24,.58);border:1px solid rgba(255,255,255,.34);border-radius:14px;
+  box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 12px rgba(0,0,0,.4)}
 .pad-dir.on{background:rgba(110,231,215,.3);color:#052a26;border-color:var(--acc)}
 .pad-dir-up{left:32%;top:0;width:36%;height:34%}
 .pad-dir-down{left:32%;bottom:0;width:36%;height:34%}
@@ -119,20 +122,20 @@ h1,h2{margin:0;font-weight:650}
 .pad-dir-right{right:0;top:32%;width:34%;height:36%}
 .pad-btn{position:absolute;transform:translate(-50%,-50%);border-radius:50%;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:1px;font-weight:600;color:#eaf7f8;
-  background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.16),rgba(255,255,255,.06) 70%);
-  border:1px solid rgba(255,255,255,.24);touch-action:none;
-  box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18)}
+  background:radial-gradient(circle at 50% 32%,rgba(255,255,255,.22),rgba(9,20,24,.7) 74%);
+  border:1px solid rgba(255,255,255,.42);touch-action:none;text-shadow:0 1px 3px rgba(0,0,0,.8);
+  box-shadow:0 0 0 1.5px rgba(0,0,0,.42),0 8px 20px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.24)}
 .pad-btn.on{background:radial-gradient(circle at 50% 35%,rgba(110,231,215,.55),rgba(110,231,215,.24));
   color:#03211e;border-color:var(--acc);box-shadow:0 0 22px rgba(110,231,215,.4)}
 .pad-btn-l{line-height:1.05}
 .pad-btn-s{font-size:.62em;opacity:.66;font-weight:400;line-height:1}
 .pad-cursor{position:absolute;transform:translate(-50%,-50%);border-radius:22px;touch-action:none;
-  background:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 6px,transparent 6px 12px),rgba(255,255,255,.03);
-  border:1px dashed rgba(255,255,255,.2)}
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 6px,transparent 6px 12px),rgba(8,18,22,.3);
+  border:1px dashed rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
 .pad-cursor.on{border-color:var(--acc);background:rgba(110,231,215,.09)}
 .pad-cursor-cross{position:absolute;left:50%;top:50%;width:34%;height:34%;transform:translate(-50%,-50%);
-  border-radius:50%;border:1px solid rgba(255,255,255,.2)}
-.pad-cursor-cross:before,.pad-cursor-cross:after{content:"";position:absolute;background:rgba(255,255,255,.3)}
+  border-radius:50%;border:1px solid rgba(255,255,255,.55)}
+.pad-cursor-cross:before,.pad-cursor-cross:after{content:"";position:absolute;background:rgba(255,255,255,.65)}
 .pad-cursor-cross:before{left:50%;top:-30%;width:1px;height:160%}
 .pad-cursor-cross:after{top:50%;left:-30%;height:1px;width:160%}
 .pad-dot{position:fixed;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;z-index:13;
