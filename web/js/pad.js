@@ -19,6 +19,11 @@
     return Math.min(window.innerWidth, window.innerHeight);
   }
 
+  /* 手指捕获：老 WebView / 合成事件里会抛，抛了也不能把整个 handler 带崩 */
+  function capture(node, id) {
+    try { if (node.setPointerCapture) node.setPointerCapture(id); } catch (e) {}
+  }
+
   var Pad = {
     controls: [],
     root: null,
@@ -45,6 +50,18 @@
       root.innerHTML = '';
       root.style.setProperty('--pad-op', String(this.settings.opacity));
       var list = cfg.controls || [];
+      /* 先扫一遍，确认这一款有没有「跳」这种主操作键：有的话，其它主操作键排在它左边，
+         两个都不会和大拇指打架。 */
+      var u0 = vmin();
+      this._hasJump = false;
+      this._jumpPx = 0;
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].role === 'jump') {
+          this._hasJump = true;
+          this._jumpPx = Math.max(this._jumpPx, (list[j].size || 22) / 100 * u0);
+        }
+      }
+      if (this._hasJump) this._jumpPx = Math.max(this._jumpPx, u0 * 0.30) * this.settings.scale;
       for (var i = 0; i < list.length; i++) {
         this.add(list[i], root, i);
       }
@@ -63,11 +80,38 @@
       this.applySettings();
     },
 
-    add: function (cfg, root, index) {
+    add: function (cfg0, root, index) {
       var self = this;
       var u = vmin();
       var node;
-      var sizePx = (cfg.size || 22) / 100 * u * this.settings.scale;
+      var cfg = cfg0;
+      var big = cfg0.role === 'jump' || cfg0.role === 'primary';
+      /* 先按配置算基础尺寸、必要时抬到下限，最后再乘用户设置的整体缩放：
+         这样 ⚙ 里把小键调小一圈依然有效，只是不会小到摸不着。 */
+      var sizeBase = (cfg0.size || 22) / 100 * u;
+      if (big) sizeBase = Math.max(sizeBase, u * (cfg0.role === 'jump' ? 0.30 : 0.27));
+      var sizePx = sizeBase * this.settings.scale;
+
+      /* 主操作键（跳/冲刺/出爪）三件事：
+       *   1) 给一个尺寸下限，games.json 里写小了也照样拇指大小；
+       *   2) 固定贴右下角，横竖屏都不会跑到屏幕外；
+       *   3) 和方向键分开摆（方向键在左、主操作键在右），不再混成一堆小圆点。 */
+      if (big) {
+        var m = u * 0.045;
+        var mx = (sizePx / 2 + m) / Math.max(1, window.innerWidth) * 100;
+        var my = (sizePx / 2 + m) / Math.max(1, window.innerHeight) * 100;
+        var ax;
+        if (cfg0.role === 'jump' || !this._hasJump) {
+          ax = 100 - mx;
+        } else {
+          var right = (this._jumpPx + u * 0.03 + sizePx / 2 + m) / Math.max(1, window.innerWidth) * 100;
+          ax = 100 - right;
+        }
+        cfg = {};
+        for (var k in cfg0) cfg[k] = cfg0[k];
+        cfg.x = ax;
+        cfg.y = 100 - my;
+      }
 
       if (cfg.t === 'stick') {
         node = el('div', 'pad-stick', root);
@@ -84,17 +128,20 @@
         node.style.top = cfg.y + '%';
         node.style.width = node.style.height = sizePx + 'px';
         var dirs = [['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']];
-        var keys = cfg.keys || {};
+        var buttons = {};
         for (var i = 0; i < dirs.length; i++) {
-          (function (d) {
-            var b = el('button', 'pad-dir pad-dir-' + d[0], node);
-            b.textContent = d[1];
-            self.bindPress(b, { code: keys[d[0]] });
-          })(dirs[i]);
+          var b = el('div', 'pad-dir pad-dir-' + dirs[i][0], node);
+          b.textContent = dirs[i][1];
+          buttons[dirs[i][0]] = b;
         }
         el('div', 'pad-dpad-hub', node);
+        /* 整块十字键都是触控面：手指落在哪一格就按哪个方向（斜着同时按两个），
+           四个方向格只是「画出来」的，不再各自占一小块点不到的死角。 */
+        this.bindDpad(node, buttons, cfg);
       } else if (cfg.t === 'btn') {
         node = el('button', 'pad-btn', root);
+        /* 主操作键（跳/冲刺/出爪）单独做得更大、更亮，和方向键分开摆在右下角 */
+        if (cfg.role === 'jump' || cfg.role === 'primary') node.classList.add('pad-btn-big');
         node.style.left = cfg.x + '%';
         node.style.top = cfg.y + '%';
         node.style.width = node.style.height = sizePx + 'px';
@@ -150,7 +197,11 @@
         node.style.setProperty('--acc', this.acc);
         var base = { x: cfg.x || 0, y: cfg.y || 0 };
         var ov = this.layout && this.layout[index];
-        this.controls.push({ node: node, cfg: cfg, index: index, base: base, pos: ov ? { x: ov[0], y: ov[1] } : { x: base.x, y: base.y } });
+        this.controls.push({
+          node: node, cfg: cfg, index: index, base: base,
+          size: (cfg.t === 'layer') ? 0 : sizePx,
+          pos: ov ? { x: ov[0], y: ov[1] } : { x: base.x, y: base.y }
+        });
         this.applyPos(this.controls[this.controls.length - 1]);
       }
     },
@@ -158,6 +209,14 @@
     applyPos: function (c) {
       var px = Math.max(0, Math.min(100, c.pos.x));
       var py = Math.max(0, Math.min(100, c.pos.y));
+      /* 横竖屏比例差得远的时候，按百分比写死的坐标会把控件顶出屏幕，
+         这里按控件真实半径再夹一次，保证整块都在屏幕内。 */
+      if (c.size) {
+        var hx = (c.size / 2) / Math.max(1, window.innerWidth) * 100 + 0.6;
+        var hy = (c.size / 2) / Math.max(1, window.innerHeight) * 100 + 0.6;
+        px = hx < 50 ? Math.max(hx, Math.min(100 - hx, px)) : 50;
+        py = hy < 50 ? Math.max(hy, Math.min(100 - hy, py)) : 50;
+      }
       c.node.style.left = px + '%';
       c.node.style.top = py + '%';
     },
@@ -181,7 +240,7 @@
         if (!self.editing) return;
         e.preventDefault();
         e.stopPropagation();
-        c.node.setPointerCapture(e.pointerId);
+        capture(c.node, e.pointerId);
         start = { cx: e.clientX, cy: e.clientY, x: c.pos.x, y: c.pos.y, id: e.pointerId };
         c.node.classList.add('dragging');
       }, true);
@@ -242,6 +301,63 @@
       else if (cfg.action === 'click') YK.pointer(win, 'pointerup', this.cursorPos.x, this.cursorPos.y, this.pointers);
     },
 
+    bindDpad: function (node, buttons, cfg) {
+      var self = this;
+      var keys = cfg.keys || {};
+      var active = {};
+      var pid = null;
+      var cx = 0, cy = 0, R = 0;
+
+      function set(next) {
+        for (var k in keys) {
+          var code = keys[k];
+          if (!code) continue;
+          if (next[k] && !active[k]) { active[k] = 1; YK.key(self.getWin(), code, true); }
+          else if (!next[k] && active[k]) { delete active[k]; YK.key(self.getWin(), code, false); }
+          if (buttons[k]) buttons[k].classList.toggle('on', !!next[k]);
+        }
+      }
+
+      function move(e) {
+        var nx = (e.clientX - cx) / (R || 1);
+        var ny = (e.clientY - cy) / (R || 1);
+        if (Math.abs(nx) < 0.24) nx = 0;
+        if (Math.abs(ny) < 0.24) ny = 0;
+        var next = {};
+        if (nx < 0) next.left = 1; else if (nx > 0) next.right = 1;
+        if (ny < 0) next.up = 1; else if (ny > 0) next.down = 1;
+        set(next);
+      }
+
+      node.addEventListener('pointerdown', function (e) {
+        if (self.editing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (pid !== null) { move(e); return; }
+        pid = e.pointerId;
+        capture(node, pid);
+        node.classList.add('on');
+        var r = node.getBoundingClientRect();
+        cx = r.left + r.width / 2;
+        cy = r.top + r.height / 2;
+        R = Math.max(24, Math.min(r.width, r.height) * 0.42);
+        move(e);
+      });
+      node.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== pid) return;
+        e.preventDefault();
+        move(e);
+      });
+      var end = function (e) {
+        if (pid === null || (e && e.pointerId !== undefined && e.pointerId !== pid)) return;
+        pid = null;
+        node.classList.remove('on');
+        set({});
+      };
+      node.addEventListener('pointerup', end);
+      node.addEventListener('pointercancel', end);
+    },
+
     bindPress: function (node, cfg) {
       var self = this;
       var active = false;
@@ -285,7 +401,7 @@
         e.stopPropagation();
         if (pid !== null) return;
         pid = e.pointerId;
-        node.setPointerCapture(pid);
+        capture(node, pid);
         var p = pos(e);
         last = p; downPos = p; moved = 0; downAt = Date.now();
         var win = self.getWin();
@@ -372,7 +488,7 @@
         e.preventDefault();
         if (pid !== null) return;
         pid = e.pointerId;
-        node.setPointerCapture(pid);
+        capture(node, pid);
         node.classList.add('on');
         var r = node.getBoundingClientRect();
         cx = r.left + r.width / 2;
@@ -428,7 +544,7 @@
         e.stopPropagation();
         if (pid !== null) return;
         pid = e.pointerId;
-        node.setPointerCapture(pid);
+        capture(node, pid);
         node.classList.add('on');
         var r = node.getBoundingClientRect();
         origin.x = e.clientX; origin.y = e.clientY;

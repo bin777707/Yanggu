@@ -94,32 +94,42 @@
   }
 
   /* ---------------- 游戏库 ---------------- */
-  function tagList() {
-    var map = {};
-    S.games.forEach(function (g) {
-      (g.tags || []).forEach(function (t) { map[t] = 1; });
-    });
-    return Object.keys(map);
+  /* 分类是固定的一套（顺序也是展示顺序）：比每款游戏自带的一堆标签好扫，
+     顶栏胶囊和卡片墙共用同一份，切换时分组标题也会跟着变。 */
+  var CATS = ['动作', '平台', '射击', '解谜', '策略', '棋牌', '休闲', '其它'];
+
+  function catOf(g) {
+    var c = g.cat;
+    if (c && CATS.indexOf(c) >= 0) return c;
+    var tags = g.tags || [];
+    for (var i = 0; i < tags.length; i++) if (CATS.indexOf(tags[i]) >= 0) return tags[i];
+    return '其它';
   }
 
   function renderChips() {
     var el = $('#chips');
-    var tags = ['all', '★'].concat(tagList());
-    el.innerHTML = tags.map(function (t) {
-      var label = t === 'all' ? '全部' : (t === '★' ? '★ 收藏' : t);
-      return '<button class="chip' + (S.filter === t ? ' on' : '') + '" data-tag="' + t + '">' + label + '</button>';
+    var counts = {};
+    S.games.forEach(function (g) { var c = catOf(g); counts[c] = (counts[c] || 0) + 1; });
+    var chips = [{ id: 'all', label: '全部' }];
+    CATS.forEach(function (c) { if (counts[c]) chips.push({ id: c, label: c }); });
+    chips.push({ id: '★', label: '★ 收藏' });
+    el.innerHTML = chips.map(function (c) {
+      return '<button class="chip' + (S.filter === c.id ? ' on' : '') + '" data-tag="' + c.id + '">' +
+        c.label + '</button>';
     }).join('');
     el.querySelectorAll('.chip').forEach(function (c) {
       c.addEventListener('click', function () {
+        if (S.filter === c.dataset.tag) return;
         S.filter = c.dataset.tag;
         renderChips();
         renderGrid();
+        $('#grid').scrollTop = 0;
       });
     });
   }
 
-  /* 卡片：用 padding-bottom 撑比例（老 WebView 也认），
-   * 中文名 + 原名 + 一句话都画在卡片里，避免出现“只有一句灰字”的空卡。 */
+  /* 卡片：封面用 padding-bottom 撑比例（老 WebView 也认），
+   * 中文名 + 一句话都画在卡片里，避免出现“只有一句灰字”的空卡。 */
   function hexA(hex, alpha) {
     var h = String(hex || '#6ee7d7').replace('#', '');
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -131,43 +141,35 @@
     var a = (g.accent && g.accent[0]) || '#6ee7d7';
     var b = (g.accent && g.accent[1]) || '#1b3a44';
     var glyph = g.glyph || '◆';
-    /* 封面走「近黑底 + 一点点主色光」，文字挪到卡片下方（参考 Material You 的详情页） */
+    /* 封面走「近黑底 + 一点点主色光」，文字在卡片下方 */
     var style = 'background:' +
       'radial-gradient(120% 90% at 22% 0%,' + hexA(a, 0.22) + ' 0%,transparent 64%),' +
       'radial-gradient(90% 70% at 100% 100%,' + hexA(b, 0.30) + ' 0%,transparent 60%),' +
       'linear-gradient(180deg,#1c1d20 0%,#141518 100%)';
     return '<div class="art" style="' + style + '">' +
       '<div class="grain"></div>' +
+      '<div class="scrim"></div>' +
       '<div class="glyph">' + glyph + '</div>' +
       '</div>';
   }
 
-  function renderGrid() {
-    var grid = $('#grid');
-    var list = S.games.filter(function (g) {
-      if (S.filter === 'all') return true;
-      if (S.filter === '★') return !!S.fav[g.id];
-      return (g.tags || []).indexOf(S.filter) >= 0;
-    });
-    // 收藏置顶
-    list.sort(function (a, b) { return (S.fav[b.id] ? 1 : 0) - (S.fav[a.id] ? 1 : 0); });
-    grid.innerHTML = list.map(function (g) {
-      return '<div class="card" data-id="' + g.id + '">' +
-        cardArt(g) +
-        '<div class="badges">' +
-        (g.gm ? '<span class="badge gm">GM</span>' : '') +
-        (g.orient === 'portrait' ? '<span class="badge">竖</span>' : '') +
-        '</div>' +
-        '<button class="fav-btn' + (S.fav[g.id] ? ' on' : '') + '" data-fav="' + g.id + '">' +
-        (S.fav[g.id] ? '★' : '☆') + '</button>' +
-        '<div class="meta">' +
-        '<b>' + (g.zh || g.title) + '</b>' +
-        '<span>' + (g.tagline || g.title || '') + '</span>' +
-        '</div>' +
-        '</div>';
-    }).join('');
-    if (!list.length) grid.innerHTML = '<p style="color:var(--dim);font-size:13px;padding:26px 10px;grid-column:1/-1">这个分类下还没有游戏</p>';
+  function cardHtml(g) {
+    return '<div class="card" data-id="' + g.id + '">' +
+      cardArt(g) +
+      '<div class="badges">' +
+      (g.gm ? '<span class="badge gm">GM</span>' : '') +
+      (g.orient === 'portrait' ? '<span class="badge">竖</span>' : '') +
+      '</div>' +
+      '<button class="fav-btn' + (S.fav[g.id] ? ' on' : '') + '" data-fav="' + g.id + '">' +
+      (S.fav[g.id] ? '★' : '☆') + '</button>' +
+      '<div class="meta">' +
+      '<b>' + (g.zh || g.title) + '</b>' +
+      '<span>' + (g.tagline || g.title || '') + '</span>' +
+      '</div>' +
+      '</div>';
+  }
 
+  function bindCards(grid) {
     grid.querySelectorAll('.card').forEach(function (c) {
       c.addEventListener('click', function (e) {
         if (e.target.closest('[data-fav]')) return;
@@ -184,6 +186,41 @@
         renderGrid();
       });
     });
+  }
+
+  /* 分组渲染：全部/收藏时按类型分段（段标题吸顶），选了某个类型就只出一段。
+     每段内收藏在前，其余保持 games.json 的顺序（顺序是人工排过的，别打乱）。 */
+  function renderGrid() {
+    var grid = $('#grid');
+    var list = S.games.filter(function (g) {
+      if (S.filter === 'all') return true;
+      if (S.filter === '★') return !!S.fav[g.id];
+      return catOf(g) === S.filter;
+    });
+    var byFav = function (a, b) { return (S.fav[b.id] ? 1 : 0) - (S.fav[a.id] ? 1 : 0); };
+    var groups = [];
+    if (S.filter === 'all') {
+      CATS.forEach(function (c) {
+        var sub = list.filter(function (g) { return catOf(g) === c; });
+        if (sub.length) groups.push([c, sub.sort(byFav)]);
+      });
+    } else if (S.filter === '★') {
+      if (list.length) groups.push(['我的收藏', list]);
+    } else {
+      groups.push([S.filter, list.sort(byFav)]);
+    }
+
+    if (!groups.length) {
+      grid.innerHTML = '<div class="sec"><p class="lib-empty"><b>' +
+        (S.filter === '★' ? '还没有收藏' : '这个分类下还没有游戏') + '</b>' +
+        (S.filter === '★' ? '点卡片左上角的 ☆ 收藏，常用的会排到最前面' : '换个分类看看') + '</p></div>';
+      return;
+    }
+    grid.innerHTML = groups.map(function (grp) {
+      return '<div class="sec-h"><h2>' + grp[0] + '</h2><span>' + grp[1].length + ' 款</span></div>' +
+        '<div class="sec">' + grp[1].map(cardHtml).join('') + '</div>';
+    }).join('');
+    bindCards(grid);
   }
 
   /* 每款游戏实际用的像素比：默认按屏幕（上限 2×），
@@ -1071,7 +1108,8 @@
         if (g) $('#cnt').textContent = S.games.length;
       }
     }).catch(function (e) {
-      $('#grid').innerHTML = '<p style="color:#ff9a8a;font-size:12px">games.json 载入失败：' + e.message + '</p>';
+      $('#grid').innerHTML = '<div class="sec"><p class="lib-empty"><b>游戏清单没读出来</b>' +
+        (e && e.message ? String(e.message) : '') + '</p></div>';
     });
   }
 

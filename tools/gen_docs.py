@@ -22,19 +22,33 @@ def load_games():
 
 
 def gm_items(game_id):
-    """从 gm/<id>.js 里按顺序抽 items（type / label / desc），不依赖具体写法。"""
+    """从 gm/<id>.js 里按顺序抽 items（type / label / desc），不依赖具体写法。
+
+    按 `id: '...'` 切成一块块，再在各自的小块里找 type / label / desc ——
+    早先按「往后看 500 字」找 desc，条目隔得远就会串到下一项的描述上。
+    """
     path = os.path.join(WEB, "gm", game_id + ".js")
     if not os.path.exists(path):
         return [], None
     src = open(path, encoding="utf-8").read()
     items = []
-    for m in re.finditer(r"type:\s*'(toggle|button|slider|select)'\s*,(.{0,400}?)(?=label:|\n\s*\})", src, re.S):
-        kind = m.group(1)
-        tail = src[m.end():m.end() + 500]
-        lm = re.search(r"label:\s*'([^']*)'", tail)
-        dm = re.search(r"desc:\s*'([^']*)'", tail)
-        if lm:
-            items.append((kind, lm.group(1), dm.group(1) if dm else ""))
+    marks = [m.start() for m in re.finditer(r"\bid:\s*'", src)]
+    for a, b in zip(marks, marks[1:] + [len(src)]):
+        chunk = src[a:b]
+        km = re.search(r"type:\s*'(toggle|button|slider|select)'", chunk)
+        lm = re.search(r"label:\s*'([^']*)'", chunk)
+        dm = re.search(r"desc:\s*'([^']*)'", chunk)
+        if not (km and lm):
+            continue
+        desc = dm.group(1) if dm else ""
+        if not desc:
+            # 滑杆没写 desc 的，用取值范围顶上，免得文档里只剩一个「—」
+            mn_ = re.search(r"min:\s*(-?[\d.]+)", chunk)
+            mx_ = re.search(r"max:\s*(-?[\d.]+)", chunk)
+            un_ = re.search(r"unit:\s*'([^']*)'", chunk)
+            if mn_ and mx_:
+                desc = "范围 %s–%s%s" % (mn_.group(1), mx_.group(1), un_.group(1) if un_ else "")
+        items.append((km.group(1), lm.group(1), desc))
     note = None
     mn = re.search(r"note:\s*'([^']*)'", src)
     if mn:
