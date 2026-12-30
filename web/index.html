@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>13K 街机厅</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="lib">
+  <header class="lib-top">
+    <div class="brand">
+      <div class="brand-mark">
+        <span>13</span><i>K</i>
+      </div>
+      <div class="brand-txt">
+        <h1>街机厅</h1>
+        <p><span id="cnt">20</span> 款精选<i></i><em>断网可玩</em></p>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button id="btnRand" class="icon-btn" aria-label="随便来一款">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+      </button>
+      <button id="btnSet" class="icon-btn" aria-label="显示设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M4 7h8"/><path d="M17 7h3"/><circle cx="14.5" cy="7" r="2.2"/>
+          <path d="M4 17h4"/><path d="M13 17h7"/><circle cx="10.5" cy="17" r="2.2"/></svg>
+      </button>
+      <button id="btnInfo" class="icon-btn" aria-label="说明">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 11.2v5.4"/><circle cx="12" cy="7.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+  </header>
+  <nav id="chips" class="chips"></nav>
+  <div id="resumeBar" class="resume-bar" hidden>
+    <button id="resumeGo" class="resume-go">
+      <b>继续玩 <span id="resumeName">—</span></b>
+      <span id="resumeWhen">刚刚暂停</span>
+    </button>
+    <button id="resumeDrop" class="resume-drop" aria-label="结束这一局">结束</button>
+  </div>
+  <main id="grid" class="grid"></main>
+  <footer class="lib-foot">
+    <span>全部资源内置于应用，断网可玩</span>
+    <span class="dot"></span>
+    <span>含内置修改器</span>
+  </footer>
+</div>
+
+<section id="player" class="player" hidden>
+  <div id="stage" class="stage"></div>
+  <div id="pad" class="pad"></div>
+  <div id="hud" class="hud">
+    <button id="btnBack" class="hud-btn" aria-label="退出到游戏库">✕</button>
+    <button id="btnMenu" class="hud-btn" aria-label="菜单">≡</button>
+  </div>
+  <div id="loading" class="loading">
+    <div class="spin"></div>
+    <p id="loadTxt">正在载入…</p>
+    <button id="loadRetry" class="load-retry" hidden>卡住了？点这里重试</button>
+  </div>
+  <div id="hint" class="hint"></div>
+  <div id="toast" class="toast"></div>
+  <div id="editBar" class="editbar" hidden>
+    <span>拖动按键摆位</span>
+    <button id="editReset">复位</button>
+    <button id="editDone">完成</button>
+  </div>
+</section>
+
+<div id="scrim" class="scrim" hidden></div>
+
+<div id="sheetMenu" class="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <h2 id="menuTitle">游戏</h2>
+    <div class="menu-list">
+      <button class="m-item" data-act="resume"><b>继续游戏</b><span>回到游戏画面</span></button>
+      <button class="m-item" data-act="restart"><b>重新开始</b><span>重载本局（存档一般不删）</span></button>
+      <button class="m-item" data-act="gm"><b>内置修改器</b><span class="m-badge">GM</span></button>
+      <button class="m-item" data-act="pads"><b>虚拟按键</b><span id="padState">显示中</span></button>
+      <div class="m-panel" id="padPanel">
+        <label class="m-row"><span>透明度</span><input id="padOpacity" type="range" min="0.2" max="1" step="0.05"><em id="padOpacityV"></em></label>
+        <label class="m-row"><span>大小</span><input id="padScale" type="range" min="0.7" max="1.5" step="0.05"><em id="padScaleV"></em></label>
+      </div>
+      <button class="m-item" data-act="hires"><b>高清渲染</b><span id="hiresState">关（流畅优先）</span></button>
+      <button class="m-item" data-act="flow"><b>流畅模式</b><span id="flowState">关</span></button>
+      <button class="m-item" data-act="reload"><b>重新载入画面</b><span>游戏白屏/卡死时用这个</span></button>
+      <button class="m-item" data-act="layout"><b>调整按键位置</b><span>拖动到自己顺手的地方</span></button>
+      <button class="m-item" data-act="diag"><b>诊断信息</b><span>游戏报错 / 画面尺寸</span></button>
+      <button class="m-item" data-act="slots"><b>存档 / 读档</b><span>3 个槽位 · 关 App 也能续</span></button>
+      <button class="m-item" data-act="eco"><b>省电模式</b><span id="ecoState">关</span></button>
+      <button class="m-item" data-act="mute"><b>挂起音频</b><span id="muteState">关</span></button>
+      <button class="m-item danger" data-act="quit"><b>退出游戏</b><span>进度留着，点「继续」可接着打</span></button>
+      <button class="m-item danger" data-act="quit2"><b>结束这一局</b><span>彻底关掉，不保留进度</span></button>
+    </div>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+<div id="sheetSlot" class="sheet tall" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <h2>存档</h2>
+    <div id="slotBody" class="slot-body"></div>
+    <button class="sheet-close" data-close>完成</button>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+<div id="sheetGM" class="sheet tall" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <div id="gmBody" class="gm-body"></div>
+    <button class="sheet-close" data-close>完成</button>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+
+<div id="sheetSet" class="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <h2>显示设置</h2>
+    <div class="kv">
+      <div><i>渲染倍率</i><b id="kvDpr">—</b></div>
+      <div><i>帧率上限</i><b id="kvFps">—</b></div>
+    </div>
+    <p class="set-now" id="qualityNow">渲染 1.00×</p>
+    <div class="menu-list">
+      <button class="m-item" data-act="hires"><b>高清渲染</b><span id="hiresState2">关（渲染 1.00×，省电）</span></button>
+      <button class="m-item" data-act="flow"><b>流畅模式</b><span id="flowState2">关</span></button>
+      <button class="m-item" data-act="eco"><b>省电模式</b><span id="ecoState2">关</span></button>
+      <button class="m-item" data-act="mute"><b>挂起音频</b><span id="muteState2">关</span></button>
+    </div>
+    <p class="set-tip">高清渲染默认开着（按屏幕像素比、上限 2×）—— 性能问题在音频和帧预算那边解决，不靠压分辨率糊画面。<br>某款游戏真撑不住时，预置脚本会实测出来、只把这一款降一档，其它游戏不受影响。<br>省电模式是可选的手动上限（30 帧）；挂起音频会真正暂停 AudioContext（不是调音量）。<br>改动在进入游戏时生效，游戏里改会自动重新载入。</p>
+    <button class="sheet-close" data-close>完成</button>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+<div id="sheetInfo" class="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <h2>关于这个应用</h2>
+    <div class="about">
+      <p>这里是 js13kGames（每年一度的 13KB 网页游戏比赛）里挑出来的小游戏，全部打包进应用本地运行，<b>不需要联网</b>。</p>
+      <p>每款游戏都配了针对它自己机制的虚拟按键 —— 不是一套通用手柄，而是按该游戏原本的键鼠操作一对一改的（摇杆/瞄准盘/指针盘/触屏直连）。</p>
+      <p>「内置修改器」是每款游戏单独写的 GM 菜单：能直接改数值的就改数值，原版被压缩得改不了数值的，就改用输入自动化与时间控制（条目里都写了具体作用）。</p>
+      <p class="tiny">游戏版权归各自作者所有，均采用其公开仓库中的原始文件与许可，个人离线使用。</p>
+    </div>
+    <button class="sheet-close" data-close>知道了</button>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+<div id="sheetDiag" class="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <h2>诊断信息</h2>
+    <pre id="diagBody" class="diag"></pre>
+    <button class="sheet-close" data-close>关闭</button>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+<script src="js/keys.js"></script>
+<script src="js/pad.js"></script>
+<script src="js/snap.js"></script>
+<script src="js/gm.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

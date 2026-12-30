@@ -1,0 +1,303 @@
+:root{
+  /* 参考 Material You 深色：近黑底 + 两层灰面，靠层次而不是描边分隔 */
+  --bg:#0f1012; --s1:#1a1b1e; --s2:#232529; --s3:#2d3034;
+  --txt:#e9eaec; --dim:#9b9ea3; --dim2:#777a80;
+  --acc:#8fe3d2; --acc-ink:#062622; --warn:#ffb457; --danger:#ff9a8a;
+  --line:rgba(255,255,255,.06);
+  --radius:20px; --u:1vmin;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body{position:fixed;inset:0;overflow:hidden}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
+h1,h2{margin:0;font-weight:600}
+
+/* ---------- 游戏库 ---------- */
+/* 结构：顶栏（品牌 + 圆按钮）→ 分类胶囊 → 继续玩 → 分组卡墙 → 底部说明。
+   分组卡墙按类型分段，每段一行小标题吸顶，滚动时始终知道自己在哪一类。 */
+#lib{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);
+  padding:calc(var(--safe-t) + 12px) 0 0}
+.lib-top{display:flex;align-items:center;justify-content:space-between;padding:0 18px 12px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{width:46px;height:46px;border-radius:15px;display:flex;align-items:center;justify-content:center;
+  background:var(--s2);position:relative;overflow:hidden;flex:0 0 auto}
+.brand-mark span{font:600 15px/1 ui-monospace,monospace;color:var(--txt);position:relative}
+.brand-mark i{font:600 15px/1 ui-monospace,monospace;color:var(--acc);position:relative;margin-left:1px}
+.brand-mark:after{content:"";position:absolute;right:0;bottom:0;width:16px;height:16px;
+  background:rgba(143,227,210,.30);border-radius:15px 0 0 0}
+.brand-txt{min-width:0}
+.brand-txt h1{font-size:21px;letter-spacing:.2px;line-height:1.15}
+.brand-txt p{margin:3px 0 0;font-size:11.5px;color:var(--dim);letter-spacing:.3px;
+  display:flex;align-items:center;gap:6px;white-space:nowrap}
+.brand-txt p em{font-style:normal;color:var(--acc)}
+.brand-txt p i{width:3px;height:3px;border-radius:50%;background:var(--s3);display:block}
+.top-btns{display:flex;gap:8px;flex:0 0 auto}
+.icon-btn{width:42px;height:42px;border-radius:50%;background:var(--s1);
+  color:var(--dim);font-size:15px;display:flex;align-items:center;justify-content:center}
+.icon-btn:active{background:var(--s2);color:var(--txt)}
+.icon-btn svg{width:20px;height:20px;display:block}
+.chips{display:flex;gap:8px;padding:0 18px 12px;overflow-x:auto;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;flex:0 0 auto}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;height:34px;padding:0 15px;border-radius:999px;font-size:13px;color:var(--dim);
+  background:var(--s1);display:flex;align-items:center;transition:background .15s,color .15s}
+.chip:active{background:var(--s2)}
+.chip.on{color:var(--acc);background:rgba(143,227,210,.15);font-weight:600}
+.grid{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 104px}
+.sec{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;align-content:start}
+@media (min-width:720px){.sec{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1040px){.sec{grid-template-columns:repeat(4,1fr)}}
+/* 段标题：吸顶的细横条，比卡片更轻，用来分组而不是抢注意力 */
+.sec-h{position:sticky;top:0;z-index:3;display:flex;align-items:baseline;justify-content:space-between;
+  gap:10px;margin:0 -16px 10px;padding:14px 20px 9px;background:var(--bg)}
+.sec-h:first-child{margin-top:0}
+.sec-h h2{font-size:13.5px;font-weight:600;letter-spacing:1px;color:var(--txt)}
+.sec-h span{font-size:11px;color:var(--dim2);letter-spacing:.4px}
+.sec-h:after{content:"";position:absolute;left:20px;right:20px;bottom:4px;height:1px;background:var(--line)}
+.card{position:relative;border-radius:22px;overflow:hidden;text-align:left;
+  background:var(--s1);transition:transform .12s ease}
+.card:active{transform:scale(.972)}
+.card:after{content:"";position:absolute;inset:0;border-radius:22px;pointer-events:none;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.045)}
+.art{position:relative;padding-bottom:60%;overflow:hidden}
+.art .grain{position:absolute;inset:0;opacity:.06;
+  background-image:radial-gradient(rgba(255,255,255,.6) .5px,transparent .5px);background-size:4px 4px}
+.art .scrim{position:absolute;inset:0;background:rgba(10,11,13,.10)}
+.art .glyph{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:36px;line-height:1;
+  filter:drop-shadow(0 5px 12px rgba(0,0,0,.55))}
+.meta{padding:11px 13px 13px}
+.meta b{display:block;font-size:14.5px;font-weight:600;color:var(--txt);line-height:1.25;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta span{margin-top:4px;font-size:11.5px;line-height:1.45;color:var(--dim);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+.badges{position:absolute;top:9px;right:9px;display:flex;gap:4px}
+.badge{font-size:10px;padding:3px 7px;border-radius:8px;background:rgba(15,16,18,.62);
+  color:#d8dadc;letter-spacing:.4px;backdrop-filter:blur(2px)}
+.badge.gm{color:var(--acc-ink);background:var(--acc);font-weight:600}
+.badge.fav{color:#1a1206;background:var(--warn);font-weight:600}
+.fav-btn{position:absolute;top:8px;left:8px;width:30px;height:30px;border-radius:50%;
+  background:rgba(15,16,18,.46);color:#a9adb2;font-size:13px;display:flex;align-items:center;
+  justify-content:center;z-index:1}
+.fav-btn.on{color:var(--warn);background:rgba(15,16,18,.62)}
+.lib-empty{grid-column:1/-1;padding:34px 12px;text-align:center;color:var(--dim);font-size:13px;line-height:1.9}
+.lib-empty b{display:block;font-size:15px;color:var(--txt);margin-bottom:6px}
+.lib-foot{position:absolute;left:0;right:0;bottom:0;padding:12px 20px calc(var(--safe-b) + 12px);
+  display:flex;align-items:center;justify-content:center;gap:8px;font-size:11px;color:var(--dim2);
+  background:var(--bg);border-top:1px solid var(--line);pointer-events:none}
+.dot{width:3px;height:3px;border-radius:50%;background:var(--s3)}
+
+/* ---------- 游戏画面 ---------- */
+.player{position:absolute;inset:0;background:#000;overflow:hidden}
+.stage{position:absolute;inset:0}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
+.stage.paused:after{content:"已暂停";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(10,11,13,.42);color:rgba(233,234,236,.92);font-size:13px;letter-spacing:3px;pointer-events:none;z-index:4}
+.pad{position:absolute;inset:0;z-index:12;pointer-events:none;opacity:var(--pad-op,1);transition:opacity .2s}
+.pad > *{pointer-events:auto;touch-action:none}
+.hud{position:absolute;top:calc(var(--safe-t) + 10px);left:12px;z-index:14;display:flex;gap:8px;
+  transition:opacity .3s}
+/* 淡出到 .35 就停住：再淡也不能彻底消失 —— 游戏 iframe 会吃掉点击，
+   按钮一旦不可见/不可点，用户就再也叫不回来了（之前「有概率不显示 ✕ ≡」就是这个）。 */
+.hud.dim{opacity:.35}
+.hud.dim:active,.hud.dim:hover{opacity:1}
+.hud-btn{transition:opacity .2s, background .15s}
+.hud-btn:active{background:rgba(35,37,41,.95)}
+.hud-btn{width:38px;height:38px;border-radius:50%;font-size:14px;color:#e4e6e8;
+  background:rgba(20,21,24,.72)}
+.loading{position:absolute;inset:0;z-index:11;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:14px;background:var(--bg);color:var(--dim);font-size:12.5px}
+.loading[hidden]{display:none}
+.load-retry{margin-top:4px;padding:10px 16px;border-radius:14px;font-size:12.5px;color:var(--acc-ink);
+  background:var(--acc);font-weight:600}
+.load-retry[hidden]{display:none}
+.spin{width:28px;height:28px;border-radius:50%;border:2.5px solid rgba(143,227,210,.18);border-top-color:var(--acc);
+  animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hint{position:absolute;left:50%;bottom:calc(var(--safe-b) + 20px);transform:translateX(-50%);z-index:15;
+  padding:10px 16px;border-radius:14px;font-size:12px;line-height:1.55;color:#dcdee0;background:rgba(35,37,41,.94);
+  opacity:0;transition:opacity .3s;pointer-events:none;max-width:86%;text-align:center;white-space:pre-line}
+.hint.on{opacity:1}
+.toast{position:absolute;left:50%;top:calc(var(--safe-t) + 14px);transform:translateX(-50%) translateY(-8px);z-index:20;
+  padding:10px 16px;border-radius:14px;font-size:12px;background:rgba(35,37,41,.96);
+  color:#e6e8ea;opacity:0;transition:.25s;pointer-events:none;max-width:84%;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ---------- 虚拟控件 ---------- */
+.pad-stick{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
+  background:rgba(8,18,22,.34);border:1px solid rgba(255,255,255,.24);touch-action:none}
+.pad-stick.on{border-color:rgba(110,231,215,.55);background:rgba(8,18,22,.44)}
+.pad-knob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;
+  background:rgba(255,255,255,.30);border:1px solid rgba(255,255,255,.34);transition:transform .04s linear}
+.pad-ring{position:absolute;left:50%;top:50%;width:76%;height:76%;margin:-38% 0 0 -38%;border-radius:50%;
+  border:1px dashed rgba(255,255,255,.3)}
+.pad-cap{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);font-size:9.5px;color:rgba(230,245,246,.6);
+  letter-spacing:.5px;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+/* 十字键：整块方形区域都是触控面（pad.js 里按角度判方向），
+   四个方向格做得又厚又大，一眼就看出能按，边角也不再是点不到的死区。 */
+.pad-dpad{position:absolute;transform:translate(-50%,-50%);touch-action:none;border-radius:26%;
+  background:rgba(8,18,22,.20)}
+.pad-dpad.on{background:rgba(8,18,22,.30)}
+.pad-dpad-hub{position:absolute;left:50%;top:50%;width:26%;height:26%;transform:translate(-50%,-50%);border-radius:30%;
+  background:rgba(8,18,22,.34);border:1px solid rgba(255,255,255,.14)}
+.pad-dir{position:absolute;display:flex;align-items:center;justify-content:center;font-size:14px;
+  color:rgba(230,245,246,.82);background:rgba(8,18,22,.42);border:1px solid rgba(255,255,255,.24);
+  border-radius:16px;pointer-events:none;transition:background .06s linear}
+.pad-dir.on{background:rgba(110,231,215,.42);color:#03231f;border-color:rgba(110,231,215,.7)}
+.pad-dir-up{left:22%;top:0;width:56%;height:44%}
+.pad-dir-down{left:22%;bottom:0;width:56%;height:44%}
+.pad-dir-left{left:0;top:22%;width:44%;height:56%}
+.pad-dir-right{right:0;top:22%;width:44%;height:56%}
+.pad-btn{position:absolute;transform:translate(-50%,-50%);border-radius:50%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;font-weight:600;color:#eaf7f8;
+  background:rgba(8,18,22,.34);border:1px solid rgba(255,255,255,.24);touch-action:none}
+.pad-btn.on{background:rgba(110,231,215,.38);color:#03211f;border-color:rgba(110,231,215,.6)}
+/* 主操作键：实心一点、描边亮一点，拇指一放就知道在哪 */
+.pad-btn-big{background:rgba(110,231,215,.22);border:1.5px solid rgba(110,231,215,.62);
+  box-shadow:0 0 0 6px rgba(110,231,215,.07)}
+.pad-btn-big.on{background:rgba(110,231,215,.55);color:#03211f;border-color:rgba(110,231,215,.9)}
+.pad-btn-big .pad-btn-s{opacity:.8}
+.pad-btn-l{line-height:1.05}
+.pad-btn-s{font-size:.62em;opacity:.66;font-weight:400;line-height:1}
+.pad-stick,.pad-dpad,.pad-btn,.pad-cursor{z-index:2}
+.pad-layer{z-index:1}
+.pad-cursor{position:absolute;transform:translate(-50%,-50%);border-radius:22px;touch-action:none;
+  background:rgba(8,18,22,.14);border:1px dashed rgba(255,255,255,.34)}
+.pad-cursor.on{border-color:var(--acc);background:rgba(110,231,215,.09)}
+.pad-cursor-cross{position:absolute;left:50%;top:50%;width:34%;height:34%;transform:translate(-50%,-50%);
+  border-radius:50%;border:1px solid rgba(255,255,255,.55)}
+.pad-cursor-cross:before,.pad-cursor-cross:after{content:"";position:absolute;background:rgba(255,255,255,.65)}
+.pad-cursor-cross:before{left:50%;top:-30%;width:1px;height:160%}
+.pad-cursor-cross:after{top:50%;left:-30%;height:1px;width:160%}
+.pad-dot{position:fixed;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;z-index:13;
+  border:1.5px solid rgba(110,231,215,.9);background:rgba(110,231,215,.16);
+  box-shadow:0 0 12px rgba(110,231,215,.5);pointer-events:none;display:none}
+
+/* 按键摆位模式 */
+.pad.editing > *{outline:1.5px dashed rgba(110,231,215,.7);outline-offset:2px}
+.pad.editing > *.dragging{outline-color:#ffb457;background-color:rgba(255,180,87,.12)}
+.editbar{position:absolute;left:50%;bottom:calc(var(--safe-b) + 16px);transform:translateX(-50%);z-index:28;
+  display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-radius:14px;
+  background:rgba(8,20,24,.9);border:1px solid rgba(110,231,215,.35);backdrop-filter:blur(8px);
+  font-size:11.5px;color:#bfe3e4}
+.editbar[hidden]{display:none}
+.editbar button{padding:7px 12px;border-radius:10px;font-size:11.5px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.14);color:#e6f5f6}
+.editbar #editDone{background:rgba(110,231,215,.85);color:#04231f;border-color:transparent;font-weight:600}
+
+
+/* ---------- 面板 ---------- */
+.scrim{position:fixed;inset:0;background:rgba(6,7,8,.62);z-index:30}
+.scrim[hidden]{display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:40;transform:translateY(102%);
+  transition:transform .26s cubic-bezier(.3,.9,.3,1)}
+.sheet.on{transform:translateY(0)}
+.sheet[hidden]{display:none}
+.sheet-in{background:var(--s1);border-radius:28px 28px 0 0;padding:8px 20px 0;max-height:82vh;overflow-y:auto}
+.sheet.tall .sheet-in{max-height:88vh}
+.sheet-bar{display:flex;justify-content:center;padding:6px 0 14px}
+.sheet-bar i{width:36px;height:4px;border-radius:2px;background:var(--s3)}
+.sheet h2{font-size:20px;font-weight:600;margin:0 0 14px;letter-spacing:.2px}
+.menu-list{display:flex;flex-direction:column;gap:8px}
+.m-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;
+  border-radius:16px;background:var(--s2);text-align:left}
+.m-item:active{background:var(--s3)}
+.m-item b{font-size:15px;font-weight:500}
+.m-item span{font-size:12px;color:var(--dim);text-align:right}
+.m-item.danger b{color:var(--danger)}
+.m-badge{font-size:10px;padding:3px 8px;border-radius:8px;background:var(--acc);color:var(--acc-ink);font-weight:600}
+.m-panel{padding:12px 16px 6px;display:none;flex-direction:column;gap:12px;background:var(--s2);
+  border-radius:16px;margin-top:-2px}
+.m-panel.on{display:flex}
+.m-row{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--txt)}
+.m-row span{width:58px;flex:0 0 auto;color:var(--dim);font-size:12.5px}
+.m-row em{width:42px;text-align:right;font-style:normal;font-size:12px;color:var(--dim)}
+input[type=range]{-webkit-appearance:none;flex:1;height:22px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--s3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;
+  border-radius:50%;background:var(--acc)}
+.sheet-close{width:100%;margin:16px 0 8px;padding:15px;border-radius:16px;font-size:14px;font-weight:600;
+  background:var(--s2);color:var(--txt)}
+.sheet-close:active{background:var(--s3)}
+.sheet-safe{height:calc(var(--safe-b) + 16px)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:18px;background:var(--s2);
+  border-radius:18px;padding:16px 18px;margin:2px 0 14px}
+.kv div{min-width:0}
+.kv i{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-bottom:6px}
+.kv b{display:block;font-size:17px;font-weight:500;color:var(--txt);letter-spacing:.2px}
+.set-now{margin:2px 0 14px;font-size:13px;color:var(--acc)}
+.set-tip{margin:16px 2px 6px;font-size:12px;line-height:1.8;color:var(--dim)}
+
+.gm-body{display:flex;flex-direction:column;gap:8px}
+.gm-head{margin-bottom:4px}
+.gm-head b{display:block;font-size:17px;font-weight:600}
+.gm-sub{font-size:12px;color:var(--dim)}
+.gm-global{border-radius:16px;padding:12px 14px 10px;background:var(--s2)}
+.gm-actions{display:flex;gap:8px;margin-top:10px}
+.gm-btn{flex:1;padding:10px;border-radius:12px;font-size:12.5px;background:var(--s3);color:var(--txt)}
+.gm-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;
+  border-radius:16px;background:var(--s2)}
+.gm-txt{min-width:0}
+.gm-txt b{display:block;font-size:14px;font-weight:500}
+.gm-txt span{display:block;font-size:11.5px;color:var(--dim);margin-top:3px;line-height:1.45}
+.gm-switch{width:46px;height:28px;flex:0 0 auto;border-radius:999px;background:var(--s3);position:relative;
+  transition:background .18s}
+.gm-switch i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#c3c6c9;transition:.18s}
+.gm-switch.on{background:rgba(143,227,210,.85)}
+.gm-switch.on i{left:21px;background:var(--acc-ink)}
+.gm-row-btn{display:flex;flex-direction:column;gap:3px;align-items:flex-start;padding:13px 15px;border-radius:16px;
+  background:var(--s2);text-align:left;width:100%}
+.gm-row-btn b{font-size:14px;font-weight:500}
+.gm-row-btn span{font-size:11.5px;color:var(--dim)}
+.gm-row-btn.on{background:rgba(143,227,210,.14)}
+.gm-row{display:flex;align-items:center;gap:12px;font-size:13px;padding:10px 14px;border-radius:16px;background:var(--s2)}
+.gm-row > span{width:72px;flex:0 0 auto;color:var(--dim);font-size:12.5px}
+.gm-row em{width:46px;text-align:right;font-style:normal;color:var(--dim);font-size:12px}
+.gm-select{flex:1;background:var(--s3);border:0;color:var(--txt);border-radius:10px;padding:8px;font-size:12.5px}
+.gm-info,.gm-note{font-size:11.5px;color:var(--dim);line-height:1.55;margin:8px 2px}
+.gm-empty{font-size:13px;color:var(--dim);padding:18px 0;text-align:center}
+.about p{font-size:13px;line-height:1.75;color:#c9cccf;margin:0 0 12px}
+.about b{color:var(--acc);font-weight:600}
+.about .tiny{font-size:11px;color:var(--dim2)}
+.diag{font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c2c6c9;white-space:pre-wrap;
+  background:var(--s2);border-radius:16px;padding:14px;max-height:50vh;overflow:auto}
+
+
+/* 指针层：平时完全不可见（不挡画面、不加边框和文字），只在「调整按键位置」时显形 */
+.pad-layer{position:absolute;border-radius:18px;touch-action:none;
+  border:1px dashed transparent;background:transparent;
+  transition:border-color .15s,background .15s}
+.pad.editing .pad-layer{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.03)}
+.pad.editing .pad-layer.on{border-color:rgba(143,227,210,.45);background:rgba(143,227,210,.06)}
+.pad-layer-cap{position:absolute;left:50%;top:6px;transform:translateX(-50%);font-size:10px;
+  color:rgba(233,234,236,.5);letter-spacing:.5px;white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .15s}
+.pad.editing .pad-layer-cap{opacity:1}
+
+/* 即时续玩：暂停到后台的那一局放在这里。
+   必须是「全尺寸但不可见」而不是 1×1：游戏 iframe 的 innerWidth/innerHeight 只要变一下，
+   它就会按新尺寸重排画布（诺曼这类游戏甚至会把画布算成 1px），回来就花了。 */
+
+/* 游戏库顶部的「继续玩」条 */
+.resume-bar{display:flex;align-items:center;gap:8px;margin:0 16px 12px;padding:0}
+.resume-bar[hidden]{display:none}
+.resume-go{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px;border-radius:16px;text-align:left;background:var(--s1)}
+.resume-go b{font-weight:600;color:var(--acc);font-size:14px}
+.resume-go span{font-size:12px;color:var(--dim)}
+.resume-drop{padding:14px 16px;border-radius:16px;font-size:13px;background:var(--s1);color:var(--dim)}
+
+/* 存档槽 */
+.slot-body{display:flex;flex-direction:column;gap:10px;margin:4px 0 12px}
+.slot{background:var(--s2);border-radius:16px;padding:14px 15px}
+.slot.on{background:rgba(143,227,210,.10)}
+.slot-h i{font-style:normal;font-size:11px;letter-spacing:.6px;color:var(--dim2)}
+.slot-b{display:flex;flex-direction:column;gap:3px;margin:5px 0 11px}
+.slot-b b{font-size:15px;font-weight:600;color:var(--txt)}
+.slot-b span{font-size:12px;color:var(--dim);line-height:1.5}
+.slot-a{display:flex;gap:8px;flex-wrap:wrap}
+.slot-a button{padding:9px 15px;border-radius:12px;font-size:12.5px;background:var(--s3);color:var(--txt)}
+.slot-a button.primary{background:rgba(143,227,210,.16);color:var(--acc)}
+.slot-tip{font-size:11.5px;line-height:1.7;color:var(--dim2);margin:4px 2px 0}
