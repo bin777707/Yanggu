@@ -760,7 +760,8 @@
     [1, 2, 3].forEach(function (n) { html += slotRowHtml(String(n), S.slots[n], meta[String(n)]); });
     html += '<p class="slot-tip">「接着打」= 这一局的画面还在后台暂停着，点开就是原样继续（这一槽会被腾空，之后可以再存）。' +
       '「只回本地进度」= 用游戏自己写的分数/关卡重开一次，槽位保留、可以反复回。' +
-      '应用重启后整局会丢（内存里的画面没了），但本地进度还在。</p>';
+      '关掉 App 再打开：内存里的画面会没，但存的「局面快照」（关卡/血量/金钱/分数/计时）会写回去，' +
+      '库顶的「继续玩」就是它。</p>';
     box.innerHTML = html;
   }
   function syncResumeBar() {
