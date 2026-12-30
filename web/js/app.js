@@ -131,14 +131,14 @@
     var a = (g.accent && g.accent[0]) || '#6ee7d7';
     var b = (g.accent && g.accent[1]) || '#1b3a44';
     var glyph = g.glyph || '◆';
+    /* 封面走「近黑底 + 一点点主色光」，文字挪到卡片下方（参考 Material You 的详情页） */
     var style = 'background:' +
-      'radial-gradient(120% 90% at 18% 0%,' + hexA(a, 0.30) + ' 0%,transparent 62%),' +
-      'linear-gradient(158deg,' + b + ' 0%,#080f12 100%)';
+      'radial-gradient(120% 90% at 22% 0%,' + hexA(a, 0.22) + ' 0%,transparent 64%),' +
+      'radial-gradient(90% 70% at 100% 100%,' + hexA(b, 0.30) + ' 0%,transparent 60%),' +
+      'linear-gradient(180deg,#1c1d20 0%,#141518 100%)';
     return '<div class="art" style="' + style + '">' +
       '<div class="grain"></div>' +
       '<div class="glyph">' + glyph + '</div>' +
-      '<div class="name">' + (g.zh || g.title) + '</div>' +
-      '<div class="en">' + (g.tagline || g.title || '') + '</div>' +
       '</div>';
   }
 
@@ -160,9 +160,13 @@
         '</div>' +
         '<button class="fav-btn' + (S.fav[g.id] ? ' on' : '') + '" data-fav="' + g.id + '">' +
         (S.fav[g.id] ? '★' : '☆') + '</button>' +
+        '<div class="meta">' +
+        '<b>' + (g.zh || g.title) + '</b>' +
+        '<span>' + (g.tagline || g.title || '') + '</span>' +
+        '</div>' +
         '</div>';
     }).join('');
-    if (!list.length) grid.innerHTML = '<p style="color:#7f9296;font-size:12px;padding:24px 8px">暂无游戏</p>';
+    if (!list.length) grid.innerHTML = '<p style="color:var(--dim);font-size:13px;padding:26px 10px;grid-column:1/-1">这个分类下还没有游戏</p>';
 
     grid.querySelectorAll('.card').forEach(function (c) {
       c.addEventListener('click', function (e) {
@@ -746,6 +750,10 @@
     });
     var q = $('#qualityNow');
     if (q) q.textContent = qualityText() + (S.set.eco ? ' · 30fps' : '');
+    var kd = $('#kvDpr');
+    if (kd) kd.textContent = (S.cur ? gameDpr(S.cur) : (S.set.hires ? Math.min(window.devicePixelRatio || 1, 2) : 1)).toFixed(2) + '×';
+    var kf = $('#kvFps');
+    if (kf) kf.textContent = S.set.eco ? '30 帧' : '60 帧';
   }
 
   function openSheet(id) {

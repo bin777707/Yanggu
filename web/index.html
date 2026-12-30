@@ -23,9 +23,19 @@
       </div>
     </div>
     <div class="top-btns">
-      <button id="btnRand" class="icon-btn" aria-label="随便来一款">🎲</button>
-      <button id="btnSet" class="icon-btn" aria-label="设置">⚙</button>
-      <button id="btnInfo" class="icon-btn" aria-label="说明">ⓘ</button>
+      <button id="btnRand" class="icon-btn" aria-label="随便来一款">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+      </button>
+      <button id="btnSet" class="icon-btn" aria-label="显示设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M4 7h8"/><path d="M17 7h3"/><circle cx="14.5" cy="7" r="2.2"/>
+          <path d="M4 17h4"/><path d="M13 17h7"/><circle cx="10.5" cy="17" r="2.2"/></svg>
+      </button>
+      <button id="btnInfo" class="icon-btn" aria-label="说明">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 11.2v5.4"/><circle cx="12" cy="7.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
     </div>
   </header>
   <nav id="chips" class="chips"></nav>
@@ -119,6 +129,10 @@
   <div class="sheet-in">
     <div class="sheet-bar"><i></i></div>
     <h2>显示设置</h2>
+    <div class="kv">
+      <div><i>渲染倍率</i><b id="kvDpr">—</b></div>
+      <div><i>帧率上限</i><b id="kvFps">—</b></div>
+    </div>
     <p class="set-now" id="qualityNow">渲染 1.00×</p>
     <div class="menu-list">
       <button class="m-item" data-act="hires"><b>高清渲染</b><span id="hiresState2">关（渲染 1.00×，省电）</span></button>
