@@ -97,6 +97,9 @@ cd android && gradle assembleDebug
 - **存档系统（自动 + 3 个手动槽）**：「退出游戏」不销毁这一局 —— 那个 iframe **原地留着**，
   只是 `display:none` + `__Y.setPaused/setIdle` 暂停 + 挂起音频；游戏库顶部出现「继续玩 某游戏」，
   点一下把同一帧重新显示出来就是原样接着打。
+  暂停是真的停：预置脚本给 `setTimeout/setInterval` 加了一道闸（暂停时 timeout 回调排队、
+  interval 跳过这一拍，恢复时按顺序放回来），所以像诺曼这种主循环挂在 `setTimeout` 上的游戏
+  也不会在后台偷偷跑完一场；虚拟时钟（`performance.now`）同样冻结，恢复瞬间不会吃到一段巨大的 dt。
   注意这里有个坑：**iframe 绝对不能在 DOM 里搬家**，浏览器只要把 iframe 重新插入文档就会把里面的
   文档重新加载一遍（存档看着「无效」、读档变成重开一局，就是它）。早期版本把帧 `appendChild` 进一个
   隐藏容器，1.6.3 改成就地隐藏，从此读写档都不碰 DOM 结构。

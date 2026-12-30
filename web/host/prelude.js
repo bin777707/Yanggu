@@ -63,6 +63,80 @@
   if (w.performance) {
     try { w.performance.now = function () { return advance(); }; } catch (e) {}
   }
+  /* Date.now 也走同一只虚拟时钟：有些游戏用 Date.now() 的差值算 dt，
+   * 暂停期间不冻住它，恢复的第一帧就会吃到一个巨大的 dt（角色瞬移 / 一波怪同时涌出来）。
+   * 停着的时候时钟不动，恢复后从停住的地方继续走。 */
+  (function () {
+    var epoch = Date.now();
+    try {
+      w.Date.now = function () { return epoch + virtNow; };
+    } catch (e) {}
+  })();
+  /* ---------- 3.1 定时器闸门（暂停要真暂停） ----------
+   * 有些游戏的主循环挂在 setTimeout / setInterval 上（诺曼就是 setTimeout(gameLoop, 1000/60)），
+   * 光停 rAF 停不住它：退到后台那一局还在后台跑，回来人已经死了 —— 这就是「衔接不上」的来源。
+   * 这里给所有定时器加一道闸：暂停时 setTimeout 的回调排队等恢复、setInterval 直接跳过这一拍，
+   * 恢复时把排队的回调放出来（一次性、按顺序），游戏的主循环就正好从上次那一帧接着走。 */
+  var tq = [], tmap = {}, tseq = 0;
+  var rawIntervalForHost = w.setInterval ? w.setInterval.bind(w) : null;
+  (function () {
+    if (!w.setTimeout || !w.setInterval) return;
+    var rawTimeout = w.setTimeout, rawClearTimeout = w.clearTimeout;
+    var rawInterval = w.setInterval, rawClearInterval = w.clearInterval;
+    var fire = function (rec) {
+      if (rec.dead) return;
+      try { rec.fn.apply(w, rec.args); } catch (e) { report('timer', e && e.message || e); }
+    };
+    var arm = function (rec) {
+      rec.real = rawTimeout.call(w, function () {
+        if (rec.dead) return;
+        if (paused) { tq.push(rec); return; }
+        fire(rec);
+      }, rec.ms);
+    };
+    var add = function (kind, fn, ms, args) {
+      var rec = { id: ++tseq, kind: kind, fn: fn, ms: ms, args: args, real: 0, dead: false };
+      tmap[rec.id] = rec;
+      if (kind === 'interval') {
+        rec.real = rawInterval.call(w, function () {
+          if (rec.dead || paused) return;      /* 暂停就跳过这一拍，不排队（否则恢复时会爆一串） */
+          fire(rec);
+        }, ms);
+      } else {
+        arm(rec);
+      }
+      return rec.id;
+    };
+    var kill = function (id, rawClear) {
+      var rec = tmap[id];
+      if (!rec) return rawClear.call(w, id);
+      rec.dead = true;
+      delete tmap[id];
+      try { rawClear.call(w, rec.real); } catch (e) {}
+    };
+    w.setTimeout = function (fn, ms) {
+      if (typeof fn !== 'function') return rawTimeout.apply(w, arguments);
+      return add('timeout', fn, +ms || 0, Array.prototype.slice.call(arguments, 2));
+    };
+    w.setInterval = function (fn, ms) {
+      if (typeof fn !== 'function') return rawInterval.apply(w, arguments);
+      return add('interval', fn, +ms || 0, Array.prototype.slice.call(arguments, 2));
+    };
+    w.clearTimeout = function (id) { return kill(id, rawClearTimeout); };
+    w.clearInterval = function (id) { return kill(id, rawClearInterval); };
+  })();
+  /* 恢复时把暂停期间到点的 setTimeout 一次性放出来（按登记顺序） */
+  function flushTimers() {
+    if (!tq.length) return;
+    var list = tq;
+    tq = [];
+    for (var i = 0; i < list.length; i++) {
+      var rec = list[i];
+      if (rec.dead) continue;
+      try { rec.fn.apply(w, rec.args); } catch (e) { report('timer', e && e.message || e); }
+    }
+  }
+
   /* ---------- 3.2 帧预算（安卓优化核心） ----------
    * 手机上「卡」有两个来源：一是每帧 JS 画得太久，二是明明画面没变化还在 60 帧空转耗电。
    * 这里量的是「一帧里游戏自己花了多少毫秒」，据此自动降档（60 → 45 → 30 → 24 帧），
@@ -380,14 +454,20 @@
   w.__Y = {
     cfg: cfg,
     setSpeed: function (v) { advance(); speed = +v || 1; },
-    setPaused: function (v) { advance(); paused = !!v; },
+    setPaused: function (v) {
+      var was = paused;
+      advance();                 /* 先按旧状态对齐一次，暂停期间的墙钟时间不会算进游戏时间 */
+      paused = !!v;
+      lastReal = nowNative();
+      if (was && !paused) flushTimers();
+    },
     getSpeed: function () { return speed; },
     getPaused: function () { return paused; },
     setMuted: applyMute,
     kick: kickAudio,
     isMuted: function () { return muted; },
     getFps: function () { return curFps(); },
-    setIdle: function (v) { idle = !!v; lastFrameAt = 0; lvl = 0; costEma = 0; },
+    setIdle: function (v) { idle = !!v; lastFrameAt = 0; lvl = 0; costEma = 0; lastReal = nowNative(); },
     fit: fitCanvas,
     conv: convNode,
     perf: function () {
@@ -416,10 +496,17 @@
       rafNative(step);
       return function () { alive = false; };
     },
-    /* 定时执行（返回停止函数） */
+    /* 定时执行（返回停止函数）。注意：这个走的是被闸门管着的 setInterval，
+     * 游戏暂停时它的回调会被跳过 —— 游戏逻辑用它是正确的。 */
     every: function (ms, fn) {
       var id = setInterval(function () { try { fn(); } catch (e) {} }, ms);
       return function () { clearInterval(id); };
+    },
+    /* 宿主侧（修改器面板）专用：不受暂停闸门影响，菜单开着时拖滑杆也能立刻看到效果 */
+    everyRaw: function (ms, fn) {
+      if (!rawIntervalForHost) return function () {};
+      var id = rawIntervalForHost(function () { try { fn(); } catch (e) {} }, ms);
+      return function () { try { w.clearInterval(id); } catch (e) {} };
     },
     hooks: hooks,
     info: function () {

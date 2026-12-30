@@ -81,7 +81,8 @@
         every: function (ms, fn) {
           var r = Y();
           if (!r) return null;
-          var stop = r.every(ms, fn);
+          /* 修改器的节奏类条目要「面板开着也能立刻看到」，所以优先用不受暂停闸门影响的版本 */
+          var stop = r.everyRaw ? r.everyRaw(ms, fn) : r.every(ms, fn);
           stops.push(stop);
           return stop;
         },
