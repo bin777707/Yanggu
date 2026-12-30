@@ -1,13 +1,15 @@
 # 上次构建：APK 内含资源清单
 
-- 提交：`7dd43d9`
+- 提交：`f7b62dc`
 - APK：1.3M
-- assets 文件数：227
+- assets 文件数：240
 - 内置游戏目录：
+  - assets/games/13-blades/
   - assets/games/13-curses/
   - assets/games/13-the-damned/
   - assets/games/2048/
   - assets/games/30s-shooter/
+  - assets/games/4-elements-tower-defense/
   - assets/games/backgammonics/
   - assets/games/billionaire-space-golf/
   - assets/games/black-hole-square/
