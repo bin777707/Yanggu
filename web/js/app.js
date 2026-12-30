@@ -947,6 +947,7 @@
     var rd = $('#resumeDrop');
     if (rd) rd.addEventListener('click', function () {
       if (S.held) { recRelease(S.held); S.held = null; saveSlotMeta(); renderSlots(); }
+      store(RESUME, null);   /* 用户说结束了，就别在下次开 App 时又冒出来 */
       syncResumeBar(); toast('已结束那一局');
     });
     $('#loadRetry').addEventListener('click', function () { reloadFrame(); });
