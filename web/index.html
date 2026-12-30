@@ -85,13 +85,22 @@
       <button class="m-item" data-act="reload"><b>重新载入画面</b><span>游戏白屏/卡死时用这个</span></button>
       <button class="m-item" data-act="layout"><b>调整按键位置</b><span>拖动到自己顺手的地方</span></button>
       <button class="m-item" data-act="diag"><b>诊断信息</b><span>游戏报错 / 画面尺寸</span></button>
-      <button class="m-item" data-act="save"><b>即时存档</b><span>存下这一局的本地进度</span></button>
-      <button class="m-item" data-act="load"><b>读取存档</b><span>回到上次存档的地方</span></button>
+      <button class="m-item" data-act="slots"><b>存档 / 读档</b><span>3 个槽位 · 整局保留</span></button>
       <button class="m-item" data-act="eco"><b>省电模式</b><span id="ecoState">关</span></button>
       <button class="m-item" data-act="mute"><b>挂起音频</b><span id="muteState">关</span></button>
       <button class="m-item danger" data-act="quit"><b>退出游戏</b><span>进度留着，点「继续」可接着打</span></button>
       <button class="m-item danger" data-act="quit2"><b>结束这一局</b><span>彻底关掉，不保留进度</span></button>
     </div>
+    <div class="sheet-safe"></div>
+  </div>
+</div>
+
+<div id="sheetSlot" class="sheet tall" hidden>
+  <div class="sheet-in">
+    <div class="sheet-bar"><i></i></div>
+    <h2>存档</h2>
+    <div id="slotBody" class="slot-body"></div>
+    <button class="sheet-close" data-close>完成</button>
     <div class="sheet-safe"></div>
   </div>
 </div>

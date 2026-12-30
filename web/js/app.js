@@ -29,7 +29,8 @@
     prelude: null,
     gmG: null,
     sheet: null,
-    held: null          /* 即时续玩：停在后台的那一局 */
+    held: null,         /* 自动续玩：停在后台的那一局 */
+    slots: { 1: null, 2: null, 3: null }
   };
 
   /* 设置项默认值：省电开关默认关（先保手感），帧预算会自己往下降；
@@ -55,10 +56,12 @@
     clearTimeout(hint._t);
     hint._t = setTimeout(function () { h.classList.remove('on'); }, ms || 3000);
   }
-  /* ---------------- 即时存档（localStorage 快照） ----------------
-   * 整个游戏的本地存储（除了我们自己的 yk.* 键）打包成一个存档。
-   * 读档时先清空同名键再写回，然后把游戏重载一遍让它自己读出来。 */
-  var SLOT = 'yk.slot';
+  /* ---------------- 存档：进度快照的读写工具 ----------------
+   * 一局的「进度」可能有两份：
+   *   1) 内存里的那一局（iframe 原样留着，任何游戏都能原样续上）
+   *   2) 游戏自己写进 localStorage 的数据（只有部分游戏会写）
+   * 两条都尽量收：能留内存快照的一定留，能落盘的也落盘。 */
+  var SLOT_META = 'yk.slots';     /* 只存元数据，用于重启后告诉用户「槽里有东西，但需要重新玩」 */
   function lsDump(win) {
     var out = {};
     try {
@@ -81,29 +84,6 @@
       for (var k2 in obj) { if (Object.prototype.hasOwnProperty.call(obj, k2)) L.setItem(k2, obj[k2]); }
       return true;
     } catch (e) { return false; }
-  }
-  function saveSlot() {
-    if (!S.cur || !S.frame) { toast('先进入一款游戏'); return; }
-    var data = lsDump(S.frame.contentWindow);
-    var n = Object.keys(data).length;
-    store(SLOT, { id: S.cur.id, zh: S.cur.zh || S.cur.title, at: Date.now(), ls: data });
-    if (n) toast('已存档：' + (S.cur.zh || S.cur.title) + '（' + n + ' 项进度）', 2600);
-    else toast('已存档，但这款游戏不写本地进度 —— 想原样接着玩请用「退出游戏」保留这一局', 4200);
-  }
-  function loadSlot() {
-    var slot = store(SLOT);
-    if (!slot) { toast('还没有存档'); return; }
-    if (!S.cur) { toast('先进入「' + (slot.zh || slot.id) + '」再读档'); return; }
-    if (slot.id !== S.cur.id) {
-      toast('这个存档属于「' + (slot.zh || slot.id) + '」，进那款游戏再读档', 3600);
-      return;
-    }
-    if (!S.frame) { toast('画面还没准备好，稍等一下'); return; }
-    var n = Object.keys(slot.ls || {}).length;
-    var ok = lsApply(S.frame.contentWindow, slot.ls || {});
-    closeSheet();
-    toast(ok ? ('已读档（' + n + ' 项），正在重新载入') : '读档失败：本地存储不可用', 2600);
-    setTimeout(function () { reloadFrame(); }, 320);
   }
 
   function bridge(fn) {
@@ -319,8 +299,11 @@
   function openGame(game) {
     // 防连点：4 秒内不重复进入；超过就当上一次卡死了，允许重新开
     if (S.loading && Date.now() - (S.loadingAt || 0) < 4000 && S.cur && S.cur.id === game.id) return;
-    if (!S.frame && S.held && S.held.id === game.id) { resumeHeld(game); return; }
-    if (S.held && S.held.id !== game.id) dropHeld();
+    if (!S.frame && S.held && S.held.id === game.id) { recRestore(S.held); return; }
+    /* 手动槽不自动吞：那是「存档点」，要在存档面板里主动读取才生效 */
+    if (S.held && S.held.id !== game.id) { recRelease(S.held); S.held = null; saveSlotMeta(); }
+    /* 槽里只剩本地进度的那种读档：先把数据写回存储，再正常开一局 */
+    if (S.pendingLs) { lsApply(window, S.pendingLs); S.pendingLs = null; }
     S.loading = true;
     S.loadingAt = Date.now();
     S.cur = game;
@@ -465,42 +448,75 @@
     if (S.cur && GM.G) { try { GM.allOff(S.cur.id); } catch (e) {} }
   }
 
-  /* ---------- 即时续玩 ----------
-   * 退出游戏时不销毁 iframe，只把它挪到一个隐藏容器里暂停（4 帧/秒）：
-   * 直接玩的那一局进度、金币、关卡全都留着，回到库里点「继续」就能原样接着打。
-   * 真正的销毁发生在打开另一款游戏、或用户点「结束这局」的时候。 */
-  function holdFrame() {
-    if (!S.frame || !S.cur) return false;
-    var f = S.frame;
-    notePerf(S.cur, f.contentWindow);
-    if (S.cur && GM.G) { try { GM.allOff(S.cur.id); } catch (e) {} }
+  /* ---------- 存档槽（自动 + 3 格手动） ----------
+   * 关键点：存的是「运行中的那一局」本身。
+   * 退出 / 存档时把 iframe 原样搬到隐藏容器里暂停（4 帧/秒），
+   * 所以任何游戏都能原样接着打 —— 不依赖游戏自己有没有写 localStorage。
+   * 游戏自己写了本地进度的，顺带把那份数据也抄一份。 */
+  function holdBox() {
+    var box = $('#hold');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'hold';
+      box.className = 'hold';
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+  function slotStore() { return S.slots; }
+  function saveSlotMeta() {
+    var meta = { auto: null, 1: null, 2: null, 3: null };
+    var put = function (k, r) {
+      if (r) meta[k] = {
+        id: r.id, zh: r.game.zh || r.game.title, at: r.at,
+        ls: Object.keys(r.ls || {}).length, live: !!r.frame,
+        data: r.ls || null      /* 真正的本地进度，跨重启有效 */
+      };
+    };
+    put('auto', S.held);
+    [1, 2, 3].forEach(function (n) { put(String(n), S.slots[n]); });
+    store(SLOT_META, meta);
+  }
+  function recRelease(rec) {
+    if (!rec) return;
+    if (rec.frame) {
+      try { if (rec.frame.contentWindow.__Y) rec.frame.contentWindow.__Y.setPaused(true); } catch (e) {}
+      try { rec.frame.parentNode.removeChild(rec.frame); } catch (e) {}
+    }
+    var cell = $('#hold [data-cell="' + rec.key + '"]');
+    if (cell) cell.innerHTML = '';
+  }
+  function parkCurrent(key) {
+    if (!S.frame || !S.cur) return null;
+    var f = S.frame, g = S.cur;
+    notePerf(g, f.contentWindow);
+    var ls = lsDump(f.contentWindow);
+    if (GM.G) { try { GM.allOff(g.id); } catch (e) {} }
     try { YK.releaseAll(f.contentWindow); } catch (e) {}
     try { Pad.destroy(); } catch (e) {}
     Pad.setEditing(false);
     var eb = $('#editBar'); if (eb) eb.hidden = true;
-    try {
-      var y = f.contentWindow.__Y;
-      if (y) { y.setPaused(true); y.setIdle(true); }
-    } catch (e) {}
-    var box = $('#hold');
-    if (!box) { box = document.createElement('div'); box.id = 'hold'; box.className = 'hold'; document.body.appendChild(box); }
-    try { box.appendChild(f); } catch (e) { return false; }
-    S.held = { id: S.cur.id, game: S.cur, frame: f, at: Date.now() };
+    try { var y = f.contentWindow.__Y; if (y) { y.setPaused(true); y.setIdle(true); } } catch (e) {}
+    var box = holdBox();
+    var cell = box.querySelector('[data-cell="' + key + '"]');
+    if (!cell) {
+      cell = document.createElement('div');
+      cell.className = 'hold-cell';
+      cell.setAttribute('data-cell', key);
+      box.appendChild(cell);
+    }
+    while (cell.firstChild) cell.removeChild(cell.firstChild);
+    try { cell.appendChild(f); } catch (e) { return null; }
     S.frame = null;
-    return true;
+    var rec = { key: key, id: g.id, game: g, frame: f, at: Date.now(), ls: ls };
+    if (key === 'auto') S.held = rec; else S.slots[key] = rec;
+    saveSlotMeta();
+    return rec;
   }
-  function dropHeld() {
-    var h = S.held;
-    S.held = null;
-    if (!h) return;
-    try { if (h.frame.contentWindow.__Y) h.frame.contentWindow.__Y.setPaused(true); } catch (e) {}
-    try { h.frame.parentNode.removeChild(h.frame); } catch (e) {}
-  }
-  function resumeHeld(game) {
-    var h = S.held;
-    if (!h) return false;
-    var g = game || h.game;
-    S.held = null;
+  function recRestore(rec) {
+    if (!rec) return false;
+    var g = rec.game || S.games.filter(function (x) { return x.id === rec.id; })[0];
+    if (!g) { toast('这款游戏已经不在库里了'); return false; }
     S.cur = g;
     S.curAt = Date.now();
     S.lastId = g.id;
@@ -513,18 +529,137 @@
     $('#lib').style.display = 'none';
     $('#menuTitle').textContent = g.zh || g.title;
     bridge('setOrientation', g.orient || 'any');
-    var f = h.frame;
-    $('#stage').appendChild(f);
-    S.frame = f;
-    applyFrameScale(f, g);
-    try {
-      var y = f.contentWindow.__Y;
-      if (y) { y.setIdle(false); y.setPaused(false); }
-    } catch (e) {}
-    setupPad(g);
+    if (S.showHud) S.showHud();
+    if (rec.frame) {
+      $('#stage').appendChild(rec.frame);
+      S.frame = rec.frame;
+      applyFrameScale(rec.frame, g);
+      try {
+        var y = rec.frame.contentWindow.__Y;
+        if (y) { y.setIdle(false); y.setPaused(false); }
+      } catch (e) {}
+      setupPad(g);
+      rec.frame = null;
+    } else {
+      /* 只有落盘的本地进度（应用重启过）：先写回存储，再正常开一局 */
+      S.pendingLs = rec.ls || null;
+      openGame(g);
+    }
+    if (rec.key === 'auto') S.held = null; else S.slots[rec.key] = null;
+    saveSlotMeta();
     syncResumeBar();
-    toast('已恢复上次的进度', 1600);
+    renderSlots();
     return true;
+  }
+  function saveToSlot(n) {
+    if (!S.cur || !S.frame) { toast('先进入一款游戏再存'); return; }
+    var g = S.cur;
+    var old = S.slots[n];
+    if (old) recRelease(old);
+    var rec = parkCurrent(n);
+    if (!rec) { toast('存档失败：画面还没准备好'); return; }
+    var cnt = Object.keys(rec.ls || {}).length;
+    closeSheet();
+    S.cur = null;
+    S.loading = false;
+    $('#player').hidden = true;
+    $('#lib').style.display = '';
+    bridge('setOrientation', 'portrait');
+    renderGrid();
+    syncResumeBar();
+    renderSlots();
+    toast('已存入槽 ' + n + '：' + (g.zh || g.title) +
+      '（整局保留在内存，读取即可接着打' + (cnt ? '；另有 ' + cnt + ' 项本地进度' : '') + '）', 3600);
+  }
+  function loadFromSlot(n) {
+    var rec = S.slots[n];
+    if (!rec) {
+      var meta = store(SLOT_META);
+      var m = meta && meta[String(n)];
+      if (m) { toast('槽 ' + n + ' 是上次运行时的存档，重启后只剩本地进度：正在重开《' + m.zh + '》并写入', 3600); }
+      else { toast('槽 ' + n + ' 是空的'); return; }
+      rec = { key: n, id: m.id, at: m.at, ls: m.data || null };
+    }
+    if (S.cur && S.frame) parkCurrent('auto');   /* 当前这局先收进自动槽，别丢 */
+    if (recRestore(rec)) { closeSheet(); toast('已读取槽 ' + n, 2200); }
+  }
+  function loadLsFromSlot(n) {
+    var rec = S.slots[n];
+    if (!rec) {
+      var meta = store(SLOT_META);
+      var m = meta && meta[String(n)];
+      if (!m) { toast('槽 ' + n + ' 是空的'); return; }
+      rec = { key: n, id: m.id, at: m.at, ls: m.data || null };
+    }
+    var g = S.games.filter(function (x) { return x.id === rec.id; })[0];
+    if (!g) { toast('这款游戏已经不在库里了'); return; }
+    if (!rec.ls || !Object.keys(rec.ls).length) { toast('这一槽没有本地进度可回'); return; }
+    if (S.cur && S.frame && S.cur.id !== g.id) parkCurrent('auto');
+    S.pendingLs = rec.ls;
+    closeSheet();
+    if (S.cur && S.cur.id === g.id && S.frame) {
+      reloadFrame();
+      toast('已写入槽 ' + n + ' 的本地进度并重开', 2600);
+    } else {
+      openGame(g);
+      toast('正在用槽 ' + n + ' 的本地进度重开《' + (g.zh || g.title) + '》', 2800);
+    }
+  }
+  function clearSlot(n) {
+    var rec = S.slots[n];
+    if (!rec) { toast('槽 ' + n + ' 已经是空的'); return; }
+    recRelease(rec);
+    S.slots[n] = null;
+    saveSlotMeta();
+    renderSlots();
+    toast('已清空槽 ' + n);
+  }
+  function whenText(ts) {
+    var d = new Date(ts);
+    var pad2 = function (v) { return (v < 10 ? '0' : '') + v; };
+    var sameDay = new Date().toDateString() === d.toDateString();
+    return (sameDay ? '' : (d.getMonth() + 1) + '-' + d.getDate() + ' ') + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function slotRowHtml(key, rec, metaRec) {
+    var title = key === 'auto' ? '自动（退出游戏时留下）' : ('槽 ' + key);
+    var body;
+    if (rec) {
+      var cnt = Object.keys(rec.ls || {}).length;
+      body = '<b>' + (rec.game.zh || rec.game.title) + '</b>' +
+        '<span>' + whenText(rec.at) + ' · 整局保留' + (cnt ? ' · 本地进度 ' + cnt + ' 项' : '') + '</span>';
+    } else if (metaRec) {
+      body = '<b>' + (metaRec.zh || metaRec.id) + '</b><span>' + whenText(metaRec.at) +
+        ' · 应用重启过，整局已失效' +
+        (metaRec.ls ? '（还有本地进度 ' + metaRec.ls + ' 项，重建后可继续）' : '（这款游戏没有写本地进度）') + '</span>';
+    } else {
+      body = '<b>空</b><span>点「存到这里」保存当前这一局</span>';
+    }
+    var btns = '';
+    if (rec) {
+      btns = (key === 'auto' ? '<button class="primary" data-slot-act="resume" data-slot="' + key + '">继续</button>' : '') +
+        '<button' + (key !== 'auto' ? ' class="primary"' : '') + ' data-slot-act="load" data-slot="' + key + '">接着打</button>' +
+        (Object.keys(rec.ls || {}).length ? '<button data-slot-act="loadls" data-slot="' + key + '">只回本地进度</button>' : '') +
+        '<button data-slot-act="clear" data-slot="' + key + '">清空</button>';
+    } else if (metaRec) {
+      btns = '<button class="primary" data-slot-act="load" data-slot="' + key + '">重建</button>';
+    }
+    var canSave = (key !== 'auto') && S.cur && S.frame;
+    if (canSave) btns += '<button class="primary" data-slot-act="save" data-slot="' + key + '">存到这里</button>';
+    return '<div class="slot' + (rec ? ' on' : '') + '">' +
+      '<div class="slot-h"><i>' + title + '</i></div>' +
+      '<div class="slot-b">' + body + '</div>' +
+      '<div class="slot-a">' + btns + '</div></div>';
+  }
+  function renderSlots() {
+    var box = $('#slotBody');
+    if (!box) return;
+    var meta = store(SLOT_META) || {};
+    var html = slotRowHtml('auto', S.held, meta.auto);
+    [1, 2, 3].forEach(function (n) { html += slotRowHtml(String(n), S.slots[n], meta[String(n)]); });
+    html += '<p class="slot-tip">「接着打」= 这一局的画面还在后台暂停着，点开就是原样继续（这一槽会被腾空，之后可以再存）。' +
+      '「只回本地进度」= 用游戏自己写的分数/关卡重开一次，槽位保留、可以反复回。' +
+      '应用重启后整局会丢（内存里的画面没了），但本地进度还在。</p>';
+    box.innerHTML = html;
   }
   function syncResumeBar() {
     var bar = $('#resumeBar');
@@ -539,7 +674,7 @@
   }
 
   function closeGame(discard) {
-    var kept = !discard && holdFrame();
+    var kept = !discard && parkCurrent('auto');
     if (!kept) teardownFrame();
     S.cur = null;
     S.loading = false;
@@ -548,11 +683,12 @@
     bridge('setOrientation', 'portrait');
     renderGrid();
     syncResumeBar();
+    renderSlots();
   }
 
   function restartGame() {
     if (!S.cur) return;
-    if (S.held) dropHeld();
+    if (S.held) { recRelease(S.held); S.held = null; saveSlotMeta(); }
     var g = S.cur;
     if (GM.G) { try { GM.allOff(g.id); } catch (e) {} }
     S.loading = false;
@@ -563,7 +699,7 @@
   /* 画面白屏/卡死时：整体重建当前游戏 */
   function reloadFrame() {
     if (!S.cur) return;
-    if (S.held) dropHeld();
+    if (S.held) { recRelease(S.held); S.held = null; saveSlotMeta(); }
     clearTimeout(S.loadTimer);
     S.loading = false;
     S.loadingAt = 0;
@@ -692,11 +828,33 @@
     if (bs) bs.addEventListener('click', function () { openSheet('sheetSet'); });
     $('#scrim').addEventListener('click', function () { closeSheet(); });
     var rg = $('#resumeGo');
-    if (rg) rg.addEventListener('click', function () { resumeHeld(); });
+    if (rg) rg.addEventListener('click', function () {
+      if (S.held) recRestore(S.held); else toast('那一局已经不在了');
+    });
     var rd = $('#resumeDrop');
-    if (rd) rd.addEventListener('click', function () { dropHeld(); syncResumeBar(); toast('已结束那一局'); });
+    if (rd) rd.addEventListener('click', function () {
+      if (S.held) { recRelease(S.held); S.held = null; saveSlotMeta(); renderSlots(); }
+      syncResumeBar(); toast('已结束那一局');
+    });
     $('#loadRetry').addEventListener('click', function () { reloadFrame(); });
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { closeSheet(); }); });
+
+    /* 存档槽面板：委托处理「存到这里 / 读取 / 清空 / 继续」 */
+    var sb = $('#slotBody');
+    if (sb) sb.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-slot-act]');
+      if (!b) return;
+      var act = b.getAttribute('data-slot-act');
+      var key = b.getAttribute('data-slot');
+      if (act === 'save') { saveToSlot(+key); return; }
+      if (act === 'load') { loadFromSlot(+key); return; }
+      if (act === 'clear') { clearSlot(+key); return; }
+      if (act === 'loadls') { loadLsFromSlot(+key); return; }
+      if (act === 'resume') {
+        if (S.held) { recRestore(S.held); closeSheet(); toast('已恢复那一局'); }
+        return;
+      }
+    });
 
     function handleAct(act) {
       if (act === 'resume') { closeSheet(); return; }
@@ -773,8 +931,7 @@
         toast(S.set.mute ? '音频已挂起（省电；下次进游戏自动静音）' : '音频已恢复', 2600);
         return;
       }
-      if (act === 'save') { saveSlot(); return; }
-      if (act === 'load') { loadSlot(); return; }
+      if (act === 'slots') { renderSlots(); closeSheet(true); openSheet('sheetSlot'); return; }
       if (act === 'reload') {
         closeSheet();
         if (S.cur) reloadFrame(); else toast('先进入一款游戏');

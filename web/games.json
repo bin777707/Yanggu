@@ -1006,70 +1006,54 @@
       "perf": 0.9
     },
     {
-      "id": "backstabber-hero",
-      "title": "Backstabber Hero",
-      "zh": "背刺英雄",
-      "tagline": "像素动作 · 捅后背",
+      "id": "billionaire-space-golf",
+      "title": "Billionaire Space Golf",
+      "zh": "亿万富翁太空高尔夫",
+      "tagline": "手指一拖就开球 · 一杆进洞很解压",
       "tags": [
-        "动作",
-        "平台"
+        "休闲",
+        "触屏"
       ],
       "orient": "landscape",
       "accent": [
-        "#ff9f5a",
-        "#2a1408"
+        "#7dd3fc",
+        "#0b3b6f"
       ],
-      "glyph": "🗡",
+      "glyph": "⛳",
       "gm": true,
       "pad": {
         "keepTouch": true,
         "controls": []
       },
-      "note": "游戏自带屏幕按键（左下/右下），所以这里不再叠按键；桌面键盘是方向键 + 空格跳 + Z 捅。",
-      "perf": 0.85
+      "note": "从球上往外拖：方向=瞄准，拉得越长越用力，松手开球。横屏玩。",
+      "patch": [
+        {
+          "from": "<script src=\"https://cdn.jsdelivr.net/npm/near-api-js@0.45.1/dist/near-api-js.min.js\"></script>",
+          "to": "<script>window.nearApi={keyStores:{BrowserLocalStorageKeyStore:function(){return {}}},connect:function(){return new Promise(function(){})},WalletConnection:function(){this.isSignedIn=function(){return false}},Contract:function(){}};</script>"
+        }
+      ]
     },
     {
-      "id": "backspace-magic",
-      "title": "Backspace Magic",
-      "zh": "退格魔法",
-      "tagline": "地牢回合制 · 丢魔法",
+      "id": "cash-cats-13",
+      "title": "Cash Cats 13",
+      "zh": "招财猫 13",
+      "tagline": "一指逗猫 · 攒金币解压",
       "tags": [
-        "角色扮演",
-        "解谜"
+        "休闲",
+        "触屏"
       ],
-      "orient": "landscape",
+      "orient": "portrait",
       "accent": [
-        "#9de2b6",
-        "#0d221a"
+        "#fbbf24",
+        "#4a2a05"
       ],
-      "glyph": "📜",
+      "glyph": "🐱",
       "gm": true,
       "pad": {
-        "controls": [
-          {
-            "t": "dpad",
-            "keys": {
-              "up": "ArrowUp",
-              "down": "ArrowDown",
-              "left": "ArrowLeft",
-              "right": "ArrowRight"
-            },
-            "x": 13,
-            "y": 66,
-            "size": 34
-          },
-          {
-            "t": "btn",
-            "label": "确认",
-            "sub": "Enter",
-            "code": "Enter",
-            "x": 88,
-            "y": 72,
-            "size": 17
-          }
-        ]
+        "keepTouch": true,
+        "controls": []
       },
-      "note": "方向键移动/选菜单，回车确认（选魔法、拾取、对话都靠它）。"
+      "note": "手指点/拖屏幕就能玩，整局都靠触屏，不需要虚拟按键。"
     }
   ]
 }

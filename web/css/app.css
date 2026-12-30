@@ -255,3 +255,18 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .resume-go span{font-size:11px;color:rgba(230,245,246,.55)}
 .resume-drop{padding:11px 13px;border-radius:14px;font-size:12px;
   background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);color:rgba(230,245,246,.8)}
+
+/* 存档槽 */
+.slot-body{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+.slot{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;padding:10px 12px}
+.slot.on{background:rgba(110,231,215,.07);border-color:rgba(110,231,215,.28)}
+.slot-h i{font-style:normal;font-size:10.5px;letter-spacing:.6px;color:rgba(226,244,246,.45)}
+.slot-b{display:flex;flex-direction:column;gap:2px;margin:3px 0 8px}
+.slot-b b{font-size:14px;font-weight:600;color:#e8f6f7}
+.slot-b span{font-size:11px;color:rgba(226,244,246,.55)}
+.slot-a{display:flex;gap:7px;flex-wrap:wrap}
+.slot-a button{padding:7px 13px;border-radius:10px;font-size:12px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#dff2f4}
+.slot-a button.primary{background:rgba(110,231,215,.16);border-color:rgba(110,231,215,.42);color:#a9f6e8}
+.slot-tip{font-size:11px;line-height:1.6;color:rgba(226,244,246,.42);margin:2px 2px 0}
