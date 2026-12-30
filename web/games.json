@@ -688,8 +688,8 @@
           {
             "t": "btn",
             "label": "跳跃",
-            "sub": "空格",
-            "code": "Space",
+            "sub": "Z",
+            "code": "KeyZ",
             "role": "jump",
             "size": 26,
             "x": 0,
@@ -725,7 +725,7 @@
           }
         ]
       },
-      "note": "标题界面按 P 开始；方向键移动、空格跳、X 崩解，R 回标题。"
+      "note": "Z / 空格 / W / ↑ 都是跳跃，X 喷气；P 开始、R 回主菜单"
     },
     {
       "id": "2048",
@@ -897,132 +897,6 @@
       "perf": 0.9
     },
     {
-      "id": "cash-cats-13",
-      "title": "Cash Cats 13",
-      "zh": "招财猫 13",
-      "tagline": "一指逗猫 · 攒金币解压",
-      "tags": [
-        "休闲",
-        "触屏"
-      ],
-      "cat": "休闲",
-      "orient": "portrait",
-      "accent": [
-        "#fbbf24",
-        "#4a2a05"
-      ],
-      "glyph": "🐱",
-      "gm": true,
-      "pad": {
-        "keepTouch": true,
-        "controls": []
-      },
-      "note": "手指点/拖屏幕就能玩，整局都靠触屏，不需要虚拟按键。"
-    },
-    {
-      "id": "reverse-gravity-ninja",
-      "title": "Reverse Gravity Ninja",
-      "zh": "反重力忍者",
-      "tagline": "翻转重力 · 忍者往上爬",
-      "tags": [
-        "动作",
-        "平台"
-      ],
-      "cat": "动作",
-      "orient": "landscape",
-      "accent": [
-        "#a7f3d0",
-        "#0f3d33"
-      ],
-      "glyph": "🥷",
-      "gm": true,
-      "pad": {
-        "controls": [
-          {
-            "t": "dpad",
-            "size": 52,
-            "x": 17,
-            "y": 64,
-            "keys": {
-              "up": "ArrowUp",
-              "down": "ArrowDown",
-              "left": "ArrowLeft",
-              "right": "ArrowRight"
-            }
-          },
-          {
-            "t": "btn",
-            "label": "开始",
-            "sub": "Enter",
-            "code": "Enter",
-            "role": "primary",
-            "size": 26,
-            "x": 0,
-            "y": 0
-          }
-        ]
-      },
-      "note": "←/→ 移动，↑/↓ 翻转重力方向；Enter 开始",
-      "patch": [
-        {
-          "from": "function gameLoop(){",
-          "to": "function gameLoop(){window.__RGN={player:player,enemies:enemies,get gravity(){return gravity},set gravity(v){gravity=v}};"
-        }
-      ]
-    },
-    {
-      "id": "ninja-vs-evilcorp",
-      "title": "Ninja vs EVILCORP",
-      "zh": "忍者大战邪恶公司",
-      "tagline": "一指忍者 · 砍上顶楼",
-      "tags": [
-        "动作",
-        "一指"
-      ],
-      "cat": "动作",
-      "orient": "landscape",
-      "accent": [
-        "#fca5a5",
-        "#3a0b12"
-      ],
-      "glyph": "🗡",
-      "gm": true,
-      "pad": {
-        "keepTouch": true,
-        "controls": []
-      },
-      "note": "点左半屏往左、点右半屏往右，点哪儿都算跳（游戏自带触屏）"
-    },
-    {
-      "id": "tower-defense-13",
-      "title": "Tower Defense 13",
-      "zh": "塔防 13",
-      "tagline": "点格子放塔 · 顶住一波波",
-      "tags": [
-        "策略",
-        "塔防"
-      ],
-      "cat": "策略",
-      "orient": "landscape",
-      "accent": [
-        "#fcd34d",
-        "#3f2d0a"
-      ],
-      "glyph": "🏰",
-      "gm": true,
-      "pad": {
-        "keepTouch": true,
-        "controls": []
-      },
-      "note": "先点 Start，再点地图格子放塔；下方按钮开下一波",
-      "patch": [
-        {
-          "from": "function ge(){",
-          "to": "function ge(){window.__TD={get gold(){return Mt},set gold(v){Mt=v}};"
-        }
-      ]
-    },
-    {
       "id": "13s-tactics",
       "title": "13s Tactics",
       "zh": "十三秒战术",
@@ -1044,6 +918,111 @@
         "controls": []
       },
       "note": "全触屏：点队员、点格子移动与攻击"
+    },
+    {
+      "id": "mochi-and-the-midnight-escape",
+      "title": "Mochi and the Midnight Escape",
+      "zh": "麻糬午夜逃脱",
+      "tagline": "猫咪平台解谜 · 一路摸回家",
+      "tags": [
+        "平台",
+        "解谜"
+      ],
+      "cat": "平台",
+      "orient": "landscape",
+      "accent": [
+        "#f9a8d4",
+        "#3b0f22"
+      ],
+      "glyph": "🐱",
+      "gm": true,
+      "pad": {
+        "controls": [
+          {
+            "t": "dpad",
+            "size": 52,
+            "x": 17,
+            "y": 64,
+            "keys": {
+              "up": "ArrowUp",
+              "down": "ArrowDown",
+              "left": "ArrowLeft",
+              "right": "ArrowRight"
+            }
+          },
+          {
+            "t": "btn",
+            "label": "跳",
+            "sub": "空格",
+            "code": "Space",
+            "role": "jump",
+            "size": 26,
+            "x": 0,
+            "y": 0
+          }
+        ]
+      },
+      "note": "← → 走，↑ 爬，空格/Enter 跳；320×180 小画布，机身再慢也不会卡"
+    },
+    {
+      "id": "rainbow-knight",
+      "title": "Rainbow Knight",
+      "zh": "彩虹骑士",
+      "tagline": "近战砍杀 · 攒材料升级",
+      "tags": [
+        "动作",
+        "近战"
+      ],
+      "cat": "动作",
+      "orient": "landscape",
+      "accent": [
+        "#c4b5fd",
+        "#2a1b4a"
+      ],
+      "glyph": "⚔",
+      "gm": true,
+      "pad": {
+        "controls": [
+          {
+            "t": "dpad",
+            "size": 52,
+            "x": 17,
+            "y": 64,
+            "keys": {
+              "up": "ArrowUp",
+              "down": "ArrowDown",
+              "left": "ArrowLeft",
+              "right": "ArrowRight"
+            }
+          },
+          {
+            "t": "btn",
+            "label": "攻击",
+            "sub": "空格",
+            "code": "Space",
+            "role": "primary",
+            "size": 26,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "t": "btn",
+            "label": "背包",
+            "sub": "Esc",
+            "code": "Escape",
+            "size": 11,
+            "x": 86,
+            "y": 54
+          }
+        ]
+      },
+      "note": "← → 走、↑/↓ 选、空格 攻击/确认；Esc 开背包与升级菜单",
+      "patch": [
+        {
+          "from": "addEventListener(\"keyup\",t=>K[t.code]=0);",
+          "to": "addEventListener(\"keyup\",t=>K[t.code]=0);window.__RK={K:K,P:P,get mode(){return mode},set mode(v){mode=v}};"
+        }
+      ]
     }
   ]
 }

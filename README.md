@@ -7,7 +7,7 @@
 - 每款游戏的操作都按它原本的键鼠逻辑一对一改造：摇杆、方向键、指针盘、触摸直连区域，而不是一套通用手柄糊上去
 - 修改器按游戏分别写：能改内部数值的直接改数值（`$.hero.life`、`player.gravity`、`GameManager` 实例、`loadLevel()` 等），
   原版被压缩成单文件、内部对象摸不到的，就用「输入自动化 + 时间流速控制」，条目里写清楚它到底做了什么
-- 内置 22 款游戏，图标、界面、虚拟按键全部是本仓库自己画的（`tools/make_icon.py` 生成应用图标）
+- 内置 20 款游戏，图标、界面、虚拟按键全部是本仓库自己画的（`tools/make_icon.py` 生成应用图标）
 
 ## 目录
 
@@ -52,7 +52,7 @@ cd android && gradle assembleDebug
 
 ## 游戏清单
 
-完整的 22 款清单（画面方向、虚拟按键映射、每款修改器条目）见 [docs/games.md](docs/games.md)。
+完整的 20 款清单（画面方向、虚拟按键映射、每款修改器条目）见 [docs/games.md](docs/games.md)。
 数据源是 `web/games.json` 与 `web/gm/*.js`，`python3 tools/gen_docs.py` 可重新生成。
 游戏版权归各作者所有，均使用其公开仓库中的原始文件与许可。
 
