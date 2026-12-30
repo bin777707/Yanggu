@@ -18,8 +18,9 @@ web/                  游戏壳 + 游戏资源（也是可直接在浏览器里�
   js/pad.js           虚拟按键（stick / dpad / btn / layer / cursor）
   js/keys.js          合成键盘、指针、触摸事件（跨 iframe 注入）
   js/gm.js            修改器框架
+  js/snap.js          局面快照（关掉 App 再打开也能接着玩）
   gm/<game>.js        每款游戏自己的修改器条目
-  games.json          游戏清单：走向、配色、虚拟按键布局、启动钩子
+  games.json          游戏清单：走向、配色、虚拟按键布局、启动钩子、局面快照表达式
   games/<game>/       游戏本体（原作者的原始文件 + LICENSE）
   host/prelude.js     注入到游戏页的预置脚本（桌面伪装、错误回传、时间流速）
 android/              Android 壳工程（Java，零第三方依赖）
