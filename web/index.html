@@ -117,7 +117,7 @@
       <button class="m-item" data-act="eco"><b>省电模式</b><span id="ecoState2">关</span></button>
       <button class="m-item" data-act="mute"><b>挂起音频</b><span id="muteState2">关</span></button>
     </div>
-    <p class="set-tip">省电模式把帧率锁到 30 帧：js13k 小游戏 60 帧根本用不上，锁帧后发热和耗电大概减半，手感几乎没差别。<br>挂起音频会真正暂停 AudioContext（不是调音量），不带耳机时最省电。<br>高清渲染 / 流畅模式控制的是渲染分辨率；改动在进入游戏时生效，游戏里改会自动重新载入。</p>
+    <p class="set-tip">高清渲染默认开着（按屏幕像素比、上限 2×）—— 性能问题在音频和帧预算那边解决，不靠压分辨率糊画面。<br>某款游戏真撑不住时，预置脚本会实测出来、只把这一款降一档，其它游戏不受影响。<br>省电模式是可选的手动上限（30 帧）；挂起音频会真正暂停 AudioContext（不是调音量）。<br>改动在进入游戏时生效，游戏里改会自动重新载入。</p>
     <button class="sheet-close" data-close>完成</button>
     <div class="sheet-safe"></div>
   </div>

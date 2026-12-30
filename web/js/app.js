@@ -21,6 +21,7 @@
     fav: store(LS.fav) || {},
     set: store(LS.set) || { opacity: 0.92, scale: 1, visible: true },
     layout: store('yk.layout') || {},
+    autoq: store('yk.autoq') || {},   /* 每款游戏实测出来的画质档（掉帧才会降，不预先砍） */
     cur: null,
     frame: null,
     errors: [],
@@ -34,7 +35,7 @@
   /* 设置项默认值：省电开关默认关（先保手感），帧预算会自己往下降；
    * 老用户的旧设置里没有新字段，这里补齐。 */
   (function () {
-    var d = { opacity: 0.92, scale: 1, visible: true, hires: false, flow: false, eco: false, mute: false };
+    var d = { opacity: 0.92, scale: 1, visible: true, hires: true, flow: false, eco: false, mute: false };
     for (var k in d) { if (!(k in S.set)) S.set[k] = d[k]; }
   })();
 
@@ -201,6 +202,37 @@
     });
   }
 
+  /* 每款游戏实际用的像素比：默认按屏幕（上限 2×），
+   * 只有在真机上实测「撑不住」的那些游戏才会自动降到 1×，写进 yk.autoq。 */
+  function gameDpr(game) {
+    var base = S.set.hires ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    if (!game) return base;
+    var aq = S.autoq[game.id];
+    if (aq && aq.dpr) return Math.min(base, aq.dpr);
+    return base;
+  }
+
+  /* 退出 / 暂停一局时顺手记一下这局的性能表现：
+   * 帧预算已经降到 30 帧还压不住，才把这款游戏的像素比降一档（下次进游戏生效）。
+   * 反过来，一直稳在满帧的，就把降档记录清掉，画质自己涨回来。 */
+  function notePerf(game, win) {
+    if (!game || !win) return;
+    /* 进游戏瞬间的加载抖动不算数，至少玩够 12 秒再下结论 */
+    if (!S.curAt || Date.now() - S.curAt < 12000) return;
+    try {
+      var p = win.__Y && win.__Y.perf && win.__Y.perf();
+      if (!p || !S.set.hires) return;
+      var aq = S.autoq[game.id] || {};
+      var changed = false;
+      if (p.level >= 2 && (!aq.dpr || aq.dpr > 1)) { aq.dpr = 1; changed = true; }
+      else if (p.level === 0 && p.cost < 7 && aq.dpr) { aq.dpr = 0; changed = true; }
+      if (!changed) return;
+      if (aq.dpr) S.autoq[game.id] = aq; else delete S.autoq[game.id];
+      store('yk.autoq', S.autoq);
+      if (aq.dpr) hint('这款游戏实测偏重，已自动把渲染降到 1× 保帧数（⚙ 里可以改回来）', 4200);
+    } catch (e) {}
+  }
+
   /* ---------------- 打开游戏 ---------------- */
   function loadPrelude(cb) {
     if (S.prelude) { cb(S.prelude); return; }
@@ -222,14 +254,15 @@
           id: game.id,
           desktop: !(game.pad && game.pad.keepTouch),
           touch: !!(game.pad && game.pad.keepTouch),
-          dpr: S.set.hires ? Math.min(window.devicePixelRatio || 1, 2) : 1,
+          dpr: gameDpr(game),
           fps: S.set.eco ? 30 : 60,   /* 默认 60 帧封顶：120Hz 屏不会白跑两倍 */
           muted: !!S.set.mute
         };
         var head = '<base href="' + base + '">' +
           '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">' +
           '<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}' +
-          'canvas{touch-action:none}img,video,svg{max-width:100vw;max-height:100vh}</style>' +
+          'canvas{touch-action:none}img,video,svg{max-width:100vw;max-height:100vh}' +
+          '</style>' +
           '<script>window.__Y_CFG=' + JSON.stringify(cfg) + ';<\/script>' +
           '<script>' + prelude + '<\/script>';
         var html = orig;
@@ -291,6 +324,7 @@
     S.loading = true;
     S.loadingAt = Date.now();
     S.cur = game;
+    S.curAt = Date.now();
     S.lastId = game.id;
     S.errors = [];
     store(LS.last, game.id);
@@ -438,6 +472,7 @@
   function holdFrame() {
     if (!S.frame || !S.cur) return false;
     var f = S.frame;
+    notePerf(S.cur, f.contentWindow);
     if (S.cur && GM.G) { try { GM.allOff(S.cur.id); } catch (e) {} }
     try { YK.releaseAll(f.contentWindow); } catch (e) {}
     try { Pad.destroy(); } catch (e) {}
@@ -467,6 +502,7 @@
     var g = game || h.game;
     S.held = null;
     S.cur = g;
+    S.curAt = Date.now();
     S.lastId = g.id;
     store(LS.last, g.id);
     S.errors = [];
@@ -553,15 +589,14 @@
 
   /* ---------------- 面板 ---------------- */
   function qualityText() {
-    var real = window.devicePixelRatio || 1;
-    var now = S.set.hires ? Math.min(real, 2) : 1;
+    var now = S.cur ? gameDpr(S.cur) : (S.set.hires ? Math.min(window.devicePixelRatio || 1, 2) : 1);
     var p = S.cur ? framePerf(S.cur) : 1;
     return '渲染 ' + now.toFixed(2) + '× · 分辨率 ' + Math.round(p * 100) + '%';
   }
   function syncSetLabels() {
     var hi = S.set.hires
       ? '开（渲染 ' + Math.min(window.devicePixelRatio || 1, 2).toFixed(2) + '×，更清晰更吃性能）'
-      : '关（渲染 1.00×，省电）';
+      : '关（渲染 1.00×，最省性能）';
     ['#hiresState', '#hiresState2'].forEach(function (sel) { var el = $(sel); if (el) el.textContent = hi; });
     ['#flowState', '#flowState2'].forEach(function (sel) {
       var el = $(sel);
@@ -625,6 +660,7 @@
     lines.push('游戏：' + (S.cur ? S.cur.id : '-'));
     lines.push('屏幕：' + window.innerWidth + '×' + window.innerHeight + ' dpr=' + (window.devicePixelRatio || 1));
     lines.push('画质：' + qualityText());
+    if (S.cur) lines.push('本作像素比：' + gameDpr(S.cur).toFixed(2) + '×' + (S.autoq[S.cur.id] ? '（实测降档）' : ''));
     lines.push('暂停：' + (S.sheet ? '是（面板打开中）' : '否'));
     lines.push('桥接：' + (window.App ? 'Android' : 'Browser'));
     try {

@@ -71,7 +71,7 @@
   var fpsCap = +cfg.fps || 0;          /* 0 = 不设上限 */
   var auto = cfg.auto !== false;
   var idle = false;                    /* 停到后台（即时续玩）时降到 4 帧 */
-  var LV = [0, 45, 30, 24];            /* 0 = 不限 */
+  var LV = [0, 45, 30];                /* 0 = 不限；最低只降到 30 帧，不拿帧数硬砍手感 */
   var lvl = 0, costEma = 0, frames = 0, calm = 0, lastFrameAt = 0;
   function curFps() {
     if (idle) return 4;
@@ -86,8 +86,8 @@
     frames++;
     if (frames % 20 !== 0) return;
     /* 一帧超过 13ms 就说明撑不住 60 帧（安卓 WebView 上绘制和合成都在 UI 线程排队） */
-    if (auto && costEma > 13 && lvl < 3) { lvl++; costEma = 0; calm = 0; return; }
-    if (auto && costEma < 6) {
+    if (auto && costEma > 15 && lvl < 2) { lvl++; costEma = 0; calm = 0; return; }
+    if (auto && costEma < 7) {
       if (++calm >= 6 && lvl > 0) { lvl--; calm = 0; costEma = 0; }
     } else calm = 0;
   }
@@ -124,20 +124,50 @@
    * 这里做三件事：上下文复用、发声并发上限、卷积器降级成廉价延迟混响。 */
   var contexts = [];
   var muted = !!cfg.muted;
-  var liveSounds = 0, MAX_SOUNDS = +(cfg.sfx) || 20;
-  var cheapConv = function (ctx) {
-    var g = ctx.createGain();
-    var d = ctx.createDelay(0.3);
-    var fb = ctx.createGain();
-    var wet = ctx.createGain();
+  var liveSounds = 0, MAX_SOUNDS = +(cfg.sfx) || 28;
+
+  /* 真·卷积混响，但架构重做：
+   * 原版给每件乐器各建一个 ConvolverNode，冲激响应 6 秒 × 2 声道，
+   * 进游戏时光生成 IR 就要跑一百多万次 Math.random，之后 7 条 6 秒卷积常驻音频线程，
+   * 手机上一放音乐就把音频线程占满，弹幕一多直接卡死。
+   * 现在：IR 只生成一次（0.55 秒、指数衰减的白噪声），全场共用一条混响总线，
+   * 成本约为原来的 1/50，但混响是货真价实的卷积，不是拿延迟线糊弄。 */
+  var convBus = null;
+  function makeIR(ctx, sec) {
+    var rate = (ctx && ctx.sampleRate) || 44100;
+    var n = Math.max(1, Math.floor(rate * sec));
+    var b;
+    try { b = ctx.createBuffer(2, n, rate); } catch (e) { return null; }
+    for (var ch = 0; ch < 2; ch++) {
+      var d;
+      try { d = b.getChannelData(ch); } catch (e) { continue; }
+      for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.2);
+    }
+    return b;
+  }
+  function convNode(ctx) {
+    /* 返回一个「干声直通 + 送混响总线」的节点，接在原 ConvolverNode 的位置 */
+    var dry;
+    try { dry = ctx.createGain(); } catch (e) { return null; }
     try {
-      d.delayTime.value = 0.055;
-      fb.gain.value = 0.22;
-      wet.gain.value = 0.5;
-      g.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); g.connect(wet);
+      if (!convBus) {
+        var ir = makeIR(ctx, 0.55);
+        if (!ir) return dry;
+        var wet = ctx.createConvolver();
+        wet.buffer = ir;
+        var out = ctx.createGain();
+        out.gain.value = 0.35;
+        wet.connect(out);
+        out.connect(ctx.destination);
+        convBus = wet;
+      }
+      var send = ctx.createGain();
+      send.gain.value = 0.45;
+      dry.connect(send);
+      send.connect(convBus);
     } catch (e) {}
-    return g;
-  };
+    return dry;
+  }
   (function () {
     var Native = w.AudioContext || w.webkitAudioContext;
     if (!Native) return;
@@ -204,16 +234,36 @@
       try { w[name] = P; } catch (e) {}
     });
 
-    /* 卷积器兜底：留 1 个真卷积，其余一律降级（廉价混响听感几乎一样，成本约 1/50） */
+    /* 卷积器兜底（其它游戏用）：仍是真卷积，只是给进来的 IR 定长：
+     * 超过 0.6 秒的一律换成同一份 0.6 秒 IR —— 混响还是混响，成本降一个数量级。 */
     var NativeConv = w.ConvolverNode;
     if (NativeConv) {
-      var convN = 0;
+      var convN = 0, shortIR = null;
       var ConvProxy = function (ctx) {
-        if (++convN > 1) return cheapConv(ctx);
-        try { return new NativeConv(ctx, arguments[1] || {}); } catch (e) { return cheapConv(ctx); }
+        if (++convN > 3) return convNode(ctx);
+        try { return new NativeConv(ctx, arguments[1] || {}); } catch (e) { return convNode(ctx); }
       };
       ConvProxy.prototype = NativeConv.prototype;
       try { w.ConvolverNode = ConvProxy; } catch (e) {}
+      try {
+        var desc = Object.getOwnPropertyDescriptor(NativeConv.prototype, 'buffer');
+        if (desc && desc.set) {
+          Object.defineProperty(NativeConv.prototype, 'buffer', {
+            configurable: true,
+            enumerable: desc.enumerable,
+            get: desc.get,
+            set: function (b) {
+              var ctx = this.context;
+              var max = ((ctx && ctx.sampleRate) || 44100) * 0.6;
+              if (b && b.length > max) {
+                if (!shortIR) shortIR = makeIR(ctx, 0.6) || b;
+                b = shortIR;
+              }
+              return desc.set.call(this, b);
+            }
+          });
+        }
+      } catch (e) {}
     }
   })();
   function applyMute(v) {
@@ -271,7 +321,7 @@
     getFps: function () { return curFps(); },
     setIdle: function (v) { idle = !!v; lastFrameAt = 0; lvl = 0; costEma = 0; },
     fit: fitCanvas,
-    conv: cheapConv,
+    conv: convNode,
     perf: function () {
       return {
         fps: curFps(), level: lvl, cost: Math.round(costEma * 10) / 10,
