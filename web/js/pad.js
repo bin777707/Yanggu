@@ -45,6 +45,23 @@
       this.layout = (opts && opts.layout) || null;
       this.onLayout = (opts && opts.onLayout) || null;
       cfg = cfg || {};
+      this._cfg = cfg;
+      /* 转屏后「贴右下角」这类按像素算出来的坐标会跑偏：重算一遍，
+         位置仍然以 games.json + 用户自己拖过的布局为准。 */
+      if (!this._rz) {
+        this._rz = true;
+        var selfPad = this;
+        window.addEventListener('resize', function () {
+          if (!selfPad.root || !selfPad._cfg) return;
+          clearTimeout(selfPad._rzT);
+          selfPad._rzT = setTimeout(function () {
+            if (!selfPad.root) return;
+            selfPad.build(selfPad.root, selfPad._cfg, selfPad.getWin, {
+              layout: selfPad.layout, onLayout: selfPad.onLayout
+            });
+          }, 180);
+        });
+      }
       this.pointers = cfg.pointers || 'pointer';
       this.cursorPos = { x: window.innerWidth / 2, y: window.innerHeight * 0.42, has: false };
       root.innerHTML = '';
