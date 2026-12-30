@@ -1051,6 +1051,17 @@
       if (t && t.closest && t.closest('.hud')) { showHud(); }
     }, true);
     $('#hud').addEventListener('pointerdown', function () { showHud(); }, true);
+    /* 真实手指落下时把 iframe 里被自动播放策略挂起的音频上下文拉起来：
+     * 虚拟按键发的是合成事件，浏览器不算「用户激活」，只有这里的事件算。 */
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (k) {
+      document.addEventListener(k, function () {
+        if (!S.frame) return;
+        try {
+          var w = S.frame.contentWindow;
+          if (w && w.__Y && w.__Y.kick) w.__Y.kick();
+        } catch (e) {}
+      }, true);
+    });
     document.addEventListener('visibilitychange', function () {
       var hidden = document.hidden;
       if (S.frame) { try { YK.releaseAll(S.frame.contentWindow); } catch (e) {} }

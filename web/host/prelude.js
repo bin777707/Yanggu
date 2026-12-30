@@ -192,30 +192,55 @@
     var guard = function (node) {
       if (!node || node.__yg) return node;
       node.__yg = 1;
-      var start = node.start;
-      if (start) {
+      var origStart = node.start, origStop = node.stop;
+      var counted = false, done = false, timer = 0, startedOnce = false;
+      var settle = function (cut) {
+        /* cut=false：只是不再占用并发预算，连接保持原样（常驻声部靠这个活下来） */
+        if (cut && done) return;
+        if (counted) { counted = false; liveSounds--; }
+        if (!cut) { done = false; return; }
+        done = true;
+        clearTimeout(timer);
+        timer = 0;
+        try { node.disconnect(); } catch (e) {}
+      };
+      if (origStart) {
         node.start = function () {
-          if (node.__started) { try { return start.apply(node, arguments); } catch (e) { return; } }
+          if (node.__started) { try { return origStart.apply(node, arguments); } catch (e) { return; } }
           node.__started = 1;
           if (liveSounds >= MAX_SOUNDS) {
-            /* 超预算：让节点正常 start 后立刻 stop —— 不发声，但状态合法，
-             * 游戏后面再调 stop() 也不会抛异常 */
-            try { start.apply(node, arguments); } catch (e) {}
-            try { node.stop(0); } catch (e) {}
+            /* 超预算：正常 start 后立刻 stop —— 不发声，但状态合法，
+             * 游戏后面再调 stop() 也不会抛异常。不计入预算、也不 disconnect。 */
+            try { origStart.apply(node, arguments); } catch (e) {}
+            try { origStop.call(node, 0); } catch (e) {}
             return;
           }
           liveSounds++;
-          var done = false, timer = 0;
-          var fin = function () {
-            if (done) return;
-            done = true;
-            liveSounds--;
-            clearTimeout(timer);
-            try { node.disconnect(); } catch (e) {}
-          };
-          try { node.addEventListener('ended', fin); } catch (e) {}
-          timer = setTimeout(fin, 6000);   /* 兜底：游戏忘了 stop 也不会堆积节点 */
-          try { return start.apply(node, arguments); } catch (e) { fin(); }
+          counted = true;
+          startedOnce = true;
+          try { node.addEventListener('ended', function () { settle(true); }); } catch (e) {}
+          /* 这里只做「让出预算」，绝不断开连接：
+           * 很多游戏的乐器 / 环境声 / 背景乐是 start() 一次后永不 stop 的常驻振荡器
+           * （诺曼就是：7 条声部 + 主音量 5 秒淡入）。以前这里 6 秒兜底 disconnect，
+           * 结果是淡入刚做完声音就没了，boss 战新起的声部也只能响几秒。 */
+          timer = setTimeout(function () { settle(false); }, 20000);
+          try { return origStart.apply(node, arguments); } catch (e) { settle(true); }
+        };
+      }
+      if (origStop) {
+        node.stop = function (when) {
+          /* 游戏说了什么时候停：按那个时间 + 余量收尾，既不早退也不会一直挂着 */
+          try {
+            var t = (typeof when === 'number' && isFinite(when)) ? when : 0;
+            var ctx = node.context;
+            var now = (ctx && ctx.currentTime) || 0;
+            var delay = Math.max(150, (t - now) * 1000 + 400);
+            if (startedOnce) {
+              clearTimeout(timer);
+              timer = setTimeout(function () { settle(true); }, delay);
+            }
+          } catch (e) {}
+          return origStop.apply(node, arguments);
         };
       }
       return node;
@@ -272,6 +297,23 @@
       try { if (muted) contexts[i].suspend(); else contexts[i].resume(); } catch (e) {}
     }
   }
+  /* 安卓 WebView 的自动播放策略：上下文可能一直是 suspended，
+   * 而虚拟按键发的是合成事件（不算用户激活）。宿主在真实手指按下时调 __Y.kick()，
+   * 这里把所有挂起的上下文拉起来。 */
+  function kickAudio() {
+    if (muted) return;
+    for (var i = 0; i < contexts.length; i++) {
+      try { if (contexts[i].state === 'suspended') contexts[i].resume(); } catch (e) {}
+    }
+  }
+  (function () {
+    var on = function () { kickAudio(); };
+    try {
+      w.addEventListener('pointerdown', on, true);
+      w.addEventListener('touchstart', on, true);
+      w.addEventListener('keydown', on, true);
+    } catch (e) {}
+  })();
 
   /* ---------- 3.8 画布自适应（防裁切） ----------
    * 有游戏按「初始窗口尺寸」算好 canvas 的 px 大小，转屏 / 分屏之后尺寸就过期了，
@@ -342,6 +384,7 @@
     getSpeed: function () { return speed; },
     getPaused: function () { return paused; },
     setMuted: applyMute,
+    kick: kickAudio,
     isMuted: function () { return muted; },
     getFps: function () { return curFps(); },
     setIdle: function (v) { idle = !!v; lastFrameAt = 0; lvl = 0; costEma = 0; },
