@@ -412,8 +412,15 @@
           }
         ]
       },
-      "note": "WASD 走位，J 挥剑，K 举盾，Enter 开打/重来。",
-      "perf": 0.85
+      "fit": "page",
+      "note": "WASD 走位，J 挥剑，K 举盾，Enter 开打/重来（键位看手柄，原说明栏已隐藏）。",
+      "perf": 0.85,
+      "patch": [
+        {
+          "from": "#i{font-family:monospace",
+          "to": "#i{display:none;font-family:monospace"
+        }
+      ]
     },
     {
       "id": "backgammonics",
@@ -1022,6 +1029,18 @@
           "from": "addEventListener(\"keyup\",t=>K[t.code]=0);",
           "to": "addEventListener(\"keyup\",t=>K[t.code]=0);window.__RK={K:K,P:P,get mode(){return mode},set mode(v){mode=v}};"
         }
+      ],
+      "snap": [
+        "__RK.P.x",
+        "__RK.P.y",
+        "__RK.P.hp",
+        "__RK.P.mx",
+        "__RK.P.dmg",
+        "__RK.P.bag.w",
+        "__RK.P.bag.o",
+        "__RK.P.bag.p",
+        "__RK.P.bag.e",
+        "__RK.mode"
       ]
     }
   ]

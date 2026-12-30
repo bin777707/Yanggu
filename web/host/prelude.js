@@ -398,7 +398,15 @@
     var c = null;
     try { c = w.document.querySelector('canvas'); } catch (e) {}
     if (!c) return;
-    try { c.style.transform = ''; } catch (e) {}
+    /* 游戏自己设了 transform（按内部分辨率自缩放自定位，比如 mochi 的 Xa()）：
+     * 它的排版位置就是照着它自己的缩放算的，宿主再动一下就会变成小画布 + 黑边。 */
+    var own = '';
+    try { own = String(c.style.transform || ''); } catch (e) {}
+    if (own && !c.__ygfit) return;
+    if (c.__ygfit) {
+      try { c.style.transform = ''; } catch (e) {}
+      try { c.__ygfit = 0; } catch (e) {}
+    }
     var cw = c.offsetWidth, ch = c.offsetHeight;
     /* 布局还没算出来时（或测试环境）退回到内联的 px 尺寸 */
     if (!cw) { var sw = String(c.style.width || ''); if (/px$/.test(sw)) cw = parseFloat(sw) || 0; }
@@ -409,19 +417,48 @@
     try {
       c.style.transformOrigin = '50% 50%';
       c.style.transform = 'scale(' + s.toFixed(4) + ')';
+      c.__ygfit = 1;
     } catch (e) {}
+  }
+  /* 桌面版固定宽度布局（spartan：#w 768px + 说明栏）：整页缩放居中，
+   * 单缩画布只会得到「小画布 + 一圈黑边 + 说明栏压在下面」。 */
+  function fitPage() {
+    var b = null;
+    try { b = w.document.body; } catch (e) {}
+    if (!b) return;
+    if (b.__ygfit) {
+      try { b.style.transform = ''; } catch (e) {}
+      try { b.__ygfit = 0; } catch (e) {}
+    }
+    var bw = Math.max(b.scrollWidth || 0, b.offsetWidth || 0);
+    var bh = Math.max(b.scrollHeight || 0, b.offsetHeight || 0);
+    var vw = w.innerWidth, vh = w.innerHeight;
+    if (!bw || !bh || !vw || !vh) return;
+    var s = Math.min(vw / bw, vh / bh);
+    if (s > 1.25) s = 1.25;   /* 画布游戏放大有限：超过 1/4 就会发虚 */
+    if (s > 0.995 && s < 1.005) return;
+    var ox = Math.max(0, (vw - bw * s) / 2);
+    var oy = Math.max(0, (vh - bh * s) / 2);
+    try {
+      b.style.transformOrigin = '0 0';
+      b.style.transform = 'translate(' + ox.toFixed(2) + 'px,' + oy.toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
+      b.__ygfit = 1;
+    } catch (e) {}
+  }
+  function fit() {
+    try { if (cfg.fit === 'page') fitPage(); else fitCanvas(); } catch (e) {}
   }
   function fitSoon() {
     clearTimeout(fitTimer);
-    fitTimer = setTimeout(fitCanvas, 120);
+    fitTimer = setTimeout(fit, 120);
   }
   try {
     w.addEventListener('resize', fitSoon);
     w.addEventListener('orientationchange', fitSoon);
     w.addEventListener('load', fitSoon);
-    setTimeout(fitCanvas, 400);
-    setTimeout(fitCanvas, 1200);
-    setTimeout(fitCanvas, 2600);
+    setTimeout(fit, 400);
+    setTimeout(fit, 1200);
+    setTimeout(fit, 2600);
   } catch (e) {}
 
   /* ---------- 3.9 点击回传 ----------
@@ -468,7 +505,7 @@
     isMuted: function () { return muted; },
     getFps: function () { return curFps(); },
     setIdle: function (v) { idle = !!v; lastFrameAt = 0; lvl = 0; costEma = 0; lastReal = nowNative(); },
-    fit: fitCanvas,
+    fit: fit,
     conv: convNode,
     perf: function () {
       return {
