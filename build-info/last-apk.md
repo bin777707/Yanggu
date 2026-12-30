@@ -1,8 +1,8 @@
 # 上次构建：APK 内含资源清单
 
-- 提交：`58bf133`
+- 提交：`6e3cee4`
 - APK：1.3M
-- assets 文件数：225
+- assets 文件数：227
 - 内置游戏目录：
   - assets/games/13-curses/
   - assets/games/13-the-damned/
