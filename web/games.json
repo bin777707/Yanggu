@@ -72,7 +72,13 @@
           }
         ]
       },
-      "note": "拖动瞄准、抬手施法；P 暂停，Esc 之外 ↑↓ 选仪式、Enter 确认、空格推进波次。"
+      "note": "拖动瞄准、抬手施法；P 暂停，Esc 之外 ↑↓ 选仪式、Enter 确认、空格推进波次。",
+      "patch": [
+        {
+          "from": "function me(t=3,e=2){let n=new ConvolverNode(he,{}),i=he.sampleRate,s=i*t,o=he.createBuffer(2,s,i),a=o.getChannelData(0),r=o.getChannelData(1);for(let l=0;l<s;l++)a[l]=(2*Math.random()-1)*Math.pow(1-l/s,e),r[l]=(2*Math.random()-1)*Math.pow(1-l/s,e);return n.buffer=o,n}",
+          "to": "function me(t=3,e=2){return __Y.conv(he)}"
+        }
+      ]
     },
     {
       "id": "radius-raid",

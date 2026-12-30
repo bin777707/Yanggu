@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
             s.setSafeBrowsingEnabled(false);
         }
 
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        if (Build.VERSION.SDK_INT >= 23) s.setOffscreenPreRaster(false);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -246,13 +248,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (web != null) web.onPause();
+        if (web != null) {
+            // 退到后台就把整个 WebView 的 JS 计时器 / rAF 停掉：
+            // 不然 js13k 那些 requestAnimationFrame 死循环在后台照样跑满 CPU，纯耗电。
+            web.onPause();
+            web.pauseTimers();
+            web.setLayerType(View.LAYER_TYPE_NONE, null);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         if (web != null) {
+            web.resumeTimers();
+            web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             web.onResume();
             immersive();
         }

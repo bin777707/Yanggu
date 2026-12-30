@@ -63,14 +63,200 @@
   if (w.performance) {
     try { w.performance.now = function () { return advance(); }; } catch (e) {}
   }
+  /* ---------- 3.2 帧预算（安卓优化核心） ----------
+   * 手机上「卡」有两个来源：一是每帧 JS 画得太久，二是明明画面没变化还在 60 帧空转耗电。
+   * 这里量的是「一帧里游戏自己花了多少毫秒」，据此自动降档（60 → 45 → 30 → 24 帧），
+   * 不需要用户去挑模式；cfg.fps 只作为上限（省电开关用 30）。
+   * 判定用 EMA，避免一帧抖动就降档。 */
+  var fpsCap = +cfg.fps || 0;          /* 0 = 不设上限 */
+  var auto = cfg.auto !== false;
+  var idle = false;                    /* 停到后台（即时续玩）时降到 4 帧 */
+  var LV = [0, 45, 30, 24];            /* 0 = 不限 */
+  var lvl = 0, costEma = 0, frames = 0, calm = 0, lastFrameAt = 0;
+  function curFps() {
+    if (idle) return 4;
+    var a = LV[lvl], b = fpsCap;
+    if (!a) return b;
+    if (!b) return a;
+    return Math.min(a, b);
+  }
+  function budget(t0) {
+    var cost = nowNative() - t0;
+    costEma = costEma ? costEma * 0.9 + cost * 0.1 : cost;
+    frames++;
+    if (frames % 20 !== 0) return;
+    /* 一帧超过 13ms 就说明撑不住 60 帧（安卓 WebView 上绘制和合成都在 UI 线程排队） */
+    if (auto && costEma > 13 && lvl < 3) { lvl++; costEma = 0; calm = 0; return; }
+    if (auto && costEma < 6) {
+      if (++calm >= 6 && lvl > 0) { lvl--; calm = 0; costEma = 0; }
+    } else calm = 0;
+  }
   var rafWrapped = function (cb) {
-    return rafNative(function (ts) {
-      cb(advance());
-    });
+    var tick = function () {
+      rafNative(function () {
+        var fps = curFps();
+        if (fps) {
+          var now = nowNative();
+          if (now - lastFrameAt < (1000 / fps) - 2) { tick(); return; }
+          lastFrameAt = now;
+          var t0 = nowNative();
+          cb(advance());
+          budget(t0);
+        } else {
+          var t1 = nowNative();
+          cb(advance());
+          budget(t1);
+        }
+      });
+    };
+    tick();
+    return 0;
   };
   if (w.requestAnimationFrame) {
     try { w.requestAnimationFrame = rafWrapped; } catch (e) {}
   }
+
+  /* ---------- 3.5 音频（安卓最大的坑） ----------
+   * 实测：诺曼（norman）用 ConvolverNode 做混响，而且是「每件乐器一个卷积器」，
+   * 冲激响应 6 秒 × 2 声道 → 启动时主线程要跑约 360 万次 Math.random 生成 IR，
+   * 之后 7 个 6 秒 IR 的实时卷积在安卓 WebView 的音频线程上根本跑不动：
+   * 弹幕一多（每次都触发音符）就卡音频、进而卡整个 UI。
+   * 这里做三件事：上下文复用、发声并发上限、卷积器降级成廉价延迟混响。 */
+  var contexts = [];
+  var muted = !!cfg.muted;
+  var liveSounds = 0, MAX_SOUNDS = +(cfg.sfx) || 20;
+  var cheapConv = function (ctx) {
+    var g = ctx.createGain();
+    var d = ctx.createDelay(0.3);
+    var fb = ctx.createGain();
+    var wet = ctx.createGain();
+    try {
+      d.delayTime.value = 0.055;
+      fb.gain.value = 0.22;
+      wet.gain.value = 0.5;
+      g.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); g.connect(wet);
+    } catch (e) {}
+    return g;
+  };
+  (function () {
+    var Native = w.AudioContext || w.webkitAudioContext;
+    if (!Native) return;
+    var first = null, made = 0;
+    var Wrapped = function () {
+      /* 安卓 WebView 同时开超过 3 个实时上下文就会明显抢 CPU，第 4 个开始直接复用第一个 */
+      if (first && made >= 3) return first;
+      var ctx;
+      try { ctx = new Native(...arguments); } catch (e) { return first; }
+      made++;
+      if (!first) first = ctx;
+      contexts.push(ctx);
+      if (muted) { try { ctx.suspend(); } catch (e) {} }
+      return ctx;
+    };
+    Wrapped.prototype = Native.prototype;
+    try { w.AudioContext = Wrapped; } catch (e) {}
+    try { if (w.webkitAudioContext) w.webkitAudioContext = Wrapped; } catch (e) {}
+
+    /* 发声并发上限：超过就不再启动新音符，只丢声音、不丢逻辑帧 */
+    var proto = (w.BaseAudioContext && w.BaseAudioContext.prototype) || Native.prototype;
+    var guard = function (node) {
+      if (!node || node.__yg) return node;
+      node.__yg = 1;
+      var start = node.start;
+      if (start) {
+        node.start = function () {
+          if (node.__started) { try { return start.apply(node, arguments); } catch (e) { return; } }
+          node.__started = 1;
+          if (liveSounds >= MAX_SOUNDS) {
+            /* 超预算：让节点正常 start 后立刻 stop —— 不发声，但状态合法，
+             * 游戏后面再调 stop() 也不会抛异常 */
+            try { start.apply(node, arguments); } catch (e) {}
+            try { node.stop(0); } catch (e) {}
+            return;
+          }
+          liveSounds++;
+          var done = false, timer = 0;
+          var fin = function () {
+            if (done) return;
+            done = true;
+            liveSounds--;
+            clearTimeout(timer);
+            try { node.disconnect(); } catch (e) {}
+          };
+          try { node.addEventListener('ended', fin); } catch (e) {}
+          timer = setTimeout(fin, 6000);   /* 兜底：游戏忘了 stop 也不会堆积节点 */
+          try { return start.apply(node, arguments); } catch (e) { fin(); }
+        };
+      }
+      return node;
+    };
+    ['createOscillator', 'createBufferSource', 'createConstantSource'].forEach(function (fn) {
+      var orig = proto[fn];
+      if (!orig) return;
+      proto[fn] = function () { return guard(orig.apply(this, arguments)); };
+    });
+    /* 有些游戏（诺曼就是）直接用 new OscillatorNode(ctx)，constructor 绕过了上面的钩子 */
+    ['OscillatorNode', 'AudioBufferSourceNode', 'ConstantSourceNode'].forEach(function (name) {
+      var C = w[name];
+      if (!C) return;
+      var P = function (ctx) { return guard(new C(ctx)); };
+      P.prototype = C.prototype;
+      try { w[name] = P; } catch (e) {}
+    });
+
+    /* 卷积器兜底：留 1 个真卷积，其余一律降级（廉价混响听感几乎一样，成本约 1/50） */
+    var NativeConv = w.ConvolverNode;
+    if (NativeConv) {
+      var convN = 0;
+      var ConvProxy = function (ctx) {
+        if (++convN > 1) return cheapConv(ctx);
+        try { return new NativeConv(ctx, arguments[1] || {}); } catch (e) { return cheapConv(ctx); }
+      };
+      ConvProxy.prototype = NativeConv.prototype;
+      try { w.ConvolverNode = ConvProxy; } catch (e) {}
+    }
+  })();
+  function applyMute(v) {
+    muted = !!v;
+    for (var i = 0; i < contexts.length; i++) {
+      try { if (muted) contexts[i].suspend(); else contexts[i].resume(); } catch (e) {}
+    }
+  }
+
+  /* ---------- 3.8 画布自适应（防裁切） ----------
+   * 有游戏按「初始窗口尺寸」算好 canvas 的 px 大小，转屏 / 分屏之后尺寸就过期了，
+   * 结果画面被裁掉一块（诺曼之前就是这样）。这里在布局尺寸超过视口时等比缩小，
+   * 用 transform 缩，不动 canvas 的布局尺寸，游戏自己按 rect 换算坐标依然对得上。 */
+  var fitTimer = 0;
+  function fitCanvas() {
+    var c = null;
+    try { c = w.document.querySelector('canvas'); } catch (e) {}
+    if (!c) return;
+    try { c.style.transform = ''; } catch (e) {}
+    var cw = c.offsetWidth, ch = c.offsetHeight;
+    /* 布局还没算出来时（或测试环境）退回到内联的 px 尺寸 */
+    if (!cw) { var sw = String(c.style.width || ''); if (/px$/.test(sw)) cw = parseFloat(sw) || 0; }
+    if (!ch) { var sh = String(c.style.height || ''); if (/px$/.test(sh)) ch = parseFloat(sh) || 0; }
+    if (!cw || !ch) return;
+    var s = Math.min(1, w.innerWidth / cw, w.innerHeight / ch);
+    if (s >= 0.999) return;
+    try {
+      c.style.transformOrigin = '50% 50%';
+      c.style.transform = 'scale(' + s.toFixed(4) + ')';
+    } catch (e) {}
+  }
+  function fitSoon() {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(fitCanvas, 120);
+  }
+  try {
+    w.addEventListener('resize', fitSoon);
+    w.addEventListener('orientationchange', fitSoon);
+    w.addEventListener('load', fitSoon);
+    setTimeout(fitCanvas, 400);
+    setTimeout(fitCanvas, 1200);
+    setTimeout(fitCanvas, 2600);
+  } catch (e) {}
 
   /* ---------- 4. 宿主 API ---------- */
   var hooks = { onKey: null };
@@ -80,6 +266,18 @@
     setPaused: function (v) { advance(); paused = !!v; },
     getSpeed: function () { return speed; },
     getPaused: function () { return paused; },
+    setMuted: applyMute,
+    isMuted: function () { return muted; },
+    getFps: function () { return curFps(); },
+    setIdle: function (v) { idle = !!v; lastFrameAt = 0; lvl = 0; costEma = 0; },
+    fit: fitCanvas,
+    conv: cheapConv,
+    perf: function () {
+      return {
+        fps: curFps(), level: lvl, cost: Math.round(costEma * 10) / 10,
+        sounds: liveSounds, ctx: contexts.length, auto: auto
+      };
+    },
     /* 读取任意全局（含 let/const 声明的词法全局），失败返回 undefined */
     get: function (expr) {
       try { return (0, eval)(expr); } catch (e) { return undefined; }
@@ -111,6 +309,7 @@
       return {
         w: w.innerWidth, h: w.innerHeight,
         canvas: c ? { width: c.width, height: c.height, cw: c.clientWidth, ch: c.clientHeight } : null,
+        fps: curFps(), cost: Math.round(costEma * 10) / 10, sounds: liveSounds,
         title: w.document.title
       };
     }

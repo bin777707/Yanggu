@@ -29,6 +29,13 @@
     </div>
   </header>
   <nav id="chips" class="chips"></nav>
+  <div id="resumeBar" class="resume-bar" hidden>
+    <button id="resumeGo" class="resume-go">
+      <b>继续玩 <span id="resumeName">—</span></b>
+      <span id="resumeWhen">刚刚暂停</span>
+    </button>
+    <button id="resumeDrop" class="resume-drop" aria-label="结束这一局">结束</button>
+  </div>
   <main id="grid" class="grid"></main>
   <footer class="lib-foot">
     <span>全部资源内置于应用，断网可玩</span>
@@ -78,7 +85,12 @@
       <button class="m-item" data-act="reload"><b>重新载入画面</b><span>游戏白屏/卡死时用这个</span></button>
       <button class="m-item" data-act="layout"><b>调整按键位置</b><span>拖动到自己顺手的地方</span></button>
       <button class="m-item" data-act="diag"><b>诊断信息</b><span>游戏报错 / 画面尺寸</span></button>
-      <button class="m-item danger" data-act="quit"><b>退出游戏</b><span>返回游戏库</span></button>
+      <button class="m-item" data-act="save"><b>即时存档</b><span>存下这一局的本地进度</span></button>
+      <button class="m-item" data-act="load"><b>读取存档</b><span>回到上次存档的地方</span></button>
+      <button class="m-item" data-act="eco"><b>省电模式</b><span id="ecoState">关</span></button>
+      <button class="m-item" data-act="mute"><b>挂起音频</b><span id="muteState">关</span></button>
+      <button class="m-item danger" data-act="quit"><b>退出游戏</b><span>进度留着，点「继续」可接着打</span></button>
+      <button class="m-item danger" data-act="quit2"><b>结束这一局</b><span>彻底关掉，不保留进度</span></button>
     </div>
     <div class="sheet-safe"></div>
   </div>
@@ -102,8 +114,10 @@
     <div class="menu-list">
       <button class="m-item" data-act="hires"><b>高清渲染</b><span id="hiresState2">关（渲染 1.00×，省电）</span></button>
       <button class="m-item" data-act="flow"><b>流畅模式</b><span id="flowState2">关</span></button>
+      <button class="m-item" data-act="eco"><b>省电模式</b><span id="ecoState2">关</span></button>
+      <button class="m-item" data-act="mute"><b>挂起音频</b><span id="muteState2">关</span></button>
     </div>
-    <p class="set-tip">高清渲染把画面按 2× 像素渲染，字和线条更清楚，但更耗电、老机会掉帧；<br>流畅模式再把渲染分辨率降 20%，两个都关就是最省性能的状态。<br>改动在进入游戏时生效，游戏里改会自动重新载入。</p>
+    <p class="set-tip">省电模式把帧率锁到 30 帧：js13k 小游戏 60 帧根本用不上，锁帧后发热和耗电大概减半，手感几乎没差别。<br>挂起音频会真正暂停 AudioContext（不是调音量），不带耳机时最省电。<br>高清渲染 / 流畅模式控制的是渲染分辨率；改动在进入游戏时生效，游戏里改会自动重新载入。</p>
     <button class="sheet-close" data-close>完成</button>
     <div class="sheet-safe"></div>
   </div>

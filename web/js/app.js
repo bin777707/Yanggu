@@ -27,8 +27,16 @@
     loading: false,
     prelude: null,
     gmG: null,
-    sheet: null
+    sheet: null,
+    held: null          /* 即时续玩：停在后台的那一局 */
   };
+
+  /* 设置项默认值：省电开关默认关（先保手感），帧预算会自己往下降；
+   * 老用户的旧设置里没有新字段，这里补齐。 */
+  (function () {
+    var d = { opacity: 0.92, scale: 1, visible: true, hires: false, flow: false, eco: false, mute: false };
+    for (var k in d) { if (!(k in S.set)) S.set[k] = d[k]; }
+  })();
 
   /* ---------------- 工具 ---------------- */
   function toast(msg, ms) {
@@ -46,6 +54,57 @@
     clearTimeout(hint._t);
     hint._t = setTimeout(function () { h.classList.remove('on'); }, ms || 3000);
   }
+  /* ---------------- 即时存档（localStorage 快照） ----------------
+   * 整个游戏的本地存储（除了我们自己的 yk.* 键）打包成一个存档。
+   * 读档时先清空同名键再写回，然后把游戏重载一遍让它自己读出来。 */
+  var SLOT = 'yk.slot';
+  function lsDump(win) {
+    var out = {};
+    try {
+      var L = win.localStorage;
+      for (var i = 0; i < L.length; i++) {
+        var k = L.key(i);
+        if (k && k.indexOf('yk.') !== 0) out[k] = L.getItem(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function lsApply(win, obj) {
+    try {
+      var L = win.localStorage, del = [];
+      for (var i = 0; i < L.length; i++) {
+        var k = L.key(i);
+        if (k && k.indexOf('yk.') !== 0) del.push(k);
+      }
+      for (var j = 0; j < del.length; j++) L.removeItem(del[j]);
+      for (var k2 in obj) { if (Object.prototype.hasOwnProperty.call(obj, k2)) L.setItem(k2, obj[k2]); }
+      return true;
+    } catch (e) { return false; }
+  }
+  function saveSlot() {
+    if (!S.cur || !S.frame) { toast('先进入一款游戏'); return; }
+    var data = lsDump(S.frame.contentWindow);
+    var n = Object.keys(data).length;
+    store(SLOT, { id: S.cur.id, zh: S.cur.zh || S.cur.title, at: Date.now(), ls: data });
+    if (n) toast('已存档：' + (S.cur.zh || S.cur.title) + '（' + n + ' 项进度）', 2600);
+    else toast('已存档，但这款游戏不写本地进度 —— 想原样接着玩请用「退出游戏」保留这一局', 4200);
+  }
+  function loadSlot() {
+    var slot = store(SLOT);
+    if (!slot) { toast('还没有存档'); return; }
+    if (!S.cur) { toast('先进入「' + (slot.zh || slot.id) + '」再读档'); return; }
+    if (slot.id !== S.cur.id) {
+      toast('这个存档属于「' + (slot.zh || slot.id) + '」，进那款游戏再读档', 3600);
+      return;
+    }
+    if (!S.frame) { toast('画面还没准备好，稍等一下'); return; }
+    var n = Object.keys(slot.ls || {}).length;
+    var ok = lsApply(S.frame.contentWindow, slot.ls || {});
+    closeSheet();
+    toast(ok ? ('已读档（' + n + ' 项），正在重新载入') : '读档失败：本地存储不可用', 2600);
+    setTimeout(function () { reloadFrame(); }, 320);
+  }
+
   function bridge(fn) {
     try {
       if (window.App && window.App[fn]) return window.App[fn].apply(window.App, Array.prototype.slice.call(arguments, 1));
@@ -163,11 +222,14 @@
           id: game.id,
           desktop: !(game.pad && game.pad.keepTouch),
           touch: !!(game.pad && game.pad.keepTouch),
-          dpr: S.set.hires ? Math.min(window.devicePixelRatio || 1, 2) : 1
+          dpr: S.set.hires ? Math.min(window.devicePixelRatio || 1, 2) : 1,
+          fps: S.set.eco ? 30 : 60,   /* 默认 60 帧封顶：120Hz 屏不会白跑两倍 */
+          muted: !!S.set.mute
         };
         var head = '<base href="' + base + '">' +
           '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">' +
-          '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}canvas{touch-action:none}</style>' +
+          '<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}' +
+          'canvas{touch-action:none}img,video,svg{max-width:100vw;max-height:100vh}</style>' +
           '<script>window.__Y_CFG=' + JSON.stringify(cfg) + ';<\/script>' +
           '<script>' + prelude + '<\/script>';
         var html = orig;
@@ -224,6 +286,8 @@
   function openGame(game) {
     // 防连点：4 秒内不重复进入；超过就当上一次卡死了，允许重新开
     if (S.loading && Date.now() - (S.loadingAt || 0) < 4000 && S.cur && S.cur.id === game.id) return;
+    if (!S.frame && S.held && S.held.id === game.id) { resumeHeld(game); return; }
+    if (S.held && S.held.id !== game.id) dropHeld();
     S.loading = true;
     S.loadingAt = Date.now();
     S.cur = game;
@@ -243,6 +307,7 @@
     $('#lib').style.display = 'none';
     $('#menuTitle').textContent = game.zh || game.title;
     bridge('setOrientation', game.orient || 'any');
+    if (S.showHud) S.showHud();
 
     var DIRECT = /[?&]direct=1/.test(location.search);
     if (DIRECT) { openDirect(game); return; }
@@ -366,18 +431,92 @@
     if (S.cur && GM.G) { try { GM.allOff(S.cur.id); } catch (e) {} }
   }
 
-  function closeGame() {
-    teardownFrame();
+  /* ---------- 即时续玩 ----------
+   * 退出游戏时不销毁 iframe，只把它挪到一个隐藏容器里暂停（4 帧/秒）：
+   * 直接玩的那一局进度、金币、关卡全都留着，回到库里点「继续」就能原样接着打。
+   * 真正的销毁发生在打开另一款游戏、或用户点「结束这局」的时候。 */
+  function holdFrame() {
+    if (!S.frame || !S.cur) return false;
+    var f = S.frame;
+    if (S.cur && GM.G) { try { GM.allOff(S.cur.id); } catch (e) {} }
+    try { YK.releaseAll(f.contentWindow); } catch (e) {}
+    try { Pad.destroy(); } catch (e) {}
+    Pad.setEditing(false);
+    var eb = $('#editBar'); if (eb) eb.hidden = true;
+    try {
+      var y = f.contentWindow.__Y;
+      if (y) { y.setPaused(true); y.setIdle(true); }
+    } catch (e) {}
+    var box = $('#hold');
+    if (!box) { box = document.createElement('div'); box.id = 'hold'; box.className = 'hold'; document.body.appendChild(box); }
+    try { box.appendChild(f); } catch (e) { return false; }
+    S.held = { id: S.cur.id, game: S.cur, frame: f, at: Date.now() };
+    S.frame = null;
+    return true;
+  }
+  function dropHeld() {
+    var h = S.held;
+    S.held = null;
+    if (!h) return;
+    try { if (h.frame.contentWindow.__Y) h.frame.contentWindow.__Y.setPaused(true); } catch (e) {}
+    try { h.frame.parentNode.removeChild(h.frame); } catch (e) {}
+  }
+  function resumeHeld(game) {
+    var h = S.held;
+    if (!h) return false;
+    var g = game || h.game;
+    S.held = null;
+    S.cur = g;
+    S.lastId = g.id;
+    store(LS.last, g.id);
+    S.errors = [];
+    S.loading = false;
+    $('#loading').hidden = true;
+    $('#loadRetry').hidden = true;
+    $('#player').hidden = false;
+    $('#lib').style.display = 'none';
+    $('#menuTitle').textContent = g.zh || g.title;
+    bridge('setOrientation', g.orient || 'any');
+    var f = h.frame;
+    $('#stage').appendChild(f);
+    S.frame = f;
+    applyFrameScale(f, g);
+    try {
+      var y = f.contentWindow.__Y;
+      if (y) { y.setIdle(false); y.setPaused(false); }
+    } catch (e) {}
+    setupPad(g);
+    syncResumeBar();
+    toast('已恢复上次的进度', 1600);
+    return true;
+  }
+  function syncResumeBar() {
+    var bar = $('#resumeBar');
+    if (!bar) return;
+    if (!S.held) { bar.hidden = true; return; }
+    var mins = Math.round((Date.now() - S.held.at) / 60000);
+    var name = $('#resumeName');
+    var when = $('#resumeWhen');
+    if (name) name.textContent = S.held.game.zh || S.held.game.title;
+    if (when) when.textContent = mins < 1 ? '刚刚暂停' : (mins + ' 分钟前暂停');
+    bar.hidden = false;
+  }
+
+  function closeGame(discard) {
+    var kept = !discard && holdFrame();
+    if (!kept) teardownFrame();
     S.cur = null;
     S.loading = false;
     $('#player').hidden = true;
     $('#lib').style.display = '';
     bridge('setOrientation', 'portrait');
     renderGrid();
+    syncResumeBar();
   }
 
   function restartGame() {
     if (!S.cur) return;
+    if (S.held) dropHeld();
     var g = S.cur;
     if (GM.G) { try { GM.allOff(g.id); } catch (e) {} }
     S.loading = false;
@@ -388,6 +527,7 @@
   /* 画面白屏/卡死时：整体重建当前游戏 */
   function reloadFrame() {
     if (!S.cur) return;
+    if (S.held) dropHeld();
     clearTimeout(S.loadTimer);
     S.loading = false;
     S.loadingAt = 0;
@@ -427,8 +567,14 @@
       var el = $(sel);
       if (el) el.textContent = S.set.flow ? '开（分辨率再降 20%）' : '关';
     });
+    ['#ecoState', '#ecoState2'].forEach(function (sel) {
+      var el = $(sel); if (el) el.textContent = S.set.eco ? '开（锁 30 帧，最省电）' : '关（不锁帧）';
+    });
+    ['#muteState', '#muteState2'].forEach(function (sel) {
+      var el = $(sel); if (el) el.textContent = S.set.mute ? '开（音频已挂起）' : '关';
+    });
     var q = $('#qualityNow');
-    if (q) q.textContent = qualityText();
+    if (q) q.textContent = qualityText() + (S.set.eco ? ' · 30fps' : '');
   }
 
   function openSheet(id) {
@@ -484,6 +630,7 @@
     try {
       var w = S.frame && S.frame.contentWindow;
       if (w && w.__Y) lines.push('画面：' + JSON.stringify(w.__Y.info()));
+      if (w && w.__Y && w.__Y.perf) lines.push('帧预算：' + JSON.stringify(w.__Y.perf()));
       lines.push('画面就绪：' + (w && w.__Y_READY ? '是' : '否'));
     } catch (e) { lines.push('读取画面失败：' + e.message); }
     lines.push('报错数：' + S.errors.length);
@@ -508,6 +655,10 @@
     var bs = $('#btnSet');
     if (bs) bs.addEventListener('click', function () { openSheet('sheetSet'); });
     $('#scrim').addEventListener('click', function () { closeSheet(); });
+    var rg = $('#resumeGo');
+    if (rg) rg.addEventListener('click', function () { resumeHeld(); });
+    var rd = $('#resumeDrop');
+    if (rd) rd.addEventListener('click', function () { dropHeld(); syncResumeBar(); toast('已结束那一局'); });
     $('#loadRetry').addEventListener('click', function () { reloadFrame(); });
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { closeSheet(); }); });
 
@@ -564,6 +715,30 @@
         }
         return;
       }
+      if (act === 'eco') {
+        S.set.eco = !S.set.eco;
+        store(LS.set, S.set);
+        syncSetLabels();
+        if (S.cur && S.frame) {
+          closeSheet();
+          toast(S.set.eco ? '省电模式：开（锁 30 帧），正在重新载入' : '省电模式：关，正在重新载入', 2600);
+          reloadFrame();
+        } else {
+          toast(S.set.eco ? '省电模式：开（锁 30 帧）' : '省电模式：关', 2400);
+        }
+        return;
+      }
+      if (act === 'mute') {
+        S.set.mute = !S.set.mute;
+        store(LS.set, S.set);
+        syncSetLabels();
+        var mw = S.frame && S.frame.contentWindow;
+        try { if (mw && mw.__Y) mw.__Y.setMuted(S.set.mute); } catch (e) {}
+        toast(S.set.mute ? '音频已挂起（省电；下次进游戏自动静音）' : '音频已恢复', 2600);
+        return;
+      }
+      if (act === 'save') { saveSlot(); return; }
+      if (act === 'load') { loadSlot(); return; }
       if (act === 'reload') {
         closeSheet();
         if (S.cur) reloadFrame(); else toast('先进入一款游戏');
@@ -577,6 +752,11 @@
       if (act === 'quit') {
         closeSheet();
         if (S.cur) closeGame(); else toast('已经在游戏库了');
+        return;
+      }
+      if (act === 'quit2') {
+        closeSheet();
+        if (S.cur) closeGame(true); else toast('已经在游戏库了');
         return;
       }
     }
@@ -607,18 +787,38 @@
       store(LS.set, S.set);
     });
 
-    // 点画面空白处恢复 HUD 亮度
-    var hudTimer = null;
-    function dimHud() {
-      clearTimeout(hudTimer);
-      hudTimer = setTimeout(function () { $('#hud').classList.add('dim'); }, 3500);
+    // HUD 自动让位：4 秒后隐到 0，再 4 秒后完全收起；点屏幕顶部一条窄带叫回来
+    var hudTimer = null, hudTimer2 = null;
+    function showHud() {
+      var h = $('#hud');
+      if (!h) return;
+      h.classList.remove('off');
+      h.classList.remove('dim');
+      clearTimeout(hudTimer); clearTimeout(hudTimer2);
+      hudTimer = setTimeout(function () { h.classList.add('dim'); }, 3500);
+      hudTimer2 = setTimeout(function () { h.classList.add('off'); }, 8000);
     }
+    function dimHud() { showHud(); }
+    S.showHud = showHud;
     $('#player').addEventListener('pointerdown', function (e) {
-      if (e.target.closest('.hud')) { $('#hud').classList.remove('dim'); dimHud(); }
+      var t = e.target;
+      if (t && t.closest && t.closest('.hud')) { showHud(); return; }
+      if (e.clientY < 76) showHud();   // 顶部窄带：叫回 ✕ / ≡，不影响游戏本体
     }, true);
     dimHud();
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden && S.frame) { try { YK.releaseAll(S.frame.contentWindow); } catch (e) {} }
+      var hidden = document.hidden;
+      if (S.frame) { try { YK.releaseAll(S.frame.contentWindow); } catch (e) {} }
+      if (!S.frame) return;
+      /* 退到后台：暂停 + 挂起音频（安卓上 audio 线程是后台耗电大户）；
+       * 回到前台再按用户自己的静音设置恢复。 */
+      try {
+        var w = S.frame.contentWindow;
+        if (w && w.__Y) {
+          if (hidden) { w.__Y.setPaused(true); w.__Y.setMuted(true); }
+          else { w.__Y.setMuted(!!S.set.mute); if (!S.sheet) w.__Y.setPaused(false); }
+        }
+      } catch (e) {}
     });
     window.addEventListener('resize', function () {
       if (S.cur && Pad.root) setupPad(S.cur);
@@ -649,6 +849,7 @@
       }
       renderChips();
       renderGrid();
+      syncResumeBar();
       var last = store(LS.last);
       if (last) {
         var g = S.games.filter(function (x) { return x.id === last; })[0];

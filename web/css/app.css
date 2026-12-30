@@ -82,6 +82,8 @@ h1,h2{margin:0;font-weight:650}
 .hud{position:absolute;top:calc(var(--safe-t) + 8px);left:10px;z-index:14;display:flex;gap:8px;
   transition:opacity .3s}
 .hud.dim{opacity:.28}
+/* 不操作 4 秒后彻底让位给游戏画面：很多游戏的血条/分数就画在左上角 */
+.hud.off{opacity:0;pointer-events:none}
 .hud-btn{width:34px;height:34px;border-radius:11px;font-size:14px;color:#dff2f4;
   background:rgba(8,18,22,.82);border:1px solid rgba(255,255,255,.3);
   box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.45);text-shadow:0 1px 3px rgba(0,0,0,.8)}
@@ -226,9 +228,30 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
   background:rgba(0,0,0,.35);border-radius:12px;padding:12px;max-height:50vh;overflow:auto}
 
 /* 触摸直连区域 */
+/* 指针层：平时完全不可见（不挡画面、不加边框和文字），只在「调整按键位置」时显形 */
 .pad-layer{position:absolute;border-radius:18px;touch-action:none;
-  border:1px dashed rgba(255,255,255,.10);background:rgba(255,255,255,.014);
-  opacity:.9;transition:border-color .15s,background .15s}
-.pad-layer.on{border-color:rgba(110,231,215,.45);background:rgba(110,231,215,.05)}
+  border:1px dashed transparent;background:transparent;
+  transition:border-color .15s,background .15s}
+.pad.editing .pad-layer{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.03)}
+.pad.editing .pad-layer.on{border-color:rgba(110,231,215,.45);background:rgba(110,231,215,.05)}
 .pad-layer-cap{position:absolute;left:50%;top:6px;transform:translateX(-50%);font-size:9.5px;
-  color:rgba(226,244,246,.34);letter-spacing:.5px;white-space:nowrap;pointer-events:none}
+  color:rgba(226,244,246,.34);letter-spacing:.5px;white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .15s}
+.pad.editing .pad-layer-cap{opacity:1}
+
+/* 即时续玩：暂停到后台的那一局放在这里。
+   必须是「全尺寸但不可见」而不是 1×1：游戏 iframe 的 innerWidth/innerHeight 只要变一下，
+   它就会按新尺寸重排画布（诺曼这类游戏甚至会把画布算成 1px），回来就花了。 */
+.hold{position:fixed;inset:0;visibility:hidden;opacity:0;pointer-events:none;z-index:-1}
+
+/* 游戏库顶部的「继续玩」条 */
+.resume-bar{display:flex;align-items:center;gap:8px;margin:0 14px 10px;padding:0}
+.resume-bar[hidden]{display:none}
+.resume-go{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 14px;border-radius:14px;text-align:left;
+  background:linear-gradient(135deg,rgba(110,231,215,.16),rgba(110,231,215,.06));
+  border:1px solid rgba(110,231,215,.35);color:#e6f5f6;font-size:13px}
+.resume-go b{font-weight:600;color:#9ff3e6}
+.resume-go span{font-size:11px;color:rgba(230,245,246,.55)}
+.resume-drop{padding:11px 13px;border-radius:14px;font-size:12px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);color:rgba(230,245,246,.8)}
