@@ -1,32 +1,30 @@
 # 上次构建：APK 内含资源清单
 
-- 提交：`5dcb71e`
-- APK：1.3M
-- assets 文件数：240
+- 提交：`c625d51`
+- APK：1.2M
+- assets 文件数：198
 - 内置游戏目录：
-  - assets/games/13-blades/
   - assets/games/13-curses/
   - assets/games/13-the-damned/
+  - assets/games/13s-tactics/
   - assets/games/2048/
-  - assets/games/30s-shooter/
-  - assets/games/4-elements-tower-defense/
   - assets/games/backgammonics/
-  - assets/games/billionaire-space-golf/
   - assets/games/black-hole-square/
-  - assets/games/bounceback/
   - assets/games/cash-cats-13/
   - assets/games/celestial/
   - assets/games/clawstrike/
   - assets/games/edge/
   - assets/games/greeble/
+  - assets/games/ninja-vs-evilcorp/
   - assets/games/norman/
   - assets/games/onoff/
   - assets/games/path-to-glory/
   - assets/games/radius-raid/
-  - assets/games/spacehuggers/
+  - assets/games/reverse-gravity-ninja/
   - assets/games/spartan/
   - assets/games/spectral-horn/
   - assets/games/the-wandering-wraith/
+  - assets/games/tower-defense-13/
   - assets/games/troll-adventure/
 - 入口文件：
   - assets/games.json
