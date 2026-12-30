@@ -369,7 +369,7 @@
         S.loading = false;
         $('#loading').hidden = true;
         toast('载入失败：' + e.message);
-        closeGame();
+        closeGame(true);   /* 载入都失败了，没有进度可留 */
       });
     });
   }
