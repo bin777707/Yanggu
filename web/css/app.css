@@ -279,7 +279,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* 即时续玩：暂停到后台的那一局放在这里。
    必须是「全尺寸但不可见」而不是 1×1：游戏 iframe 的 innerWidth/innerHeight 只要变一下，
    它就会按新尺寸重排画布（诺曼这类游戏甚至会把画布算成 1px），回来就花了。 */
-.hold{position:fixed;inset:0;visibility:hidden;opacity:0;pointer-events:none;z-index:-1}
 
 /* 游戏库顶部的「继续玩」条 */
 .resume-bar{display:flex;align-items:center;gap:8px;margin:0 16px 12px;padding:0}

@@ -491,20 +491,14 @@
   }
 
   /* ---------- 存档槽（自动 + 3 格手动） ----------
-   * 关键点：存的是「运行中的那一局」本身。
-   * 退出 / 存档时把 iframe 原样搬到隐藏容器里暂停（4 帧/秒），
-   * 所以任何游戏都能原样接着打 —— 不依赖游戏自己有没有写 localStorage。
+   * 关键点：存的是「运行中的那一局」本身 —— 那个 iframe 原地留着，只是隐藏 + 暂停。
+   *
+   * 注意：iframe 绝对不能在 DOM 里搬家。早期版本把它 appendChild 进一个隐藏容器，
+   * 浏览器只要把 iframe 重新插入文档，就会把里面的文档重新加载一遍 ——
+   * 游戏进度当场清零，于是「存档」看起来完全无效（还会顺带重开一局）。
+   * 现在存档 = 同一个 iframe 上 display:none + __Y.setPaused(true)/setIdle(true) + 挂起音频；
+   * 读档 = 把 display 打开、恢复暂停状态。内容从头到尾没挪窝，进度自然还在。
    * 游戏自己写了本地进度的，顺带把那份数据也抄一份。 */
-  function holdBox() {
-    var box = $('#hold');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'hold';
-      box.className = 'hold';
-      document.body.appendChild(box);
-    }
-    return box;
-  }
   function slotStore() { return S.slots; }
   function saveSlotMeta() {
     var meta = { auto: null, 1: null, 2: null, 3: null };
@@ -524,9 +518,8 @@
     if (rec.frame) {
       try { if (rec.frame.contentWindow.__Y) rec.frame.contentWindow.__Y.setPaused(true); } catch (e) {}
       try { rec.frame.parentNode.removeChild(rec.frame); } catch (e) {}
+      rec.frame = null;
     }
-    var cell = $('#hold [data-cell="' + rec.key + '"]');
-    if (cell) cell.innerHTML = '';
   }
   function parkCurrent(key) {
     if (!S.frame || !S.cur) return null;
@@ -538,17 +531,15 @@
     try { Pad.destroy(); } catch (e) {}
     Pad.setEditing(false);
     var eb = $('#editBar'); if (eb) eb.hidden = true;
-    try { var y = f.contentWindow.__Y; if (y) { y.setPaused(true); y.setIdle(true); } } catch (e) {}
-    var box = holdBox();
-    var cell = box.querySelector('[data-cell="' + key + '"]');
-    if (!cell) {
-      cell = document.createElement('div');
-      cell.className = 'hold-cell';
-      cell.setAttribute('data-cell', key);
-      box.appendChild(cell);
-    }
-    while (cell.firstChild) cell.removeChild(cell.firstChild);
-    try { cell.appendChild(f); } catch (e) { return null; }
+    try {
+      var y = f.contentWindow.__Y;
+      if (y) { y.setPaused(true); y.setIdle(true); y.setMuted(true); }
+    } catch (e) {}
+    /* 原地隐藏：不动 DOM 位置，浏览器就不会重载 iframe 里的文档 */
+    try {
+      f.style.display = 'none';
+      f.setAttribute('data-parked', String(key));
+    } catch (e) { return null; }
     S.frame = null;
     var rec = { key: key, id: g.id, game: g, frame: f, at: Date.now(), ls: ls };
     if (key === 'auto') S.held = rec; else S.slots[key] = rec;
@@ -573,13 +564,20 @@
     bridge('setOrientation', g.orient || 'any');
     if (S.showHud) S.showHud();
     if (rec.frame) {
-      $('#stage').appendChild(rec.frame);
-      S.frame = rec.frame;
-      applyFrameScale(rec.frame, g);
+      var fr = rec.frame;
       try {
-        var y = rec.frame.contentWindow.__Y;
-        if (y) { y.setIdle(false); y.setPaused(false); }
+        fr.style.display = '';
+        fr.removeAttribute('data-parked');
       } catch (e) {}
+      S.frame = fr;
+      applyFrameScale(fr, g);
+      try {
+        var y = fr.contentWindow.__Y;
+        if (y) { y.setIdle(false); y.setPaused(false); y.setMuted(!!S.set.mute); y.kick(); }
+      } catch (e) {}
+      setTimeout(function () {
+        try { var y2 = fr.contentWindow.__Y; if (y2 && y2.fit) y2.fit(); } catch (e) {}
+      }, 160);
       setupPad(g);
       rec.frame = null;
     } else {
