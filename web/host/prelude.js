@@ -308,6 +308,31 @@
     setTimeout(fitCanvas, 2600);
   } catch (e) {}
 
+  /* ---------- 3.9 点击回传 ----------
+   * 游戏画面在 iframe 里，它内部的 pointerdown 不会冒泡到宿主文档，
+   * 所以宿主的 ✕ / ≡ 一旦淡出就没法靠「点屏幕」叫回来。这里把点击事件转给宿主。 */
+  (function () {
+    var last = 0;
+    var send = function (e) {
+      var now = Date.now();
+      if (now - last < 120) return;
+      last = now;
+      var y = 999;
+      try {
+        if (e && e.touches && e.touches[0]) y = e.touches[0].clientY;
+        else if (e && e.changedTouches && e.changedTouches[0]) y = e.changedTouches[0].clientY;
+        else if (e && typeof e.clientY === 'number') y = e.clientY;
+      } catch (err) {}
+      try {
+        if (w.parent && w.parent !== w && w.parent.__Y_ON_TOUCH) w.parent.__Y_ON_TOUCH(y);
+      } catch (err) {}
+    };
+    try {
+      w.addEventListener('pointerdown', send, true);
+      w.addEventListener('touchstart', send, true);
+    } catch (e) {}
+  })();
+
   /* ---------- 4. 宿主 API ---------- */
   var hooks = { onKey: null };
   w.__Y = {

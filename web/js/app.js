@@ -398,6 +398,7 @@
   /* 兼容模式：直接把游戏页当 iframe src 打开（不注入预置脚本） */
   function openDirect(game, quiet) {
     teardownFrame();
+    if (S.showHud) S.showHud();
     var f = document.createElement('iframe');
     f.id = 'gameFrame';
     f.setAttribute('allow', 'autoplay; fullscreen');
@@ -821,7 +822,12 @@
 
   /* ---------------- 事件绑定 ---------------- */
   function bind() {
-    $('#btnBack').addEventListener('click', function () { openSheet('sheetMenu'); });
+    /* ✕ = 直接回游戏库（这一局留着，库顶会出现「继续玩」）；≡ = 菜单 */
+    $('#btnBack').addEventListener('click', function () {
+      if (!S.cur) { openSheet('sheetMenu'); return; }
+      closeGame();
+      toast('已回到游戏库，这一局给你留着', 2200);
+    });
     $('#btnMenu').addEventListener('click', function () { openSheet('sheetMenu'); });
     $('#btnInfo').addEventListener('click', function () { openSheet('sheetInfo'); });
     var br = $('#btnRand');
@@ -886,7 +892,7 @@
         setupPad(S.cur);
         Pad.setEditing(true);
         $('#editBar').hidden = false;
-        $('#hud').classList.remove('dim');
+        if (S.showHud) S.showHud();
         hint('把按键拖到顺手的位置，完成后点「完成」', 4000);
         return;
       }
@@ -989,24 +995,25 @@
     });
 
     // HUD 自动让位：4 秒后隐到 0，再 4 秒后完全收起；点屏幕顶部一条窄带叫回来
-    var hudTimer = null, hudTimer2 = null;
-    function showHud() {
+    var hudTimer = null;
+    /* ✕ / ≡ 只会淡到 .22、永远保持可点：游戏画面在 iframe 里，iframe 里的点击
+     * 不会冒泡到宿主，所以「彻底隐藏 + 点屏幕叫回来」这条路根本走不通。 */
+    function showHud(keep) {
       var h = $('#hud');
       if (!h) return;
-      h.classList.remove('off');
       h.classList.remove('dim');
-      clearTimeout(hudTimer); clearTimeout(hudTimer2);
-      hudTimer = setTimeout(function () { h.classList.add('dim'); }, 3500);
-      hudTimer2 = setTimeout(function () { h.classList.add('off'); }, 8000);
+      clearTimeout(hudTimer);
+      if (!keep) hudTimer = setTimeout(function () { h.classList.add('dim'); }, 4000);
     }
-    function dimHud() { showHud(); }
     S.showHud = showHud;
+    dimHudStart();
+    function dimHudStart() { showHud(); }
+    /* 宿主侧能收到的点击（HUD 自己、面板遮罩）也给一次复位 */
     $('#player').addEventListener('pointerdown', function (e) {
       var t = e.target;
-      if (t && t.closest && t.closest('.hud')) { showHud(); return; }
-      if (e.clientY < 76) showHud();   // 顶部窄带：叫回 ✕ / ≡，不影响游戏本体
+      if (t && t.closest && t.closest('.hud')) { showHud(); }
     }, true);
-    dimHud();
+    $('#hud').addEventListener('pointerdown', function () { showHud(); }, true);
     document.addEventListener('visibilitychange', function () {
       var hidden = document.hidden;
       if (S.frame) { try { YK.releaseAll(S.frame.contentWindow); } catch (e) {} }
@@ -1031,6 +1038,13 @@
     if (S.sheet) { closeSheet(); return true; }
     if (S.cur) { openSheet('sheetMenu'); return true; }
     return false;
+  };
+
+  /* 预置脚本会把游戏画面里的 pointerdown 转到这里（iframe 的点击不会冒泡到宿主），
+   * 点屏幕上部就把 ✕ / ≡ 亮回来。 */
+  window.__Y_ON_TOUCH = function (y) {
+    if (!S.frame || !S.showHud) return;
+    if (y == null || y < 120) S.showHud();
   };
 
   window.__Y_ON_GAME_ERROR = function (kind, msg) {
