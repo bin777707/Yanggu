@@ -73,12 +73,43 @@ class MangaSourcesRepository @Inject constructor(
 		return dao.findAll(!settings.isAllSourcesEnabled, order).toSources(settings.isNsfwContentDisabled, order)
 			.let { enabled ->
 				val external = getExternalSources()
-				val list = ArrayList<MangaSourceInfo>(enabled.size + external.size)
+				val tachiyomi = getTachiyomiSources()
+				val list = ArrayList<MangaSourceInfo>(enabled.size + external.size + tachiyomi.size)
 				external.mapTo(list) { MangaSourceInfo(it, isEnabled = true, isPinned = true) }
+				tachiyomi.mapTo(list) { MangaSourceInfo(it, isEnabled = true, isPinned = true) }
 				list.addAll(enabled)
-				list
+				list.applySourceFamily()
 			}
 	}
+
+	/**
+	 * Sources provided by Tachiyomi extensions installed inside the app
+	 * (private ".ext" packages, see the tachiyomi-compat module).
+	 */
+	fun getTachiyomiSources(): List<app.aether.compat.tachiyomi.TachiyomiMangaSource> {
+		if (!settings.isTachiyomiEnabled) return emptyList()
+		val skipNsfw = settings.isNsfwContentDisabled
+		// Registry access must never crash the caller (static init / state races).
+		val sources = runCatching { app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.sources }
+			.getOrElse { emptyList() }
+		return sources.filterNot { skipNsfw && it.contentWarning >= 2 }
+	}
+
+	/** Filters a source list to the family selected for browse/search. */
+	private fun List<MangaSourceInfo>.applySourceFamily(): List<MangaSourceInfo> {
+		val wantTachiyomi = settings.isTachiyomiEnabled &&
+			settings.tachiyomiFamily == app.aether.core.prefs.TachiyomiSourceFamily.TACHIIOMI
+		return if (wantTachiyomi) {
+			filter { it.mangaSource is app.aether.compat.tachiyomi.TachiyomiMangaSource }
+		} else {
+			filterNot { it.mangaSource is app.aether.compat.tachiyomi.TachiyomiMangaSource }
+		}
+	}
+
+	private fun observeTachiyomiState() = combine(
+		settings.observeAsFlow(AppSettings.KEY_TACHIIOMI_ENABLED) { isTachiyomiEnabled },
+		settings.observeAsFlow(AppSettings.KEY_TACHIIOMI_FAMILY) { tachiyomiFamily },
+	) { enabled, family -> enabled to family }
 
 	suspend fun getPinnedSources(): Set<MangaSource> {
 		assimilateNewSources()
@@ -194,6 +225,20 @@ class MangaSourcesRepository @Inject constructor(
 			list.addAll(enabled)
 			list
 		}
+		.combine(app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.sourcesFlow) { list, tachi ->
+			if (tachi.isEmpty()) {
+				list
+			} else {
+				val skipNsfw = settings.isNsfwContentDisabled
+				val sources = runCatching {
+					tachi
+						.filterNot { skipNsfw && it.contentWarning >= 2 }
+						.map { MangaSourceInfo(it, isEnabled = true, isPinned = true) }
+				}.getOrElse { emptyList() }
+				list + sources
+			}
+		}
+		.combine(observeTachiyomiState()) { list, _ -> list.applySourceFamily() }
 
 	fun observeAll(): Flow<List<Pair<MangaSource, Boolean>>> = dao.observeAll().map { entities ->
 		val result = ArrayList<Pair<MangaSource, Boolean>>(entities.size)

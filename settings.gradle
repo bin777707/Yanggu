@@ -32,6 +32,9 @@ include ':app'
 include ':ssiv'
 project(':ssiv').projectDir = file('ssiv')
 
+// Tachiyomi extension compatibility runtime (private-extension loader + ABI shim)
+include ':tachiyomi-compat'
+
 // Manga parsers are vendored as a composite build (see parsers/)
 includeBuild('parsers') {
 	dependencySubstitution {

@@ -1,6 +1,7 @@
 package app.aether.core
 
 import android.app.Application
+import android.content.Intent
 import android.os.Build
 import androidx.annotation.WorkerThread
 import androidx.appcompat.app.AppCompatDelegate
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import okhttp3.internal.platform.PlatformRegistry
+import app.aether.core.network.MangaHttpClient
 import org.conscrypt.Conscrypt
 import app.aether.account.data.AccountSession
 import app.aether.core.cache.CacheJanitor
@@ -65,6 +67,10 @@ open class BaseApp : Application(), Configuration.Provider {
 	@LocalStorageChanges
 	lateinit var localStorageChanges: MutableSharedFlow<LocalManga?>
 
+	@Inject
+	@MangaHttpClient
+	lateinit var okHttpClient: Provider<okhttp3.OkHttpClient>
+
 	override val workManagerConfiguration: Configuration
 		get() = Configuration.Builder()
 			.setWorkerFactory(workerFactory)
@@ -72,6 +78,7 @@ open class BaseApp : Application(), Configuration.Provider {
 
 	override fun onCreate() {
 		super.onCreate()
+		installExtensionAbiGuard()
 		PlatformRegistry.applicationContext = this // TODO replace with OkHttp.initialize
 		AppCompatDelegate.setDefaultNightMode(settings.theme)
 		// Apply the theme's launcher icon once the user has ever chosen one; an untouched
@@ -110,7 +117,63 @@ open class BaseApp : Application(), Configuration.Provider {
 			setupDatabaseObservers()
 			localStorageChanges.collect(localMangaIndexProvider.get())
 		}
+		processLifecycleScope.launch(Dispatchers.IO) {
+			// Load installed Tachiyomi extensions (book sources) from private storage.
+			runCatching {
+				// Extension requests solve Cloudflare challenges through the
+				// interactive WebView activity while the request is retried.
+				eu.kanade.tachiyomi.network.TachiyomiHttp.cloudflareSolver = { url, headers ->
+					app.aether.browser.cloudflare.CloudFlareSolveBridge.solve(this@BaseApp, url, headers)
+				}
+				app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.initialize(
+					this@BaseApp,
+					okHttpClient.get(),
+				)
+			}.onFailure {
+				android.util.Log.e("TachiyomiSources", "Extension registry init failed", it)
+				app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.initError =
+					it.message ?: it.javaClass.simpleName
+			}
+		}
 		workScheduleManager.init()
+	}
+
+	/**
+	 * Runtime-loaded Tachiyomi extensions can hit host-classpath gaps (missing
+	 * classes, JNI failures) on background threads where nothing catches the
+	 * resulting Error and the process would die. Surface those on a small error
+	 * screen instead; every other crash still goes to the default handler.
+	 */
+	private fun installExtensionAbiGuard() {
+		val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+		Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+			if (isRuntimeAbiGap(throwable)) {
+				android.util.Log.e("Aether", "Suppressed extension runtime error", throwable)
+				runCatching {
+					android.os.Handler(android.os.Looper.getMainLooper()).post {
+						startActivity(
+							Intent(this, ExtensionErrorActivity::class.java)
+								.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+								.putExtra(
+									ExtensionErrorActivity.EXTRA_DETAIL,
+									eu.kanade.tachiyomi.network.describe(throwable),
+								),
+						)
+					}
+				}
+			} else {
+				defaultHandler?.uncaughtException(thread, throwable)
+			}
+		}
+	}
+
+	private fun isRuntimeAbiGap(throwable: Throwable): Boolean {
+		var e: Throwable? = throwable
+		while (e != null) {
+			if (e is LinkageError || e is ClassNotFoundException) return true
+			e = e.cause
+		}
+		return false
 	}
 
 	@WorkerThread

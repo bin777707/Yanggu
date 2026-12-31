@@ -189,6 +189,12 @@
 			</intent-filter>
 		</activity-alias>
 		<activity
+			android:name="app.aether.core.ExtensionErrorActivity"
+			android:theme="@android:style/Theme.Dialog"
+			android:excludeFromRecents="true"
+			taskAffinity=""
+			android:exported="false" />
+		<activity
 			android:name="app.aether.details.ui.DetailsActivity"
 			android:exported="true">
 			<intent-filter>

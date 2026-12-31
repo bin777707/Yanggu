@@ -84,6 +84,22 @@ class FilterCoordinator @Inject constructor(
 
     val capabilities = repository.filterCapabilities
 
+    /**
+     * Tag titles that carry a free-text source value (e.g. "Tags"): selecting
+     * one in the catalog prompts for a value instead of toggling it.
+     */
+    val editableTagNames: StateFlow<Set<String>> = filterOptions.asFlow()
+        .map { it.getOrNull()?.editableTagNames.orEmpty() }
+        .stateIn(coroutineScope, SharingStarted.Lazily, emptySet())
+
+    /**
+     * Web-sourced tag search (booru-style `tags.json`); empty for repositories
+     * that do not implement it. Blank query returns the source's most-used tags.
+     */
+    suspend fun searchOnlineTags(query: String): List<MangaTag> = runCatching {
+        (repository as? app.aether.compat.tachiyomi.TachiyomiMangaRepository)?.searchOnlineTags(query).orEmpty()
+    }.getOrDefault(emptyList())
+
     val mangaSource: MangaSource
         get() = repository.source
 

@@ -11,10 +11,15 @@ import app.aether.parsers.model.MangaParserSource
 class MangaSourceHeaderInterceptor : Interceptor {
 
 	override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-		val mangaSource = chain.request.extras[mangaSourceKey]?.unwrap() as? MangaParserSource ?: return chain.proceed()
+		val unwrapped = chain.request.extras[mangaSourceKey]?.unwrap() ?: return chain.proceed()
+		val sourceName = when (unwrapped) {
+			is MangaParserSource -> unwrapped.name
+			is app.aether.compat.tachiyomi.TachiyomiMangaSource -> unwrapped.name
+			else -> return chain.proceed()
+		}
 		val request = chain.request
 		val newHeaders = request.httpHeaders.newBuilder()
-			.set(CommonHeaders.MANGA_SOURCE, mangaSource.name)
+			.set(CommonHeaders.MANGA_SOURCE, sourceName)
 			.build()
 		val newRequest = request.newBuilder()
 			.httpHeaders(newHeaders)

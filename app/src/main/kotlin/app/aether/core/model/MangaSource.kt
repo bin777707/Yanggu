@@ -42,6 +42,11 @@ fun MangaSource(name: String?): MangaSource {
 		val parts = name.substringAfter(':').splitTwoParts('/') ?: return UnknownMangaSource
 		return ExternalMangaSource(packageName = parts.first, authority = parts.second)
 	}
+	if (name.startsWith(app.aether.compat.tachiyomi.TachiyomiMangaSource.PREFIX)) {
+		return app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.sources.firstOrNull { it.name == name }
+			?: app.aether.compat.tachiyomi.TachiyomiMangaSource.parse(name)
+			?: UnknownMangaSource
+	}
 	MangaParserSource.entries.forEach {
 		if (it.name == name) return it
 	}
@@ -53,6 +58,7 @@ fun Collection<String>.toMangaSources() = map(::MangaSource)
 fun MangaSource.isNsfw(): Boolean = when (this) {
 	is MangaSourceInfo -> mangaSource.isNsfw()
 	is MangaParserSource -> contentType == ContentType.HENTAI
+	is app.aether.compat.tachiyomi.TachiyomiMangaSource -> contentWarning >= 2
 	else -> false
 }
 
@@ -79,7 +85,12 @@ tailrec fun MangaSource.unwrap(): MangaSource = if (this is MangaSourceInfo) {
 	this
 }
 
-fun MangaSource.getLocale(): Locale? = (unwrap() as? MangaParserSource)?.locale?.toLocaleOrNull()
+fun MangaSource.getLocale(): Locale? = when (val source = unwrap()) {
+	is MangaParserSource -> source.locale.toLocaleOrNull()
+	is app.aether.compat.tachiyomi.TachiyomiMangaSource ->
+		source.locale.takeIf { it.isNotBlank() && it != "all" }?.toLocaleOrNull()
+	else -> null
+}
 
 fun MangaSource.getSummary(context: Context): String? = when (val source = unwrap()) {
 	is MangaParserSource -> {
@@ -90,6 +101,15 @@ fun MangaSource.getSummary(context: Context): String? = when (val source = unwra
 
 	is ExternalMangaSource -> context.getString(R.string.external_source)
 
+	is app.aether.compat.tachiyomi.TachiyomiMangaSource -> {
+		val locale = getLocale()?.getDisplayName(context) ?: source.locale.ifBlank { "all" }
+		context.getString(
+			R.string.source_summary_pattern,
+			context.getString(R.string.tachiyomi_extensions),
+			locale,
+		)
+	}
+
 	else -> null
 }
 
@@ -98,6 +118,7 @@ fun MangaSource.getTitle(context: Context): String = when (val source = unwrap()
 	LocalMangaSource -> context.getString(R.string.local_storage)
 	TestMangaSource -> context.getString(R.string.test_parser)
 	is ExternalMangaSource -> source.resolveName(context)
+	is app.aether.compat.tachiyomi.TachiyomiMangaSource -> source.sourceName.ifEmpty { source.name }
 	else -> context.getString(R.string.unknown)
 }
 

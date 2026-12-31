@@ -1,5 +1,6 @@
 package app.aether.explore.ui.adapter
 
+import app.aether.core.prefs.TachiyomiSourceFamily
 import app.aether.core.ui.BaseListAdapter
 import app.aether.core.ui.list.OnListItemClickListener
 import app.aether.explore.ui.model.MangaSourceItem
@@ -14,10 +15,12 @@ class ExploreAdapter(
 	listener: ExploreListEventListener,
 	clickListener: OnListItemClickListener<MangaSourceItem>,
 	mangaClickListener: OnListItemClickListener<Manga>,
+	familySelectListener: (TachiyomiSourceFamily) -> Unit = {},
 ) : BaseListAdapter<ListModel>() {
 
 	init {
 		addDelegate(ListItemType.EXPLORE_BUTTONS, exploreButtonsAD(listener))
+		addDelegate(ListItemType.EXPLORE_SOURCE_FAMILY, sourceFamilyToggleAD(familySelectListener))
 		addDelegate(
 			ListItemType.EXPLORE_SUGGESTION,
 			exploreRecommendationItemAD(mangaClickListener),

@@ -6,6 +6,9 @@ import androidx.core.text.bold
 import androidx.core.text.buildSpannedString
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import app.aether.R
+import app.aether.core.prefs.TachiyomiSourceFamily
+import app.aether.explore.ui.model.SourceFamilyToggleItem
+import app.aether.databinding.ItemSourceFamilyToggleBinding
 import app.aether.core.model.getSummary
 import app.aether.core.model.getTitle
 import app.aether.core.ui.BaseListAdapter
@@ -138,5 +141,22 @@ fun exploreSourceGridItemAD(
 		binding.textViewTitle.text = title
 		binding.textViewTitle.drawableStart = if (item.source.isPinned) iconPinned else null
 		binding.imageViewIcon.setImageAsync(item.source)
+	}
+}
+
+fun sourceFamilyToggleAD(
+	onFamilySelect: (TachiyomiSourceFamily) -> Unit,
+) = adapterDelegateViewBinding<SourceFamilyToggleItem, ListModel, ItemSourceFamilyToggleBinding>(
+	{ inflater, parent -> ItemSourceFamilyToggleBinding.inflate(inflater, parent, false) }
+) {
+	// This outer block is the ViewHolder *initializer*: `item` is NOT available
+	// here (accessing it throws). Only bind {} runs per-bind with `item` set.
+	binding.buttonFamilyAether.setOnClickListener { onFamilySelect(TachiyomiSourceFamily.AETHER) }
+	binding.buttonFamilyTachiyomi.setOnClickListener { onFamilySelect(TachiyomiSourceFamily.TACHIIOMI) }
+
+	bind {
+		binding.toggleGroupFamily.check(
+			if (item.isTachiyomiFamily) R.id.button_family_tachiyomi else R.id.button_family_aether,
+		)
 	}
 }

@@ -29,6 +29,14 @@
         android:persistent="false"
         android:title="@string/manage_sources" />
 
+    <PreferenceScreen
+        android:fragment="app.aether.settings.tachiyomi.TachiyomiSourcesFragment"
+        android:key="tachiyomi_sources_entry"
+        android:persistent="false"
+        android:summary="@string/tachiyomi_enable_family_summary"
+        android:title="@string/tachiyomi_page_title"
+        app:allowDividerAbove="true" />
+
     <SwitchPreferenceCompat
         android:defaultValue="false"
         android:key="sources_enabled_all"

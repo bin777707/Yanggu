@@ -106,6 +106,22 @@ interface MangaRepository {
 				EmptyMangaRepository(source)
 			}
 
+			is app.aether.compat.tachiyomi.TachiyomiMangaSource -> {
+				val delegate = runCatching {
+					app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.delegateFor(source)
+						as? eu.kanade.tachiyomi.source.Source
+				}.getOrNull()
+				if (delegate != null) {
+					app.aether.compat.tachiyomi.TachiyomiMangaRepository(
+						tachiSource = source,
+						delegate = delegate,
+						cache = contentCache,
+					)
+				} else {
+					EmptyMangaRepository(source)
+				}
+			}
+
 			else -> null
 		}
 	}

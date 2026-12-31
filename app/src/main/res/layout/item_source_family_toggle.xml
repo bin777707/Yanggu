@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Row at the top of Explore: switch between Aether and Tachiyomi source families. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:gravity="center_vertical"
+	android:orientation="horizontal"
+	android:paddingVertical="4dp">
+
+	<com.google.android.material.button.MaterialButtonToggleGroup
+		android:id="@+id/toggleGroup_family"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		app:selectionRequired="true"
+		app:singleSelection="true">
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/button_family_aether"
+			style="?attr/materialButtonOutlinedStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/tachiyomi_family_aether" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/button_family_tachiyomi"
+			style="?attr/materialButtonOutlinedStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/tachiyomi_family_tachiyomi" />
+	</com.google.android.material.button.MaterialButtonToggleGroup>
+</LinearLayout>

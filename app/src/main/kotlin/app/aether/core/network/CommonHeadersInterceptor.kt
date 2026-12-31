@@ -45,6 +45,13 @@ class CommonHeadersInterceptor @Inject constructor(
 		repository?.getRequestHeaders()?.let {
 			headersBuilder.mergeWith(it, replaceExisting = false)
 		}
+		// Tachiyomi extension sources carry their own image headers (Referer, UA, …)
+		// from the Mihon interface.
+		(source as? app.aether.compat.tachiyomi.TachiyomiMangaSource)?.let { tachi ->
+			app.aether.compat.tachiyomi.TachiyomiExtensionRegistry.headersFor(tachi)?.let {
+				headersBuilder.mergeWith(it, replaceExisting = false)
+			}
+		}
 		if (headersBuilder[CommonHeaders.USER_AGENT] == null) {
 			headersBuilder[CommonHeaders.USER_AGENT] = mangaLoaderContextLazy.get().getDefaultUserAgent()
 		}

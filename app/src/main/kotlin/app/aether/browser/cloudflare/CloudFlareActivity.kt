@@ -89,6 +89,7 @@ class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 
 	override fun finish() {
 		setResult(pendingResult)
+		app.aether.browser.cloudflare.CloudFlareSolveBridge.notifyResult(pendingResult == RESULT_OK)
 		super.finish()
 	}
 

@@ -42,4 +42,11 @@ public data class MangaListFilterOptions @InternalParsersApi constructor(
 	 * Supported content locales for multilingual sources
 	 */
 	public val availableLocales: Set<Locale> = emptySet(),
+
+	/**
+	 * Titles of [availableTags] that represent a free-text source filter
+	 * (e.g. "Tags", "Description"). Selecting one prompts for a value; the
+	 * applied tag title becomes "Name: Value".
+	 */
+	public val editableTagNames: Set<String> = emptySet(),
 )

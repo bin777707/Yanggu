@@ -155,6 +155,39 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_DISABLE_NSFW, false)
 		set(value) = prefs.edit { putBoolean(KEY_DISABLE_NSFW, value) }
 
+	/**
+	 * Mihon 插件管线是图源加载的必经通道（无开关概念），恒为启用。
+	 * 历史偏好键保留供观察流使用，不再读写。
+	 */
+	var isTachiyomiEnabled: Boolean
+		get() = true
+		set(@Suppress("UNUSED_PARAMETER") value) = Unit
+
+	/** Which source family the browse/search screens show. */
+	var tachiyomiFamily: TachiyomiSourceFamily
+		get() = prefs.getEnumValue(KEY_TACHIIOMI_FAMILY, TachiyomiSourceFamily.AETHER)
+		set(value) = prefs.edit { putEnumValue(KEY_TACHIIOMI_FAMILY, value) }
+
+	/** Extension repository links (index.json URLs). */
+	var tachiyomiRepositories: Set<String>
+		get() {
+			if (!prefs.getBoolean(KEY_TACHIIOMI_REPOS_SEEDED, false)) {
+				// One-time seed: ship the curated repositories built in. They are
+				// ordinary entries afterwards — the user can delete any of them.
+				val stored = prefs.getStringSet(KEY_TACHIIOMI_REPOS, null)
+					.orEmpty()
+					.filter { it.isNotBlank() }
+					.toSet()
+				prefs.edit {
+					putBoolean(KEY_TACHIIOMI_REPOS_SEEDED, true)
+					putStringSet(KEY_TACHIIOMI_REPOS, stored + DEFAULT_TACHIYOMI_REPOSITORIES)
+				}
+			}
+			return prefs.getStringSet(KEY_TACHIIOMI_REPOS, emptySet()).orEmpty()
+				.filter { it.isNotBlank() }.toSet()
+		}
+		set(value) = prefs.edit { putStringSet(KEY_TACHIIOMI_REPOS, value.filter { it.isNotBlank() }.toSet()) }
+
 	var appLocales: LocaleListCompat
 		get() {
 			val raw = prefs.getString(KEY_APP_LOCALE, null)
@@ -833,6 +866,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_IMAGES_PROXY = "images_proxy_2"
 		const val KEY_LOCAL_MANGA_DIRS = "local_manga_dirs"
 		const val KEY_DISABLE_NSFW = "no_nsfw"
+		const val KEY_TACHIIOMI_ENABLED = "tachiyomi_enabled"
+		const val KEY_TACHIIOMI_FAMILY = "tachiyomi_family"
+		const val KEY_TACHIIOMI_REPOS = "tachiyomi_repos"
+		const val KEY_TACHIIOMI_REPOS_SEEDED = "tachiyomi_repos_seeded"
+
+		val DEFAULT_TACHIYOMI_REPOSITORIES: Set<String> = setOf(
+			"https://raw.githubusercontent.com/keiyoushi/extensions/repo",
+		)
 		const val KEY_RELATED_MANGA = "related_manga"
 		const val KEY_NAV_MAIN = "nav_main"
 		const val KEY_NAV_LABELS = "nav_labels"
@@ -880,4 +921,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		private const val READER_CROP_PAGED = 1
 		private const val READER_CROP_WEBTOON = 2
 	}
+}
+
+enum class TachiyomiSourceFamily {
+	AETHER,
+	TACHIIOMI,
 }

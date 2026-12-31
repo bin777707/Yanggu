@@ -26,6 +26,11 @@ import okio.FileSystem
 import okio.IOException
 import okio.Path.Companion.toOkioPath
 import app.aether.R
+import app.aether.compat.tachiyomi.TachiyomiExtensionLoader
+import app.aether.compat.tachiyomi.TachiyomiExtensionRegistry
+import app.aether.compat.tachiyomi.TachiyomiMangaRepository
+import app.aether.compat.tachiyomi.TachiyomiMangaSource
+import app.aether.compat.tachiyomi.model.LoadedExtension
 import app.aether.core.exceptions.CloudFlareProtectedException
 import app.aether.core.model.MangaSource
 import app.aether.core.parser.EmptyMangaRepository
@@ -66,8 +71,55 @@ class FaviconFetcher(
 
 			is LocalMangaRepository -> imageLoader.fetch(R.drawable.ic_storage, options)
 
+			// Tachiyomi extension sources: the icon is the extension APK's launcher icon.
+			is TachiyomiMangaRepository -> fetchExtensionIcon(mangaSource)
+
 			else -> throw IllegalArgumentException("Unsupported repo ${repo.javaClass.simpleName}")
 		}
+	}
+
+	private suspend fun fetchExtensionIcon(source: app.aether.parsers.model.MangaSource): FetchResult {
+		val pkg = (source as? TachiyomiMangaSource)?.pkg
+			?: throw IllegalArgumentException("Unsupported extension source ${source.name}")
+		val pm = options.context.packageManager
+		val icon = runInterruptible {
+			// 1) System-installed copy of the extension APK, if present.
+			runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
+				// 2) Private ".ext" install: read the launcher icon straight
+				//    from the archive (extensions are never system packages,
+				//    so step 1 alone always missed and showed a blank tile).
+				?: privateExtensionIcon(pkg)
+		}
+		if (icon == null) {
+			// No icon available: fail the request so FaviconView renders its
+			// letter fallback instead of a blank white square.
+			throw NoSuchElementException("No icon for extension $pkg")
+		}
+		return ImageFetchResult(
+			image = icon.nonAdaptive().asImage(),
+			isSampled = false,
+			dataSource = DataSource.DISK,
+		)
+	}
+
+	private fun privateExtensionIcon(pkg: String): Drawable? {
+		val context = options.context
+		val apk = TachiyomiExtensionRegistry.extensions
+			.filterIsInstance<LoadedExtension>()
+			.firstOrNull { it.pkgName == pkg }
+			?.apkFile
+			?: File(TachiyomiExtensionLoader.getPrivateExtensionDir(context), "$pkg.ext")
+				.takeIf { it.exists() }
+			?: return null
+		if (!apk.exists()) return null
+		val info = runCatching {
+			context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)?.applicationInfo
+		}.getOrNull() ?: return null
+		// Android 13+ getPackageArchiveInfo leaves sourceDir null; point it at
+		// the archive so loadIcon can read mipmap resources from it.
+		if (info.sourceDir.isNullOrEmpty()) info.sourceDir = apk.absolutePath
+		if (info.publicSourceDir.isNullOrEmpty()) info.publicSourceDir = apk.absolutePath
+		return runCatching { info.loadIcon(context.packageManager) }.getOrNull()
 	}
 
 	private suspend fun fetchParserFavicon(repository: ParserMangaRepository): FetchResult {

@@ -62,7 +62,22 @@ private val FNFE_MESSAGE_REGEX = Regex("^(/[^\\s:]+)?.+?\\s([A-Z]{2,6})?\\s.+$")
 fun Throwable.getDisplayMessage(resources: Resources): String = getDisplayMessageOrNull(resources)
     ?: resources.getString(R.string.error_occurred)
 
-private fun Throwable.getDisplayMessageOrNull(resources: Resources): String? = when (this) {
+/**
+ * Keiyoushi extensions (keiyoushi.core UncaughtInterceptor) report Cloudflare
+ * challenges by throwing their own IOException with this exact message) instead of
+ * [app.aether.core.exceptions.CloudFlareProtectedException]. Treat it identically in messaging and actions.
+ */
+fun Throwable.isForeignCloudflareProtection(): Boolean =
+    this !is app.aether.core.exceptions.CloudFlareException &&
+        this is IOException &&
+        message == "Protected by CloudFlare"
+
+private fun Throwable.getDisplayMessageOrNull(resources: Resources): String? = when {
+    isForeignCloudflareProtection() -> resources.getString(R.string.captcha_required_message)
+    else -> getDisplayMessageByType(resources)
+}
+
+private fun Throwable.getDisplayMessageByType(resources: Resources): String? = when (this) {
     is CancellationException -> cause?.getDisplayMessageOrNull(resources) ?: message
     is CaughtException -> cause.getDisplayMessageOrNull(resources)
     is WrapperIOException -> cause.getDisplayMessageOrNull(resources)

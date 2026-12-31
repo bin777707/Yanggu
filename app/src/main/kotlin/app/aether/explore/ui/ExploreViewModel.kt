@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
@@ -16,6 +17,7 @@ import app.aether.R
 import app.aether.core.model.MangaSourceInfo
 import app.aether.core.os.AppShortcutManager
 import app.aether.core.prefs.AppSettings
+import app.aether.core.prefs.TachiyomiSourceFamily
 import app.aether.core.prefs.observeAsFlow
 import app.aether.core.prefs.observeAsStateFlow
 import app.aether.core.ui.BaseViewModel
@@ -28,6 +30,7 @@ import app.aether.explore.domain.ExploreRepository
 import app.aether.explore.ui.model.ExploreButtons
 import app.aether.explore.ui.model.MangaSourceItem
 import app.aether.explore.ui.model.RecommendationsItem
+import app.aether.explore.ui.model.SourceFamilyToggleItem
 import app.aether.list.ui.model.EmptyHint
 import app.aether.list.ui.model.ListHeader
 import app.aether.list.ui.model.ListModel
@@ -76,6 +79,17 @@ class ExploreViewModel @Inject constructor(
 		key = AppSettings.KEY_SUGGESTIONS,
 		valueProducer = { isSuggestionsEnabled },
 	)
+
+	private val tachiyomiState = combine(
+		settings.observeAsFlow(
+			key = AppSettings.KEY_TACHIIOMI_ENABLED,
+			valueProducer = { isTachiyomiEnabled },
+		),
+		settings.observeAsFlow(
+			key = AppSettings.KEY_TACHIIOMI_FAMILY,
+			valueProducer = { tachiyomiFamily },
+		),
+	) { enabled, family -> enabled to family }
 
 	val onOpenManga = MutableEventFlow<Manga>()
 	val onActionDone = MutableEventFlow<ReversibleAction>()
@@ -157,8 +171,10 @@ class ExploreViewModel @Inject constructor(
 		isRandomLoading,
 		isAllSourcesEnabled,
 		sourcesRepository.observeHasNewSourcesForBadge(),
-	) { content, suggestions, grid, randomLoading, allSourcesEnabled, newSources ->
-		buildList(content, suggestions, grid, randomLoading, allSourcesEnabled, newSources)
+		tachiyomiState,
+	) { content, suggestions, grid, randomLoading, allSourcesEnabled, newSources,
+		tachi: Pair<Boolean, TachiyomiSourceFamily> ->
+		buildList(content, suggestions, grid, randomLoading, allSourcesEnabled, newSources, tachi)
 	}.withErrorHandling()
 
 	private fun buildList(
@@ -168,9 +184,14 @@ class ExploreViewModel @Inject constructor(
 		randomLoading: Boolean,
 		allSourcesEnabled: Boolean,
 		hasNewSources: Boolean,
+		tachiyomiState: Pair<Boolean, TachiyomiSourceFamily>,
 	): List<ListModel> {
-		val result = ArrayList<ListModel>(sources.size + 3)
+		val result = ArrayList<ListModel>(sources.size + 4)
 		result += ExploreButtons(randomLoading)
+		val (isTachiyomiEnabled, family) = tachiyomiState
+		if (isTachiyomiEnabled) {
+			result += SourceFamilyToggleItem(isTachiyomiFamily = family == TachiyomiSourceFamily.TACHIIOMI)
+		}
 		if (recommendation.isNotEmpty()) {
 			result += ListHeader(R.string.suggestions, R.string.more, R.id.nav_suggestions)
 			result += RecommendationsItem(recommendation.toRecommendationList())
@@ -190,6 +211,10 @@ class ExploreViewModel @Inject constructor(
 			)
 		}
 		return result
+	}
+
+	fun setSourceFamily(family: TachiyomiSourceFamily) {
+		settings.tachiyomiFamily = family
 	}
 
 	private fun getLoadingStateList() = listOf(
