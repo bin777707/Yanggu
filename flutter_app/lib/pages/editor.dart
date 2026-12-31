@@ -80,6 +80,8 @@ class _EditorPageState extends State<EditorPage> {
   late List<_NoteBlock> blocks;
   _NoteBlock? _focusedBlock; // 最近一次获得光标的文字段：照片插入到这里
   GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>(); // 段落列表：增删都走动画
+  int _kindDir = 1; // 类型切换方向：+1 日记→笔记（从右进），-1 反之
+  bool _enterPending = false; // 切到写笔记后，段落逐个展开进入
 
   bool get isNew => widget.diary == null;
   bool get isNote => kind == 'note';
@@ -152,6 +154,7 @@ class _EditorPageState extends State<EditorPage> {
   void _switchKind(String k) {
     if (k == kind) return;
     setState(() {
+      _kindDir = k == 'note' ? 1 : -1;
       if (k == 'note') {
         _listKey = GlobalKey<AnimatedListState>();
         blocks = [_NoteBlock.text(content.text)];
@@ -159,6 +162,7 @@ class _EditorPageState extends State<EditorPage> {
           blocks.add(_NoteBlock.image(i));
         }
         blocks.add(_NoteBlock.text(''));
+        _enterPending = true;
       } else {
         content.text = _noteText();
         for (final b in blocks) {
@@ -170,11 +174,15 @@ class _EditorPageState extends State<EditorPage> {
     });
   }
 
-  void _addTextBlock() {
-    final nb = _NoteBlock.text('');
-    setState(() => _insertBlocks(blocks.length, [nb]));
-    _focusedBlock = nb;
-    WidgetsBinding.instance.addPostFrameCallback((_) => nb.focus.requestFocus());
+  /// 切到写笔记：段落从上到下逐个展开进入（而不是整块硬切出现）
+  void _playNoteEnter() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final st = _listKey.currentState;
+      if (st == null || !mounted) return;
+      for (var i = 0; i < blocks.length; i++) {
+        st.insertItem(i, duration: Duration(milliseconds: kMid.inMilliseconds + i * 40));
+      }
+    });
   }
 
   /// 段落插入（带动画）：必须与 blocks 同步修改
@@ -477,6 +485,33 @@ class _EditorPageState extends State<EditorPage> {
         ),
       );
 
+  /// 类型切换：新内容从切换方向滑入并淡入，旧内容同时快速淡出，中间没有空白
+  Widget _kindSwitcher(Widget child) {
+    return AnimatedSwitcher(
+      duration: kMid,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (c, a) {
+        final incoming = (c.key as ValueKey?)?.value == kind;
+        if (incoming) {
+          final t = Interval(0.35, 1.0, curve: Curves.easeOutCubic).transform(a.value);
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(offset: Offset(_kindDir * 28.0 * (1 - t), 0), child: c),
+          );
+        }
+        final o = Interval(0.5, 1.0).transform(a.value);
+        return Opacity(
+          opacity: o,
+          child: Transform.translate(offset: Offset(-_kindDir * 20.0 * (1 - o), 0), child: c),
+        );
+      },
+      child: KeyedSubtree(key: ValueKey(kind), child: child),
+    );
+  }
+
   /// 写日记：正文 + 照片缩略图
   Widget _diaryCard() {
     final wordCount = content.text.replaceAll(RegExp(r'\s'), '').runes.length;
@@ -513,22 +548,40 @@ class _EditorPageState extends State<EditorPage> {
               filledButton('＋ 添加图片', _pickPhotos, ghost: true),
             ],
           ),
-          if (images.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < images.length; i++)
-                  Stack(
-                    children: [
-                      SizedBox(width: 96, height: 96, child: diaryImage(images[i], height: 96, radius: 12)),
-                      _removeBadge(() => _removeImage(i)),
-                    ],
+          AnimatedSize(
+            duration: kMid,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: images.isEmpty
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < images.length; i++)
+                          // 每张照片以路径为 key：新增的照片从小到大缩放淡入，其余照片平滑让位
+                          TweenAnimationBuilder<double>(
+                            key: ValueKey(images[i]),
+                            tween: Tween(begin: 0.0, end: 1.0),
+                            duration: kMid,
+                            curve: Curves.easeOutBack,
+                            builder: (ctx, t, child) => Opacity(
+                              opacity: t.clamp(0.0, 1.0),
+                              child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
+                            ),
+                            child: Stack(
+                              children: [
+                                SizedBox(width: 96, height: 96, child: diaryImage(images[i], height: 96, radius: 12)),
+                                _removeBadge(() => _removeImage(i)),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-              ],
-            ),
-          ],
+          ),
         ],
       ),
     );
@@ -574,6 +627,11 @@ class _EditorPageState extends State<EditorPage> {
   /// 写笔记：文字段与照片段按顺序排列，可以图文交错
   Widget _noteCard() {
     final wordCount = _noteText().replaceAll(RegExp(r'\s'), '').runes.length;
+    final enter = _enterPending;
+    if (enter) {
+      _enterPending = false;
+      _playNoteEnter();
+    }
     return cardBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,7 +640,7 @@ class _EditorPageState extends State<EditorPage> {
           const SizedBox(height: 12),
           AnimatedList(
             key: _listKey,
-            initialItemCount: blocks.length,
+            initialItemCount: enter ? 0 : blocks.length,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemBuilder: (ctx, i, anim) => _sizeFade(anim, _noteBlockView(i)),
@@ -592,8 +650,6 @@ class _EditorPageState extends State<EditorPage> {
             children: [
               ScriptText('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
               const Spacer(),
-              filledButton('＋ 文字', _addTextBlock, ghost: true),
-              const SizedBox(width: 8),
               filledButton('＋ 图片', _pickPhotos, ghost: true),
             ],
           ),
@@ -693,7 +749,12 @@ class _EditorPageState extends State<EditorPage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
                   children: [
-                    fadeSwitcher(key: kind, child: isNote ? _noteCard() : _diaryCard()),
+                    AnimatedSize(
+                      duration: kMid,
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: _kindSwitcher(isNote ? _noteCard() : _diaryCard()),
+                    ),
                     const SizedBox(height: 14),
                     _metaCard(),
                   ],
