@@ -4,7 +4,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../controller.dart';
 import '../nearby.dart';
-import '../qr_payload.dart';
 import 'widgets.dart';
 
 /// 近场连接面板：二维码配对、热点直连、蓝牙近场发现。
