@@ -6,7 +6,9 @@ import '../diagnostics.dart';
 import '../model.dart';
 import '../net_utils.dart';
 import '../netinfo.dart';
+import '../nearby.dart';
 import '../theme.dart';
+import 'nearby_sheet.dart';
 import 'transfer_page.dart';
 import 'widgets.dart';
 
@@ -215,29 +217,30 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SectionTitle('更多连接方式（规划中）'),
-            const Card(
+            const SectionTitle('近场连接'),
+            Card(
               child: Column(
                 children: [
-                  _MethodTile(
-                    icon: Icons.settings_input_antenna_rounded,
-                    title: 'Wi-Fi 热点直连',
-                    desc: '一台设备开热点，另一台连入；可绕开 AP 隔离',
-                    status: '规划中',
+                  ListTile(
+                    leading: const Icon(Icons.qr_code_2_rounded),
+                    title: const Text('二维码配对与热点直连'),
+                    subtitle: const Text('扫码交换地址；Android 可开启热点，绕开 AP 隔离'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => showNearbySheet(context, controller),
                   ),
-                  Divider(height: 1, indent: 16, endIndent: 16),
-                  _MethodTile(
-                    icon: Icons.qr_code_2_rounded,
-                    title: '二维码配对',
-                    desc: '扫码获取对方地址，适合公共网络',
-                    status: '规划中',
-                  ),
-                  Divider(height: 1, indent: 16, endIndent: 16),
-                  _MethodTile(
-                    icon: Icons.bluetooth_searching_rounded,
-                    title: '蓝牙 BLE 近场发现',
-                    desc: '用于交换地址信息，实际数据仍走 Wi-Fi',
-                    status: '规划中',
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.bluetooth_searching_rounded),
+                    title: const Text('蓝牙近场发现'),
+                    subtitle: const Text('仅 Android：交换地址线索，数据仍走 Wi-Fi'),
+                    value: controller.bleEnabled,
+                    onChanged: NearbyBridge.supported
+                        ? (v) async {
+                            final msg = await controller.setBluetoothDiscovery(v);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(msg)));
+                          }
+                        : null,
                   ),
                 ],
               ),
@@ -252,34 +255,6 @@ class SettingsPage extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _MethodTile extends StatelessWidget {
-  const _MethodTile({required this.icon, required this.title, required this.desc, required this.status});
-
-  final IconData icon;
-  final String title;
-  final String desc;
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final done = status == '已实现';
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(desc),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: (done ? kBrand : scheme.outline).withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(status, style: TextStyle(fontSize: 11, color: done ? kBrand : scheme.outline)),
-      ),
     );
   }
 }

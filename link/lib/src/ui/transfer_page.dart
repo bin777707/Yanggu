@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../model.dart';
+import 'nearby_sheet.dart';
 import 'widgets.dart';
 
 /// 传输模式（文件对接）：接收状态、附近设备、传输记录合并在同一页，交互参考 LocalSend。
@@ -102,6 +103,11 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                       onPressed: () => showPairSheet(context, _c),
                       icon: const Icon(Icons.pin_rounded, size: 18),
                       label: const Text('仍然搜不到？用数字辅助搜索'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => showNearbySheet(context, _c),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                      label: const Text('扫码或热点直连'),
                     ),
                   ],
                 ),

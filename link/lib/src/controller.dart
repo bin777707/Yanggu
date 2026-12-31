@@ -8,8 +8,10 @@ import 'history.dart';
 import 'lanchat_engine.dart';
 import 'localsend_engine.dart';
 import 'model.dart';
+import 'nearby.dart';
 import 'netinfo.dart';
 import 'pairing.dart';
+import 'qr_payload.dart';
 import 'native_engine.dart';
 import 'net_utils.dart';
 import 'platform_appearance.dart';
@@ -67,6 +69,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
   Timer? _heartbeatTimer;
   bool _heartbeating = false;
 
+  StreamSubscription<Map<dynamic, dynamic>>? _bleSub;
+  final Map<String, DateTime> _bleSeenAt = {};
+
+  bool get bleEnabled => _settings.bleEnabled;
+
+  /// 本机开启的热点（ssid 与密码）；未开启时为 null。
+  Map<String, String>? hotspot;
+
   // 配对码：本机显示的 6 位数字，单次有效，过期自动换新。
   String? _pairCode;
   DateTime _pairExpiresAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -108,6 +118,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     } catch (_) {}
     if (_settings.keepHistory) await _openHistory();
     await _applyEngines();
+    if (_settings.bleEnabled) unawaited(_applyBle());
     _tickTimer = Timer.periodic(const Duration(seconds: 10), (_) => notifyListeners());
     // 只在启动与手动刷新时探测，不做定时全网段扫描。
     unawaited(rescan());
@@ -160,7 +171,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
   }
 
   /// 输入对方屏幕上的 6 位配对码，在同一网络内查找对方并完成配对。返回给用户看的结果。
-  Future<String> pairByCode(String input) async {
+  Future<String> pairByCode(String input, {List<String> hintIps = const [], int port = kLinkPort}) async {
     final code = input.replaceAll(RegExp(r'\s'), '');
     if (!isValidPairingCode(code)) return '请输入 6 位数字配对码';
     if (pairing) return '正在配对，请稍候';
@@ -185,7 +196,24 @@ class LinkController extends ChangeNotifier implements LinkHost {
         }
       }
       final myAddrs = [for (final n in _nics) if (n.physical) n.ip];
-      final found = await ProbeTools.pairScan(
+      // 二维码里带来的地址先直接探测，成功就不用扫整个网段。
+      Device? found;
+      final hinted = await Future.wait([
+        for (final ip in hintIps)
+          ProbeTools.probePair(
+            ip,
+            code,
+            myId: identity.id,
+            myAlias: identity.alias,
+            myType: identity.deviceType,
+            myAddrs: myAddrs,
+            port: port,
+          ),
+      ]);
+      for (final d in hinted) {
+        found ??= d;
+      }
+      found ??= await ProbeTools.pairScan(
         hosts,
         code: code,
         myId: identity.id,
@@ -212,6 +240,100 @@ class LinkController extends ChangeNotifier implements LinkHost {
       pairStatus = '';
       notifyListeners();
     }
+  }
+
+  /// 配对二维码内容：配对码 + 本机物理网卡地址 + 端口。
+  String pairingPayload() {
+    final addrs = [for (final n in _nics) if (n.physical) n.ip];
+    return linkPairPayload(code: currentPairingCode, addrs: addrs, port: kLinkPort);
+  }
+
+  /// 扫描到的配对二维码：直接用里面的地址与配对码去配对。
+  Future<String> pairWithPayload(String raw) async {
+    final p = parseLinkPairPayload(raw);
+    if (p == null) return '这不是涟 Link 的配对二维码';
+    return pairByCode(p.code, hintIps: p.addrs, port: p.port);
+  }
+
+  // ---------------------------------------------------------------- 近场：BLE
+
+  /// 开启或关闭蓝牙近场发现（仅 Android）。需要蓝牙与定位权限。
+  Future<String> setBluetoothDiscovery(bool on) async {
+    if (!NearbyBridge.supported) return '蓝牙近场发现仅支持 Android';
+    if (on && !await NearbyBridge.requestBlePermissions()) {
+      return '需要蓝牙和定位权限才能开启近场发现';
+    }
+    await updateSettings(bleEnabled: on);
+    return on ? '已开启蓝牙近场发现' : '已关闭蓝牙近场发现';
+  }
+
+  Future<void> _applyBle() async {
+    if (!NearbyBridge.supported) return;
+    if (!_settings.bleEnabled) {
+      await _bleSub?.cancel();
+      _bleSub = null;
+      await NearbyBridge.stopBle();
+      return;
+    }
+    LocalNic? nic;
+    for (final n in _nics) {
+      if (n.physical) {
+        nic = n;
+        break;
+      }
+    }
+    if (nic == null) return;
+    _bleSub ??= NearbyBridge.bleEvents().listen(_onBleFound, onError: (_) {});
+    await NearbyBridge.startBle(nic.ip, kLinkPort);
+  }
+
+  /// BLE 给出的只是地址线索，身份仍通过 HTTP 确认。同一地址 15 秒内只探测一次。
+  Future<void> _onBleFound(Map<dynamic, dynamic> e) async {
+    final ip = e['ip'] as String?;
+    final port = e['port'] as int?;
+    if (ip == null || port == null) return;
+    if (_localIps.contains(ip) || _selfAddrs.contains(ip)) return;
+    final now = DateTime.now();
+    final last = _bleSeenAt[ip];
+    if (last != null && now.difference(last) < const Duration(seconds: 15)) return;
+    _bleSeenAt[ip] = now;
+    final d = await ProbeTools.probeLink(ip, port: port);
+    if (d != null && d.id != identity.id) onDeviceSeen(d);
+  }
+
+  // ---------------------------------------------------------------- 近场：热点
+
+  /// 开启本机热点（仅 Android）。返回 Wi-Fi 二维码内容，对方扫码即可加入。
+  Future<String> startHotspot() async {
+    final r = await NearbyBridge.startHotspot();
+    hotspot = {'ssid': r.ssid, 'password': r.password};
+    notifyListeners();
+    return wifiPayload(ssid: r.ssid, password: r.password);
+  }
+
+  /// 当前热点的 Wi-Fi 二维码内容；热点未开启时为 null。
+  String? get hotspotPayload {
+    final h = hotspot;
+    if (h == null) return null;
+    return wifiPayload(ssid: h['ssid']!, password: h['password']!);
+  }
+
+  Future<void> stopHotspot() async {
+    await NearbyBridge.stopHotspot();
+    hotspot = null;
+    notifyListeners();
+  }
+
+  /// 扫描到对方的 Wi-Fi 二维码后加入热点，然后重新探测设备。
+  Future<String> joinHotspotFromPayload(String raw) async {
+    final w = parseWifiPayload(raw);
+    if (w == null) return '这不是 Wi-Fi 热点二维码';
+    final ok = await NearbyBridge.joinHotspot(w.ssid, w.password);
+    if (!ok) return '无法加入热点，请确认对方已开启热点，并允许本机连接';
+    // 等待系统分配地址，再扫描新网络。
+    await Future<void>.delayed(const Duration(seconds: 2));
+    unawaited(rescan());
+    return '已加入热点 ${w.ssid}，正在查找设备';
   }
 
   @override
@@ -275,6 +397,10 @@ class LinkController extends ChangeNotifier implements LinkHost {
   void dispose() {
     _tickTimer?.cancel();
     _heartbeatTimer?.cancel();
+    _bleSub?.cancel();
+    unawaited(NearbyBridge.stopBle());
+    unawaited(NearbyBridge.stopHotspot());
+    unawaited(NearbyBridge.leaveHotspot());
     unawaited(_native.stop());
     unawaited(_lanchat.stop());
     unawaited(_localSend.stop());
@@ -314,12 +440,18 @@ class LinkController extends ChangeNotifier implements LinkHost {
     int? retentionDays,
     int? maxMessagesPerConv,
     List<String>? protocolOrder,
+    bool? bleEnabled,
     bool? vpnCompat,
     List<String>? extraSubnets,
     List<String>? savedPeers,
   }) async {
     var engineChanged = false;
     var rescanNeeded = false;
+    var bleChanged = false;
+    if (bleEnabled != null && bleEnabled != _settings.bleEnabled) {
+      _settings.bleEnabled = bleEnabled;
+      bleChanged = true;
+    }
     if (protocolOrder != null) {
       _settings.protocolOrder = List<String>.from(protocolOrder);
     }
@@ -381,6 +513,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
     await store.save(_settings);
     if (rescanNeeded) unawaited(rescan());
+    if (bleChanged) await _applyBle();
     if (engineChanged || alias != null) {
       await _applyEngines();
     } else {

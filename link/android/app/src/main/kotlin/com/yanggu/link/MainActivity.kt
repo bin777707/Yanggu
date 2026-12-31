@@ -29,11 +29,13 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var nearby: LinkNearby? = null
 
     private val prefs by lazy { getSharedPreferences("launcher_icon", Context.MODE_PRIVATE) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        nearby = LinkNearby(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "link/platform")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -171,6 +173,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        nearby?.dispose()
+        nearby = null
         releaseMulticastLock()
         super.onDestroy()
     }

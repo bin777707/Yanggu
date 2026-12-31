@@ -31,6 +31,7 @@ class LinkSettings {
     List<String>? extraSubnets,
     List<String>? savedPeers,
     Map<String, String>? preferredProtocols,
+    this.bleEnabled = false,
   })  : protocolOrder = List<String>.from(protocolOrder ?? kDefaultProtocolOrder),
         extraSubnets = List<String>.from(extraSubnets ?? const []),
         savedPeers = List<String>.from(savedPeers ?? const []),
@@ -95,6 +96,9 @@ class LinkSettings {
   /// 每个 IP 上次选择的协议（同一台机器的协议偏好），重启后保留。
   Map<String, String> preferredProtocols;
 
+  /// 蓝牙 BLE 近场发现（仅 Android）：广播本机地址，并接收附近设备的广播。
+  bool bleEnabled;
+
   Map<String, dynamic> toJson() => {
         'deviceId': deviceId,
         'alias': alias,
@@ -117,6 +121,7 @@ class LinkSettings {
         'extraSubnets': extraSubnets,
         'savedPeers': savedPeers,
         'preferredProtocols': preferredProtocols,
+        'bleEnabled': bleEnabled,
       };
 
   static LinkSettings fromJson(Map<String, dynamic> j, LinkSettings fallback) {
@@ -142,6 +147,7 @@ class LinkSettings {
       extraSubnets: _strList(j['extraSubnets']) ?? fallback.extraSubnets,
       savedPeers: _strList(j['savedPeers']) ?? fallback.savedPeers,
       preferredProtocols: _strMap(j['preferredProtocols']) ?? fallback.preferredProtocols,
+      bleEnabled: j['bleEnabled'] as bool? ?? fallback.bleEnabled,
     );
   }
 
