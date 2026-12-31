@@ -1,0 +1,9 @@
+Building Windows application...                                 
+lib/src/ui/nav_bar.dart(184,38): error G5FE39F1E: Type 'AppPalette' not found. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/src/ui/chat_page.dart(92,23): error GE5CFE876: The method 'ProtocolPicker' isn't defined for the type '_ConversationList'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/src/ui/chat_page.dart(283,21): error GE5CFE876: The method 'ProtocolPicker' isn't defined for the type '_ChatRoomViewState'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/src/ui/nav_bar.dart(184,38): error G3CBEF49C: 'AppPalette' isn't a type. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/src/ui/transfer_page.dart(325,17): error GE5CFE876: The method 'ProtocolPicker' isn't defined for the type '_DeviceCard'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Microsoft\VC\v180\Microsoft.CppCommon.targets(254,5): error MSB8066: Custom build for 'D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\CMakeFiles\489843bb634623732c07b73c7160227b\flutter_windows.dll.rule;D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\CMakeFiles\21d5f01b14eb28b5b51641fc80da7952\flutter_assemble.rule;D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\flutter\CMakeLists.txt' exited with code 1. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+Building Windows application...                                    38.0s
+Build process failed.
