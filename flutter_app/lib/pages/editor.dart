@@ -472,29 +472,6 @@ class _EditorPageState extends State<EditorPage> {
         ),
       );
 
-  /// 类型切换：新旧内容同一条淡入淡出曲线交叠（中间不出现空白），并轻微沿切换方向滑动
-  Widget _kindSwitcher(Widget child) {
-    return AnimatedSwitcher(
-      duration: kMid,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previous, if (current != null) current],
-      ),
-      transitionBuilder: (c, a) {
-        final incoming = (c.key as ValueKey?)?.value == kind;
-        final slide = Tween<Offset>(
-          begin: incoming ? Offset(_kindDir * 0.06, 0) : Offset.zero,
-          end: incoming ? Offset.zero : Offset(-_kindDir * 0.06, 0),
-        ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic));
-        return FadeTransition(
-          opacity: CurvedAnimation(parent: a, curve: Curves.easeInOut),
-          child: SlideTransition(position: slide, child: c),
-        );
-      },
-      child: KeyedSubtree(key: ValueKey(kind), child: child),
-    );
-  }
-
   /// 写日记：正文 + 照片缩略图
   Widget _diaryCard() {
     final wordCount = content.text.replaceAll(RegExp(r'\s'), '').runes.length;
@@ -504,9 +481,8 @@ class _EditorPageState extends State<EditorPage> {
         children: [
           _dateRow(),
           const SizedBox(height: 12),
-          Container(
-            decoration: _boxDeco,
-            padding: const EdgeInsets.all(12),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: TextField(
               controller: content,
               minLines: 7,
@@ -731,7 +707,7 @@ class _EditorPageState extends State<EditorPage> {
                       duration: kMid,
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.topCenter,
-                      child: _kindSwitcher(isNote ? _noteCard() : _diaryCard()),
+                      child: slideSwitcher(key: kind, dir: _kindDir, child: isNote ? _noteCard() : _diaryCard()),
                     ),
                     const SizedBox(height: 14),
                     _metaCard(),

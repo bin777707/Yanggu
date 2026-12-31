@@ -253,59 +253,123 @@ class Preview extends StatelessWidget {
   }
 }
 
-/// 分段切换（时光足迹 / 日记卡片）：白色滑块在选项间平滑移动
-Widget segmented(List<String> labels, int index, ValueChanged<int> onChanged) {
-  final n = labels.length;
-  return Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(16)),
-    child: SizedBox(
-      height: 38,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedAlign(
-              duration: kMid,
-              curve: Curves.easeOutCubic,
-              alignment: Alignment(n == 1 ? 0.0 : -1.0 + 2.0 * index / (n - 1), 0.0),
-              child: FractionallySizedBox(
-                widthFactor: 1 / n,
-                heightFactor: 1,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: pal.card,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              for (var i = 0; i < n; i++)
-                Expanded(
-                  child: PressScale(
-                    onTap: () => onChanged(i),
-                    child: Center(
-                      child: AnimatedDefaultTextStyle(
-                        duration: kFast,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: i == index ? FontWeight.w700 : FontWeight.w400,
-                          color: i == index ? pal.deep : Color.lerp(pal.ink, Colors.white, 0.35),
-                        ),
-                        child: ScriptText(labels[i]),
-                      ),
+/// 分段切换（时光足迹 / 日记卡片；写日记 / 写笔记）：白色滑块可以按住拖动，松手后自动吸附到最近的选项；点按也可切换
+Widget segmented(List<String> labels, int index, ValueChanged<int> onChanged) =>
+    _SnapSegmented(labels: labels, index: index, onChanged: onChanged);
+
+class _SnapSegmented extends StatefulWidget {
+  const _SnapSegmented({required this.labels, required this.index, required this.onChanged});
+
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_SnapSegmented> createState() => _SnapSegmentedState();
+}
+
+class _SnapSegmentedState extends State<_SnapSegmented> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctl = AnimationController(vsync: this, duration: kMid);
+  late final CurvedAnimation _curved = CurvedAnimation(parent: _ctl, curve: Curves.easeOutCubic);
+  Tween<double> _tween = Tween<double>(begin: 0, end: 0);
+  late double _pos = widget.index.toDouble(); // 滑块位置（小数，拖动时连续变化）
+  bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctl.addListener(() => setState(() => _pos = _tween.transform(_curved.value)));
+  }
+
+  @override
+  void didUpdateWidget(covariant _SnapSegmented old) {
+    super.didUpdateWidget(old);
+    if (!_dragging && old.index != widget.index) _animateTo(widget.index.toDouble());
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _animateTo(double target) {
+    _tween = Tween<double>(begin: _pos, end: target);
+    _ctl.forward(from: 0);
+  }
+
+  /// 松手或点按后：吸附到目标选项，并通知外部
+  void _settle(int target) {
+    _dragging = false;
+    final t = target.clamp(0, widget.labels.length - 1).toInt();
+    _animateTo(t.toDouble());
+    if (t != widget.index) widget.onChanged(t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.labels.length;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(16)),
+      child: SizedBox(
+        height: 38,
+        child: LayoutBuilder(builder: (ctx, c) {
+          final segW = c.maxWidth / n;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (_) {
+              _ctl.stop();
+              _dragging = true;
+            },
+            onHorizontalDragUpdate: (d) => setState(() => _pos = (_pos + d.delta.dx / segW).clamp(0.0, n - 1.0).toDouble()),
+            onHorizontalDragEnd: (_) => _settle(_pos.round()),
+            onHorizontalDragCancel: () => _settle(_pos.round()),
+            onTapUp: (d) => _settle((d.localPosition.dx / segW).floor()),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: _pos * segW,
+                  top: 0,
+                  bottom: 0,
+                  width: segW,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: pal.card,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
                     ),
                   ),
                 ),
-            ],
-          ),
-        ],
+                Row(
+                  children: [
+                    for (var i = 0; i < n; i++)
+                      Expanded(
+                        child: Builder(builder: (_) {
+                          // 离滑块越近，文字越接近选中样式（拖动时颜色与字重平滑过渡）
+                          final w = (1 - (_pos - i).abs()).clamp(0.0, 1.0);
+                          return Center(
+                            child: ScriptText(
+                              widget.labels[i],
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: w > 0.5 ? FontWeight.w700 : FontWeight.w400,
+                                color: Color.lerp(Color.lerp(pal.ink, Colors.white, 0.35), pal.deep, w),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 选项按钮（心情、天气、分类、字体）
