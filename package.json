@@ -1,0 +1,13 @@
+{
+  "name": "shuyi-journal",
+  "version": "3.0.1",
+  "private": true,
+  "description": "书忆 · 治愈私密日记本（原生 Android Java 应用 + 离线 PWA，本地优先，支持 WebDAV 与局域网直连）",
+  "scripts": {
+    "serve": "python3 -m http.server 8000 --directory src --bind 0.0.0.0",
+    "lan-sync": "python3 tools/lan_sync.py",
+    "build": "python3 tools/build.py",
+    "check": "for f in src/js/*.js src/js/views/*.js; do node --check \"$f\" || exit 1; done"
+  },
+  "license": "MIT"
+}

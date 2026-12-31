@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ 系统启动页图标：240dp 画布，新芽位于中央安全圆内（与应用顶栏图标同款线条） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+  <group
+      android:scaleX="4"
+      android:scaleY="4"
+      android:translateX="72"
+      android:translateY="72">
+    <path
+        android:fillColor="#FF7A9A72"
+        android:strokeColor="#FF7A9A72"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 13C12 8.5 8.5 5 4 5c0 4.5 3.5 8 8 8Z"/>
+    <path
+        android:fillColor="#FF7A9A72"
+        android:strokeColor="#FF7A9A72"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 13c0-4 3-7 8-7 0 4-3 7-8 7Z"/>
+    <path
+        android:strokeColor="#FF7A9A72"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 21v-8"/>
+    <path
+        android:strokeColor="#FF7A9A72"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8 21h8"/>
+  </group>
+</vector>

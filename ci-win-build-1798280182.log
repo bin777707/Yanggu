@@ -1,0 +1,257 @@
+Creating project build\flutter_win...
+Got dependencies in `build\flutter_win`.
+Wrote 27 files.
+
+All done!
+You can find general documentation for Flutter at: https://docs.flutter.dev/
+Detailed API documentation is available at: https://api.flutter.dev/
+If you prefer video documentation, consider: https://www.youtube.com/c/flutterdev
+
+In order to run your application, type:
+
+  $ cd build\flutter_win
+  $ flutter run
+
+Your application code is in build\flutter_win\lib\main.dart.
+
+30:  if (!window.Create(L"\u4e66\u5fc6", origin, size)) {
+Resolving dependencies...
+Downloading packages...
++ archive 3.6.1 (4.8.0 available)
++ args 2.7.0
++ cli_util 0.6.2
++ code_assets 2.2.0
++ cross_file 0.3.5+5 (0.4.1 available)
++ crypto 3.0.8
++ cryptography 2.9.0
++ ffi 2.2.0
++ file_picker 8.3.7 (13.6.3 available)
++ file_selector_linux 0.9.4+1
++ file_selector_macos 0.9.5+2
++ file_selector_platform_interface 2.7.0
++ file_selector_windows 0.9.3+6
+< flutter_lints 4.0.0 (was 6.0.0) (6.0.0 available)
++ flutter_plugin_android_lifecycle 2.0.35
++ flutter_svg 2.6.0
++ flutter_web_plugins 0.0.0 from sdk flutter
++ hooks 2.2.0
++ http 1.7.0
++ http_parser 4.1.3
++ image 4.3.0 (4.14.0 available)
++ image_picker 1.2.4
++ image_picker_android 0.8.13+26
++ image_picker_for_web 3.1.1
++ image_picker_ios 0.8.13+16
++ image_picker_linux 0.2.2
++ image_picker_macos 0.2.2+1
++ image_picker_platform_interface 2.11.2
++ image_picker_windows 0.2.2
++ jni 1.3.0
++ jni_flutter 1.1.1
++ jni_util 1.0.1
++ json_annotation 4.12.0
+< lints 4.0.0 (was 6.1.0) (6.1.0 available)
++ logging 1.3.0
+  material_color_utilities 0.13.0 (0.13.1 available)
++ mime 2.1.0
++ objective_c 9.6.4
++ package_config 3.0.0
++ path_parsing 1.1.0
++ path_provider 2.1.7
++ path_provider_android 2.3.2
++ path_provider_foundation 2.6.1
++ path_provider_linux 2.2.3
++ path_provider_platform_interface 2.1.3
++ path_provider_windows 2.3.1
++ petitparser 7.4.0
++ platform 3.2.0
++ plugin_platform_interface 2.1.8
++ pub_semver 2.2.1
++ record_use 1.1.1
++ screen_retriever 0.2.2 (0.4.2 available)
++ screen_retriever_linux 0.2.2
++ screen_retriever_macos 0.2.2
++ screen_retriever_platform_interface 0.2.2
++ screen_retriever_windows 0.2.2
++ typed_data 1.4.0
++ vector_graphics 1.3.2
++ vector_graphics_codec 1.2.0
++ vector_graphics_compiler 1.3.10
+  vector_math 2.4.3 (2.4.4 available)
++ web 1.1.2
++ win32 5.15.0 (6.4.0 available)
++ window_manager 0.4.3 (0.7.2 available)
++ xdg_directories 1.1.0
++ xml 6.6.1 (7.4.0 available)
++ yaml 3.1.4
+These packages are no longer being depended on:
+- boolean_selector 2.1.2
+- clock 1.1.3
+- cupertino_icons 1.0.9
+- cupertino_ui 1.1.8
+- fake_async 1.3.3
+- flutter_localizations 0.0.0 from sdk flutter
+- flutter_test 0.0.0 from sdk flutter
+- intl 0.20.3
+- leak_tracker 11.0.2
+- leak_tracker_flutter_testing 3.0.10
+- leak_tracker_testing 3.0.2
+- matcher 0.12.20
+- material_ui 1.14.0
+- stack_trace 1.12.2
+- stream_channel 2.1.4
+- test_api 0.7.14
+- vm_service 15.4.0
+Changed 82 dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Building Windows application...                                 
+lib/store.dart(99,19): error GCE9B3B0F: String starting with ' must end with '. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,20): error G4CF9FD49: Unable to decode bytes as UTF-8. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,21): error G4CF9FD49: Unable to decode bytes as UTF-8. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,22): error G0967A927: The non-ASCII character '胶' (U+80F6) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,23): error G0967A927: The non-ASCII character '囊' (U+56CA) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,24): error G0967A927: The non-ASCII character '引' (U+5F15) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,25): error G0967A927: The non-ASCII character '用' (U+7528) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,26): error G0967A927: The non-ASCII character '的' (U+7684) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,27): error G0967A927: The non-ASCII character '照' (U+7167) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,28): error G0967A927: The non-ASCII character '片' (U+7247) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,29): error G0967A927: The non-ASCII character '、' (U+3001) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,30): error G0967A927: The non-ASCII character '清' (U+6E05) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,31): error G0967A927: The non-ASCII character '空' (U+7A7A) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,32): error G0967A927: The non-ASCII character '临' (U+4E34) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,33): error G0967A927: The non-ASCII character '时' (U+65F6) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,34): error G0967A927: The non-ASCII character '缓' (U+7F13) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,35): error G0967A927: The non-ASCII character '存' (U+5B58) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,36): error G0967A927: The non-ASCII character '。' (U+3002) can't be used in identifiers, only in strings and comments. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,13): error G7A782E8A: Operator declarations must be preceded by the keyword 'operator'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,13): error G020FDE51: A method declaration needs an explicit list of parameters. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,14): error G67247B7E: Expected '{' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,13): error GAE84FB86: Operator '/' should have exactly one parameter. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,14): error G077942FA: Variables must be declared using the keywords 'const', 'final', 'var' or a type name. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,14): error G67247B7E: Expected ';' after this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,19): error G6814800A: Expected a class member, but got '';''. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(111,5): error G6814800A: Expected a class member, but got 'for'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(111,9): error G25387D61: Expected an identifier, but got '('. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(111,18): error G67247B7E: Expected ')' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(115,5): error G6814800A: Expected a class member, but got 'for'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(115,9): error G25387D61: Expected an identifier, but got '('. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(115,18): error G67247B7E: Expected ')' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(119,5): error G6814800A: Expected a class member, but got 'if'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(119,8): error G25387D61: Expected an identifier, but got '('. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(119,19): error G67247B7E: Expected '{' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(145,3): error G297C951C: Can't have modifier 'static' here. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(231,5): error G598FD503: 'for' can't be used as an identifier because it's a keyword. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(231,18): error G67247B7E: Expected ')' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(237,5): error G598FD503: 'for' can't be used as an identifier because it's a keyword. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(237,18): error G67247B7E: Expected ')' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(243,5): error GCBCD4CBB: 'if' can't be used as an identifier because it's a keyword. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(243,23): error G67247B7E: Expected ')' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(252,22): error GE5739AE2: Expected a function body or '=>'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(253,5): error GCBCD4CBB: 'if' can't be used as an identifier because it's a keyword. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(253,18): error G67247B7E: Expected '{' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(253,30): error GE5739AE2: Expected a function body or '=>'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(254,5): error G077942FA: Variables must be declared using the keywords 'const', 'final', 'var' or a type name. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(254,5): error GDBCCDD98: 'return' can't be used as an identifier because it's a keyword. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(254,5): error G67247B7E: Expected ';' after this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(254,12): error G077942FA: Variables must be declared using the keywords 'const', 'final', 'var' or a type name. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(255,3): error G85CCD27E: Expected a declaration, but got '}'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(257,3): error G297C951C: Can't have modifier 'static' here. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(321,5): error G3763787C: A function declaration needs an explicit list of parameters. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(321,6): error G67247B7E: Expected '{' before this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(321,6): error G85CCD27E: Expected a declaration, but got '.'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(321,7): error G077942FA: Variables must be declared using the keywords 'const', 'final', 'var' or a type name. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(322,3): error G85CCD27E: Expected a declaration, but got '}'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(594,1): error G85CCD27E: Expected a declaration, but got '}'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(253,24): error G8AC5CEE5: 'save' is already declared in this scope. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(252,11): error G5C31E9BD: 'purgeTemp' is already declared in this scope. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(237,5): error G598FD503: 'for' is already declared in this scope. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(253,5): error GCBCD4CBB: 'if' is already declared in this scope. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(325,21): error GA7D3BD8E: 'importFont' is already declared in this scope. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(339,16): error G6A308FB9: 'removeFont' is already declared in this scope. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(119,19): error G5FE39F1E: Type 'await' not found. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(243,9): error G5FE39F1E: Type 'await' not found. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(252,5): error G5FE39F1E: Type 'await' not found. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(253,18): error G5FE39F1E: Type 'await' not found. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(49,7): error G76B49859: The non-abstract class 'Store' is missing implementations for these members: [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(321,15): error GC9768DF9: Undefined name 'keep'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/backpack.dart(51,26): error GE5CFE876: The method 'streakDays' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/editor.dart(134,37): error GE5CFE876: The method 'importImage' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/editor.dart(136,24): error GE5CFE876: The method 'purgeTemp' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(80,44): error GE5CFE876: The method 'importFont' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(127,24): error GE5CFE876: The method 'removeFont' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(175,34): error GE5CFE876: The method 'storageUsage' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(187,34): error GE5CFE876: The method 'cleanupStorage' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(208,24): error GE5CFE876: The method 'purgeTemp' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(217,40): error GE5CFE876: The method 'buildEncryptedZip' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(227,40): error GE5CFE876: The method 'buildJsonBytes' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(237,40): error GE5CFE876: The method 'buildJsonBytes' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(244,65): error GE5CFE876: The method 'buildMarkdown' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(265,36): error GE5CFE876: The method 'restorePackage' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(309,39): error GE5CFE876: The method 'buildJsonBytes' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/settings.dart(330,38): error GE5CFE876: The method 'restorePackage' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(90,5): error GE5CFE876: The method '_expandImages' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,8): error G67247B7E: Expected ';' after this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(99,5): error G4127D1E8: The getter 'va' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(103,27): error G4127D1E8: The getter 'mediaPath' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(123,42): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(123,11): error GC9768DF9: Undefined name '_file'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(135,35): error GC9768DF9: Undefined name 'dir'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(176,35): error GC9768DF9: Undefined name 'dir'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,22): error GC9768DF9: Undefined name '胶囊引用的照片、清空临时缓存。'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(202,22): error G67247B7E: Expected ';' after this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(206,5): error GC9768DF9: Undefined name 'varbreak'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(209,15): error GC9768DF9: Undefined name 'same'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(210,22): error GC9768DF9: Undefined name 'f'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(211,32): error GC9768DF9: Undefined name 'f'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(211,52): error GC9768DF9: Undefined name 'f'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(213,32): error GC9768DF9: Undefined name 'f'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(213,52): error GC9768DF9: Undefined name 'same'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(214,22): error GC9768DF9: Undefined name 'b'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(215,19): error GC9768DF9: Undefined name 'f'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(204,3): error G54CF1E69: A non-null value must be returned since the return type 'int' doesn't allow null. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(173,15): error G54CF1E69: A non-null value must be returned since the return type 'int' doesn't allow null. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(226,20): error GC9768DF9: Undefined name 'canonical'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(228,17): error GC9768DF9: Undefined name 'mediaDir'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(233,73): error GC3CEBF4A: Setter not found: 'changed'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(239,73): error GC3CEBF4A: Setter not found: 'changed'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(243,9): error G182B5C38: 'await' isn't a type. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(244,7): error GA529DEC4: The asynchronous for-in can only be used in functions marked with 'async' or 'async*'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(246,20): error G182B5C38: 'await' can only be used in 'async' or 'async*' methods. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(247,11): error G182B5C38: 'await' can only be used in 'async' or 'async*' methods. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(248,11): error GC3CEBF4A: Setter not found: 'changed'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(278,15): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(296,35): error GC9768DF9: Undefined name 'dir'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(304,5): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(310,15): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(314,43): error G67247B7E: Expected ';' after this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(315,9): error GC9768DF9: Undefined name 'keep'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(316,9): error GC606EFBD: 'catch' can't be used as an identifier because it's a keyword. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(316,16): error GC9768DF9: Undefined name '_'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(316,9): error G311314CC: Method not found: 'catch'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(316,17): error G67247B7E: Expected ';' after this. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(318,18): error GC9768DF9: Undefined name 'f'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(318,9): error GC9768DF9: Undefined name 'keep'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(326,35): error GC9768DF9: Undefined name 'dir'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(334,5): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(340,15): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(357,25): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(358,25): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(363,15): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(370,37): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(371,38): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(411,45): error GC9768DF9: Undefined name 'dir'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(412,45): error GC9768DF9: Undefined name 'dir'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(413,24): error GC9768DF9: Undefined name '_file'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(413,47): error GC9768DF9: Undefined name '_file'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(437,22): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(437,27): error G6EE29049: Unexpected type 'invalid-type' of a spread.  Expected 'dynamic' or an Iterable. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(437,27): error G65BC70D3: An expression whose value can be 'null' must be null-checked before it can be dereferenced. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(557,5): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(561,17): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/store.dart(584,18): error GC9768DF9: Undefined name 'data'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/capsule_editor.dart(42,37): error GE5CFE876: The method 'importImage' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/pages/capsule_editor.dart(44,24): error GE5CFE876: The method 'purgeTemp' isn't defined for the type 'Store'. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Microsoft\VC\v180\Microsoft.CppCommon.targets(254,5): error MSB8066: Custom build for 'D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\CMakeFiles\c98922029e61c5f1aba2ab81ae2e869a\flutter_windows.dll.rule;D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\CMakeFiles\682a00064fb55111f971442cc85c6611\flutter_assemble.rule;D:\a\Yanggu\Yanggu\build\flutter_win\windows\flutter\CMakeLists.txt' exited with code 1. [D:\a\Yanggu\Yanggu\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+Building Windows application...                                    37.3s
+Build process failed.

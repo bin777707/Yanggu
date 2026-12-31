@@ -1,0 +1,766 @@
+
+  ╔════════════════════════════════════════════════════════════════════════════╗
+  ║                 Welcome to Flutter! - https://flutter.dev                  ║
+  ║                                                                            ║
+  ║ The Flutter tool uses Google Analytics to anonymously report feature usage ║
+  ║ statistics and basic crash reports. This data is used to help improve      ║
+  ║ Flutter tools over time.                                                   ║
+  ║                                                                            ║
+  ║ Flutter tool analytics are not sent on the very first run. To disable      ║
+  ║ reporting, type 'flutter config --no-analytics'. To display the current    ║
+  ║ setting, type 'flutter config'. If you opt out of analytics, an opt-out    ║
+  ║ event will be sent, and then no further information will be sent by the    ║
+  ║ Flutter tool.                                                              ║
+  ║                                                                            ║
+  ║ By downloading the Flutter SDK, you agree to the Google Terms of Service.  ║
+  ║ The Google Privacy Policy describes how data is handled in this service.   ║
+  ║                                                                            ║
+  ║ Moreover, Flutter includes the Dart SDK, which may send usage metrics and  ║
+  ║ crash reports to Google.                                                   ║
+  ║                                                                            ║
+  ║ Read about data we send with crash reports:                                ║
+  ║ https://flutter.dev/to/crash-reporting                                     ║
+  ║                                                                            ║
+  ║ See Google's privacy policy:                                               ║
+  ║ https://policies.google.com/privacy                                        ║
+  ║                                                                            ║
+  ║ To disable animations in this tool, use                                    ║
+  ║ 'flutter config --no-cli-animations'.                                      ║
+  ╚════════════════════════════════════════════════════════════════════════════╝
+
+Creating project build/flutter_proj...
+Resolving dependencies in `build/flutter_proj`...
+Downloading packages...
+Got dependencies in `build/flutter_proj`.
+Wrote 35 files.
+
+All done!
+You can find general documentation for Flutter at: https://docs.flutter.dev/
+Detailed API documentation is available at: https://api.flutter.dev/
+If you prefer video documentation, consider: https://www.youtube.com/c/flutterdev
+
+In order to run your application, type:
+
+  $ cd build/flutter_proj
+  $ flutter run
+
+Your application code is in build/flutter_proj/lib/main.dart.
+
+patched 38 icon aliases -> .MainActivity
+Resolving dependencies...
+Downloading packages...
++ archive 3.6.1 (4.8.0 available)
++ args 2.7.0
+  async 2.11.0 (2.13.1 available)
+  characters 1.3.0 (1.4.1 available)
+  collection 1.18.0 (1.19.1 available)
++ cross_file 0.3.4+2 (0.4.1 available)
++ crypto 3.0.8
++ cryptography 2.9.0
++ ffi 2.1.3 (2.2.0 available)
++ file_picker 8.3.7 (13.6.3 available)
++ file_selector_linux 0.9.3+2 (0.9.4+1 available)
++ file_selector_macos 0.9.4+2 (0.9.5+2 available)
++ file_selector_platform_interface 2.6.2 (2.7.0 available)
++ file_selector_windows 0.9.3+4 (0.9.3+6 available)
+  flutter_lints 4.0.0 (6.0.0 available)
++ flutter_plugin_android_lifecycle 2.0.26 (2.0.35 available)
++ flutter_svg 2.1.0 (2.6.0 available)
++ flutter_web_plugins 0.0.0 from sdk flutter
++ http 1.7.0
++ http_parser 4.0.2 (4.1.3 available)
++ image 4.3.0 (4.14.0 available)
++ image_picker 1.1.2 (1.2.4 available)
++ image_picker_android 0.8.12+21 (0.8.13+26 available)
++ image_picker_for_web 3.0.6 (3.1.1 available)
++ image_picker_ios 0.8.12+2 (0.8.13+16 available)
++ image_picker_linux 0.2.1+2 (0.2.2 available)
++ image_picker_macos 0.2.1+2 (0.2.2+1 available)
++ image_picker_platform_interface 2.10.1 (2.11.2 available)
++ image_picker_windows 0.2.1+1 (0.2.2 available)
++ json_annotation 4.9.0 (4.12.0 available)
+  lints 4.0.0 (6.1.0 available)
+  material_color_utilities 0.11.1 (0.13.1 available)
+  meta 1.15.0 (1.19.0 available)
++ mime 2.1.0
+  path 1.9.0 (1.9.1 available)
++ path_parsing 1.1.0
++ path_provider 2.1.5 (2.1.7 available)
++ path_provider_android 2.2.15 (2.3.2 available)
++ path_provider_foundation 2.4.1 (2.6.1 available)
++ path_provider_linux 2.2.1 (2.2.3 available)
++ path_provider_platform_interface 2.1.2 (2.1.3 available)
++ path_provider_windows 2.3.0 (2.3.1 available)
++ petitparser 6.0.2 (7.4.0 available)
++ platform 3.1.6 (3.2.0 available)
++ plugin_platform_interface 2.1.8
++ screen_retriever 0.2.2 (0.4.2 available)
++ screen_retriever_linux 0.2.2
++ screen_retriever_macos 0.2.2
++ screen_retriever_platform_interface 0.2.2
++ screen_retriever_windows 0.2.2
+  source_span 1.10.0 (1.10.2 available)
+  string_scanner 1.2.0 (1.4.1 available)
+  term_glyph 1.2.1 (1.2.2 available)
++ typed_data 1.4.0
++ vector_graphics 1.1.18 (1.3.2 available)
++ vector_graphics_codec 1.1.13 (1.2.0 available)
++ vector_graphics_compiler 1.1.16 (1.3.10 available)
+  vector_math 2.1.4 (2.4.4 available)
++ web 1.1.1 (1.1.2 available)
++ win32 5.10.1 (6.4.0 available)
++ window_manager 0.4.3 (0.7.2 available)
++ xdg_directories 1.1.0
++ xml 6.5.0 (7.4.0 available)
+These packages are no longer being depended on:
+- boolean_selector 2.1.1
+- clock 1.1.1
+- cupertino_icons 1.0.8
+- fake_async 1.3.1
+- flutter_test 0.0.0 from sdk flutter
+- leak_tracker 10.0.5
+- leak_tracker_flutter_testing 3.0.5
+- leak_tracker_testing 3.0.1
+- matcher 0.12.16+1
+- stack_trace 1.11.1
+- stream_channel 2.1.2
+- test_api 0.7.2
+- vm_service 14.2.5
+Changed 64 dependencies!
+49 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing flutter_proj...                                       
+
+   info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart' • lib/compress.dart:2:8 • unnecessary_import
+   info • The import of 'package:flutter/material.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart' • lib/launcher_icon.dart:2:8 • unnecessary_import
+  error • Target of URI doesn't exist: 'store.dart' • lib/main.dart:19:8 • uri_does_not_exist
+  error • The function 'Store' isn't defined • lib/main.dart:33:17 • undefined_function
+  error • Undefined class 'Store' • lib/main.dart:48:26 • undefined_class
+  error • Undefined class 'Store' • lib/main.dart:60:3 • undefined_class
+  error • The method 'Store' isn't defined for the type '_DesktopBootState' • lib/main.dart:71:21 • undefined_method
+  error • Undefined class 'Store' • lib/main.dart:112:9 • undefined_class
+  error • Undefined class 'Store' • lib/main.dart:119:3 • undefined_class
+  error • Target of URI doesn't exist: '../store.dart' • lib/pages/backpack.dart:11:8 • uri_does_not_exist
+  error • Undefined class 'Store' • lib/pages/backpack.dart:22:9 • undefined_class
+   info • Use 'const' with the constructor to improve performance • lib/pages/backpack.dart:87:17 • prefer_const_constructors
+  error • Undefined class 'Store' • lib/pages/backpack.dart:239:9 • undefined_class
+  error • Undefined class 'Store' • lib/pages/backpack.dart:335:9 • undefined_class
+  error • Undefined class 'Store' • lib/pages/backpack.dart:455:9 • undefined_class
+   info • Don't use 'BuildContext's across async gaps • lib/pages/backpack.dart:624:34 • use_build_context_synchronously
+  error • Target of URI doesn't exist: '../store.dart' • lib/pages/calendar.dart:4:8 • uri_does_not_exist
+  error • Undefined class 'Store' • lib/pages/calendar.dart:13:9 • undefined_class
+  error • Target of URI doesn't exist: '../store.dart' • lib/pages/capsule_editor.dart:5:8 • uri_does_not_exist
+  error • Undefined class 'Store' • lib/pages/capsule_editor.dart:14:9 • undefined_class
+  error • Target of URI doesn't exist: '../store.dart' • lib/pages/editor.dart:6:8 • uri_does_not_exist
+  error • Undefined class 'Store' • lib/pages/editor.dart:12:39 • undefined_class
+  error • Undefined class 'Store' • lib/pages/editor.dart:16:39 • undefined_class
+  error • Undefined class 'Store' • lib/pages/editor.dart:24:9 • undefined_class
+   info • Unnecessary use of string interpolation • lib/pages/editor.dart:122:45 • unnecessary_string_interpolations
+   info • String literals shouldn't be concatenated by the '+' operator • lib/pages/editor.dart:122:56 • prefer_adjacent_string_concatenation
+  error • Undefined class 'Store' • lib/pages/editor.dart:363:9 • undefined_class
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/pages/editor.dart:411:46 • use_build_context_synchronously
+  error • Target of URI doesn't exist: '../store.dart' • lib/pages/mood.dart:5:8 • uri_does_not_exist
+  error • Undefined class 'Store' • lib/pages/mood.dart:14:9 • undefined_class
+warning • Unused import: '../orientation.dart' • lib/pages/settings.dart:11:8 • unused_import
+  error • Target of URI doesn't exist: '../store.dart' • lib/pages/settings.dart:14:8 • uri_does_not_exist
+  error • Undefined class 'Store' • lib/pages/settings.dart:23:9 • undefined_class
+   info • Statements in an if should be enclosed in a block • lib/pages/settings.dart:39:18 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block • lib/pages/settings.dart:165:20 • curly_braces_in_flow_control_structures
+   info • Don't use 'BuildContext's across async gaps • lib/pages/settings.dart:261:30 • use_build_context_synchronously
+  error • Target of URI doesn't exist: '../store.dart' • lib/pages/timeline.dart:4:8 • uri_does_not_exist
+  error • Undefined class 'Store' • lib/pages/timeline.dart:13:9 • undefined_class
+  error • Undefined class 'Store' • lib/pages/timeline.dart:299:9 • undefined_class
+   info • The import of 'script_text.dart' is unnecessary because all of the used elements are also provided by the import of 'widgets.dart' • lib/ui.dart:3:8 • unnecessary_import
+
+40 issues found. (ran in 9.9s)
+
+Running Gradle task 'assembleRelease'...                        
+Warning: The plugin flutter_plugin_android_lifecycle requires Android SDK version 35 or higher.
+For more information about build configuration, see https://flutter.dev/to/review-gradle-config.
+Your project is configured to compile against Android SDK 34, but the following plugin(s) require to be compiled against a higher Android SDK version:
+- flutter_plugin_android_lifecycle compiles against Android SDK 35
+Fix this issue by compiling against the highest Android SDK version (they are backward compatible).
+Add the following to /home/runner/work/Yanggu/Yanggu/build/flutter_proj/android/app/build.gradle:
+
+    android {
+        compileSdk = 35
+        ...
+    }
+
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Checking the license for package Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/licenses
+License for package Android SDK Build-Tools 33.0.1 accepted.
+Preparing "Install Android SDK Build-Tools 33.0.1 v.33.0.1".
+"Install Android SDK Build-Tools 33.0.1 v.33.0.1" ready.
+Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-tools/33.0.1
+"Install Android SDK Build-Tools 33.0.1 v.33.0.1" complete.
+"Install Android SDK Build-Tools 33.0.1 v.33.0.1" finished.
+lib/store.dart:99:19: Error: String starting with ' must end with '.
+    va.path}/media';
+                  ^^
+lib/store.dart:202:20: Error: Unable to decode bytes as UTF-8.
+          final b =��胶囊引用的照片、清空临时缓存。
+                   ^
+lib/store.dart:202:21: Error: Unable to decode bytes as UTF-8.
+          final b =��胶囊引用的照片、清空临时缓存。
+                    ^
+lib/store.dart:202:22: Error: The non-ASCII character '胶' (U+80F6) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                     ^
+lib/store.dart:202:23: Error: The non-ASCII character '囊' (U+56CA) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                      ^
+lib/store.dart:202:24: Error: The non-ASCII character '引' (U+5F15) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                       ^
+lib/store.dart:202:25: Error: The non-ASCII character '用' (U+7528) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                        ^
+lib/store.dart:202:26: Error: The non-ASCII character '的' (U+7684) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                         ^
+lib/store.dart:202:27: Error: The non-ASCII character '照' (U+7167) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                          ^
+lib/store.dart:202:28: Error: The non-ASCII character '片' (U+7247) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                           ^
+lib/store.dart:202:29: Error: The non-ASCII character '、' (U+3001) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                            ^
+lib/store.dart:202:30: Error: The non-ASCII character '清' (U+6E05) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                             ^
+lib/store.dart:202:31: Error: The non-ASCII character '空' (U+7A7A) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                              ^
+lib/store.dart:202:32: Error: The non-ASCII character '临' (U+4E34) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                               ^
+lib/store.dart:202:33: Error: The non-ASCII character '时' (U+65F6) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                                ^
+lib/store.dart:202:34: Error: The non-ASCII character '缓' (U+7F13) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                                 ^
+lib/store.dart:202:35: Error: The non-ASCII character '存' (U+5B58) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                                  ^
+lib/store.dart:202:36: Error: The non-ASCII character '。' (U+3002) can't be used in identifiers, only in strings and comments.
+Try using an US-ASCII letter, a digit, '_' (an underscore), or '$' (a dollar sign).
+          final b =��胶囊引用的照片、清空临时缓存。
+                                   ^
+lib/store.dart:99:13: Error: Operator declarations must be preceded by the keyword 'operator'.
+Try adding the keyword 'operator'.
+    va.path}/media';
+            ^
+lib/store.dart:99:13: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+    va.path}/media';
+            ^
+lib/store.dart:99:14: Error: Expected '{' before this.
+    va.path}/media';
+             ^^^^^
+lib/store.dart:99:13: Error: Operator '/' should have exactly one parameter.
+    va.path}/media';
+            ^
+lib/store.dart:99:14: Error: Variables must be declared using the keywords 'const', 'final', 'var' or a type name.
+Try adding the name of the type of the variable or the keyword 'var'.
+    va.path}/media';
+             ^^^^^
+lib/store.dart:99:14: Error: Expected ';' after this.
+    va.path}/media';
+             ^^^^^
+lib/store.dart:99:19: Error: Expected a class member, but got '';''.
+    va.path}/media';
+                  ^^
+lib/store.dart:111:5: Error: Expected a class member, but got 'for'.
+    for (final d in data.diaries) {
+    ^^^
+lib/store.dart:111:9: Error: Expected an identifier, but got '('.
+Try inserting an identifier before '('.
+    for (final d in data.diaries) {
+        ^
+lib/store.dart:111:18: Error: Expected ')' before this.
+    for (final d in data.diaries) {
+                 ^^
+lib/store.dart:115:5: Error: Expected a class member, but got 'for'.
+    for (final c in data.capsules) {
+    ^^^
+lib/store.dart:115:9: Error: Expected an identifier, but got '('.
+Try inserting an identifier before '('.
+    for (final c in data.capsules) {
+        ^
+lib/store.dart:115:18: Error: Expected ')' before this.
+    for (final c in data.capsules) {
+                 ^^
+lib/store.dart:119:5: Error: Expected a class member, but got 'if'.
+    if (repaired) await save();
+    ^^
+lib/store.dart:119:8: Error: Expected an identifier, but got '('.
+Try inserting an identifier before '('.
+    if (repaired) await save();
+       ^
+lib/store.dart:119:19: Error: Expected '{' before this.
+    if (repaired) await save();
+                  ^^^^^
+lib/store.dart:145:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static bool _sameBytes(List<int> a, List<int> b) {
+  ^^^^^^
+lib/store.dart:231:5: Error: 'for' can't be used as an identifier because it's a keyword.
+Try renaming this to be an identifier that isn't a keyword.
+    for (final d in data.diaries) {
+    ^^^
+lib/store.dart:231:18: Error: Expected ')' before this.
+    for (final d in data.diaries) {
+                 ^^
+lib/store.dart:237:5: Error: 'for' can't be used as an identifier because it's a keyword.
+Try renaming this to be an identifier that isn't a keyword.
+    for (final c in data.capsules) {
+    ^^^
+lib/store.dart:237:18: Error: Expected ')' before this.
+    for (final c in data.capsules) {
+                 ^^
+lib/store.dart:237:5: Error: 'for' is already declared in this scope.
+    for (final c in data.capsules) {
+    ^^^
+lib/store.dart:231:5: Context: Previous declaration of 'for'.
+    for (final d in data.diaries) {
+    ^^^
+lib/store.dart:243:5: Error: 'if' can't be used as an identifier because it's a keyword.
+Try renaming this to be an identifier that isn't a keyword.
+    if (await mediaDir.exists()) {
+    ^^
+lib/store.dart:243:23: Error: Expected ')' before this.
+    if (await mediaDir.exists()) {
+                      ^
+lib/store.dart:252:22: Error: Expected a function body or '=>'.
+Try adding {}.
+    await purgeTemp();
+                     ^
+lib/store.dart:252:11: Error: 'purgeTemp' is already declared in this scope.
+    await purgeTemp();
+          ^^^^^^^^^
+lib/store.dart:154:16: Context: Previous declaration of 'purgeTemp'.
+  Future<void> purgeTemp() async {
+               ^^^^^^^^^
+lib/store.dart:253:5: Error: 'if' can't be used as an identifier because it's a keyword.
+Try renaming this to be an identifier that isn't a keyword.
+    if (changed) await save();
+    ^^
+lib/store.dart:253:18: Error: Expected '{' before this.
+    if (changed) await save();
+                 ^^^^^
+lib/store.dart:253:5: Error: 'if' is already declared in this scope.
+    if (changed) await save();
+    ^^
+lib/store.dart:243:5: Context: Previous declaration of 'if'.
+    if (await mediaDir.exists()) {
+    ^^
+lib/store.dart:253:30: Error: Expected a function body or '=>'.
+Try adding {}.
+    if (changed) await save();
+                             ^
+lib/store.dart:253:24: Error: 'save' is already declared in this scope.
+    if (changed) await save();
+                       ^^^^
+lib/store.dart:122:16: Context: Previous declaration of 'save'.
+  Future<void> save() async {
+               ^^^^
+lib/store.dart:254:5: Error: Variables must be declared using the keywords 'const', 'final', 'var' or a type name.
+Try adding the name of the type of the variable or the keyword 'var'.
+    return freed;
+    ^^^^^^
+lib/store.dart:254:5: Error: 'return' can't be used as an identifier because it's a keyword.
+Try renaming this to be an identifier that isn't a keyword.
+    return freed;
+    ^^^^^^
+lib/store.dart:254:5: Error: Expected ';' after this.
+    return freed;
+    ^^^^^^
+lib/store.dart:254:12: Error: Variables must be declared using the keywords 'const', 'final', 'var' or a type name.
+Try adding the name of the type of the variable or the keyword 'var'.
+    return freed;
+           ^^^^^
+lib/store.dart:255:3: Error: Expected a declaration, but got '}'.
+  }
+  ^
+lib/store.dart:257:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static bool _sameList(List<String> a, List<String> b) {
+  ^^^^^^
+lib/store.dart:321:5: Error: A function declaration needs an explicit list of parameters.
+Try adding a parameter list to the function declaration.
+    s.fonts = keep;
+    ^
+lib/store.dart:321:6: Error: Expected '{' before this.
+    s.fonts = keep;
+     ^
+lib/store.dart:321:6: Error: Expected a declaration, but got '.'.
+    s.fonts = keep;
+     ^
+lib/store.dart:321:7: Error: Variables must be declared using the keywords 'const', 'final', 'var' or a type name.
+Try adding the name of the type of the variable or the keyword 'var'.
+    s.fonts = keep;
+      ^^^^^
+lib/store.dart:322:3: Error: Expected a declaration, but got '}'.
+  }
+  ^
+lib/store.dart:325:21: Error: 'importFont' is already declared in this scope.
+  Future<FontEntry> importFont(String srcPath, String label) async {
+                    ^^^^^^^^^^
+lib/store.dart:295:21: Context: Previous declaration of 'importFont'.
+  Future<FontEntry> importFont(String srcPath, String label) async {
+                    ^^^^^^^^^^
+lib/store.dart:339:16: Error: 'removeFont' is already declared in this scope.
+  Future<void> removeFont(String id) async {
+               ^^^^^^^^^^
+lib/store.dart:309:16: Context: Previous declaration of 'removeFont'.
+  Future<void> removeFont(String id) async {
+               ^^^^^^^^^^
+lib/store.dart:594:1: Error: Expected a declaration, but got '}'.
+}
+^
+lib/store.dart:119:19: Error: Type 'await' not found.
+    if (repaired) await save();
+                  ^^^^^
+lib/store.dart:243:9: Error: Type 'await' not found.
+    if (await mediaDir.exists()) {
+        ^^^^^
+lib/store.dart:252:5: Error: Type 'await' not found.
+    await purgeTemp();
+    ^^^^^
+lib/store.dart:253:18: Error: Type 'await' not found.
+    if (changed) await save();
+                 ^^^^^
+lib/store.dart:49:7: Error: The non-abstract class 'Store' is missing implementations for these members:
+ - Store.save
+Try to either
+ - provide an implementation,
+ - inherit an implementation from a superclass or mixin,
+ - mark the class as abstract, or
+ - provide a 'noSuchMethod' implementation.
+
+class Store {
+      ^^^^^
+lib/store.dart:119:25: Context: 'Store.save' is defined here.
+    if (repaired) await save();
+                        ^^^^
+lib/store.dart:321:15: Error: Undefined name 'keep'.
+    s.fonts = keep;
+              ^^^^
+lib/pages/backpack.dart:51:26: Error: The method 'streakDays' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'streakDays'.
+    final streak = store.streakDays();
+                         ^^^^^^^^^^
+lib/pages/editor.dart:134:37: Error: The method 'importImage' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'importImage'.
+      images.add(await widget.store.importImage(x.path));
+                                    ^^^^^^^^^^^
+lib/pages/editor.dart:136:24: Error: The method 'purgeTemp' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'purgeTemp'.
+    await widget.store.purgeTemp();
+                       ^^^^^^^^^
+lib/pages/settings.dart:80:44: Error: The method 'importFont' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'importFont'.
+          final entry = await widget.store.importFont(f.path!, f.name);
+                                           ^^^^^^^^^^
+lib/pages/settings.dart:127:24: Error: The method 'removeFont' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'removeFont'.
+    await widget.store.removeFont(f.id);
+                       ^^^^^^^^^^
+lib/pages/settings.dart:175:34: Error: The method 'storageUsage' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'storageUsage'.
+    final u = await widget.store.storageUsage();
+                                 ^^^^^^^^^^^^
+lib/pages/settings.dart:187:34: Error: The method 'cleanupStorage' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'cleanupStorage'.
+      freed = await widget.store.cleanupStorage();
+                                 ^^^^^^^^^^^^^^
+lib/pages/settings.dart:208:24: Error: The method 'purgeTemp' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'purgeTemp'.
+    await widget.store.purgeTemp();
+                       ^^^^^^^^^
+lib/pages/settings.dart:217:40: Error: The method 'buildEncryptedZip' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'buildEncryptedZip'.
+      final bytes = await widget.store.buildEncryptedZip(pw, onProgress: _report);
+                                       ^^^^^^^^^^^^^^^^^
+lib/pages/settings.dart:227:40: Error: The method 'buildJsonBytes' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'buildJsonBytes'.
+      final bytes = await widget.store.buildJsonBytes(password: pw, onProgress: _report);
+                                       ^^^^^^^^^^^^^^
+lib/pages/settings.dart:237:40: Error: The method 'buildJsonBytes' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'buildJsonBytes'.
+      final bytes = await widget.store.buildJsonBytes(onProgress: _report);
+                                       ^^^^^^^^^^^^^^
+lib/pages/settings.dart:244:65: Error: The method 'buildMarkdown' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'buildMarkdown'.
+      final bytes = Uint8List.fromList(utf8.encode(widget.store.buildMarkdown()));
+                                                                ^^^^^^^^^^^^^
+lib/pages/settings.dart:265:36: Error: The method 'restorePackage' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'restorePackage'.
+      final n = await widget.store.restorePackage(bytes, password: pw, onProgress: _report);
+                                   ^^^^^^^^^^^^^^
+lib/pages/settings.dart:309:39: Error: The method 'buildJsonBytes' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'buildJsonBytes'.
+      final body = await widget.store.buildJsonBytes(password: pw);
+                                      ^^^^^^^^^^^^^^
+lib/pages/settings.dart:330:38: Error: The method 'restorePackage' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'restorePackage'.
+        final n = await widget.store.restorePackage(resp.bodyBytes, password: pw, onProgress: _report);
+                                     ^^^^^^^^^^^^^^
+lib/store.dart:76:11: Error: Can't use 'purgeTemp' because it is declared more than once.
+    await purgeTemp();
+          ^
+lib/store.dart:90:5: Error: The method '_expandImages' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_expandImages'.
+    _expandImages();
+    ^^^^^^^^^^^^^
+lib/store.dart:99:8: Error: Expected ';' after this.
+    va.path}/media';
+       ^^^^
+lib/store.dart:99:5: Error: The getter 'va' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'va'.
+    va.path}/media';
+    ^^
+lib/store.dart:103:27: Error: The getter 'mediaPath' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'mediaPath'.
+      final candidate = '$mediaPath/${baseName(p)}';
+                          ^^^^^^^^^
+lib/store.dart:123:42: Error: Undefined name 'data'.
+    await _file.writeAsString(jsonEncode(data.toJson()), flush: true);
+                                         ^^^^
+lib/store.dart:123:11: Error: Undefined name '_file'.
+    await _file.writeAsString(jsonEncode(data.toJson()), flush: true);
+          ^^^^^
+lib/store.dart:135:35: Error: Undefined name 'dir'.
+    final mediaDir = Directory('${dir.path}/media');
+                                  ^^^
+lib/store.dart:176:35: Error: Undefined name 'dir'.
+    final mediaDir = Directory('${dir.path}/media');
+                                  ^^^
+lib/store.dart:202:22: Error: Undefined name '胶囊引用的照片、清空临时缓存。'.
+          final b =��胶囊引用的照片、清空临时缓存。
+                     ^^^^^^^^^^^^^^^
+lib/store.dart:202:22: Error: Expected ';' after this.
+          final b =��胶囊引用的照片、清空临时缓存。
+                     ^^^^^^^^^^^^^^^
+lib/store.dart:206:5: Error: Undefined name 'varbreak'.
+    varbreak;
+    ^^^^^^^^
+lib/store.dart:209:15: Error: Undefined name 'same'.
+          if (same == null) {
+              ^^^^
+lib/store.dart:210:22: Error: Undefined name 'f'.
+            kept.add(f);
+                     ^
+lib/store.dart:211:32: Error: Undefined name 'f'.
+            canonical[baseName(f.path)] = baseName(f.path);
+                               ^
+lib/store.dart:211:52: Error: Undefined name 'f'.
+            canonical[baseName(f.path)] = baseName(f.path);
+                                                   ^
+lib/store.dart:213:32: Error: Undefined name 'f'.
+            canonical[baseName(f.path)] = baseName(same.path);
+                               ^
+lib/store.dart:213:52: Error: Undefined name 'same'.
+            canonical[baseName(f.path)] = baseName(same.path);
+                                                   ^^^^
+lib/store.dart:214:22: Error: Undefined name 'b'.
+            freed += b.length;
+                     ^
+lib/store.dart:215:19: Error: Undefined name 'f'.
+            await f.delete();
+                  ^
+lib/store.dart:204:3: Error: A non-null value must be returned since the return type 'int' doesn't allow null.
+  Future<int> cleanupStorage() async {
+  ^
+lib/store.dart:214:19: Error: A value of type 'double' can't be assigned to a variable of type 'int'.
+            freed += b.length;
+                  ^
+lib/store.dart:173:15: Error: A non-null value must be returned since the return type 'int' doesn't allow null.
+  Future<int> cleanupStorage() async {
+              ^
+lib/store.dart:226:20: Error: Undefined name 'canonical'.
+      final keep = canonical[name];
+                   ^^^^^^^^^
+lib/store.dart:228:17: Error: Undefined name 'mediaDir'.
+      return '${mediaDir.path}/$keep';
+                ^^^^^^^^
+lib/store.dart:233:73: Error: Setter not found: 'changed'.
+      if (next.length != d.images.length || !_sameList(next, d.images)) changed = true;
+                                                                        ^^^^^^^
+lib/store.dart:239:73: Error: Setter not found: 'changed'.
+      if (next.length != c.images.length || !_sameList(next, c.images)) changed = true;
+                                                                        ^^^^^^^
+lib/store.dart:243:9: Error: 'await' isn't a type.
+    if (await mediaDir.exists()) {
+        ^^^^^
+lib/store.dart:244:7: Error: The asynchronous for-in can only be used in functions marked with 'async' or 'async*'.
+Try marking the function body with either 'async' or 'async*', or removing the 'await' before the for loop.
+      await for (final e in mediaDir.list()) {
+      ^^^^^
+lib/store.dart:246:20: Error: 'await' can only be used in 'async' or 'async*' methods.
+          freed += await e.length();
+                   ^^^^^
+lib/store.dart:247:11: Error: 'await' can only be used in 'async' or 'async*' methods.
+          await e.delete();
+          ^^^^^
+lib/store.dart:248:11: Error: Setter not found: 'changed'.
+          changed = true;
+          ^^^^^^^
+lib/store.dart:278:15: Error: Undefined name 'data'.
+    final s = data.settings;
+              ^^^^
+lib/store.dart:296:35: Error: Undefined name 'dir'.
+    final fontsDir = Directory('${dir.path}/fonts');
+                                  ^^^
+lib/store.dart:304:5: Error: Undefined name 'data'.
+    data.settings.fonts.add(entry);
+    ^^^^
+lib/store.dart:310:15: Error: Undefined name 'data'.
+    final s = data.settings;
+              ^^^^
+lib/store.dart:314:43: Error: Expected ';' after this.
+      if (await file.exists()) await file.delete     await _registerFont(f.id, file);
+                                          ^^^^^^
+lib/store.dart:315:9: Error: Undefined name 'keep'.
+        keep.add(f);
+        ^^^^
+lib/store.dart:316:9: Error: 'catch' can't be used as an identifier because it's a keyword.
+Try renaming this to be an identifier that isn't a keyword.
+      } catch (_) {
+        ^^^^^
+lib/store.dart:316:16: Error: Undefined name '_'.
+      } catch (_) {
+               ^
+lib/store.dart:316:9: Error: Method not found: 'catch'.
+      } catch (_) {
+        ^^^^^
+lib/store.dart:316:17: Error: Expected ';' after this.
+      } catch (_) {
+                ^
+lib/store.dart:318:18: Error: Undefined name 'f'.
+        keep.add(f);
+                 ^
+lib/store.dart:318:9: Error: Undefined name 'keep'.
+        keep.add(f);
+        ^^^^
+lib/store.dart:326:35: Error: Undefined name 'dir'.
+    final fontsDir = Directory('${dir.path}/fonts');
+                                  ^^^
+lib/store.dart:334:5: Error: Undefined name 'data'.
+    data.settings.fonts.add(entry);
+    ^^^^
+lib/store.dart:340:15: Error: Undefined name 'data'.
+    final s = data.settings;
+              ^^^^
+lib/store.dart:357:25: Error: Undefined name 'data'.
+        for (final d in data.diaries) ...d.images,
+                        ^^^^
+lib/store.dart:358:25: Error: Undefined name 'data'.
+        for (final c in data.capsules) ...c.images,
+                        ^^^^
+lib/store.dart:363:15: Error: Undefined name 'data'.
+    final j = data.toJson();
+              ^^^^
+lib/store.dart:370:37: Error: Undefined name 'data'.
+    j['diaries'] = [for (final d in data.diaries) (d.toJson()..['images'] = d.images.map(pathOf).toList())];
+                                    ^^^^
+lib/store.dart:371:38: Error: Undefined name 'data'.
+    j['capsules'] = [for (final c in data.capsules) (c.toJson()..['images'] = c.images.map(pathOf).toList())];
+                                     ^^^^
+lib/store.dart:411:45: Error: Undefined name 'dir'.
+    final media = await sizeOf(Directory('${dir.path}/media'));
+                                            ^^^
+lib/store.dart:412:45: Error: Undefined name 'dir'.
+    final fonts = await sizeOf(Directory('${dir.path}/fonts'));
+                                            ^^^
+lib/store.dart:413:24: Error: Undefined name '_file'.
+    final data = await _file.exists() ? await _file.length() : 0;
+                       ^^^^^
+lib/store.dart:413:47: Error: Undefined name '_file'.
+    final data = await _file.exists() ? await _file.length() : 0;
+                                              ^^^^^
+lib/store.dart:437:22: Error: Undefined name 'data'.
+    final list = [...data.diaries]
+                     ^^^^
+lib/store.dart:437:27: Error: An expression whose value can be 'null' must be null-checked before it can be dereferenced.
+    final list = [...data.diaries]
+                          ^
+lib/store.dart:437:27: Error: Unexpected type 'invalid-type' of a spread.  Expected 'dynamic' or an Iterable.
+    final list = [...data.diaries]
+                          ^
+lib/store.dart:557:5: Error: Undefined name 'data'.
+    data.mergeFrom(remote);
+    ^^^^
+lib/store.dart:561:17: Error: Undefined name 'data'.
+      final s = data.settings;
+                ^^^^
+lib/store.dart:578:11: Error: Can't use 'save' because it is declared more than once.
+    await save();
+          ^
+lib/store.dart:584:18: Error: Undefined name 'data'.
+    final days = data.diaries.map((d) => d.date).toSet();
+                 ^^^^
+lib/pages/capsule_editor.dart:42:37: Error: The method 'importImage' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'importImage'.
+      images.add(await widget.store.importImage(x.path));
+                                    ^^^^^^^^^^^
+lib/pages/capsule_editor.dart:44:24: Error: The method 'purgeTemp' isn't defined for the class 'Store'.
+ - 'Store' is from 'package:journal/store.dart' ('lib/store.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'purgeTemp'.
+    await widget.store.purgeTemp();
+                       ^^^^^^^^^
+Target kernel_snapshot_program failed: Exception
+
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileFlutterBuildRelease'.
+> Process 'command '/opt/hostedtoolcache/flutter/stable-3.24.5-x64/flutter/bin/flutter'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 41s
+Running Gradle task 'assembleRelease'...                          102.0s
+Gradle task assembleRelease failed with exit code 1
