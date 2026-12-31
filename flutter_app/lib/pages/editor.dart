@@ -81,7 +81,6 @@ class _EditorPageState extends State<EditorPage> {
   _NoteBlock? _focusedBlock; // 最近一次获得光标的文字段：照片插入到这里
   GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>(); // 段落列表：增删都走动画
   int _kindDir = 1; // 类型切换方向：+1 日记→笔记（从右进），-1 反之
-  bool _enterPending = false; // 切到写笔记后，段落逐个展开进入
 
   bool get isNew => widget.diary == null;
   bool get isNote => kind == 'note';
@@ -162,7 +161,6 @@ class _EditorPageState extends State<EditorPage> {
           blocks.add(_NoteBlock.image(i));
         }
         blocks.add(_NoteBlock.text(''));
-        _enterPending = true;
       } else {
         content.text = _noteText();
         for (final b in blocks) {
@@ -171,17 +169,6 @@ class _EditorPageState extends State<EditorPage> {
         blocks = [_NoteBlock.text('')];
       }
       kind = k;
-    });
-  }
-
-  /// 切到写笔记：段落从上到下逐个展开进入（而不是整块硬切出现）
-  void _playNoteEnter() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final st = _listKey.currentState;
-      if (st == null || !mounted) return;
-      for (var i = 0; i < blocks.length; i++) {
-        st.insertItem(i, duration: Duration(milliseconds: kMid.inMilliseconds + i * 40));
-      }
     });
   }
 
@@ -485,7 +472,7 @@ class _EditorPageState extends State<EditorPage> {
         ),
       );
 
-  /// 类型切换：新内容从切换方向滑入并淡入，旧内容同时快速淡出，中间没有空白
+  /// 类型切换：新旧内容同一条淡入淡出曲线交叠（中间不出现空白），并轻微沿切换方向滑动
   Widget _kindSwitcher(Widget child) {
     return AnimatedSwitcher(
       duration: kMid,
@@ -495,17 +482,13 @@ class _EditorPageState extends State<EditorPage> {
       ),
       transitionBuilder: (c, a) {
         final incoming = (c.key as ValueKey?)?.value == kind;
-        if (incoming) {
-          final t = Interval(0.35, 1.0, curve: Curves.easeOutCubic).transform(a.value);
-          return Opacity(
-            opacity: t,
-            child: Transform.translate(offset: Offset(_kindDir * 28.0 * (1 - t), 0), child: c),
-          );
-        }
-        final o = Interval(0.5, 1.0).transform(a.value);
-        return Opacity(
-          opacity: o,
-          child: Transform.translate(offset: Offset(-_kindDir * 20.0 * (1 - o), 0), child: c),
+        final slide = Tween<Offset>(
+          begin: incoming ? Offset(_kindDir * 0.06, 0) : Offset.zero,
+          end: incoming ? Offset.zero : Offset(-_kindDir * 0.06, 0),
+        ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic));
+        return FadeTransition(
+          opacity: CurvedAnimation(parent: a, curve: Curves.easeInOut),
+          child: SlideTransition(position: slide, child: c),
         );
       },
       child: KeyedSubtree(key: ValueKey(kind), child: child),
@@ -627,11 +610,6 @@ class _EditorPageState extends State<EditorPage> {
   /// 写笔记：文字段与照片段按顺序排列，可以图文交错
   Widget _noteCard() {
     final wordCount = _noteText().replaceAll(RegExp(r'\s'), '').runes.length;
-    final enter = _enterPending;
-    if (enter) {
-      _enterPending = false;
-      _playNoteEnter();
-    }
     return cardBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,7 +618,7 @@ class _EditorPageState extends State<EditorPage> {
           const SizedBox(height: 12),
           AnimatedList(
             key: _listKey,
-            initialItemCount: enter ? 0 : blocks.length,
+            initialItemCount: blocks.length,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemBuilder: (ctx, i, anim) => _sizeFade(anim, _noteBlockView(i)),
