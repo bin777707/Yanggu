@@ -1045,4 +1045,26 @@
     <string name="tachiyomi_tab_sources">Sources</string>
     <string name="tachiyomi_tab_plugins">Plugins</string>
     <string name="tachiyomi_tab_repos">Repositories</string>
+    <string name="tachiyomi_advanced">Advanced</string>
+    <string name="tachiyomi_available_extensions">Available</string>
+    <string name="tachiyomi_browse_source">Browse source</string>
+    <string name="tachiyomi_extension_summary">%1$d sources, %2$s, %3$s</string>
+    <string name="tachiyomi_fetch_failed">Load failed: %1$s</string>
+    <string name="tachiyomi_init_failed">Initialization failed</string>
+    <string name="tachiyomi_installed_extensions">Installed extensions</string>
+    <string name="tachiyomi_lib_version">plugin API %1$s</string>
+    <string name="tachiyomi_mgmt_no_available">No installable plugins — add a repository first</string>
+    <string name="tachiyomi_no_available_entries">No installable plugins in the repositories</string>
+    <string name="tachiyomi_no_extensions">No extensions installed</string>
+    <string name="tachiyomi_not_loaded">Not loaded: %1$s</string>
+    <string name="tachiyomi_reload_extensions">Reload extensions</string>
+    <string name="tachiyomi_retry">Tap to retry</string>
+    <string name="tachiyomi_signature_trusted">Signature trusted</string>
+    <string name="tachiyomi_signature_untrusted">Signature not trusted</string>
+    <string name="tachiyomi_trust_all_signatures">Trust all plugin signatures</string>
+    <string name="tachiyomi_trust_all_signatures_summary">When off, only plugins with a trusted signature are loaded</string>
+    <string name="tachiyomi_trust_signature">Trust this signature</string>
+    <string name="tachiyomi_uninstall_extension">Uninstall</string>
+    <string name="tachiyomi_uninstall_source">Uninstall source (delete)</string>
+    <string name="tachiyomi_untrust_signature">Stop trusting this signature</string>
 </resources>

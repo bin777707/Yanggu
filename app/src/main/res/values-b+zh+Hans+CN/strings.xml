@@ -1012,4 +1012,26 @@
     <string name="tachiyomi_tab_sources">图源</string>
     <string name="tachiyomi_tab_plugins">插件</string>
     <string name="tachiyomi_tab_repos">仓库</string>
+    <string name="tachiyomi_advanced">高级</string>
+    <string name="tachiyomi_available_extensions">可安装</string>
+    <string name="tachiyomi_browse_source">浏览书源</string>
+    <string name="tachiyomi_extension_summary">%1$d sources, %2$s, %3$s</string>
+    <string name="tachiyomi_fetch_failed">加载失败：%1$s</string>
+    <string name="tachiyomi_init_failed">初始化失败</string>
+    <string name="tachiyomi_installed_extensions">已安装插件</string>
+    <string name="tachiyomi_lib_version">plugin API %1$s</string>
+    <string name="tachiyomi_mgmt_no_available">没有可安装的插件——请先添加书源仓库</string>
+    <string name="tachiyomi_no_available_entries">仓库中没有可安装的插件</string>
+    <string name="tachiyomi_no_extensions">未安装插件</string>
+    <string name="tachiyomi_not_loaded">未加载：%1$s</string>
+    <string name="tachiyomi_reload_extensions">重新加载插件</string>
+    <string name="tachiyomi_retry">点击重试</string>
+    <string name="tachiyomi_signature_trusted">签名已信任</string>
+    <string name="tachiyomi_signature_untrusted">签名未信任</string>
+    <string name="tachiyomi_trust_all_signatures">信任所有插件签名</string>
+    <string name="tachiyomi_trust_all_signatures_summary">关闭后仅加载已信任签名的插件</string>
+    <string name="tachiyomi_trust_signature">信任此插件签名</string>
+    <string name="tachiyomi_uninstall_extension">卸载插件</string>
+    <string name="tachiyomi_uninstall_source">卸载书源（删除）</string>
+    <string name="tachiyomi_untrust_signature">取消信任此签名</string>
 </resources>
