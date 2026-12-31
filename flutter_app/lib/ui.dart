@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'script_text.dart';
 import 'widgets.dart';
@@ -506,6 +507,127 @@ class _PressState extends State<_Press> {
         duration: const Duration(milliseconds: 120),
         child: widget.child,
       ),
+    );
+  }
+}
+
+/// 自绘时间选择面板（替代 showTimePicker）：纯 Flutter 绘制，安卓与电脑外观一致，跟随配色。
+/// 两列滚轮（小时 0–23、分钟 0–59），选中项放大变色，点击任一项可直接跳过去。
+Future<TimeOfDay?> showShuyiTime(BuildContext context, {required TimeOfDay initial}) {
+  return showShuyiSheet<TimeOfDay>(context, (ctx) => _TimePanel(initial: initial));
+}
+
+class _TimePanel extends StatefulWidget {
+  const _TimePanel({required this.initial});
+
+  final TimeOfDay initial;
+
+  @override
+  State<_TimePanel> createState() => _TimePanelState();
+}
+
+class _TimePanelState extends State<_TimePanel> {
+  static const double _itemExtent = 44;
+  static const double _wheelHeight = 200;
+
+  late int _h = widget.initial.hour;
+  late int _m = widget.initial.minute;
+  late final FixedExtentScrollController _hc = FixedExtentScrollController(initialItem: _h);
+  late final FixedExtentScrollController _mc = FixedExtentScrollController(initialItem: _m);
+
+  @override
+  void dispose() {
+    _hc.dispose();
+    _mc.dispose();
+    super.dispose();
+  }
+
+  Widget _wheel({
+    required FixedExtentScrollController controller,
+    required int count,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) {
+    return SizedBox(
+      width: 88,
+      height: _wheelHeight,
+      child: ListWheelScrollView.useDelegate(
+        controller: controller,
+        itemExtent: _itemExtent,
+        perspective: 0.004,
+        diameterRatio: 1.9,
+        physics: const FixedExtentScrollPhysics(),
+        onSelectedItemChanged: (i) {
+          HapticFeedback.selectionClick();
+          setState(() => onChanged(i));
+        },
+        childDelegate: ListWheelChildBuilderDelegate(
+          childCount: count,
+          builder: (ctx, i) {
+            final sel = i == value;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => controller.animateToItem(i, duration: kMid, curve: Curves.easeOutCubic),
+              child: Center(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: sel ? 1 : 0),
+                  duration: kFast,
+                  curve: Curves.easeOutCubic,
+                  builder: (_, t, __) => ScriptText(
+                    two(i),
+                    style: TextStyle(
+                      fontSize: 20 + 7 * t,
+                      fontWeight: t > 0.5 ? FontWeight.w800 : FontWeight.w500,
+                      color: Color.lerp(pal.muted, pal.deep, t),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ScriptText('提醒时间', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pal.ink)),
+        const SizedBox(height: 14),
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            // 选中行的高亮底：与滚轮中线对齐
+            Container(
+              width: 220,
+              height: _itemExtent,
+              decoration: BoxDecoration(color: pal.soft, borderRadius: BorderRadius.circular(12)),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _wheel(controller: _hc, count: 24, value: _h, onChanged: (i) => _h = i),
+                SizedBox(
+                  width: 18,
+                  child: Center(child: ScriptText(':', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: pal.deep))),
+                ),
+                _wheel(controller: _mc, count: 60, value: _m, onChanged: (i) => _m = i),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(child: filledButton('取消', () => Navigator.pop(context), ghost: true)),
+            const SizedBox(width: 10),
+            Expanded(child: filledButton('确定', () => Navigator.pop(context, TimeOfDay(hour: _h, minute: _m)))),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -679,7 +679,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _reminderTime() async {
     final s = widget.store.data.settings;
     final p = DiaryReminder.parseHm(s.diaryReminderTime);
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: p.$1, minute: p.$2));
+    final t = await showShuyiTime(context, initial: TimeOfDay(hour: p.$1, minute: p.$2));
     if (t == null) return;
     s.diaryReminderTime = '${two(t.hour)}:${two(t.minute)}';
     widget.changed();

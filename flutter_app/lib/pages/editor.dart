@@ -79,6 +79,7 @@ class _EditorPageState extends State<EditorPage> {
   late String kind; // 'diary' 或 'note'
   late List<_NoteBlock> blocks;
   _NoteBlock? _focusedBlock; // 最近一次获得光标的文字段：照片插入到这里
+  GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>(); // 段落列表：增删都走动画
 
   bool get isNew => widget.diary == null;
   bool get isNote => kind == 'note';
@@ -152,6 +153,7 @@ class _EditorPageState extends State<EditorPage> {
     if (k == kind) return;
     setState(() {
       if (k == 'note') {
+        _listKey = GlobalKey<AnimatedListState>();
         blocks = [_NoteBlock.text(content.text)];
         for (var i = 0; i < images.length; i++) {
           blocks.add(_NoteBlock.image(i));
@@ -169,7 +171,65 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   void _addTextBlock() {
-    setState(() => blocks.add(_NoteBlock.text('')));
+    final nb = _NoteBlock.text('');
+    setState(() => _insertBlocks(blocks.length, [nb]));
+    _focusedBlock = nb;
+    WidgetsBinding.instance.addPostFrameCallback((_) => nb.focus.requestFocus());
+  }
+
+  /// 段落插入（带动画）：必须与 blocks 同步修改
+  void _insertBlocks(int at, List<_NoteBlock> items) {
+    for (var i = 0; i < items.length; i++) {
+      blocks.insert(at + i, items[i]);
+      _listKey.currentState?.insertItem(at + i, duration: kMid);
+    }
+  }
+
+  /// 段落删除（带动画）：删除的段落以收缩淡出的方式离开，下面的内容随之上移。
+  /// 退出动画只用文字与图片路径的快照，不再引用可能已释放的控制器。
+  void _removeBlockAt(int at, {String? exitPath}) {
+    final b = blocks.removeAt(at);
+    final text = b.plain;
+    _listKey.currentState?.removeItem(
+      at,
+      (ctx, anim) => _sizeFade(anim, _exitView(text, exitPath)),
+      duration: kMid,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => b.dispose());
+  }
+
+  /// 进入与退出的统一动效：高度展开或收缩，同时淡入淡出（下面的内容随之上移或下移）
+  Widget _sizeFade(Animation<double> anim, Widget child) {
+    final c = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return SizeTransition(
+      sizeFactor: c,
+      axisAlignment: -1,
+      child: FadeTransition(opacity: c, child: child),
+    );
+  }
+
+  /// 退出中的段落：静态显示，不带输入框
+  Widget _exitView(String text, String? path) {
+    if (path != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: diaryImage(path, height: 200, radius: 14),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: ScriptText(text, style: bodyStyle(size: 16.5)),
+    );
+  }
+
+  /// 光标所在段落进入可见区域（平滑滚动），键盘弹出时光标不被遮住
+  void _revealCaret(_NoteBlock b) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = b.focus.context;
+      if (c != null && c.mounted) {
+        Scrollable.ensureVisible(c, duration: kMid, curve: Curves.easeOutCubic, alignment: 0.6);
+      }
+    });
   }
 
   /// 照片插入到光标所在的位置：光标在段中间时，该段拆成前后两段，照片位于中间
@@ -179,7 +239,7 @@ class _EditorPageState extends State<EditorPage> {
     final b = blocks[idx];
     final img = _NoteBlock.image(k);
     if (b.isImage) {
-      blocks.insertAll(idx + 1, [img, _NoteBlock.text('')]);
+      _insertBlocks(idx + 1, [img, _NoteBlock.text('')]);
     } else {
       final t = b.ctrl!.text;
       var pos = b.ctrl!.selection.baseOffset;
@@ -188,7 +248,7 @@ class _EditorPageState extends State<EditorPage> {
       final after = t.substring(pos);
       b.ctrl!.value = TextEditingValue(text: before, selection: TextSelection.collapsed(offset: before.length));
       b.last = before;
-      blocks.insertAll(idx + 1, [img, _NoteBlock.text(after)]);
+      _insertBlocks(idx + 1, [img, _NoteBlock.text(after)]);
     }
     _focusedBlock = blocks[blocks.indexOf(img) + 1];
   }
@@ -198,13 +258,14 @@ class _EditorPageState extends State<EditorPage> {
     final idx = blocks.indexOf(b);
     if (idx < 0) return;
     _focusedBlock = b;
+    _revealCaret(b);
     if (v.contains('\n')) {
       final parts = v.split('\n');
       final head = '$kSentinel${parts.first.replaceAll(kSentinel, '')}';
       b.ctrl!.value = TextEditingValue(text: head, selection: TextSelection.collapsed(offset: head.length));
       b.last = head;
       final fresh = [for (final s in parts.skip(1)) _NoteBlock.text(s)];
-      setState(() => blocks.insertAll(idx + 1, fresh));
+      setState(() => _insertBlocks(idx + 1, fresh));
       if (fresh.isNotEmpty) {
         _focusedBlock = fresh.last;
         fresh.last.focus.requestFocus();
@@ -243,8 +304,7 @@ class _EditorPageState extends State<EditorPage> {
     final joined = prev.ctrl!.text + content;
     prev.ctrl!.value = TextEditingValue(text: joined, selection: TextSelection.collapsed(offset: joinAt));
     prev.last = joined;
-    setState(() => blocks.remove(b));
-    WidgetsBinding.instance.addPostFrameCallback((_) => b.dispose());
+    setState(() => _removeBlockAt(blocks.indexOf(b)));
     _focusedBlock = prev;
     prev.focus.requestFocus();
   }
@@ -252,13 +312,16 @@ class _EditorPageState extends State<EditorPage> {
   /// 删除一张照片：同时移除引用它的段落，并修正其余段落的索引
   void _removeImage(int k) {
     setState(() {
+      final path = images[k];
       images.removeAt(k);
-      blocks.removeWhere((b) => b.imageIndex == k);
+      for (var i = blocks.length - 1; i >= 0; i--) {
+        if (blocks[i].imageIndex == k) _removeBlockAt(i, exitPath: path);
+      }
       for (final b in blocks) {
         final i = b.imageIndex;
         if (i != null && i > k) b.imageIndex = i - 1;
       }
-      if (blocks.isEmpty) blocks.add(_NoteBlock.text(''));
+      if (blocks.isEmpty) _insertBlocks(0, [_NoteBlock.text('')]);
     });
   }
 
@@ -495,6 +558,7 @@ class _EditorPageState extends State<EditorPage> {
       onChanged: (v) => _onNoteTextChanged(b, v),
       onTap: () {
         _focusedBlock = b;
+        _revealCaret(b);
       },
       style: bodyStyle(size: 16.5),
       decoration: InputDecoration(
@@ -516,7 +580,13 @@ class _EditorPageState extends State<EditorPage> {
         children: [
           _dateRow(),
           const SizedBox(height: 12),
-          for (var i = 0; i < blocks.length; i++) _noteBlockView(i),
+          AnimatedList(
+            key: _listKey,
+            initialItemCount: blocks.length,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemBuilder: (ctx, i, anim) => _sizeFade(anim, _noteBlockView(i)),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
