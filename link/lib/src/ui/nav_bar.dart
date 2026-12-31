@@ -18,8 +18,8 @@ class NavItem {
 class AppBottomBar extends StatefulWidget {
   const AppBottomBar({super.key, required this.items, required this.index, required this.onChanged});
 
-  /// 栏占用的总高度（含底部边距）。
-  static const double height = 84;
+  /// 栏占用的总高度（含底部边距）。胶囊高 64，左右各 14，底部 10（设计说明 06 章）。
+  static const double height = 96;
 
   final List<NavItem> items;
   final int index;
@@ -107,18 +107,17 @@ class _AppBottomBarState extends State<AppBottomBar> {
       height: AppBottomBar.height,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              height: 64,
-              decoration: BoxDecoration(
-                color: p.card.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: p.soft),
-                boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 14, offset: Offset(0, 4))],
-              ),
+        child: Container(
+          height: 64,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: _pill(
+              context,
+              p,
               child: LayoutBuilder(
                 builder: (context, c) {
                   final w = c.maxWidth;
@@ -180,6 +179,16 @@ class _AppBottomBarState extends State<AppBottomBar> {
       ),
     );
   }
+
+  /// 胶囊底：手机端做背景模糊；电脑端不做模糊，用更实的底色。
+  Widget _pill(BuildContext context, AppPalette p, {required Widget child}) {
+    final body = Container(
+      color: p.card.withValues(alpha: kDesktopUi ? 0.96 : 0.78),
+      child: child,
+    );
+    if (kDesktopUi) return body;
+    return BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: body);
+  }
 }
 
 /// 横屏侧栏：贴边的竖向导航，支持上下拖动滑块。
@@ -192,7 +201,7 @@ class AppSideBar extends StatefulWidget {
   });
 
   /// 侧栏宽度。
-  static const double width = 84;
+  static const double width = 92;
 
   final List<NavItem> items;
   final int index;
@@ -247,7 +256,7 @@ class _AppSideBarState extends State<AppSideBar> {
             AnimatedDefaultTextStyle(
               duration: kFast,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 color: color,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w400,
               ),
@@ -264,13 +273,13 @@ class _AppSideBarState extends State<AppSideBar> {
     final p = kPal;
     final n = widget.items.length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
       child: Container(
-        width: AppSideBar.width - 20,
+        width: AppSideBar.width - 16,
         decoration: BoxDecoration(
           color: p.card,
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: p.soft),
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: LayoutBuilder(
           builder: (context, c) {

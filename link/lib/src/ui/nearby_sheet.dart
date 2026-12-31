@@ -112,7 +112,7 @@ class _NearbySheetState extends State<_NearbySheet> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text('近场连接', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const Text('近场连接', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 4),
                 Text(
                   '自动搜索找不到对方时再用。以下方式都不经过服务器。',

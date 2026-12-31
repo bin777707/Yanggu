@@ -267,7 +267,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(_isGroup ? '群聊' : device!.alias,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                         Text(
                           _isGroup
                               ? '消息会发送给所有在线设备（Link 与 LanChat 互通）'
@@ -422,7 +422,7 @@ class _Bubble extends StatelessWidget {
       ),
       child: SelectableText(
         message.text ?? '',
-        style: TextStyle(color: mine ? Colors.white : scheme.onSurface, fontSize: 15, height: 1.35),
+        style: TextStyle(color: mine ? Colors.white : scheme.onSurface, fontSize: 15, height: 1.5),
       ),
     );
   }

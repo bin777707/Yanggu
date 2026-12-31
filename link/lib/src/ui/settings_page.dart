@@ -486,17 +486,9 @@ class _AppearanceCard extends StatelessWidget {
           children: [
             Text('配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final p in kPalettes)
-                  _PaletteChip(
-                    palette: p,
-                    selected: p.id == s.theme,
-                    onTap: () => controller.updateAppearance(theme: p.id),
-                  ),
-              ],
+            _PaletteCollapsible(
+              selectedId: s.theme,
+              onSelect: (id) => controller.updateAppearance(theme: id),
             ),
             const SizedBox(height: 16),
             Text('明暗', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
@@ -555,6 +547,78 @@ class _AppearanceCard extends StatelessWidget {
   }
 }
 
+/// 配色面板：默认折叠，只显示当前配色；展开时高度动画 460 毫秒，列出全部 19 套。
+class _PaletteCollapsible extends StatefulWidget {
+  const _PaletteCollapsible({required this.selectedId, required this.onSelect});
+
+  final String selectedId;
+  final ValueChanged<String> onSelect;
+
+  @override
+  State<_PaletteCollapsible> createState() => _PaletteCollapsibleState();
+}
+
+class _PaletteCollapsibleState extends State<_PaletteCollapsible> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final current = paletteById(widget.selectedId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(color: current.primary, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Text(current.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text(
+                  _open ? '收起' : '更换（${kPalettes.length} 套）',
+                  style: TextStyle(fontSize: 12.5, color: scheme.outline),
+                ),
+                Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: scheme.outline),
+              ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 460),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _open
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final p in kPalettes)
+                        _PaletteChip(
+                          palette: p,
+                          selected: p.id == widget.selectedId,
+                          onTap: () => widget.onSelect(p.id),
+                        ),
+                    ],
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
 class _PaletteChip extends StatelessWidget {
   const _PaletteChip({required this.palette, required this.selected, required this.onTap});
 
@@ -594,7 +658,7 @@ class _PaletteChip extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               palette.name,
-              style: TextStyle(fontSize: 13, fontWeight: selected ? FontWeight.w700 : FontWeight.w400),
+              style: TextStyle(fontSize: 14, fontWeight: selected ? FontWeight.w700 : FontWeight.w400),
             ),
           ],
         ),

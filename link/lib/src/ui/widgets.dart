@@ -7,10 +7,22 @@ import '../model.dart';
 import '../platform_open.dart';
 import '../theme.dart';
 
-/// 动效时长：全应用统一使用这三档，保证节奏一致。
-const Duration kFast = Duration(milliseconds: 180);
-const Duration kMid = Duration(milliseconds: 280);
-const Duration kSlow = Duration(milliseconds: 420);
+/// 动效令牌（与书忆设计说明 09 章一致）：全应用共用，不为单个页面另起时长。
+/// 规则：时长不超过 320 毫秒（横竖屏切换 420、列表入场 520 为一次性例外）；位移优先于淡入（大窗口）。
+const Duration kFast = Duration(milliseconds: 180); // 颜色、小尺寸、图标切换
+const Duration kMid = Duration(milliseconds: 280); // 滑块、分段控件、标签淡入
+const Duration kDesktopMid = Duration(milliseconds: 220); // 电脑版整宽轮播
+const Duration kSlow = Duration(milliseconds: 420); // 横竖屏切换
+const Duration kPress = Duration(milliseconds: 120); // 按压反馈
+const Duration kDialogIn = Duration(milliseconds: 260);
+const Duration kDialogOut = Duration(milliseconds: 180);
+const Duration kSheetOut = Duration(milliseconds: 200);
+const Duration kRouteIn = Duration(milliseconds: 320);
+const Duration kRouteOut = Duration(milliseconds: 260);
+const Duration kListIn = Duration(milliseconds: 520);
+
+/// 电脑端（Windows / macOS / Linux）：切换类动效只用位移，不做整层淡入，不做背景模糊。
+final bool kDesktopUi = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
 /// 当前主色（随配色切换更新，见 setActivePalette）。
 Color kBrand = palTeal.primary;
@@ -26,7 +38,7 @@ void setActivePalette(AppPalette p) {
 
 /// 按下时轻微缩放的点击反馈，用于卡片、按钮与导航项。
 class PressScale extends StatefulWidget {
-  const PressScale({super.key, required this.child, required this.onTap, this.scale = 0.97});
+  const PressScale({super.key, required this.child, required this.onTap, this.scale = 0.96});
 
   final Widget child;
   final VoidCallback onTap;
@@ -53,7 +65,7 @@ class _PressScaleState extends State<PressScale> {
       onTap: widget.onTap,
       child: AnimatedScale(
         scale: _down ? widget.scale : 1,
-        duration: const Duration(milliseconds: 120),
+        duration: kPress,
         curve: Curves.easeOut,
         child: widget.child,
       ),
@@ -187,159 +199,92 @@ class ProtocolChip extends StatelessWidget {
   }
 }
 
-/// 协议选择器：点击徽标，在底部弹出同一台机器的可用协议列表（Link 默认）。
-class ProtocolPicker extends StatelessWidget {
-  const ProtocolPicker({
-    super.key,
-    required this.current,
-    required this.options,
-    required this.onSelected,
-  });
-
-  /// 当前使用的协议条目。
-  final Device current;
-
-  /// 同一台机器的全部协议条目。
-  final List<Device> options;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final chip = ProtocolChip(protocol: current.protocol);
-    if (options.length <= 1) return chip;
-    return PressScale(
-      scale: 0.94,
-      onTap: () => showAppSheet<void>(
-        context: context,
-        builder: (ctx) => _ProtocolSheet(
-          current: current,
-          options: options,
-          onSelected: (p) {
-            Navigator.of(ctx).pop();
-            onSelected(p);
-          },
-        ),
-      ),
-      child: chip,
-    );
-  }
+/// 通用浮层路由：进入与退出时长分开设置（showGeneralDialog 不支持单独的退出时长）。
+PageRouteBuilder<T> _overlayRoute<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  required Duration inDuration,
+  required Duration outDuration,
+  required bool barrierDismissible,
+  required Color barrierColor,
+  required Widget Function(Animation<double> anim, Widget child) transition,
+}) {
+  return PageRouteBuilder<T>(
+    opaque: false,
+    barrierDismissible: barrierDismissible,
+    barrierColor: barrierColor,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    transitionDuration: inDuration,
+    reverseTransitionDuration: outDuration,
+    pageBuilder: (ctx, _, _) => builder(ctx),
+    transitionsBuilder: (ctx, anim, _, child) => transition(anim, child),
+  );
 }
 
-class _ProtocolSheet extends StatelessWidget {
-  const _ProtocolSheet({required this.current, required this.options, required this.onSelected});
-
-  final Device current;
-  final List<Device> options;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final now = DateTime.now();
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(current.alias, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            Text('${current.ip} · 选择连接方式', style: TextStyle(fontSize: 12, color: scheme.outline)),
-            const SizedBox(height: 8),
-            for (final d in options)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  d.protocol == current.protocol
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_off_rounded,
-                  color: d.protocol == current.protocol ? kBrand : scheme.outline,
-                ),
-                title: Text(d.protocolLabel),
-                subtitle: Text(
-                  d.isOnline(now) ? '在线' : '离线',
-                  style: TextStyle(color: d.isOnline(now) ? kBrand : scheme.outline),
-                ),
-                onTap: () => onSelected(d.protocol),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 底部弹出面板：淡入 + 自下而上 0.12 位移，进入 260ms，退出 200ms（与 书忆 一致）。
+/// 底部面板：淡入加从 0.12 位移到 0，进入 260 毫秒、退出 200 毫秒。
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  return showGeneralDialog<T>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black38,
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (ctx, _, _) => Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.86),
-        child: Material(
-          color: scheme.surface,
-          clipBehavior: Clip.antiAlias,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    _overlayRoute<T>(
+      context: context,
+      inDuration: kDialogIn,
+      outDuration: kSheetOut,
+      barrierDismissible: true,
+      barrierColor: Colors.black38,
+      builder: (ctx) => Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.86),
+          child: Material(
+            color: scheme.surface,
+            clipBehavior: Clip.antiAlias,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+            ),
+            child: SingleChildScrollView(child: builder(ctx)),
           ),
-          child: SingleChildScrollView(child: builder(ctx)),
         ),
       ),
+      transition: (anim, child) {
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(curved),
+            child: child,
+          ),
+        );
+      },
     ),
-    transitionBuilder: (ctx, anim, _, child) {
-      final curved = CurvedAnimation(
-        parent: anim,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(curved),
-          child: child,
-        ),
-      );
-    },
   );
 }
 
-/// 页面切换：320ms 进入、260ms 退出，淡入加右侧滑入。
+/// 页面切换：进入 320 毫秒、退出 260 毫秒。手机：淡入加 0.06 水平位移；电脑：只用位移。
 class LinkRoute<T> extends PageRouteBuilder<T> {
   LinkRoute({required WidgetBuilder builder})
       : super(
-          transitionDuration: const Duration(milliseconds: 320),
-          reverseTransitionDuration: const Duration(milliseconds: 260),
+          transitionDuration: kRouteIn,
+          reverseTransitionDuration: kRouteOut,
           pageBuilder: (ctx, _, _) => builder(ctx),
           transitionsBuilder: (ctx, anim, _, child) {
-            final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-            return FadeTransition(
-              opacity: curved,
-              child: SlideTransition(
-                position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero)
-                    .animate(curved),
-                child: child,
-              ),
+            final curved = CurvedAnimation(
+              parent: anim,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
             );
+            final slide = SlideTransition(
+              position: Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero).animate(curved),
+              child: child,
+            );
+            if (kDesktopUi) return slide;
+            return FadeTransition(opacity: curved, child: slide);
           },
         );
 }
@@ -482,48 +427,44 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: kPal.deep),
       ),
     );
   }
 }
 
-/// 对话框：淡入加缩放 0.92→1（easeOutBack），260 毫秒。
-/// 与书忆的对话框动效参数一致（见 书忆 docs/09-动效系统）。
+/// 对话框：淡入加缩放 0.92→1（进入 easeOutBack），进入 260 毫秒、退出 180 毫秒。
 Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) {
-  return showGeneralDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black54,
-    // showGeneralDialog 不支持单独的退出时长，退出与进入同为 260 毫秒。
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (ctx, _, _) => builder(ctx),
-    transitionBuilder: (ctx, anim, _, child) {
-      final curved = CurvedAnimation(
-        parent: anim,
-        curve: Curves.easeOutBack,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return FadeTransition(
-        opacity: anim,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
-          child: child,
-        ),
-      );
-    },
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    _overlayRoute<T>(
+      context: context,
+      inDuration: kDialogIn,
+      outDuration: kDialogOut,
+      barrierDismissible: barrierDismissible,
+      barrierColor: Colors.black54,
+      builder: builder,
+      transition: (anim, child) {
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
   );
 }
 
@@ -541,7 +482,7 @@ class StaggerIn extends StatefulWidget {
 class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
+    duration: kListIn,
   );
   late final Animation<double> _anim;
 

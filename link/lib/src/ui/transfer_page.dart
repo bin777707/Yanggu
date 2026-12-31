@@ -72,7 +72,7 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                 Expanded(
                   child: Text(
                     _c.scanStatus.isEmpty ? '附近设备' : '附近设备 · ${_c.scanStatus}',
-                    style: TextStyle(color: scheme.outline, fontSize: 13),
+                    style: TextStyle(color: scheme.outline, fontSize: 12.5, height: 1.5),
                   ),
                 ),
                 IconButton(
@@ -212,10 +212,10 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                       Text(_c.identity.alias,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
                       Text('可接收文件 · 等待附近设备发送',
-                          style: TextStyle(color: scheme.outline, fontSize: 13)),
+                          style: TextStyle(color: scheme.outline, fontSize: 12.5, height: 1.5)),
                     ],
                   ),
                 ),
@@ -402,7 +402,7 @@ class _PairSheetState extends State<_PairSheet> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text('用数字辅助搜索', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const Text('用数字辅助搜索', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 4),
                 Text(
                   '仅在自动搜索找不到设备时使用。两台设备需处于同一网络（同一 Wi-Fi 或同一虚拟局域网）。',

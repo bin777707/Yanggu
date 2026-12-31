@@ -136,7 +136,8 @@ class _LinkShellState extends State<LinkShell> {
   }
 }
 
-/// 三个页面同时保留在树中（状态不丢失），通过淡入淡出与轻微位移切换。
+/// 三个页面同时保留在树中（状态不丢失）。
+/// 手机：淡入加 0.025 位移（280 毫秒）；电脑：Offstage 即时切换，不做淡入，避免大窗口掉帧。
 class _PageStack extends StatelessWidget {
   const _PageStack({required this.index, required this.pages});
 
@@ -149,20 +150,22 @@ class _PageStack extends StatelessWidget {
       children: [
         for (var i = 0; i < pages.length; i++)
           Positioned.fill(
-            child: IgnorePointer(
-              ignoring: i != index,
-              child: AnimatedOpacity(
-                opacity: i == index ? 1 : 0,
-                duration: kMid,
-                curve: Curves.easeOut,
-                child: AnimatedSlide(
-                  offset: i == index ? Offset.zero : const Offset(0, 0.02),
-                  duration: kMid,
-                  curve: Curves.easeOutCubic,
-                  child: pages[i],
-                ),
-              ),
-            ),
+            child: kDesktopUi
+                ? Offstage(offstage: i != index, child: TickerMode(enabled: i == index, child: pages[i]))
+                : IgnorePointer(
+                    ignoring: i != index,
+                    child: AnimatedOpacity(
+                      opacity: i == index ? 1 : 0,
+                      duration: kMid,
+                      curve: Curves.easeOut,
+                      child: AnimatedSlide(
+                        offset: i == index ? Offset.zero : const Offset(0, 0.025),
+                        duration: kMid,
+                        curve: Curves.easeOutCubic,
+                        child: pages[i],
+                      ),
+                    ),
+                  ),
           ),
       ],
     );
@@ -188,7 +191,7 @@ class _OfferDialog extends StatelessWidget {
         children: [
           Text('共 ${offer.records.length} 个，${formatBytes(offer.totalBytes)}'),
           const SizedBox(height: 8),
-          Text('$names$more', style: const TextStyle(fontSize: 13)),
+          Text('$names$more', style: const TextStyle(fontSize: 14, height: 1.5)),
           const SizedBox(height: 8),
           Text(
             '保存到：${controller.saveDir}',
