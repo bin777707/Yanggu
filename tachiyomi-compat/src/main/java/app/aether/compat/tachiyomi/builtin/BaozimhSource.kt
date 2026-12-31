@@ -68,14 +68,30 @@ open class BaozimhSource(
     ): SMangaUpdate {
         val html = get(BaozimhParser.absolute(manga.url))
         val details = BaozimhParser.parseDetails(html).also { it.url = manga.url }
+        // The appcn app-shell detail page embeds only the first few chapters
+        // (prologue + a couple of slots); the full chapter list lives on the
+        // webmota mirror, which serves the same markup the parsers already
+        // handle. Union both hosts and hand the list out newest-first, the
+        // Tachiyomi convention the host bridge reverses back to reading order.
         val episodeList = BaozimhParser.parseChapters(html)
-        return SMangaUpdate(details, episodeList)
+        val mirrorList = runCatching {
+            BaozimhParser.parseChapters(getMirror(manga.url))
+        }.getOrDefault(emptyList())
+        val merged = LinkedHashMap<String, SChapter>()
+        episodeList.forEach { merged[it.url] = it }
+        mirrorList.forEach { chapter -> merged.putIfAbsent(chapter.url, chapter) }
+        return SMangaUpdate(details, merged.values.toList().asReversed())
     }
 
     // ------------------------------------------------------------- reader
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val html = get(BaozimhParser.absolute(chapter.url))
+        // The mirror embeds every page of a chapter in the document; the appcn
+        // shell sometimes carries only the first few, so read from the mirror
+        // and fall back to appcn when the mirror is unreachable.
+        val html = runCatching { getMirror(chapter.url) }
+            .recoverCatching { get(BaozimhParser.absolute(chapter.url)) }
+            .getOrThrow()
         return BaozimhParser.parsePages(html).mapIndexed { i, (pageUrl, imageUrl) ->
             Page(i.toLong().toString(), pageUrl).also { it.imageUrl = imageUrl }
         }
@@ -90,10 +106,31 @@ open class BaozimhSource(
         return client.newCall(request).awaitSuccess().use { it.body.string() }
     }
 
+    /**
+     * Fetches the same site path from the webmota mirror with a browser UA —
+     * the mirror serves full chapter/page HTML where the appcn shell truncates.
+     * [path] is the site-relative url stored on mangas/chapters ("/comic/...").
+     */
+    private suspend fun getMirror(path: String): String {
+        val url = MIRROR_BASE + if (path.startsWith("/")) path else "/$path"
+        val request = Request.Builder().url(url.toHttpUrl())
+            .header("User-Agent", MIRROR_UA)
+            .header("Accept-Language", "zh-CN,zh;q=0.9")
+            .get()
+            .build()
+        return client.newCall(request).awaitSuccess().use { it.body.string() }
+    }
+
     companion object {
         private const val SOURCE_ID = 8960219712623152374L
         private const val REFERER = "https://appcn.baozimh.com/"
         private const val UA = "baozimh_android/1.0.31/cn/adset"
+
+        /** Mirror of the same site with the full chapter list in the detail HTML. */
+        private const val MIRROR_BASE = "https://www.webmota.com"
+        private const val MIRROR_UA =
+            "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     }
 }
 

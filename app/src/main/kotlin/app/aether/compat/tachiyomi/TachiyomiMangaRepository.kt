@@ -146,6 +146,12 @@ class TachiyomiMangaRepository(
         val chapters = runCatchingCancellable { update.chapters() }
             .onFailure { Log.w(TAG, "Chapter fetch failed for ${manga.title}", it) }
             .getOrDefault(emptyList())
+            // Tachiyomi sources hand out their chapter list newest-first (the
+            // documented Mihon convention); Aether expects oldest-first — the
+            // reader walks index+1 and MangaDex-style parsers order ascending.
+            // Reverse before mapping so the stable chapter id keeps its
+            // ascending index.
+            .asReversed()
             .mapIndexed { index, schapter -> fromSChapter(schapter, manga, index) }
         return details.copy(chapters = chapters, source = tachiSource)
     }

@@ -132,20 +132,26 @@ class WebtoonImageView @JvmOverloads constructor(
 		}
 		desiredWidth = desiredWidth.coerceAtLeast(suggestedMinimumWidth)
 		desiredHeight = desiredHeight.coerceAtLeast(suggestedMinimumHeight)
-		// Every webtoon item is exactly one viewport tall — unconditionally, whatever mode
-		// the RecyclerView measured us in (a scrolling RecyclerView hands children an EXACTLY
-		// spec, so a wrap-content guard would leave short pages box-sized to their image and
-		// the next page's top would peek above the screen edge while the short page is read).
-		// Long pages scroll internally (range = aspect − viewport); a shorter page keeps its
-		// blank bands inside its own box, so the seam to the neighbouring page always sits at
-		// the screen edge and the next page never appears before this box has fully passed.
-		// Heights also stay constant across decode, so an item can not re-measure and overlap
-		// its neighbours mid-scroll. Prefer the spec's available height over the RecyclerView's
-		// already-laid-out height: reading View.height during measure races with layout and
-		// causes size jumps.
+		// Long pages are exactly one viewport tall and scroll internally (range =
+		// aspect − viewport). A page shorter than the viewport is sized to its
+		// content instead: box-sizing it to the viewport centred the image and
+		// showed the page's blank bands inside its own box — up to a screen of
+		// black between two short pages. Content-sized short pages stack
+		// continuously like a single strip, matching how webtoon sources are read.
+		// Before the image decodes (no source dims yet) the item keeps the viewport
+		// box as its placeholder.
 		val viewportHeight = if (parentHeight > 0) parentHeight else parentHeight()
-		if (viewportHeight > 0) {
-			desiredHeight = viewportHeight
+		val aspectHeight = if (sw > 0 && sh > 0 && desiredWidth > 0) {
+			(sh.toLong() * desiredWidth / sw).toInt()
+		} else {
+			0
+		}
+		desiredHeight = if (aspectHeight in 1 until viewportHeight) {
+			aspectHeight
+		} else if (viewportHeight > 0) {
+			viewportHeight
+		} else {
+			desiredHeight
 		}
 		setMeasuredDimension(desiredWidth, desiredHeight)
 	}
@@ -161,6 +167,24 @@ class WebtoonImageView @JvmOverloads constructor(
 	override fun onReady() {
 		super.onReady()
 		alignFitWidthScale()
+		// The item was measured as a full-screen placeholder while the image was
+		// decoding; a page shorter than the viewport must now shrink to its
+		// content height. Deferred through post: onReady can fire synchronously
+		// out of setImage during the adapter's bind, i.e. inside a layout pass.
+		val content = contentHeight()
+		if (content in 1 until parentHeight() && content != height) {
+			post { requestLayout() }
+		}
+	}
+
+	/** Fit-width height of the decoded source (0 while nothing is loaded). */
+	private fun contentHeight(): Int {
+		val sw = srcW
+		val sh = srcH
+		if (sw <= 0 || sh <= 0 || width <= 0) {
+			return 0
+		}
+		return (sh.toLong() * width / sw).toInt()
 	}
 
 	private fun scrollToInternal(pos: Int) {
