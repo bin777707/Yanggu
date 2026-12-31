@@ -1042,4 +1042,7 @@
     <string name="tachiyomi_extensions">Source management</string>
     <string name="tachiyomi_extensions_summary">Install, uninstall and manage source plugins</string>
     <string name="extension_runtime_error">Extension runtime error:\n%1$s</string>
+    <string name="tachiyomi_tab_sources">Sources</string>
+    <string name="tachiyomi_tab_plugins">Plugins</string>
+    <string name="tachiyomi_tab_repos">Repositories</string>
 </resources>

@@ -1009,4 +1009,7 @@
     <string name="tachiyomi_extensions">书源管理</string>
     <string name="tachiyomi_extensions_summary">安装、卸载、管理书源插件</string>
     <string name="extension_runtime_error">扩展运行时错误:\n%1$s</string>
+    <string name="tachiyomi_tab_sources">图源</string>
+    <string name="tachiyomi_tab_plugins">插件</string>
+    <string name="tachiyomi_tab_repos">仓库</string>
 </resources>
