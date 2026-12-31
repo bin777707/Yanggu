@@ -38,6 +38,7 @@ class TypedListSpacingDecoration(
 			ListItemType.HEADER,
 			ListItemType.FEED,
 			ListItemType.EXPLORE_SOURCE_LIST,
+			ListItemType.EXPLORE_SOURCE_FAMILY,
 			ListItemType.MANGA_LIST,
 				-> outRect.set(0)
 

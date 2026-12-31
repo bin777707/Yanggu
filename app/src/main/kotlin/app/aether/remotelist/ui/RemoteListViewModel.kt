@@ -231,7 +231,6 @@ open class RemoteListViewModel @Inject constructor(
 			headers = Headers.headersOf(),
 		)
 	}
-	}
 
 	protected open fun createEmptyState(canResetFilter: Boolean) = EmptyState(
 		textPrimary = R.string.nothing_found,
