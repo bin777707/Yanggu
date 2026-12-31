@@ -66,8 +66,6 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
           children: [
             _receiveCard(context),
             const SizedBox(height: 12),
-            _pairCard(context),
-            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -99,6 +97,12 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                     const SizedBox(height: 4),
                     Text('找不到对方？试试右上角的“手动连接”',
                         style: TextStyle(color: scheme.outline, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () => showPairSheet(context, _c),
+                      icon: const Icon(Icons.pin_rounded, size: 18),
+                      label: const Text('仍然搜不到？用数字辅助搜索'),
+                    ),
                   ],
                 ),
               )
@@ -150,65 +154,6 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
   }
 
   /// 接收状态：本机名称、保存位置与地址只显示一次。
-  Widget _pairCard(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final code = _c.currentPairingCode;
-    final spaced = '${code.substring(0, 3)} ${code.substring(3)}';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text('配对码', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                Text('${_c.pairingSecondsLeft}s 后更换',
-                    style: TextStyle(fontSize: 12, color: scheme.outline)),
-                IconButton(
-                  tooltip: '更换配对码',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _c.regeneratePairingCode,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ],
-            ),
-            Text(
-              spaced,
-              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 4),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '在另一台设备上点击“输入配对码”，输入上面的数字即可自动找到并配对。',
-              style: TextStyle(fontSize: 12, color: scheme.outline),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _c.pairing ? '${_c.pairStatus} ${(_c.pairProgress * 100).round()}%' : '',
-                    style: TextStyle(fontSize: 12, color: scheme.outline),
-                  ),
-                ),
-                FilledButton.tonal(
-                  onPressed: _c.pairing ? null : () => showPairDialog(context, _c),
-                  child: const Text('输入配对码'),
-                ),
-              ],
-            ),
-            if (_c.pairing) ...[
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: _c.pairProgress),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _receiveCard(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ips = _c.localIps;
@@ -386,38 +331,135 @@ class _DeviceCard extends StatelessWidget {
   }
 }
 
-/// 输入对方显示的 6 位配对码，并在同一网络内查找、配对。结果通过 SnackBar 提示。
-Future<void> showPairDialog(BuildContext context, LinkController c) async {
+/// 自动搜索搜不到设备时的辅助：显示本机数字，或输入对方显示的数字去查找。
+Future<void> showPairSheet(BuildContext context, LinkController c) {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final input = TextEditingController();
-  final text = await showDialog<String>(
+  return showAppSheet<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('输入配对码'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('输入对方屏幕上显示的 6 位数字。两台设备需要在同一网络（同一 Wi-Fi 或同一虚拟局域网）。'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: input,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            decoration: const InputDecoration(hintText: '例如 123456'),
-            onSubmitted: (v) => Navigator.of(ctx).pop(v),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-        FilledButton(onPressed: () => Navigator.of(ctx).pop(input.text), child: const Text('配对')),
-      ],
-    ),
+    builder: (ctx) => _PairSheet(controller: c, messenger: messenger),
   );
-  // 同 showManualConnectDialog：不手动 dispose，避免退场动画期间引用失效。
-  if (text == null || text.trim().isEmpty) return;
-  final result = await c.pairByCode(text);
-  messenger?.showSnackBar(SnackBar(content: Text(result)));
+}
+
+class _PairSheet extends StatefulWidget {
+  const _PairSheet({required this.controller, required this.messenger});
+
+  final LinkController controller;
+  final ScaffoldMessengerState? messenger;
+
+  @override
+  State<_PairSheet> createState() => _PairSheetState();
+}
+
+class _PairSheetState extends State<_PairSheet> {
+  final _input = TextEditingController();
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final text = _input.text;
+    if (text.trim().isEmpty) return;
+    final nav = Navigator.of(context);
+    final result = await widget.controller.pairByCode(text);
+    if (!mounted) return;
+    nav.pop();
+    widget.messenger?.showSnackBar(SnackBar(content: Text(result)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        final code = c.currentPairingCode;
+        final spaced = '${code.substring(0, 3)} ${code.substring(3)}';
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text('用数字辅助搜索', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text(
+                  '仅在自动搜索找不到设备时使用。两台设备需处于同一网络（同一 Wi-Fi 或同一虚拟局域网）。',
+                  style: TextStyle(fontSize: 12, color: scheme.outline),
+                ),
+                const SizedBox(height: 18),
+                Text('让对方输入这组数字', style: TextStyle(color: scheme.outline, fontSize: 12)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        spaced,
+                        style: const TextStyle(
+                            fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 4),
+                      ),
+                    ),
+                    Text('${c.pairingSecondsLeft}s 后更换',
+                        style: TextStyle(fontSize: 12, color: scheme.outline)),
+                    IconButton(
+                      tooltip: '更换',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: c.regeneratePairingCode,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
+                ),
+                const Divider(height: 28),
+                Text('输入对方显示的数字', style: TextStyle(color: scheme.outline, fontSize: 12)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        enabled: !c.pairing,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        decoration: const InputDecoration(
+                          hintText: '6 位数字',
+                          counterText: '',
+                        ),
+                        onSubmitted: (_) => _search(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton(
+                      onPressed: c.pairing ? null : _search,
+                      child: const Text('查找'),
+                    ),
+                  ],
+                ),
+                if (c.pairing) ...[
+                  const SizedBox(height: 12),
+                  Text('${c.pairStatus} ${(c.pairProgress * 100).round()}%',
+                      style: TextStyle(fontSize: 12, color: scheme.outline)),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(value: c.pairProgress),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
