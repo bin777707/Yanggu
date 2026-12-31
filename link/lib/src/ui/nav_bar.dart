@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import 'widgets.dart';
 
 /// 导航项：未选中图标、选中图标与文字。

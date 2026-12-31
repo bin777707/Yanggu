@@ -514,3 +514,54 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
     );
   }
 }
+
+/// 同一台设备的协议选择器：显示当前协议徽标；有多个可用协议时点开切换。
+/// [current] 为当前使用的入口，[options] 为同一设备的所有入口（每个协议一个）。
+class ProtocolPicker extends StatelessWidget {
+  const ProtocolPicker({
+    super.key,
+    required this.current,
+    required this.options,
+    required this.onSelected,
+  });
+
+  final Device current;
+  final List<Device> options;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = Text(
+      current.protocolLabel,
+      style: TextStyle(fontSize: 11, color: scheme.primary, fontWeight: FontWeight.w600),
+    );
+    if (options.length <= 1) {
+      return Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), child: label);
+    }
+    return PopupMenuButton<String>(
+      tooltip: '选择协议',
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final d in options)
+          PopupMenuItem<String>(
+            value: d.protocol,
+            child: Row(
+              children: [
+                Expanded(child: Text(d.protocolLabel)),
+                if (d.protocol == current.protocol)
+                  Icon(Icons.check, size: 18, color: scheme.primary),
+              ],
+            ),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [label, Icon(Icons.arrow_drop_down, size: 16, color: scheme.primary)],
+        ),
+      ),
+    );
+  }
+}
