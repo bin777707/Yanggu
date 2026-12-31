@@ -164,7 +164,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     final code = input.replaceAll(RegExp(r'\s'), '');
     if (!isValidPairingCode(code)) return '请输入 6 位数字配对码';
     if (pairing) return '正在配对，请稍候';
-    final physical = _nics.where((n) => n.physical || isOverlayNic(n)).toList();
+    final physical = _scanNics();
     if (physical.isEmpty) return '未检测到可用的局域网网卡';
 
     pairing = true;
@@ -313,8 +313,28 @@ class LinkController extends ChangeNotifier implements LinkHost {
     bool? keepHistory,
     int? retentionDays,
     int? maxMessagesPerConv,
+    List<String>? protocolOrder,
+    bool? vpnCompat,
+    List<String>? extraSubnets,
+    List<String>? savedPeers,
   }) async {
     var engineChanged = false;
+    var rescanNeeded = false;
+    if (protocolOrder != null) {
+      _settings.protocolOrder = List<String>.from(protocolOrder);
+    }
+    if (vpnCompat != null && vpnCompat != _settings.vpnCompat) {
+      _settings.vpnCompat = vpnCompat;
+      rescanNeeded = true;
+    }
+    if (extraSubnets != null) {
+      _settings.extraSubnets = List<String>.from(extraSubnets);
+      rescanNeeded = true;
+    }
+    if (savedPeers != null) {
+      _settings.savedPeers = List<String>.from(savedPeers);
+      rescanNeeded = true;
+    }
     if (alias != null && alias.trim().isNotEmpty) _settings.alias = alias.trim();
     if (saveDir != null && saveDir.trim().isNotEmpty) {
       _settings.saveDir = saveDir.trim();
@@ -360,6 +380,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     }
 
     await store.save(_settings);
+    if (rescanNeeded) unawaited(rescan());
     if (engineChanged || alias != null) {
       await _applyEngines();
     } else {
@@ -387,12 +408,25 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   // ---------------------------------------------------------------- 引擎 C：探测
 
+  /// 参与扫描的网卡：物理网卡；开启 VPN 兼容后也包括虚拟局域网网卡。
+  List<LocalNic> _scanNics() => [
+        for (final n in _nics)
+          if (n.physical || (_settings.vpnCompat && isOverlayNic(n))) n,
+      ];
+
+  /// 用户指定的额外网段。
+  List<LocalNic> _extraNics() => [
+        for (final c in _settings.extraSubnets)
+          if (parseCidr(c) != null) parseCidr(c)!,
+      ];
+
   Future<void> rescan() async {
-    if (!_settings.scanEnabled || _scanning) return;
+    if (_scanning) return;
     _nics = await listLocalNics();
-    final targets = _nics.where((n) => n.physical || isOverlayNic(n)).toList();
-    if (targets.isEmpty) {
-      scanStatus = '未检测到局域网地址';
+    final targets = [..._scanNics(), ..._extraNics()];
+    final hasSaved = _settings.savedPeers.isNotEmpty;
+    if (!_settings.scanEnabled && !hasSaved) {
+      scanStatus = '子网扫描已关闭';
       notifyListeners();
       return;
     }
@@ -400,11 +434,24 @@ class LinkController extends ChangeNotifier implements LinkHost {
     notifyListeners();
     try {
       final selfIps = {..._localIps, ..._selfAddrs};
-      for (final nic in targets) {
-        final hosts = hostsToScan(nic);
-        scanStatus = '正在探测 ${nic.network}/${nic.prefix} …';
-        notifyListeners();
-        await ProbeTools.scanHosts(hosts, selfIps: selfIps, onFound: _onScanFound);
+      // 常用地址：不受“子网扫描”开关影响，直接探测。
+      for (final entry in _settings.savedPeers) {
+        final parsed = parseHostPort(entry);
+        if (parsed == null) continue;
+        final (ip, port) = parsed;
+        final d = await ProbeTools.probeAny(ip, linkPort: port ?? kLinkPort);
+        if (d != null) _onScanFound(d);
+      }
+      if (_settings.scanEnabled) {
+        if (targets.isEmpty) {
+          scanStatus = '未检测到局域网地址';
+        }
+        for (final nic in targets) {
+          final hosts = hostsToScan(nic);
+          scanStatus = '正在探测 ${nic.network}/${nic.prefix} …';
+          notifyListeners();
+          await ProbeTools.scanHosts(hosts, selfIps: selfIps, onFound: _onScanFound);
+        }
       }
       final t = DateTime.now();
       scanStatus = '上次探测 ${_two(t.hour)}:${_two(t.minute)}';
@@ -460,7 +507,10 @@ class LinkController extends ChangeNotifier implements LinkHost {
   }
 
   /// 同一 IP 的多个协议条目合并为一个“对等设备”；这里记录每个 IP 偏好的协议。
-  final Map<String, String> _preferred = {};
+  Map<String, String> get _preferred => _settings.preferredProtocols;
+
+  /// 偏好协议变化后立即写入设置文件，重启后保留。
+  void _savePreferred() => unawaited(store.save(_settings));
 
   /// 会话 key：同一台机器（IP）只有一个会话。
   String peerKeyOf(Device d) => 'peer:${d.ip}';
@@ -474,11 +524,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
     return d == null ? key : peerKeyOf(d);
   }
 
-  /// 同一 IP 下可用的协议条目，排序：在线优先，其次偏好协议，其次 Link > LocalSend > LanChat。
+  /// 同一 IP 下可用的协议条目，排序：在线优先，其次偏好协议，其次按设置里的协议优先级。
   List<Device> candidatesFor(String ip) {
     final now = DateTime.now();
     final pref = _preferred[ip];
-    int rank(String p) => p == kProtoLink ? 0 : (p == kProtoLocalSend ? 1 : 2);
+    int rank(String p) {
+      final i = _settings.protocolOrder.indexOf(p);
+      return i < 0 ? 99 : i;
+    }
     final list = _devices.values
         .where((d) => d.ip == ip && (!d.isPlaceholder || d.pinned))
         .toList()
@@ -503,6 +556,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
   /// 用户手动选择某台设备使用的协议。
   void setPreferredProtocol(String ip, String protocol) {
     _preferred[ip] = protocol;
+    _savePreferred();
     notifyListeners();
   }
 
@@ -597,7 +651,10 @@ class LinkController extends ChangeNotifier implements LinkHost {
   Future<bool> askAccept(IncomingOffer offer) async {
     final peer = peerKeyOf(offer.from);
     // 收到非 Link 协议的请求时，把该设备的偏好切换为该协议。
-    _preferred[offer.from.ip] = offer.from.protocol;
+    if (_preferred[offer.from.ip] != offer.from.protocol) {
+      _preferred[offer.from.ip] = offer.from.protocol;
+      _savePreferred();
+    }
     for (final r in offer.records) {
       r.peerKey = peer;
       r.protocol = offer.from.protocol;

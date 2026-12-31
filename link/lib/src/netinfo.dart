@@ -168,6 +168,16 @@ Future<List<LocalNic>> _listGeneric() async {
   return out;
 }
 
+/// 解析 a.b.c.d/nn（16 到 30）。无效输入返回 null。范围太大时拒绝，避免一次扫描过多地址。
+LocalNic? parseCidr(String raw) {
+  final m = RegExp(r'^\s*(\d{1,3}(?:\.\d{1,3}){3})/(\d{1,2})\s*$').firstMatch(raw);
+  if (m == null) return null;
+  final ip = m.group(1)!;
+  final prefix = int.parse(m.group(2)!);
+  if (ipToInt(ip) == null || prefix < 16 || prefix > 30) return null;
+  return LocalNic(name: '自定义', ip: ip, prefix: prefix, physical: true);
+}
+
 /// ZeroTier / Tailscale / WireGuard 等虚拟局域网网卡。它们不是物理网卡，但地址段可以扫描，
 /// 适合把两台不在同一 Wi-Fi、却在同一虚拟网络里的设备连起来。
 bool isOverlayNic(LocalNic nic) =>

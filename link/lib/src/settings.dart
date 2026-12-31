@@ -5,6 +5,9 @@ import 'package:path_provider/path_provider.dart';
 
 import 'model.dart';
 
+/// 默认协议优先级：Link 最先，其次 LocalSend，最后 LanChat。
+const List<String> kDefaultProtocolOrder = [kProtoLink, kProtoLocalSend, kProtoLanChat];
+
 class LinkSettings {
   LinkSettings({
     required this.deviceId,
@@ -23,7 +26,15 @@ class LinkSettings {
     this.orientation = 'auto',
     this.sideBarOnRight = false,
     this.iconSync = true,
-  });
+    List<String>? protocolOrder,
+    this.vpnCompat = true,
+    List<String>? extraSubnets,
+    List<String>? savedPeers,
+    Map<String, String>? preferredProtocols,
+  })  : protocolOrder = List<String>.from(protocolOrder ?? kDefaultProtocolOrder),
+        extraSubnets = List<String>.from(extraSubnets ?? const []),
+        savedPeers = List<String>.from(savedPeers ?? const []),
+        preferredProtocols = Map<String, String>.from(preferredProtocols ?? const {});
 
   /// 设备 ID：同时用于两种协议，只生成一次并持久化。
   final String deviceId;
@@ -69,6 +80,21 @@ class LinkSettings {
   /// 桌面图标是否随配色切换（仅 Android）。
   bool iconSync;
 
+  /// 同一设备有多个连接方式时的优先顺序（从前到后）。
+  List<String> protocolOrder;
+
+  /// 虚拟局域网 / VPN 兼容：在 ZeroTier、Tailscale、WireGuard 等虚拟网卡上也扫描。
+  bool vpnCompat;
+
+  /// 额外需要扫描的网段，格式 a.b.c.d/nn。
+  List<String> extraSubnets;
+
+  /// 常用地址（ip 或 ip:端口），每次探测时直接检查。
+  List<String> savedPeers;
+
+  /// 每个 IP 上次选择的协议（同一台机器的协议偏好），重启后保留。
+  Map<String, String> preferredProtocols;
+
   Map<String, dynamic> toJson() => {
         'deviceId': deviceId,
         'alias': alias,
@@ -86,6 +112,11 @@ class LinkSettings {
         'orientation': orientation,
         'sideBarOnRight': sideBarOnRight,
         'iconSync': iconSync,
+        'protocolOrder': protocolOrder,
+        'vpnCompat': vpnCompat,
+        'extraSubnets': extraSubnets,
+        'savedPeers': savedPeers,
+        'preferredProtocols': preferredProtocols,
       };
 
   static LinkSettings fromJson(Map<String, dynamic> j, LinkSettings fallback) {
@@ -106,8 +137,21 @@ class LinkSettings {
       orientation: j['orientation'] as String? ?? fallback.orientation,
       sideBarOnRight: j['sideBarOnRight'] as bool? ?? fallback.sideBarOnRight,
       iconSync: j['iconSync'] as bool? ?? fallback.iconSync,
+      protocolOrder: _strList(j['protocolOrder']) ?? fallback.protocolOrder,
+      vpnCompat: j['vpnCompat'] as bool? ?? fallback.vpnCompat,
+      extraSubnets: _strList(j['extraSubnets']) ?? fallback.extraSubnets,
+      savedPeers: _strList(j['savedPeers']) ?? fallback.savedPeers,
+      preferredProtocols: _strMap(j['preferredProtocols']) ?? fallback.preferredProtocols,
     );
   }
+
+  static List<String>? _strList(Object? v) =>
+      v is List ? v.whereType<String>().toList() : null;
+
+  static Map<String, String>? _strMap(Object? v) => v is Map
+      ? {for (final e in v.entries) if (e.key is String && e.value is String) e.key as String: e.value as String}
+      : null;
+
 }
 
 class LinkSettingsStore {

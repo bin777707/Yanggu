@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../diagnostics.dart';
+import '../model.dart';
+import '../net_utils.dart';
+import '../netinfo.dart';
 import '../theme.dart';
 import 'transfer_page.dart';
 import 'widgets.dart';
@@ -129,6 +132,64 @@ class SettingsPage extends StatelessWidget {
                     value: s.scanEnabled,
                     onChanged: (v) => controller.updateSettings(scanEnabled: v),
                   ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.vpn_lock_rounded),
+                    title: const Text('虚拟局域网 / VPN 兼容'),
+                    subtitle: const Text('在 ZeroTier、Tailscale、WireGuard 等虚拟网卡上也探测（两台设备需在同一虚拟网络）'),
+                    value: s.vpnCompat,
+                    onChanged: (v) => controller.updateSettings(vpnCompat: v),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.sort_rounded),
+                    title: const Text('协议优先级'),
+                    subtitle: Text(
+                      s.protocolOrder.map(protocolBadge).join(' → '),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _editProtocolOrder(context, controller),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.lan_outlined),
+                    title: const Text('自定义扫描网段'),
+                    subtitle: Text(s.extraSubnets.isEmpty
+                        ? '未设置，格式 192.168.5.0/24'
+                        : s.extraSubnets.join('  ·  ')),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      final result = await showListEditor(
+                        context,
+                        title: '自定义扫描网段',
+                        description: '填写 a.b.c.d/nn（16 到 30 位），例如 10.147.17.0/24。',
+                        hint: '10.147.17.0/24',
+                        initial: s.extraSubnets,
+                        validate: (v) => parseCidr(v) == null ? '格式不正确，例如 10.147.17.0/24' : null,
+                      );
+                      if (result != null) await controller.updateSettings(extraSubnets: result);
+                    },
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.bookmark_outline_rounded),
+                    title: const Text('常用地址'),
+                    subtitle: Text(s.savedPeers.isEmpty
+                        ? '保存对方的 IP，每次探测时直接检查'
+                        : s.savedPeers.join('  ·  ')),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      final result = await showListEditor(
+                        context,
+                        title: '常用地址',
+                        description: '填写对方的 IP（可加 :端口）。不受“子网扫描”开关影响，每次探测都会检查。',
+                        hint: '192.168.1.23',
+                        initial: s.savedPeers,
+                        validate: (v) => parseHostPort(v) == null ? '地址格式不正确' : null,
+                      );
+                      if (result != null) await controller.updateSettings(savedPeers: result);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -154,24 +215,10 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SectionTitle('连接方式'),
+            const SectionTitle('更多连接方式（规划中）'),
             const Card(
               child: Column(
                 children: [
-                  _MethodTile(
-                    icon: Icons.wifi_rounded,
-                    title: '同一 Wi-Fi / 有线局域网',
-                    desc: '默认方式，自动发现（组播 + 广播）',
-                    status: '已实现',
-                  ),
-                  Divider(height: 1, indent: 16, endIndent: 16),
-                  _MethodTile(
-                    icon: Icons.travel_explore_rounded,
-                    title: '子网探测 / 手动 IP',
-                    desc: '适用于路由器过滤组播和广播的网络',
-                    status: '已实现',
-                  ),
-                  Divider(height: 1, indent: 16, endIndent: 16),
                   _MethodTile(
                     icon: Icons.settings_input_antenna_rounded,
                     title: 'Wi-Fi 热点直连',
@@ -577,6 +624,195 @@ class _PaletteChip extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 协议优先级：同一设备有多个连接方式时，按从上到下的顺序尝试，失败后换下一个。
+Future<void> _editProtocolOrder(BuildContext context, LinkController c) async {
+  final order = List<String>.from(c.settings.protocolOrder);
+  final result = await showDialog<List<String>>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setD) => AlertDialog(
+        title: const Text('协议优先级'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('同一设备有多个连接方式时，按从上到下的顺序优先尝试；失败后自动换下一个。'),
+            const SizedBox(height: 8),
+            for (var i = 0; i < order.length; i++)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  radius: 14,
+                  child: Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                ),
+                title: Text(protocolBadge(order[i])),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: '上移',
+                      onPressed: i == 0
+                          ? null
+                          : () => setD(() {
+                                final t = order.removeAt(i);
+                                order.insert(i - 1, t);
+                              }),
+                      icon: const Icon(Icons.arrow_upward_rounded),
+                    ),
+                    IconButton(
+                      tooltip: '下移',
+                      onPressed: i == order.length - 1
+                          ? null
+                          : () => setD(() {
+                                final t = order.removeAt(i);
+                                order.insert(i + 1, t);
+                              }),
+                      icon: const Icon(Icons.arrow_downward_rounded),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(order), child: const Text('保存')),
+        ],
+      ),
+    ),
+  );
+  if (result != null) await c.updateSettings(protocolOrder: result);
+}
+
+/// 通用的字符串列表编辑框：添加（经过校验）、删除。点保存返回新列表，取消返回 null。
+Future<List<String>?> showListEditor(
+  BuildContext context, {
+  required String title,
+  required String description,
+  required String hint,
+  required List<String> initial,
+  required String? Function(String value) validate,
+}) {
+  return showDialog<List<String>>(
+    context: context,
+    builder: (_) => _ListEditorDialog(
+      title: title,
+      description: description,
+      hint: hint,
+      initial: initial,
+      validate: validate,
+    ),
+  );
+}
+
+class _ListEditorDialog extends StatefulWidget {
+  const _ListEditorDialog({
+    required this.title,
+    required this.description,
+    required this.hint,
+    required this.initial,
+    required this.validate,
+  });
+
+  final String title;
+  final String description;
+  final String hint;
+  final List<String> initial;
+  final String? Function(String value) validate;
+
+  @override
+  State<_ListEditorDialog> createState() => _ListEditorDialogState();
+}
+
+class _ListEditorDialogState extends State<_ListEditorDialog> {
+  late final List<String> _items = List<String>.from(widget.initial);
+  final TextEditingController _input = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final v = _input.text.trim();
+    if (v.isEmpty) return;
+    final err = widget.validate(v);
+    if (err != null) {
+      setState(() => _error = err);
+      return;
+    }
+    setState(() {
+      if (!_items.contains(v)) _items.add(v);
+      _input.clear();
+      _error = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 340,
+        height: 360,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.description, style: TextStyle(fontSize: 12, color: scheme.outline)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _input,
+                    decoration: InputDecoration(hintText: widget.hint, errorText: _error),
+                    onSubmitted: (_) => _add(),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '添加',
+                  onPressed: _add,
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Expanded(
+              child: _items.isEmpty
+                  ? Center(child: Text('还没有添加', style: TextStyle(color: scheme.outline)))
+                  : ListView(
+                      children: [
+                        for (final item in _items)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(item),
+                            trailing: IconButton(
+                              tooltip: '删除',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => setState(() => _items.remove(item)),
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(List<String>.from(_items)),
+          child: const Text('保存'),
+        ),
+      ],
     );
   }
 }
