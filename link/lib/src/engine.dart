@@ -1,4 +1,5 @@
 import 'model.dart';
+import 'pairing.dart';
 
 /// 引擎回调给上层（控制器）的接口。
 abstract class LinkHost {
@@ -17,6 +18,15 @@ abstract class LinkHost {
   Future<bool> askAccept(IncomingOffer offer);
 
   void onTransferChanged(TransferRecord record);
+
+  /// 当前有效的配对码；未开启配对时为 null。
+  String? get pairingCode;
+
+  /// 配对失败次数限流。
+  PairingGuard get pairingGuard;
+
+  /// 对方用配对码完成配对后调用，应把设备固定到列表中。
+  void onPaired(Device device);
 }
 
 /// 一个“联通引擎”：负责发现设备，并通过某种协议收发消息与文件。

@@ -4,6 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import java.net.Inet4Address
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import java.io.File
@@ -45,6 +48,13 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "link/netinfo")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "listNetworks" -> result.success(listNetworks())
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "link/open_file")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -70,6 +80,37 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /**
+     * 列出所有网络的 IPv4 地址，并标注是否为 VPN、是否为 Wi-Fi / 以太网。
+     * 只有 Wi-Fi / 以太网且不是 VPN 的网络才算物理网卡。
+     */
+    private fun listNetworks(): List<Map<String, Any?>> {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val out = mutableListOf<Map<String, Any?>>()
+        for (network in cm.allNetworks) {
+            val lp = cm.getLinkProperties(network) ?: continue
+            val caps = cm.getNetworkCapabilities(network)
+            val vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            val eth = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
+            for (la in lp.linkAddresses) {
+                val addr = la.address
+                if (addr !is Inet4Address) continue
+                val ip = addr.hostAddress ?: continue
+                out.add(
+                    mapOf(
+                        "name" to (lp.interfaceName ?: ""),
+                        "ip" to ip,
+                        "prefix" to la.prefixLength,
+                        "vpn" to vpn,
+                        "physical" to (wifi || eth),
+                    )
+                )
+            }
+        }
+        return out
     }
 
     /** 用系统默认应用打开文件；没有可处理的应用时返回 false。 */

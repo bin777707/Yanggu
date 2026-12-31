@@ -5,6 +5,8 @@ import 'dart:io';
 import 'engine.dart';
 import 'model.dart';
 import 'net_utils.dart';
+import 'netinfo.dart';
+import 'pairing.dart';
 import 'platform_bridge.dart';
 
 /// 引擎 A：Link 原生协议（参考 LocalSend 的思路）。
@@ -29,6 +31,7 @@ class NativeEngine extends LinkEngine {
   bool get running => _running;
 
   LinkHost? _host;
+  List<LocalNic> _nics = const [];
   RawDatagramSocket? _udp;
   HttpServer? _http;
   Timer? _announceTimer;
@@ -57,6 +60,7 @@ class NativeEngine extends LinkEngine {
     _host = host;
     _status.clear();
     await PlatformBridge.acquireMulticastLock();
+    _nics = await listLocalNics();
 
     try {
       final http = await HttpServer.bind(
@@ -114,34 +118,50 @@ class NativeEngine extends LinkEngine {
     _running = false;
   }
 
+  /// 发现报文的目标：组播、受限广播，以及每张物理网卡的定向广播。
+  /// 定向广播走的是该网卡自己的路由，VPN / 代理的默认路由接管不了它。
+  List<InternetAddress> _discoveryTargets() {
+    final out = <String>{kLinkMulticast, '255.255.255.255'};
+    for (final nic in _nics) {
+      if (nic.physical) out.add(nic.broadcast);
+    }
+    return [for (final a in out) InternetAddress(a)];
+  }
+
+  /// 报文里带上本机所有物理网卡地址，对方据此选出正确的局域网 IP。
+  Map<String, dynamic> _announceBody(LinkIdentity me, String kind) => {
+        'kind': kind,
+        'id': me.id,
+        'alias': me.alias,
+        'deviceType': me.deviceType,
+        'port': kLinkPort,
+        'protocol': kProtoLink,
+        'version': '1.0',
+        'addrs': [for (final n in _nics) if (n.physical) n.ip],
+      };
+
   void _sendBye(RawDatagramSocket udp) {
     final host = _host;
     if (host == null) return;
     final payload = utf8.encode(jsonEncode({'kind': 'bye', 'id': host.identity.id}));
-    try {
-      udp.send(payload, InternetAddress(kLinkMulticast), kLinkPort);
-      udp.send(payload, InternetAddress('255.255.255.255'), kLinkPort);
-    } catch (_) {}
+    for (final t in _discoveryTargets()) {
+      try {
+        udp.send(payload, t, kLinkPort);
+      } catch (_) {}
+    }
   }
 
   void _announce() {
     final udp = _udp;
     final host = _host;
     if (udp == null || host == null) return;
-    final payload = utf8.encode(jsonEncode({
-      'kind': 'announce',
-      'id': host.identity.id,
-      'alias': host.identity.alias,
-      'deviceType': host.identity.deviceType,
-      'port': kLinkPort,
-      'protocol': kProtoLink,
-      'version': '1.0',
-    }));
-    try {
-      udp.send(payload, InternetAddress(kLinkMulticast), kLinkPort);
-      udp.send(payload, InternetAddress('255.255.255.255'), kLinkPort);
-    } catch (e) {
-      _log('发送发现报文失败：$e');
+    final payload = utf8.encode(jsonEncode(_announceBody(host.identity, 'announce')));
+    for (final t in _discoveryTargets()) {
+      try {
+        udp.send(payload, t, kLinkPort);
+      } catch (e) {
+        _log('发送发现报文失败：$e');
+      }
     }
   }
 
@@ -149,18 +169,23 @@ class NativeEngine extends LinkEngine {
     final udp = _udp;
     final host = _host;
     if (udp == null || host == null) return;
-    final payload = utf8.encode(jsonEncode({
-      'kind': 'announce',
-      'id': host.identity.id,
-      'alias': host.identity.alias,
-      'deviceType': host.identity.deviceType,
-      'port': kLinkPort,
-      'protocol': kProtoLink,
-      'version': '1.0',
-    }));
+    final payload = utf8.encode(jsonEncode(_announceBody(host.identity, 'announce')));
     try {
       udp.send(payload, to, port);
     } catch (_) {}
+  }
+
+  /// 选出对方可用于单播的地址：优先与本机某个物理网卡同网段的地址。
+  /// 对方若走了 VPN / TUN，报文源地址可能是虚拟网卡的 IP，这时用它自己上报的物理地址。
+  String _pickPeerIp(String source, Object? addrs) {
+    bool onPhysical(String ip) => _nics.any((n) => n.physical && sameSubnet(ip, n.ip, n.prefix));
+    if (onPhysical(source)) return source;
+    if (addrs is List) {
+      for (final a in addrs.whereType<String>()) {
+        if (onPhysical(a)) return a;
+      }
+    }
+    return source;
   }
 
   void _drainUdp(RawDatagramSocket udp) {
@@ -187,7 +212,7 @@ class NativeEngine extends LinkEngine {
         id: id,
         protocol: kProtoLink,
         alias: data['alias'] as String? ?? 'Link 设备',
-        ip: dg.address.address,
+        ip: _pickPeerIp(dg.address.address, data['addrs']),
         port: port,
         deviceType: data['deviceType'] as String? ?? 'desktop',
       ));
@@ -220,6 +245,8 @@ class NativeEngine extends LinkEngine {
         await _onOffer(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/upload') {
         await _onUpload(req, host);
+      } else if (req.method == 'POST' && path == '$kLinkApi/pair') {
+        await _onPair(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/cancel') {
         await _onCancel(req, host);
       } else {
@@ -231,6 +258,50 @@ class NativeEngine extends LinkEngine {
         await _json(req, 500, {'error': '$e'});
       } catch (_) {}
     }
+  }
+
+  /// 配对：对方提交 HMAC(code, nonce+id)。校验通过后返回自己的 ack，并消耗这个配对码。
+  Future<void> _onPair(HttpRequest req, LinkHost host) async {
+    final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, dynamic>;
+    final guard = host.pairingGuard;
+    if (guard.locked) {
+      await _json(req, 429, {'error': 'too many attempts'});
+      return;
+    }
+    final code = host.pairingCode;
+    final nonce = body['nonce'] as String?;
+    final peerId = body['id'] as String?;
+    final mac = body['mac'] as String?;
+    if (code == null || nonce == null || peerId == null || mac == null ||
+        peerId == host.identity.id) {
+      await _json(req, 403, {'error': 'pairing unavailable'});
+      return;
+    }
+    if (!constantTimeEquals(mac, pairMac(code, 'pair:$nonce:$peerId'))) {
+      guard.recordFailure();
+      await _json(req, 403, {'error': 'bad code'});
+      return;
+    }
+    guard.recordSuccess();
+    final remote = req.connectionInfo?.remoteAddress.address ?? '';
+    final device = Device(
+      id: peerId,
+      protocol: kProtoLink,
+      alias: body['alias'] as String? ?? 'Link 设备',
+      ip: _pickPeerIp(remote, body['addrs']),
+      port: kLinkPort,
+      deviceType: body['deviceType'] as String? ?? 'desktop',
+    );
+    final ack = pairMac(code, 'ack:$nonce:${host.identity.id}');
+    host.onPaired(device);
+    _log('已通过配对码与 ${device.alias} 配对');
+    await _json(req, 200, {
+      'id': host.identity.id,
+      'alias': host.identity.alias,
+      'deviceType': host.identity.deviceType,
+      'protocol': kProtoLink,
+      'ack': ack,
+    });
   }
 
   Future<void> _onMessage(HttpRequest req, LinkHost host) async {
@@ -393,23 +464,34 @@ class NativeEngine extends LinkEngine {
 
   HttpClient _client() => HttpClient()..connectionTimeout = const Duration(seconds: 5);
 
+  /// 发送聊天消息。连接层错误（超时、断开、连接失败）自动重试；对方返回的错误状态不重试。
+  /// 消息带有唯一 id，接收方会去重，因此重试不会产生重复消息。
   @override
   Future<void> sendChat(Device to, ChatMessage message) async {
-    final client = _client();
-    try {
-      final req = await client.postUrl(
-        Uri.parse('http://${to.ip}:${to.port}$kLinkApi/message'),
-      );
-      req.headers.contentType = ContentType.json;
-      req.write(jsonEncode(message.toWire()));
-      final resp = await req.close().timeout(const Duration(seconds: 8));
-      await resp.drain<void>();
-      if (resp.statusCode != 200) {
-        throw StateError('对方返回 ${resp.statusCode}');
+    final payload = jsonEncode(message.toWire());
+    Exception? last;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) await Future<void>.delayed(Duration(milliseconds: 400 * attempt));
+      final client = _client();
+      try {
+        final req = await client.postUrl(
+          Uri.parse('http://${to.ip}:${to.port}$kLinkApi/message'),
+        );
+        req.headers.contentType = ContentType.json;
+        req.write(payload);
+        final resp = await req.close().timeout(const Duration(seconds: 8));
+        await resp.drain<void>();
+        if (resp.statusCode != 200) {
+          throw StateError('对方返回 ${resp.statusCode}');
+        }
+        return;
+      } on Exception catch (e) {
+        last = e;
+      } finally {
+        client.close(force: true);
       }
-    } finally {
-      client.close(force: true);
     }
+    throw last ?? StateError('发送失败');
   }
 
   /// 正在进行中的发送请求（按记录 id 索引），用于取消时立即中断。

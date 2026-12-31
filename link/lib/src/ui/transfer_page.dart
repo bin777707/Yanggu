@@ -66,6 +66,8 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
           children: [
             _receiveCard(context),
             const SizedBox(height: 12),
+            _pairCard(context),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -148,6 +150,65 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
   }
 
   /// 接收状态：本机名称、保存位置与地址只显示一次。
+  Widget _pairCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final code = _c.currentPairingCode;
+    final spaced = '${code.substring(0, 3)} ${code.substring(3)}';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('配对码', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                Text('${_c.pairingSecondsLeft}s 后更换',
+                    style: TextStyle(fontSize: 12, color: scheme.outline)),
+                IconButton(
+                  tooltip: '更换配对码',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _c.regeneratePairingCode,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            Text(
+              spaced,
+              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 4),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '在另一台设备上点击“输入配对码”，输入上面的数字即可自动找到并配对。',
+              style: TextStyle(fontSize: 12, color: scheme.outline),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _c.pairing ? '${_c.pairStatus} ${(_c.pairProgress * 100).round()}%' : '',
+                    style: TextStyle(fontSize: 12, color: scheme.outline),
+                  ),
+                ),
+                FilledButton.tonal(
+                  onPressed: _c.pairing ? null : () => showPairDialog(context, _c),
+                  child: const Text('输入配对码'),
+                ),
+              ],
+            ),
+            if (_c.pairing) ...[
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: _c.pairProgress),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _receiveCard(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ips = _c.localIps;
@@ -323,4 +384,40 @@ class _DeviceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 输入对方显示的 6 位配对码，并在同一网络内查找、配对。结果通过 SnackBar 提示。
+Future<void> showPairDialog(BuildContext context, LinkController c) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final input = TextEditingController();
+  final text = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('输入配对码'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('输入对方屏幕上显示的 6 位数字。两台设备需要在同一网络（同一 Wi-Fi 或同一虚拟局域网）。'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: input,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            decoration: const InputDecoration(hintText: '例如 123456'),
+            onSubmitted: (v) => Navigator.of(ctx).pop(v),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+        FilledButton(onPressed: () => Navigator.of(ctx).pop(input.text), child: const Text('配对')),
+      ],
+    ),
+  );
+  // 同 showManualConnectDialog：不手动 dispose，避免退场动画期间引用失效。
+  if (text == null || text.trim().isEmpty) return;
+  final result = await c.pairByCode(text);
+  messenger?.showSnackBar(SnackBar(content: Text(result)));
 }
