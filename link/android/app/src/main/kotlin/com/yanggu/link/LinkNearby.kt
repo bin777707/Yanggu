@@ -47,8 +47,8 @@ class LinkNearby(private val context: Context, messenger: BinaryMessenger) {
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
     private var joinCb: ConnectivityManager.NetworkCallback? = null
 
-    // 测试用公司 ID（蓝牙 SIG 保留给测试）。正式发布前应替换为自己申请的 ID。
-    private val companyId = 0xFFFF
+    // 自用的厂商 ID（0x4C4E，ASCII "LN"）。仅供个人使用；公开发布前需向蓝牙 SIG 申请正式 ID。
+    private val companyId = 0x4C4E
     private val magic: Byte = 0x4C // 'L'
 
     init {
