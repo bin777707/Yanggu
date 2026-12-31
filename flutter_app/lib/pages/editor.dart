@@ -17,22 +17,41 @@ void openDetail(BuildContext context, Store store, VoidCallback changed, String 
   Navigator.push(context, slideRoute(DetailPage(store: store, changed: changed, id: id)));
 }
 
+/// 文字段开头的零宽哨兵：光标在段首按退格时，哨兵被删，据此与上一段合并（手机软键盘也能检测到）
+const String kSentinel = '\u200B';
+
 /// 笔记中的一个段落：文字段，或引用 images 中的某一张照片（按索引）
 class _NoteBlock {
   _NoteBlock.text(String text)
-      : ctrl = TextEditingController(text: text),
-        imageIndex = null;
+      : imageIndex = null,
+        ctrl = null,
+        focus = FocusNode(),
+        last = '' {
+    final v = '$kSentinel${text.replaceAll(kSentinel, '')}';
+    ctrl = TextEditingController(text: v);
+    last = v;
+  }
 
   _NoteBlock.image(int index)
       : ctrl = null,
-        imageIndex = index;
+        imageIndex = index,
+        focus = FocusNode(),
+        last = '';
 
   TextEditingController? ctrl;
   int? imageIndex;
+  final FocusNode focus;
+  String last; // 上一次的文字（用于判断哨兵是否被删）
 
   bool get isImage => imageIndex != null;
 
-  void dispose() => ctrl?.dispose();
+  /// 文字段的真实内容（不含哨兵）
+  String get plain => ctrl == null ? '' : ctrl!.text.replaceAll(kSentinel, '');
+
+  void dispose() {
+    ctrl?.dispose();
+    focus.dispose();
+  }
 }
 
 /// 记录：写日记 / 写笔记（同一页内切换）；编辑已有记录时类型不可更改
@@ -59,6 +78,7 @@ class _EditorPageState extends State<EditorPage> {
   late String time;
   late String kind; // 'diary' 或 'note'
   late List<_NoteBlock> blocks;
+  _NoteBlock? _focusedBlock; // 最近一次获得光标的文字段：照片插入到这里
 
   bool get isNew => widget.diary == null;
   bool get isNote => kind == 'note';
@@ -109,7 +129,7 @@ class _EditorPageState extends State<EditorPage> {
   /// 笔记的纯文字（用于列表预览与搜索）
   String _noteText() => blocks
       .where((b) => !b.isImage)
-      .map((b) => b.ctrl!.text.trim())
+      .map((b) => b.plain.trim())
       .where((s) => s.isNotEmpty)
       .join('\n');
 
@@ -120,7 +140,7 @@ class _EditorPageState extends State<EditorPage> {
       if (b.isImage) {
         if (b.imageIndex! < images.length) out.add({'t': 'i', 'i': b.imageIndex});
       } else {
-        final v = b.ctrl!.text;
+        final v = b.plain;
         if (v.trim().isNotEmpty) out.add({'t': 'x', 'v': v});
       }
     }
@@ -150,6 +170,83 @@ class _EditorPageState extends State<EditorPage> {
 
   void _addTextBlock() {
     setState(() => blocks.add(_NoteBlock.text('')));
+  }
+
+  /// 照片插入到光标所在的位置：光标在段中间时，该段拆成前后两段，照片位于中间
+  void _placeImageInNote(int k) {
+    var idx = _focusedBlock == null ? -1 : blocks.indexOf(_focusedBlock!);
+    if (idx < 0) idx = blocks.length - 1;
+    final b = blocks[idx];
+    final img = _NoteBlock.image(k);
+    if (b.isImage) {
+      blocks.insertAll(idx + 1, [img, _NoteBlock.text('')]);
+    } else {
+      final t = b.ctrl!.text;
+      var pos = b.ctrl!.selection.baseOffset;
+      if (pos < 1 || pos > t.length) pos = t.length;
+      final before = t.substring(0, pos);
+      final after = t.substring(pos);
+      b.ctrl!.value = TextEditingValue(text: before, selection: TextSelection.collapsed(offset: before.length));
+      b.last = before;
+      blocks.insertAll(idx + 1, [img, _NoteBlock.text(after)]);
+    }
+    _focusedBlock = blocks[blocks.indexOf(img) + 1];
+  }
+
+  /// 文字段内容变化：回车拆段；段首退格与上一段合并（上一段是照片则删除照片）
+  void _onNoteTextChanged(_NoteBlock b, String v) {
+    final idx = blocks.indexOf(b);
+    if (idx < 0) return;
+    _focusedBlock = b;
+    if (v.contains('\n')) {
+      final parts = v.split('\n');
+      final head = '$kSentinel${parts.first.replaceAll(kSentinel, '')}';
+      b.ctrl!.value = TextEditingValue(text: head, selection: TextSelection.collapsed(offset: head.length));
+      b.last = head;
+      final fresh = [for (final s in parts.skip(1)) _NoteBlock.text(s)];
+      setState(() => blocks.insertAll(idx + 1, fresh));
+      if (fresh.isNotEmpty) {
+        _focusedBlock = fresh.last;
+        fresh.last.focus.requestFocus();
+      }
+      return;
+    }
+    if (!v.startsWith(kSentinel)) {
+      // 哨兵被删：只有“恰好删掉开头哨兵”才算段首退格，否则（如选中后输入）补回哨兵
+      if (b.last.startsWith(kSentinel) && v == b.last.substring(1) && idx > 0) {
+        _mergeBackward(b, v);
+        return;
+      }
+      final fixed = '$kSentinel${v.replaceAll(kSentinel, '')}';
+      b.ctrl!.value = TextEditingValue(text: fixed, selection: TextSelection.collapsed(offset: fixed.length));
+      b.last = fixed;
+      setState(() {});
+      return;
+    }
+    b.last = v;
+    setState(() {});
+  }
+
+  /// 段首退格：上一段是照片则删除该照片；上一段是文字则两段合并，光标停在合并处
+  void _mergeBackward(_NoteBlock b, String content) {
+    final idx = blocks.indexOf(b);
+    final prev = blocks[idx - 1];
+    if (prev.isImage) {
+      _removeImage(prev.imageIndex!);
+      final fixed = '$kSentinel$content';
+      b.ctrl!.value = TextEditingValue(text: fixed, selection: const TextSelection.collapsed(offset: 1));
+      b.last = fixed;
+      setState(() {});
+      return;
+    }
+    final joinAt = prev.ctrl!.text.length;
+    final joined = prev.ctrl!.text + content;
+    prev.ctrl!.value = TextEditingValue(text: joined, selection: TextSelection.collapsed(offset: joinAt));
+    prev.last = joined;
+    setState(() => blocks.remove(b));
+    WidgetsBinding.instance.addPostFrameCallback((_) => b.dispose());
+    _focusedBlock = prev;
+    prev.focus.requestFocus();
   }
 
   /// 删除一张照片：同时移除引用它的段落，并修正其余段落的索引
@@ -233,10 +330,8 @@ class _EditorPageState extends State<EditorPage> {
     if (picked.length > 1 && mounted) toast(context, '正在处理 ${picked.length} 张照片…');
     for (final x in picked) {
       images.add(await widget.store.importImage(x.path));
-      if (isNote) blocks.add(_NoteBlock.image(images.length - 1));
+      if (isNote && mounted) setState(() => _placeImageInNote(images.length - 1));
     }
-    // 笔记：照片之后留一个文字段，方便接着写
-    if (isNote && blocks.last.isImage) blocks.add(_NoteBlock.text(''));
     await widget.store.purgeTemp();
     if (mounted) setState(() {});
   }
@@ -394,14 +489,18 @@ class _EditorPageState extends State<EditorPage> {
     }
     return TextField(
       controller: b.ctrl,
+      focusNode: b.focus,
       minLines: 1,
       maxLines: null,
-      onChanged: (_) => setState(() {}),
+      onChanged: (v) => _onNoteTextChanged(b, v),
+      onTap: () {
+        _focusedBlock = b;
+      },
       style: bodyStyle(size: 16.5),
       decoration: InputDecoration(
         isCollapsed: true,
         border: InputBorder.none,
-        hintText: idx == 0 ? '写点什么…文字和图片可以交替穿插' : null,
+        hintText: idx == 0 && b.plain.isEmpty ? '写点什么…文字和图片可以交替穿插' : null,
         hintStyle: TextStyle(color: pal.muted, fontSize: 15, height: 1.6),
         contentPadding: const EdgeInsets.symmetric(vertical: 6),
       ),
