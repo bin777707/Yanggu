@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
@@ -23,6 +24,7 @@ import okio.IOException
 import app.aether.core.exceptions.resolve.ExceptionResolver
 import app.aether.core.model.LocalMangaSource
 import app.aether.core.os.NetworkState
+import app.aether.core.util.ext.isNetworkError
 import app.aether.core.util.ext.printStackTraceDebug
 import app.aether.core.util.ext.throttle
 import app.aether.parsers.model.MangaPage
@@ -40,6 +42,9 @@ class PageViewModel(
 
 	private val scope = loader.loaderScope + Dispatchers.Main.immediate
 	private var job: Job? = null
+
+	/** Watches a network-type page failure and reloads the page once the link is back. */
+	private var recoveryJob: Job? = null
 	private var cachedBounds: Rect? = null
 	private val pageHold = PageHold<Uri>(loader::retainPage, loader::releasePage)
 
@@ -48,6 +53,7 @@ class PageViewModel(
 	fun isLoading() = job?.isActive == true
 
 	fun onBind(page: MangaPage) {
+		recoveryJob?.cancel()
 		val prevJob = job
 		state.value = PageState.Empty
 		cachedBounds = null
@@ -80,6 +86,7 @@ class PageViewModel(
 	}
 
 	fun onRecycle() {
+		recoveryJob?.cancel()
 		state.value = PageState.Empty
 		cachedBounds = null
 		job?.cancel()
@@ -166,11 +173,51 @@ class PageViewModel(
 			e.printStackTraceDebug()
 			pageHold.releaseHeld()
 			state.value = PageState.Error(e)
-			// A missing/corrupt local file is not a connectivity failure. Waiting for a
-			// network callback here leaves offline books stuck in a permanent retry state.
-			if (e is IOException && data.source != LocalMangaSource && !networkState.value) {
-				networkState.awaitForConnection()
-				retry(data, isFromUser = false)
+			// Connectivity-type failures recover by themselves: reload the page once
+			// the link is back. [NetworkState] only tracks the transport, so an outage
+			// behind an associated Wi-Fi (uplink dead, transport still up) never flips
+			// the state flow — the recovery watcher then falls back to a bounded
+			// backoff poll. A missing/corrupt local file is not a connectivity
+			// failure: waiting for a network callback there leaves offline books
+			// stuck in a permanent retry state.
+			if (e.isNetworkError() && data.source != LocalMangaSource) {
+				armNetworkRecovery(data)
+			}
+		}
+	}
+
+	/**
+	 * Watches a network-type page failure and reloads the page once connectivity
+	 * returns. When [NetworkState] can observe the outage (the transport actually
+	 * went away) the reload fires immediately on reconnection; otherwise the
+	 * watcher polls with an exponential backoff capped at one attempt per minute,
+	 * so a flapped uplink recovers within a minute without hammering a dead host.
+	 * Cancelled by onBind/onRecycle; exits once the page is no longer showing a
+	 * recoverable network error (recovered, resolved by hand, or a different
+	 * non-network failure that must not be retried blindly).
+	 */
+	private fun armNetworkRecovery(page: MangaPage) {
+		if (recoveryJob?.isActive == true) return
+		recoveryJob = scope.launch {
+			var delayMs = RECOVERY_DELAY_INITIAL_MS
+			while (isActive) {
+				val error = (state.value as? PageState.Error)?.error
+				if (error == null || !error.isNetworkError()) return@launch
+				if (job?.isActive == true) {
+					// A load attempt is already in flight (the one that just failed is
+					// still finishing, or the user tapped retry) — wait for its outcome.
+					job?.join()
+				} else {
+					if (!networkState.value) {
+						networkState.awaitForConnection()
+					} else {
+						delay(delayMs)
+						if (delayMs < RECOVERY_DELAY_MAX_MS) delayMs *= 2
+					}
+					if (!isActive) return@launch
+					retry(page, isFromUser = false)
+					job?.join()
+				}
 			}
 		}
 	}
@@ -197,3 +244,6 @@ class PageViewModel(
 		}
 	}
 }
+
+private const val RECOVERY_DELAY_INITIAL_MS = 3_000L
+private const val RECOVERY_DELAY_MAX_MS = 60_000L
