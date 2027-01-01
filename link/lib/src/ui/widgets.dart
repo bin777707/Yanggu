@@ -384,8 +384,9 @@ class _TransferTileState extends State<TransferTile> {
                   ),
                   if (r.active) ...[
                     const SizedBox(height: 6),
+                    // 等待确认时没有传输进度，用不确定态条，避免把倒计时当作进度。
                     LinearProgressIndicator(
-                      value: waiting ? left / total : r.progress,
+                      value: waiting ? null : r.progress,
                     ),
                   ],
                 ],

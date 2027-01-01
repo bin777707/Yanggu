@@ -497,7 +497,7 @@ class _AppearanceCard extends StatelessWidget {
             const SizedBox(height: 10),
             _PaletteCollapsible(
               selectedId: s.darkTheme,
-              palettes: kPalettes,
+              palettes: [for (final p in kPalettes) if (p.dark) p],
               onSelect: (id) => controller.updateAppearance(darkTheme: id),
             ),
             const SizedBox(height: 16),
@@ -585,8 +585,6 @@ class _PaletteCollapsible extends StatefulWidget {
 }
 
 class _PaletteCollapsibleState extends State<_PaletteCollapsible> {
-  bool _open = false;
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -594,51 +592,34 @@ class _PaletteCollapsibleState extends State<_PaletteCollapsible> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () => setState(() => _open = !_open),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(color: current.primary, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 10),
-                Text(current.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                const Spacer(),
-                Text(
-                  _open ? '收起' : '更换（${widget.palettes.length} 套）',
-                  style: TextStyle(fontSize: 12.5, color: scheme.outline),
-                ),
-                Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: scheme.outline),
-              ],
-            ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(color: current.primary, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 10),
+              Text(current.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Text('${widget.palettes.length} 套', style: TextStyle(fontSize: 12.5, color: scheme.outline)),
+            ],
           ),
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 460),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _open
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final p in widget.palettes)
-                        _PaletteChip(
-                          palette: p,
-                          selected: p.id == widget.selectedId,
-                          onTap: () => widget.onSelect(p.id),
-                        ),
-                    ],
-                  ),
-                )
-              : const SizedBox(width: double.infinity),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final p in widget.palettes)
+              _PaletteChip(
+                palette: p,
+                selected: p.id == widget.selectedId,
+                onTap: () => widget.onSelect(p.id),
+              ),
+          ],
         ),
       ],
     );
