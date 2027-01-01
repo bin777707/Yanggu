@@ -30,7 +30,7 @@ class _NearbySheetState extends State<_NearbySheet> {
   bool _busy = false;
 
   void _toast(String text) {
-    widget.messenger?.showSnackBar(SnackBar(content: Text(text)));
+    showAppToastVia(widget.messenger, text);
   }
 
   Future<void> _toggleHotspot(bool on) async {
@@ -82,7 +82,7 @@ class _NearbySheetState extends State<_NearbySheet> {
     }
     if (!mounted) return;
     nav.pop();
-    messenger?.showSnackBar(SnackBar(content: Text(result)));
+    showAppToastVia(messenger, result);
   }
 
   @override

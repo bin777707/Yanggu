@@ -32,7 +32,7 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    showAppToast(context, text);
   }
 
   Future<void> _sendTo(Device d) async {
@@ -143,7 +143,7 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
             if (records.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text('还没有传输记录', style: TextStyle(color: scheme.outline)),
+                child: RiseIn(child: Text('还没有传输记录', style: TextStyle(color: scheme.outline))),
               )
             else
               for (final r in records)
@@ -282,7 +282,7 @@ Future<void> showManualConnectDialog(BuildContext context, LinkController c) asy
   if (text == null || text.trim().isEmpty) return;
   final msg = await c.addManual(text);
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  showAppToast(context, msg);
 }
 
 class _DeviceCard extends StatelessWidget {
@@ -372,7 +372,7 @@ class _PairSheetState extends State<_PairSheet> {
     final result = await widget.controller.pairByCode(text);
     if (!mounted) return;
     nav.pop();
-    widget.messenger?.showSnackBar(SnackBar(content: Text(result)));
+    showAppToastVia(widget.messenger, result);
   }
 
   @override

@@ -289,10 +289,10 @@ class LinkRoute<T> extends PageRouteBuilder<T> {
         );
 }
 
-/// 传输记录卡片（发送 / 接收共用）。
 /// 等待对方确认的最长时间（秒）。LanChat 为 120 秒，Link / LocalSend 为 90 秒。
 int acceptWaitSeconds(TransferRecord r) => r.protocol == kProtoLanChat ? 120 : 90;
 
+/// 传输记录卡片（发送 / 接收共用）。
 class TransferTile extends StatefulWidget {
   const TransferTile({super.key, required this.record, this.onCancel});
 
@@ -410,12 +410,12 @@ class _TransferTileState extends State<TransferTile> {
 Future<void> openReceivedFile(BuildContext context, String path) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (!File(path).existsSync()) {
-    messenger?.showSnackBar(const SnackBar(content: Text('文件已不存在，可能被移动或删除')));
+    showAppToastVia(messenger, '文件已不存在，可能被移动或删除');
     return;
   }
   final error = await openFileExternally(path);
   if (error != null) {
-    messenger?.showSnackBar(SnackBar(content: Text('无法打开文件：$error')));
+    showAppToastVia(messenger, '无法打开文件：$error');
   }
 }
 
@@ -562,6 +562,139 @@ class ProtocolPicker extends StatelessWidget {
           children: [label, Icon(Icons.arrow_drop_down, size: 16, color: scheme.primary)],
         ),
       ),
+    );
+  }
+}
+
+/// 轻提示（仿书忆 shuyiToast）：底部居中，180 毫秒淡入；1900 毫秒后开始 300 毫秒淡出；2200 毫秒后从浮层移除。
+void showAppToast(BuildContext context, String message) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  late final OverlayEntry entry;
+  var removed = false;
+  void remove() {
+    if (removed) return;
+    removed = true;
+    entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (ctx) => Positioned(
+      left: 0,
+      right: 0,
+      bottom: MediaQuery.paddingOf(ctx).bottom + (kDesktopUi ? 32 : 112),
+      child: IgnorePointer(
+        child: Center(child: _ToastBubble(message: message, onRemove: remove)),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+}
+
+/// 用 messenger 弹出轻提示；messenger 为空或页面已关闭时静默忽略。
+void showAppToastVia(ScaffoldMessengerState? messenger, String message) {
+  if (messenger == null || !messenger.mounted) return;
+  showAppToast(messenger.context, message);
+}
+
+class _ToastBubble extends StatefulWidget {
+  const _ToastBubble({required this.message, required this.onRemove});
+
+  final String message;
+  final VoidCallback onRemove;
+
+  @override
+  State<_ToastBubble> createState() => _ToastBubbleState();
+}
+
+class _ToastBubbleState extends State<_ToastBubble> {
+  bool _shown = false;
+  bool _fading = false;
+  final List<Timer> _timers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _shown = true);
+    });
+    _timers.add(Timer(const Duration(milliseconds: 1900), () {
+      if (mounted) setState(() => _fading = true);
+    }));
+    _timers.add(Timer(const Duration(milliseconds: 2200), () {
+      if (mounted) widget.onRemove();
+    }));
+  }
+
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final visible = _shown && !_fading;
+    final d = _fading ? const Duration(milliseconds: 300) : kFast;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: AnimatedOpacity(
+        opacity: visible ? 1 : 0,
+        duration: d,
+        curve: Curves.easeOutCubic,
+        child: AnimatedSlide(
+          offset: visible ? Offset.zero : const Offset(0, 0.3),
+          duration: d,
+          curve: Curves.easeOutCubic,
+          child: Material(
+            color: scheme.inverseSurface,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Text(
+                widget.message,
+                style: TextStyle(color: scheme.onInverseSurface, fontSize: 14),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 空状态内容上浮淡入：520 毫秒，上浮 12 像素（书忆“空状态”动效）。
+class RiseIn extends StatefulWidget {
+  const RiseIn({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<RiseIn> createState() => _RiseInState();
+}
+
+class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: kListIn)..forward();
+  late final Animation<double> _t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (context, child) => Opacity(
+        opacity: _t.value,
+        child: Transform.translate(offset: Offset(0, (1 - _t.value) * 12), child: child),
+      ),
+      child: widget.child,
     );
   }
 }

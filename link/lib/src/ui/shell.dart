@@ -182,7 +182,15 @@ class _OfferDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final names = offer.records.take(5).map((r) => '· ${r.fileName}（${formatBytes(r.totalBytes)}）').join('\n');
     final more = offer.records.length > 5 ? '\n…共 ${offer.records.length} 个文件' : '';
-    return AlertDialog(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        // 返回键 = 拒绝，并关闭弹窗；否则弹窗关闭后请求仍在队列中，会立即重新弹出
+        controller.resolveOffer(offer, false);
+        Navigator.of(context).pop();
+      },
+      child: AlertDialog(
       icon: const DeviceAvatar(type: 'desktop', size: 56),
       title: Text('${offer.from.alias} 想发送文件'),
       content: Column(
@@ -215,6 +223,7 @@ class _OfferDialog extends StatelessWidget {
           child: const Text('接收'),
         ),
       ],
+      ),
     );
   }
 }

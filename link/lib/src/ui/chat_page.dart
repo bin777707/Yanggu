@@ -194,7 +194,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    showAppToast(context, text);
   }
 
   Future<void> _send() async {
@@ -291,7 +291,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
             Expanded(
               child: messages.isEmpty
                   ? Center(
-                      child: Text('还没有消息，打个招呼吧 👋', style: TextStyle(color: scheme.outline)),
+                      child: RiseIn(child: Text('还没有消息，打个招呼吧 👋', style: TextStyle(color: scheme.outline))),
                     )
                   : ListView.builder(
                       reverse: true,

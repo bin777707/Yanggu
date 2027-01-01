@@ -19,7 +19,7 @@ class SettingsPage extends StatelessWidget {
   final LinkController controller;
 
   void _snack(BuildContext context, String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    showAppToast(context, text);
   }
 
   Future<void> _editAlias(BuildContext context) async {
@@ -238,7 +238,7 @@ class SettingsPage extends StatelessWidget {
                         ? (v) async {
                             final msg = await controller.setBluetoothDiscovery(v);
                             if (!context.mounted) return;
-                            ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(msg)));
+                            showAppToastVia(ScaffoldMessenger.maybeOf(context), msg);
                           }
                         : null,
                   ),
