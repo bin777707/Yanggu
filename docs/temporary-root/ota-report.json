@@ -1,17 +1,23 @@
 {
-  "generated_at": "2027-01-01T19:51:35Z",
-  "run_url": "https://github.com/bin777707/Yanggu/actions/runs/53188101873",
+  "generated_at": "2027-01-01T19:54:42Z",
+  "run_url": "https://github.com/bin777707/Yanggu/actions/runs/53190754278",
   "job": {
-    "note": "改这个文件会触发 GitHub Actions 重新下载并抽取 boot.img（push 触发）。url 换成任意 OPPO/官方 OTA 直链即可。",
+    "note": "改这个文件会触发 GitHub Actions 重新抽取 boot.img（push 触发）。allow_full_download 默认 false：这个 CDN 只有约 500 KB/s，整包 6.7 GB 要 3 小时以上，没必要。",
     "url": "https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip",
     "ucfp": "UCFP:01e61893-9bf2-42d9-a91f-2342344ce9fc-1798831451711",
     "expected_device": "OPPO K10 Pro 5G (OP529B / PGIM10)",
     "expected_version": "PGIM10_13.1.0.192(CN01)",
     "partition": "boot",
     "expect_kernel": "5.4.233-qgki-22709-g578111018ad8",
-    "allow_full_download": true,
+    "allow_full_download": false,
     "list_only": false
   },
   "artifacts": {},
-  "range_log_tail": "远端文件大小：6742233748 字节（6.28 GB）\nzip 条目数：5（zip64=True）\n  META-INF/com/android/metadata              method=0         993 ->        993\n  META-INF/com/android/metadata.pb           method=0         833 ->        833\n  payload.bin                                method=0  6742228172 -> 6742228172\n  payload_properties.txt                     method=0         356 ->        356\n  META-INF/com/android/otacert               method=8         990 ->       1424\npayload.bin 数据起点：2030\nTraceback (most recent call last):\n  File \"/home/runner/work/Yanggu/Yanggu/docs/temporary-root/remote_ota_fetch.py\", line 414, in <module>\n    sys.exit(main())\n             ~~~~^^\n  File \"/home/runner/work/Yanggu/Yanggu/docs/temporary-root/remote_ota_fetch.py\", line 359, in main\n    payload = RemotePayload(rr, base, payload_entry.csize)\n  File \"/home/runner/work/Yanggu/Yanggu/docs/temporary-root/remote_ota_fetch.py\", line 277, in __init__\n    raise ValueError(\"manifest 大小异常：%d\" % self.manifest_size)\nValueError: manifest 大小异常：10300580071261339648\n"
+  "profile": {
+    "url": "https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip",
+    "remote_size": 6742233748,
+    "error": "扫描头部 [8388608, 33554432, 67108864, 134217728] 字节未找到合法 payload（最后一次错误：manifest 大小异常：10300580071261339648）"
+  },
+  "range_log_tail": "按 zip 偏移读取 payload 失败：manifest 大小异常：10300580071261339648（改用扫描）\n错误：扫描头部 [8388608, 33554432, 67108864] 字节未找到合法 payload（最后一次错误：manifest 大小异常：10300580071261339648）\n远端文件大小：6742233748 字节（6.28 GiB）\nzip 条目数：5（zip64=True，中央目录 424 字节 @ 6742231680）\n  META-INF/com/android/metadata                  method=0         993 ->        993\n  META-INF/com/android/metadata.pb               method=0         833 ->        833\n  payload.bin                                    method=0  6742228172 -> 6742228172\n  payload_properties.txt                         method=0         356 ->        356\n  META-INF/com/android/otacert                   method=8         990 ->       1424\n扫描前 8.0 MB 找 payload 起点…\n扫描前 32.0 MB 找 payload 起点…\n扫描前 64.0 MB 找 payload 起点…\n",
+  "scan_log_tail": "错误：扫描头部 [8388608, 33554432, 67108864, 134217728] 字节未找到合法 payload（最后一次错误：manifest 大小异常：10300580071261339648）\n远端文件大小：6742233748 字节（6.28 GiB）\n扫描前 8.0 MB 找 payload 起点…\n扫描前 32.0 MB 找 payload 起点…\n扫描前 64.0 MB 找 payload 起点…\n扫描前 128.0 MB 找 payload 起点…\n"
 }
