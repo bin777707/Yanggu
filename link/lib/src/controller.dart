@@ -412,6 +412,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
   /// 保存后立即同步屏幕方向与桌面图标（仅 Android）。
   Future<void> updateAppearance({
     String? theme,
+    String? darkTheme,
     String? themeMode,
     bool? pureBlack,
     String? orientation,
@@ -419,6 +420,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     bool? iconSync,
   }) async {
     if (theme != null) _settings.theme = theme;
+    if (darkTheme != null) _settings.darkTheme = darkTheme;
     if (themeMode != null) _settings.themeMode = themeMode;
     if (pureBlack != null) _settings.pureBlack = pureBlack;
     if (orientation != null) _settings.orientation = orientation;

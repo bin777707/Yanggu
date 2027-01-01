@@ -239,7 +239,8 @@ class _AppSideBarState extends State<AppSideBar> {
 
   Widget _item(int i, bool active) {
     final item = widget.items[i];
-    final color = active ? kPal.primary : kPal.muted;
+    // 侧栏可读性：选中用 deep（亮暗两种模式都与底色形成足够对比），未选中用正文色，避免发灰看不清。
+    final color = active ? kPal.deep : kPal.ink.withValues(alpha: 0.62);
     return Expanded(
       child: PressScale(
         scale: 0.92,
@@ -257,9 +258,9 @@ class _AppSideBarState extends State<AppSideBar> {
             AnimatedDefaultTextStyle(
               duration: kFast,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 color: color,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               ),
               child: Text(item.label),
             ),
@@ -318,7 +319,8 @@ class _AppSideBarState extends State<AppSideBar> {
                     height: indicatorH,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: p.soft,
+                        // 选中底：主色的淡叠加，比 soft 更明显，在深色卡片上也能看清
+                        color: p.primary.withValues(alpha: p.dark ? 0.24 : 0.16),
                         borderRadius: BorderRadius.circular(22),
                       ),
                     ),

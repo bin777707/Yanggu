@@ -48,12 +48,11 @@ class _LinkAppState extends State<LinkApp> {
       listenable: widget.controller,
       builder: (context, _) {
         final s = widget.controller.settings;
-        final p = paletteById(s.theme);
-        final key = '${p.id}|${s.themeMode}|${s.pureBlack}';
+        final key = '${s.theme}|${s.darkTheme}|${s.themeMode}|${s.pureBlack}';
         if (key != _themeKey) {
           _themeKey = key;
-          _lightPal = resolvePalette(p, dark: false, pureBlack: s.pureBlack);
-          _darkPal = resolvePalette(p, dark: true, pureBlack: s.pureBlack);
+          _lightPal = resolvePalette(paletteById(s.theme), dark: false, pureBlack: s.pureBlack);
+          _darkPal = resolvePalette(paletteById(s.darkTheme), dark: true, pureBlack: s.pureBlack);
           _lightTheme = buildAppTheme(_lightPal!);
           _darkTheme = buildAppTheme(_darkPal!);
         }

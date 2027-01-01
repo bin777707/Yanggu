@@ -484,11 +484,20 @@ class _AppearanceCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+            Text('浅色配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
             const SizedBox(height: 10),
             _PaletteCollapsible(
               selectedId: s.theme,
+              palettes: [for (final p in kPalettes) if (!p.dark) p],
               onSelect: (id) => controller.updateAppearance(theme: id),
+            ),
+            const SizedBox(height: 12),
+            Text('深色配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+            const SizedBox(height: 10),
+            _PaletteCollapsible(
+              selectedId: s.darkTheme,
+              palettes: kPalettes,
+              onSelect: (id) => controller.updateAppearance(darkTheme: id),
             ),
             const SizedBox(height: 16),
             Text('明暗', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
@@ -549,9 +558,10 @@ class _AppearanceCard extends StatelessWidget {
 
 /// 配色面板：默认折叠，只显示当前配色；展开时高度动画 460 毫秒，列出全部 19 套。
 class _PaletteCollapsible extends StatefulWidget {
-  const _PaletteCollapsible({required this.selectedId, required this.onSelect});
+  const _PaletteCollapsible({required this.selectedId, required this.palettes, required this.onSelect});
 
   final String selectedId;
+  final List<AppPalette> palettes;
   final ValueChanged<String> onSelect;
 
   @override
@@ -584,7 +594,7 @@ class _PaletteCollapsibleState extends State<_PaletteCollapsible> {
                 Text(current.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                 const Spacer(),
                 Text(
-                  _open ? '收起' : '更换（${kPalettes.length} 套）',
+                  _open ? '收起' : '更换（${widget.palettes.length} 套）',
                   style: TextStyle(fontSize: 12.5, color: scheme.outline),
                 ),
                 Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: scheme.outline),
@@ -603,7 +613,7 @@ class _PaletteCollapsibleState extends State<_PaletteCollapsible> {
                     spacing: 10,
                     runSpacing: 10,
                     children: [
-                      for (final p in kPalettes)
+                      for (final p in widget.palettes)
                         _PaletteChip(
                           palette: p,
                           selected: p.id == widget.selectedId,

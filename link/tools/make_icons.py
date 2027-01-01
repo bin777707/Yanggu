@@ -13,7 +13,7 @@
 """
 import os
 import re
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 THEME = os.path.join(ROOT, 'lib/src/theme.dart')
@@ -88,6 +88,24 @@ def render(bg, fg, size):
     canvas = Image.new('RGB', (size, size), bg)
     canvas.paste(Image.new('RGB', mask.size, fg), place(size, mask), mask)
     return canvas
+
+
+# 圆角比例：接近系统图标的超椭圆外形（约 22%）。用于不做自适应裁切的图标（PNG 兜底、Windows ico），
+# 使这些图标显示为圆角方形而不是生硬的方块。自适应图标（anydpi-v26）仍保持满版，由启动器裁切。
+CORNER = 0.2237
+
+
+def round_corners(img, frac=CORNER):
+    """把图片裁成圆角方形（透明角），4 倍超采样以保证边缘平滑。"""
+    size = img.size[0]
+    k = 4
+    m = Image.new('L', (size * k, size * k), 0)
+    ImageDraw.Draw(m).rounded_rectangle(
+        [0, 0, size * k - 1, size * k - 1], radius=int(size * k * frac), fill=255)
+    m = m.resize((size, size), Image.LANCZOS)
+    out = img.convert('RGBA')
+    out.putalpha(m)
+    return out
 
 
 def render_transparent(fg, size):
@@ -220,7 +238,7 @@ def main():
     master = render(WHITE, master_fg, 1024)
     os.makedirs(os.path.join(ROOT, 'assets/icon'), exist_ok=True)
     master.save(os.path.join(ROOT, 'assets/icon/app_icon.png'))
-    master.save(os.path.join(ROOT, 'launcher/windows/app_icon.ico'),
+    round_corners(master).save(os.path.join(ROOT, 'launcher/windows/app_icon.ico'),
                 sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
     # 清理旧的无后缀变体 mipmap
@@ -242,7 +260,7 @@ def main():
                 names.append('ic_launcher.png')
             for dens, px in DENSITY.items():
                 for name in names:
-                    big.resize((px, px), Image.LANCZOS).save(os.path.join(RES, f'mipmap-{dens}', name))
+                    round_corners(big.resize((px, px), Image.LANCZOS)).save(os.path.join(RES, f'mipmap-{dens}', name))
 
     # 启动页：底色 + 居中链条（亮：teal 配色 bg；暗：黑）
     splash_light = teal['bg']

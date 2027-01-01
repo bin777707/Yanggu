@@ -13,7 +13,8 @@ const MethodChannel _launcherChannel = MethodChannel('link/launcher_icon');
 Future<void> applyPlatformAppearance(LinkSettings s) async {
   await _applyOrientation(s.orientation);
   final dark = effectiveDark(s);
-  final p = paletteById(s.theme);
+  // 明暗各用自己的配色：窗口底色与桌面图标都跟随当前实际的明暗。
+  final p = paletteById(dark ? s.darkTheme : s.theme);
   await _setWindowBackground(resolvePalette(p, dark: dark, pureBlack: s.pureBlack).bg);
   if (s.iconSync) await _syncLauncherIcon('${p.id}_${dark ? 'dark' : 'light'}');
 }

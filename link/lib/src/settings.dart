@@ -21,10 +21,11 @@ class LinkSettings {
     this.retentionDays = 30,
     this.maxMessagesPerConv = 500,
     this.theme = 'teal',
+    this.darkTheme = 'teal',
     this.themeMode = 'system',
     this.pureBlack = false,
     this.orientation = 'auto',
-    this.sideBarOnRight = false,
+    this.sideBarOnRight = true, // 与书忆一致：横屏侧栏默认在右侧
     this.iconSync = true,
     List<String>? protocolOrder,
     this.vpnCompat = true,
@@ -65,6 +66,9 @@ class LinkSettings {
 
   /// 配色 id（见 theme.dart）。
   String theme;
+
+  /// 深色模式下使用的配色（与浅色模式的 theme 分开选择）。
+  String darkTheme;
 
   /// 明暗模式：system / light / dark。
   String themeMode;
@@ -111,6 +115,7 @@ class LinkSettings {
         'retentionDays': retentionDays,
         'maxMessagesPerConv': maxMessagesPerConv,
         'theme': theme,
+        'darkTheme': darkTheme,
         'themeMode': themeMode,
         'pureBlack': pureBlack,
         'orientation': orientation,
@@ -137,6 +142,7 @@ class LinkSettings {
       retentionDays: j['retentionDays'] as int? ?? fallback.retentionDays,
       maxMessagesPerConv: j['maxMessagesPerConv'] as int? ?? fallback.maxMessagesPerConv,
       theme: j['theme'] as String? ?? fallback.theme,
+      darkTheme: j['darkTheme'] as String? ?? j['theme'] as String? ?? fallback.darkTheme,
       themeMode: j['themeMode'] as String? ?? fallback.themeMode,
       pureBlack: j['pureBlack'] as bool? ?? fallback.pureBlack,
       orientation: j['orientation'] as String? ?? fallback.orientation,
