@@ -145,30 +145,18 @@ def is_printable_name(b: bytes) -> bool:
 # payload.bin
 # --------------------------------------------------------------------------
 
-class Payload:
-    """AOSP update_engine payload.bin（OTA 全量包里的主数据文件）。"""
+class PayloadBase:
+    """AOSP update_engine payload 的公共逻辑（解析 manifest、按分区还原）。
 
-    def __init__(self, path: str):
-        self.path = path
-        self.size = os.path.getsize(path)
-        with open(path, "rb") as f:
-            magic = f.read(4)
-            if magic != PAYLOAD_MAGIC:
-                raise ValueError(
-                    "不是 payload.bin（magic=%r，应为 b'CrAU'）。"
-                    "若是 OPPO ozip/加密包，需先用官方工具解包。" % magic)
-            version = struct.unpack("<Q", f.read(8))[0]
-            manifest_size = struct.unpack("<Q", f.read(8))[0]
-            sig_size = 0
-            if version >= 2:
-                sig_size = struct.unpack("<I", f.read(4))[0]
-            self.version = version
-            self.header_size = 4 + 8 + 8 + (4 if version >= 2 else 0)
-            manifest_blob = f.read(manifest_size)
-        self.sig_size = sig_size
-        self.manifest_size = manifest_size
-        self.data_start = self.header_size + manifest_size + sig_size
-        self.manifest = self._parse_manifest(manifest_blob)
+    子类只需提供 `_read_data(offset, length)`：本地文件或 HTTP Range 都行，
+    这样子类和远程流式提取（remote_ota_fetch.py）能共用同一套解析代码。
+    """
+
+    manifest: Dict[str, Any]
+    data_start: int
+    version: int
+    manifest_size: int
+    sig_size: int
 
     # -- manifest ---------------------------------------------------------
     def _parse_manifest(self, blob: bytes) -> Dict[str, Any]:
@@ -275,12 +263,7 @@ class Payload:
         return out
 
     def _read_data(self, offset: int, length: int) -> bytes:
-        with open(self.path, "rb") as f:
-            f.seek(self.data_start + offset)
-            data = f.read(length)
-        if len(data) != length:
-            raise IOError("数据段截断（可能在下载未完成）")
-        return data
+        raise NotImplementedError
 
     def extract(self, name: str, out_path: str) -> Dict[str, Any]:
         part = self.partitions.get(name)
@@ -329,6 +312,40 @@ class Payload:
             f.write(data)
         return {"partition": name, "extracted_bytes": len(data),
                 "sha256": hashlib.sha256(data).hexdigest()}
+
+
+class Payload(PayloadBase):
+    """本地 payload.bin（OTA 包内的主数据文件）。"""
+
+    def __init__(self, path: str):
+        self.path = path
+        self.size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            magic = f.read(4)
+            if magic != PAYLOAD_MAGIC:
+                raise ValueError(
+                    "不是 payload.bin（magic=%r，应为 b'CrAU'）。"
+                    "若是 OPPO ozip/加密包，需先用官方工具解包。" % magic)
+            version = struct.unpack("<Q", f.read(8))[0]
+            manifest_size = struct.unpack("<Q", f.read(8))[0]
+            sig_size = 0
+            if version >= 2:
+                sig_size = struct.unpack("<I", f.read(4))[0]
+            self.version = version
+            self.header_size = 4 + 8 + 8 + (4 if version >= 2 else 0)
+            manifest_blob = f.read(manifest_size)
+        self.sig_size = sig_size
+        self.manifest_size = manifest_size
+        self.data_start = self.header_size + manifest_size + sig_size
+        self.manifest = self._parse_manifest(manifest_blob)
+
+    def _read_data(self, offset: int, length: int) -> bytes:
+        with open(self.path, "rb") as f:
+            f.seek(self.data_start + offset)
+            data = f.read(length)
+        if len(data) != length:
+            raise IOError("数据段截断（可能在下载未完成）")
+        return data
 
 
 # --------------------------------------------------------------------------
