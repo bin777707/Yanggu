@@ -67,7 +67,6 @@ class EditorPage extends StatefulWidget {
 }
 
 class _EditorPageState extends State<EditorPage> {
-  late final TextEditingController content;
   late final TextEditingController tags;
   late String mood;
   late String weather;
@@ -95,7 +94,6 @@ class _EditorPageState extends State<EditorPage> {
   void initState() {
     super.initState();
     final d = widget.diary;
-    content = TextEditingController(text: d?.content ?? '');
     tags = TextEditingController(text: d == null ? '' : d.tags.join(' '));
     mood = d?.mood ?? 'happy';
     weather = d?.weather ?? 'sunny';
@@ -115,12 +113,17 @@ class _EditorPageState extends State<EditorPage> {
         }
       }
     }
-    if (blocks.isEmpty) blocks.add(_NoteBlock.text(''));
+    // 旧记录没有段落数据：正文成为第一段，未被段落引用的照片接在末尾
+    if (blocks.isEmpty && (d?.content ?? '').isNotEmpty) blocks.add(_NoteBlock.text(d!.content));
+    final used = {for (final b in blocks) if (b.isImage) b.imageIndex};
+    for (var i = 0; i < images.length; i++) {
+      if (!used.contains(i)) blocks.add(_NoteBlock.image(i));
+    }
+    if (blocks.isEmpty || blocks.last.isImage) blocks.add(_NoteBlock.text(''));
   }
 
   @override
   void dispose() {
-    content.dispose();
     tags.dispose();
     for (final b in blocks) {
       b.dispose();
@@ -149,25 +152,12 @@ class _EditorPageState extends State<EditorPage> {
     return out;
   }
 
-  /// 切换写日记 / 写笔记：正文与照片会带过去
+  /// 切换写日记 / 写笔记：两者共用同一套段落编辑器，正文与照片原样保留
   void _switchKind(String k) {
     if (k == kind) return;
     setState(() {
       _kindDir = k == 'note' ? 1 : -1;
-      if (k == 'note') {
-        _listKey = GlobalKey<AnimatedListState>();
-        blocks = [_NoteBlock.text(content.text)];
-        for (var i = 0; i < images.length; i++) {
-          blocks.add(_NoteBlock.image(i));
-        }
-        blocks.add(_NoteBlock.text(''));
-      } else {
-        content.text = _noteText();
-        for (final b in blocks) {
-          b.dispose();
-        }
-        blocks = [_NoteBlock.text('')];
-      }
+      _listKey = GlobalKey<AnimatedListState>(); // 新卡片使用新的列表 key
       kind = k;
     });
   }
@@ -374,11 +364,18 @@ class _EditorPageState extends State<EditorPage> {
       ),
     );
     if (t == null || !mounted) return;
-    final current = content.text.trimRight();
-    final next = current.isEmpty ? t.body : '$current\n\n${t.body}';
     setState(() {
-      content.text = next;
-      content.selection = TextSelection.collapsed(offset: next.length);
+      final last = blocks.last;
+      if (!last.isImage && last.plain.trim().isEmpty) {
+        // 末尾是空段：直接套用
+        last.ctrl!.value = TextEditingValue(text: '$kSentinel${t.body}', selection: TextSelection.collapsed(offset: t.body.length + 1));
+        last.last = last.ctrl!.text;
+        _focusedBlock = last;
+      } else {
+        final nb = _NoteBlock.text(t.body);
+        _insertBlocks(blocks.length, [nb]);
+        _focusedBlock = nb;
+      }
     });
   }
 
@@ -388,14 +385,14 @@ class _EditorPageState extends State<EditorPage> {
     if (picked.length > 1 && mounted) toast(context, '正在处理 ${picked.length} 张照片…');
     for (final x in picked) {
       images.add(await widget.store.importImage(x.path));
-      if (isNote && mounted) setState(() => _placeImageInNote(images.length - 1));
+      if (mounted) setState(() => _placeImageInNote(images.length - 1));
     }
     await widget.store.purgeTemp();
     if (mounted) setState(() {});
   }
 
   void _save() {
-    final text = isNote ? _noteText() : content.text.trim();
+    final text = _noteText();
     if (text.isEmpty && images.isEmpty) {
       toast(context, '先写一点什么吧');
       return;
@@ -403,7 +400,7 @@ class _EditorPageState extends State<EditorPage> {
     final tagList = tags.text.split(RegExp(r'\s+')).map((t) => t.replaceFirst('#', '').trim()).where((t) => t.isNotEmpty).toList();
     final now = DateTime.now().millisecondsSinceEpoch;
     final store = widget.store;
-    final blockData = isNote ? _noteBlocksJson() : <Map<String, dynamic>>[];
+    final blockData = _noteBlocksJson();
     if (isNew) {
       store.data.diaries.insert(
         0,
@@ -472,82 +469,7 @@ class _EditorPageState extends State<EditorPage> {
         ),
       );
 
-  /// 写日记：正文 + 照片缩略图
-  Widget _diaryCard() {
-    final wordCount = content.text.replaceAll(RegExp(r'\s'), '').runes.length;
-    return cardBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _dateRow(),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: TextField(
-              controller: content,
-              minLines: 7,
-              maxLines: null,
-              onChanged: (_) => setState(() {}),
-              style: bodyStyle(size: 16.5),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: '今天有什么想记下来的？\n一句心情、一段散步、一点温柔…',
-                hintStyle: TextStyle(color: pal.muted, fontSize: 15, height: 1.6),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              ScriptText('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
-              const Spacer(),
-              filledButton('模板', _pickTemplate, ghost: true),
-              const SizedBox(width: 8),
-              filledButton('＋ 添加图片', _pickPhotos, ghost: true),
-            ],
-          ),
-          AnimatedSize(
-            clipBehavior: Clip.none, // 不裁剪：卡片阴影要完整显示
-            duration: kMid,
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: images.isEmpty
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (var i = 0; i < images.length; i++)
-                          // 每张照片以路径为 key：新增的照片从小到大缩放淡入，其余照片平滑让位
-                          TweenAnimationBuilder<double>(
-                            key: ValueKey(images[i]),
-                            tween: Tween(begin: 0.0, end: 1.0),
-                            duration: kMid,
-                            curve: Curves.easeOutBack,
-                            builder: (ctx, t, child) => Opacity(
-                              opacity: t.clamp(0.0, 1.0),
-                              child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
-                            ),
-                            child: Stack(
-                              children: [
-                                SizedBox(width: 96, height: 96, child: diaryImage(images[i], height: 96, radius: 12)),
-                                _removeBadge(() => _removeImage(i)),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 写笔记单个段落：文字框，或一张可删除的照片
+  /// 单个段落（写日记与写笔记共用）：文字框，或一张可删除的照片
   Widget _noteBlockView(int idx) {
     final b = blocks[idx];
     if (b.isImage) {
@@ -577,7 +499,7 @@ class _EditorPageState extends State<EditorPage> {
       decoration: InputDecoration(
         isCollapsed: true,
         border: InputBorder.none,
-        hintText: idx == 0 && b.plain.isEmpty ? '写点什么…文字和图片可以交替穿插' : null,
+        hintText: idx == 0 && b.plain.isEmpty && blocks.length == 1 ? (isNote ? '写点什么…文字和图片可以交替穿插' : '今天有什么想记下来的？') : null,
         hintStyle: TextStyle(color: pal.muted, fontSize: 15, height: 1.6),
         contentPadding: const EdgeInsets.symmetric(vertical: 6),
       ),
@@ -605,6 +527,10 @@ class _EditorPageState extends State<EditorPage> {
             children: [
               ScriptText('$wordCount 字', style: TextStyle(fontSize: 12.5, color: pal.muted)),
               const Spacer(),
+              if (!isNote) ...[
+                filledButton('模板', _pickTemplate, ghost: true),
+                const SizedBox(width: 8),
+              ],
               filledButton('＋ 图片', _pickPhotos, ghost: true),
             ],
           ),
@@ -709,7 +635,7 @@ class _EditorPageState extends State<EditorPage> {
                       duration: kMid,
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.topCenter,
-                      child: slideSwitcher(key: kind, dir: _kindDir, child: isNote ? _noteCard() : _diaryCard()),
+                      child: slideSwitcher(key: kind, dir: _kindDir, child: _noteCard()),
                     ),
                     const SizedBox(height: 14),
                     _metaCard(),
@@ -793,8 +719,8 @@ class _DetailPageState extends State<DetailPage> {
                         const SizedBox(height: 10),
                         Row(children: [moodBadge(d.mood), const SizedBox(width: 8), weatherTag(d.weather), const SizedBox(width: 8), softPill(d.category), const SizedBox(width: 8), ScriptText(m.label, style: TextStyle(fontSize: 12, color: pal.muted))]),
                         const SizedBox(height: 16),
-                        if (d.kind == 'note' && d.blocks.isNotEmpty) ...[
-                          // 笔记：按段落顺序显示，文字与照片交错
+                        if (d.blocks.isNotEmpty) ...[
+                          // 按段落顺序显示，文字与照片交错
                           for (final b in d.blocks)
                             if (b['t'] == 'i') ...[
                               if ((b['i'] as num).toInt() < d.images.length) ...[
