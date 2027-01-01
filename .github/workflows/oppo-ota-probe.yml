@@ -11,7 +11,7 @@ on:
       - docs/temporary-root/probe-trigger.txt
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: oppo-ota-probe
@@ -102,3 +102,36 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
           path: probe/
+
+      - name: 把探针结果写进仓库（方便直接读，不依赖 artifact）
+        if: always()
+        run: |
+          {
+            echo "# OPPO OTA 直链探针结果"
+            echo
+            echo "生成的运行：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '## HEAD'
+            echo '```'
+            head -40 probe/head.txt 2>/dev/null || echo '(无)'
+            echo '```'
+            echo '## Range'
+            echo '```'
+            grep -iE 'HTTP/|content-range|accept-ranges|content-length|http=|speed=|Warning' probe/range.txt 2>/dev/null | head -60 || echo '(无)'
+            echo '```'
+            echo '## 内容判断'
+            echo '```'
+            head -80 probe/verdict.txt 2>/dev/null || echo '(无)'
+            echo '```'
+          } > docs/temporary-root/probe-report.md
+          cat docs/temporary-root/probe-report.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/temporary-root/probe-report.md
+          if git diff --cached --quiet; then
+            echo "结果无变化，跳过提交"
+            exit 0
+          fi
+          git commit -m "chore(temporary-root): OTA probe report (${{ github.run_id }})"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"
