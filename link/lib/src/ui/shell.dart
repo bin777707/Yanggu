@@ -82,17 +82,25 @@ class _LinkShellState extends State<LinkShell> {
             // t：0 竖屏，1 横屏。侧栏宽度与底栏高度按 t 插值，切换方向时布局平滑过渡。
             final railW = AppSideBar.width * t;
             final barH = AppBottomBar.height * (1 - t);
+            final mq = MediaQuery.of(context);
             return Scaffold(
               body: Stack(
                 children: [
+                  // 内容延伸到底栏下方；底栏高度作为底部 padding 注入，
+                  // 让列表滚动到可见区域上方，输入框等固定控件不被遮挡（与 书忆 一致）。
                   Positioned(
                     top: 0,
-                    bottom: barH,
+                    bottom: 0,
                     left: right ? 0 : railW,
                     right: right ? railW : 0,
-                    child: SafeArea(
-                      bottom: false,
-                      child: _PageStack(index: _index, pages: pages),
+                    child: MediaQuery(
+                      data: mq.copyWith(
+                        padding: mq.padding.copyWith(bottom: mq.padding.bottom + barH),
+                      ),
+                      child: SafeArea(
+                        bottom: false,
+                        child: _PageStack(index: _index, pages: pages),
+                      ),
                     ),
                   ),
                   Positioned(
