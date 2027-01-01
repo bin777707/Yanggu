@@ -83,14 +83,32 @@ jobs:
           echo "流式抽取退出码：$rc"
           exit 0
 
-      - name: 兜底：整包下载 + 本地解包
+      - name: 二次尝试：头部扫描定位 payload
         if: steps.range.outputs.rc != '0'
+        id: scan
+        run: |
+          set +e
+          python3 docs/temporary-root/remote_ota_fetch.py \
+            --url "${{ steps.job.outputs.url }}" \
+            --partition "${{ steps.job.outputs.partition }}" \
+            --expect-kernel "${{ steps.job.outputs.expect_kernel }}" \
+            --find-payload \
+            --scan-windows 8388608,33554432,67108864,134217728 \
+            --boot-out "$OUT_DIR/boot.img" \
+            --out "$OUT_DIR/profile.json" 2>&1 | tee "$OUT_DIR/scan.log"
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "头部扫描退出码：$rc"
+          exit 0
+
+      - name: 兜底：整包下载 + 本地解包（默认关闭，CDN 慢时不要开）
+        if: steps.range.outputs.rc != '0' && steps.scan.outputs.rc != '0' && steps.job.outputs.allow_full == '1'
         run: |
           set -euo pipefail
-          echo "Range 方案未成功（rc=${{ steps.range.outputs.rc }}），改用整包下载"
+          echo "两种 Range 方案都未成功，改用整包下载（可能非常慢）"
           df -h / || true
           curl -L --fail --retry 5 --retry-delay 5 --retry-all-errors \
-            -C - --connect-timeout 30 --speed-time 120 --speed-limit 10240 \
+            -C - --connect-timeout 30 \
             -o "$OUT_DIR/ota.zip" "${{ steps.job.outputs.url }}"
           ls -l "$OUT_DIR/ota.zip"
           python3 docs/temporary-root/extract_boot_profile.py \
@@ -125,6 +143,9 @@ jobs:
           if os.path.exists(os.path.join(out, "range.log")):
               report["range_log_tail"] = open(os.path.join(out, "range.log"),
                                               encoding="utf-8", errors="replace").read()[-4000:]
+          if os.path.exists(os.path.join(out, "scan.log")):
+              report["scan_log_tail"] = open(os.path.join(out, "scan.log"),
+                                             encoding="utf-8", errors="replace").read()[-4000:]
           if os.path.exists(os.path.join(out, "full.log")):
               report["full_log_tail"] = open(os.path.join(out, "full.log"),
                                              encoding="utf-8", errors="replace").read()[-4000:]
@@ -163,6 +184,7 @@ jobs:
             out/profile.json
             out/probe.log
             out/range.log
+            out/scan.log
             out/full.log
 
       - name: 回写报告到仓库

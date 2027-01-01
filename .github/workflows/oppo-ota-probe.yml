@@ -76,6 +76,23 @@ jobs:
             strings -n 6 "$OUT_DIR/tail1m.bin" 2>/dev/null | head -40 || true
           } 2>&1 | tee "$OUT_DIR/verdict.txt"
 
+      - name: 运行提取器（只读探针：zip 路线 + 头部扫描路线）
+        continue-on-error: true
+        run: |
+          URL=$(cat "$OUT_DIR/url.txt" | sed 's/^URL=//')
+          {
+            echo '=== zip 路线 ==='
+            timeout 600 python3 docs/temporary-root/remote_ota_fetch.py \
+              --url "$URL" --list-only --tail-window 4194304 \
+              --out "$OUT_DIR/list-zip.json" 2>&1 || echo "zip 路线退出码=$?"
+            echo
+            echo '=== 头部扫描路线（--find-payload）==='
+            timeout 900 python3 docs/temporary-root/remote_ota_fetch.py \
+              --url "$URL" --list-only --find-payload \
+              --scan-windows 8388608,33554432 \
+              --out "$OUT_DIR/list-scan.json" 2>&1 || echo "扫描路线退出码=$?"
+          } 2>&1 | tee "$OUT_DIR/extract.log"
+
       - name: 写入 Job Summary
         if: always()
         run: |
@@ -122,6 +139,10 @@ jobs:
             echo '## 内容判断'
             echo '```'
             head -80 probe/verdict.txt 2>/dev/null || echo '(无)'
+            echo '```'
+            echo '## 提取器探针'
+            echo '```'
+            head -200 probe/extract.log 2>/dev/null || echo '(无)'
             echo '```'
           } > docs/temporary-root/probe-report.md
           cat docs/temporary-root/probe-report.md

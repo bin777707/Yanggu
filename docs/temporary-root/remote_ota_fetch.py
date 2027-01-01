@@ -2,24 +2,27 @@
 # -*- coding: utf-8 -*-
 """只下载「需要的那几十 MB」：从远端 OTA 直链里流式抽取 boot / init_boot 镜像。
 
-原理：OTA 全量包是 zip，里面的 payload.bin 基本都以「存储(STORED)」方式存放。
-所以我们只需三个小 HTTP Range 请求：
-    1) 文件尾部 1~2 MB  ->  zip 中央目录，拿到 payload.bin 的偏移与大小
-    2) payload 头部 + manifest（几十 KB） -> 知道 boot 分区的数据在哪儿
-    3) boot 分区数据（约 100 MB） -> 直接按 extent 拼回 boot.img
-即使原包 8 GB，也只需要下载几十至一百多 MB，CI runner 的磁盘和带宽都扛得住。
+原理：官方 OTA 里的 payload.bin 通常以「存储(STORED)」方式放在 zip 中，因此只需要
+几次 HTTP Range 请求，就能把 boot 分区拼回来（大约 100 MB 以内），不必整包下载。
 
-依赖：仅标准库（同目录的 extract_boot_profile.py 复用 protobuf/boot.img 解析）。
+两条定位路线：
+  A. 标准 zip：读尾部 EOCD / ZIP64 → 中央目录 → payload.bin 的偏移与大小
+  B. 兜底扫描（--find-payload 或 zip 结构异常时）：在文件头部窗口里扫 "CrAU" 魔数，
+     校验 payload 头部与 manifest，直接定位 payload 起点
+     （OPPO 的 component-ota 包尾部常带自身签名/加密尾，EOCD 不一定好解析）
+
+依赖：仅标准库（同目录 extract_boot_profile.py 复用 protobuf / boot.img 解析）。
 
 用法：
   python3 remote_ota_fetch.py --url <OTA直链> --partition boot \
       --boot-out boot.img --out profile.json \
       --expect-kernel 5.4.233-qgki-22709-g578111018ad8
 
-  # 只探针：看大小、是否支持 Range、zip 里有哪些文件
+  # 只探针：文件大小、zip 条目、payload 分区与操作类型
   python3 remote_ota_fetch.py --url <OTA直链> --list-only
 
-  # 服务器不支持 Range 时，交给 --full-download 走整包下载
+  # 强制走头部扫描（不管 zip 结构是否可解析）
+  python3 remote_ota_fetch.py --url <OTA直链> --find-payload --list-only
 """
 
 from __future__ import annotations
@@ -47,12 +50,17 @@ from extract_boot_profile import (  # noqa: E402
     parse_boot_image,
 )
 
-USER_AGENT = "Mozilla/5.0 (Linux; Android 13; PGIM10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+USER_AGENT = ("Mozilla/5.0 (Linux; Android 13; PGIM10) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36")
 
 
 class RangeUnsupported(RuntimeError):
     pass
 
+
+# --------------------------------------------------------------------------
+# HTTP Range
+# --------------------------------------------------------------------------
 
 class RangeReader:
     """带重试的最小 HTTP Range 读取器。"""
@@ -66,7 +74,7 @@ class RangeReader:
         self.bytes_downloaded = 0
         self.requests = 0
 
-    def _request(self, headers: Dict[str, str], method: str = "GET") -> urllib.request.addinfourl:
+    def _request(self, headers: Dict[str, str], method: str = "GET") -> Any:
         req = urllib.request.Request(self.url, headers=headers, method=method)
         return urllib.request.urlopen(req, timeout=self.timeout)
 
@@ -118,7 +126,6 @@ class RangeReader:
                     if resp.status == 206:
                         body = resp.read()
                     elif resp.status == 200:
-                        # 服务器忽略 Range：把前面不需要的部分丢掉
                         if offset > 0:
                             raise RangeUnsupported(
                                 "服务器不支持 Range（200），无法只取尾部/局部数据")
@@ -180,35 +187,32 @@ def read_central_directory(rr: RangeReader, tail: int = 1 << 20) -> Tuple[List[Z
 
     idx = blob.rfind(b"PK\x05\x06")
     if idx < 0:
-        raise ValueError("尾部没有 zip EOCD 签名，可能不是 zip（或需要更大的尾部窗口）")
+        raise ValueError("尾部 %d 字节内没有 zip EOCD 签名（OPPO 的包常带加密尾，可改用 --find-payload）"
+                         % tail_len)
     eocd_off = base_of_tail + idx
     cd_size = _u32(blob, idx + 12)
     cd_offset = _u32(blob, idx + 16)
     entries = _u16(blob, idx + 10)
-
     info: Dict[str, Any] = {"eocd_offset": eocd_off, "zip64": False}
 
     if entries == 0xFFFF or cd_size == 0xFFFFFFFF or cd_offset == 0xFFFFFFFF:
         loc = blob.rfind(b"PK\x06\x07", 0, idx)
-        if loc < 0 and base_of_tail > 0:
-            # 定位器可能落在窗口外，单独取一次
+        z64_off = None
+        if loc >= 0:
+            z64_off = _u64(blob, loc + 8)
+        elif eocd_off >= 20:
             guard = rr.read(eocd_off - 20, 20)
             if guard[:4] == b"PK\x06\x07":
                 z64_off = _u64(guard, 8)
-                z64 = rr.read(z64_off, 56)
-                cd_size = _u64(z64, 40)
-                cd_offset = _u64(z64, 48)
-                entries = _u64(z64, 32)
-                info["zip64"] = True
-        elif loc >= 0:
-            z64_off = _u64(blob, loc + 8)
-            z64 = rr.read(z64_off, 56)
-            if z64[:4] != b"PK\x06\x06":
-                raise ValueError("ZIP64 EOCD 签名不符")
-            cd_size = _u64(z64, 40)
-            cd_offset = _u64(z64, 48)
-            entries = _u64(z64, 32)
-            info["zip64"] = True
+        if z64_off is None:
+            raise ValueError("声明为 ZIP64 但找不到 ZIP64 定位器")
+        z64 = rr.read(z64_off, 56)
+        if z64[:4] != b"PK\x06\x06":
+            raise ValueError("ZIP64 EOCD 签名不符")
+        cd_size = _u64(z64, 40)
+        cd_offset = _u64(z64, 48)
+        entries = _u64(z64, 32)
+        info["zip64"] = True
 
     info.update({"cd_offset": cd_offset, "cd_size": cd_size, "entries": entries,
                  "file_size": total})
@@ -226,7 +230,6 @@ def read_central_directory(rr: RangeReader, tail: int = 1 << 20) -> Tuple[List[Z
         lho = _u32(cd, pos + 42)
         name = cd[pos + 46:pos + 46 + nlen].decode("utf-8", "replace")
         extra = cd[pos + 46 + nlen:pos + 46 + nlen + elen]
-        # ZIP64 扩展字段 0x0001 按 usize/csize/lho 顺序补齐
         ep = 0
         while ep + 4 <= len(extra):
             tag = _u16(extra, ep)
@@ -262,25 +265,58 @@ def entry_data_start(rr: RangeReader, entry: ZipEntry) -> int:
 class RemotePayload(PayloadBase):
     """把远端 payload.bin 当成本地文件用（通过 Range 读取）。"""
 
-    def __init__(self, rr: RangeReader, base: int, limit: int):
+    def __init__(self, rr: RangeReader, base: int, limit: Optional[int] = None):
         self.rr = rr
         self.base = base
         self.limit = limit
         head = rr.read(base, 24)
         if head[:4] != PAYLOAD_MAGIC:
-            raise ValueError("远端 payload.bin 的 magic 不是 CrAU（拿到 %r）" % head[:4])
+            raise ValueError("远端 payload 的 magic 不是 CrAU（拿到 %r）" % head[:4])
         self.version = _u64(head, 4)
         self.manifest_size = _u64(head, 12)
         self.sig_size = _u32(head, 20) if self.version >= 2 else 0
         self.header_size = 24 if self.version >= 2 else 20
-        if self.manifest_size > (64 << 20):
+        if not (0 < self.manifest_size <= (64 << 20)):
             raise ValueError("manifest 大小异常：%d" % self.manifest_size)
         manifest = rr.read(base + self.header_size, self.manifest_size)
         self.data_start = base + self.header_size + self.manifest_size + self.sig_size
         self.manifest = self._parse_manifest(manifest)
+        if not self.manifest["partitions"]:
+            raise ValueError("manifest 里没有解析出任何分区")
 
     def _read_data(self, offset: int, length: int) -> bytes:
         return self.rr.read(self.data_start + offset, length)
+
+
+def find_payload_by_scan(rr: RangeReader, windows: List[int], verbose: bool = True) -> Tuple[RemotePayload, int]:
+    """在文件头部窗口里扫 CrAU，逐个校验，返回可用的 payload。"""
+    total = rr.size()
+    last_err: Optional[Exception] = None
+    for window in windows:
+        window = min(window, total)
+        if verbose:
+            print("扫描前 %.1f MB 找 payload 起点…" % (window / 1048576))
+        blob = rr.read(0, window)
+        pos = 0
+        while True:
+            idx = blob.find(PAYLOAD_MAGIC, pos)
+            if idx < 0:
+                break
+            pos = idx + 1
+            try:
+                payload = RemotePayload(rr, idx)
+            except Exception as exc:  # noqa: BLE001
+                last_err = exc
+                continue
+            if verbose:
+                print("在偏移 %d 找到合法 payload（version=%d, manifest=%d 字节, 分区 %d 个）"
+                      % (idx, payload.version, payload.manifest_size,
+                         len(payload.partitions)))
+            return payload, idx
+        if window >= total:
+            break
+    raise ValueError("扫描头部 %s 字节未找到合法 payload（最后一次错误：%s）"
+                     % (windows, last_err))
 
 
 # --------------------------------------------------------------------------
@@ -303,9 +339,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--out", default="profile.json")
     ap.add_argument("--expect-kernel", default="5.4.233-qgki-22709-g578111018ad8")
     ap.add_argument("--list-only", action="store_true")
-    ap.add_argument("--allow-full-download", action="store_true",
-                    help="Range 不可用时整包下载（在 CI 上配合 curl 使用更稳）")
+    ap.add_argument("--find-payload", action="store_true",
+                    help="跳过 zip 解析，直接在文件头部扫描 payload 起点")
     ap.add_argument("--tail-window", type=int, default=1 << 20)
+    ap.add_argument("--scan-windows", default="8388608,33554432,67108864",
+                    help="头部扫描窗口（字节，逗号分隔，从小到大）")
     args = ap.parse_args(argv)
 
     rr = RangeReader(args.url)
@@ -316,84 +354,119 @@ def main(argv: Optional[List[str]] = None) -> int:
     except Exception as exc:  # noqa: BLE001
         print("错误：无法访问该直链：%s" % exc, file=sys.stderr)
         return 2
-    print("远端文件大小：%s 字节（%.2f GB）" % (total, total / (1024 ** 3)))
+    print("远端文件大小：%s 字节（%.2f GiB）" % (total, total / (1024 ** 3)))
     report["remote_size"] = total
 
-    try:
-        entries, zipinfo = read_central_directory(rr, args.tail_window)
-    except RangeUnsupported as exc:
-        print("错误：%s" % exc, file=sys.stderr)
-        if args.allow_full_download:
-            print("请改用整包下载 + extract_boot_profile.py", file=sys.stderr)
-        return 3
-    except Exception as exc:  # noqa: BLE001
-        print("错误：解析 zip 失败：%s" % exc, file=sys.stderr)
-        return 3
+    entries: List[ZipEntry] = []
+    zip_error: Optional[str] = None
+    if not args.find_payload:
+        try:
+            entries, zipinfo = read_central_directory(rr, args.tail_window)
+            report["zip"] = zipinfo
+            report["entries"] = [e.as_dict() for e in entries[:300]]
+            print("zip 条目数：%d（zip64=%s，中央目录 %d 字节 @ %d）"
+                  % (zipinfo["entries"], zipinfo["zip64"], zipinfo["cd_size"], zipinfo["cd_offset"]))
+            for e in entries[:40]:
+                print("  %-46s method=%d  %10d -> %10d" % (e.name, e.method, e.csize, e.usize))
+            if len(entries) > 40:
+                print("  ... 其余 %d 项省略" % (len(entries) - 40))
+        except Exception as exc:  # noqa: BLE001
+            zip_error = str(exc)
+            report["zip_error"] = zip_error
+            print("zip 解析未成功：%s（将改用头部扫描）" % zip_error, file=sys.stderr)
 
-    report["zip"] = zipinfo
-    report["entries"] = [e.as_dict() for e in entries[:200]]
-    print("zip 条目数：%d（zip64=%s）" % (zipinfo["entries"], zipinfo["zip64"]))
-    for e in entries[:40]:
-        print("  %-42s method=%d  %10d -> %10d" % (e.name, e.method, e.csize, e.usize))
-    if len(entries) > 40:
-        print("  ... 其余 %d 项省略" % (len(entries) - 40))
+    # ---- 定位 payload ----
+    payload: Optional[RemotePayload] = None
+    payload_base: Optional[int] = None
+
+    payload_entry = pick_entry(entries, ["payload.bin"]) if entries else None
+    if payload_entry is not None and payload_entry.method == 0:
+        try:
+            base = entry_data_start(rr, payload_entry)
+            payload = RemotePayload(rr, base, payload_entry.csize)
+            payload_base = base
+            print("payload.bin 数据起点：%d（来自 zip 中央目录）" % base)
+        except Exception as exc:  # noqa: BLE001
+            print("按 zip 偏移读取 payload 失败：%s（改用扫描）" % exc, file=sys.stderr)
+            payload = None
+    elif payload_entry is not None:
+        msg = "zip 里的 payload.bin 是压缩存储（method=%d），无法局部解压" % payload_entry.method
+        report["payload_error"] = msg
+        print("错误：%s" % msg, file=sys.stderr)
+
+    boot_entry = pick_entry(entries, ["%s.img" % args.partition, "boot.img"]) if entries else None
+
+    if payload is None:
+        windows = [int(x) for x in args.scan_windows.split(",") if x.strip()]
+        try:
+            payload, payload_base = find_payload_by_scan(rr, windows)
+        except Exception as exc:  # noqa: BLE001
+            print("错误：%s" % exc, file=sys.stderr)
+            if boot_entry is not None and boot_entry.method == 0:
+                # 退化方案：zip 里直接就有 boot.img
+                base = entry_data_start(rr, boot_entry)
+                data = rr.read(base, boot_entry.usize)
+                with open(args.boot_out, "wb") as f:
+                    f.write(data)
+                print("已直接从 zip 取出 %s -> %s（%d 字节）"
+                      % (boot_entry.name, args.boot_out, len(data)))
+                return 0
+            report["error"] = str(exc)
+            with open(args.out, "w", encoding="utf-8") as f:
+                json.dump(report, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+            return 6
+
+    if payload_base is not None:
+        report["payload_base"] = payload_base
+    report["payload"] = {
+        "version": payload.version,
+        "manifest_size": payload.manifest_size,
+        "data_start": payload.data_start,
+        "partitions": payload.summary(),
+    }
+    print("payload 分区数：%d" % len(payload.partitions))
+    for item in payload.summary():
+        print("  %-26s %14d  %s" % (item["name"], item["size"], ",".join(item["encode"])))
 
     if args.list_only:
-        print(json.dumps(report, ensure_ascii=False, indent=2))
+        if payload is not None and args.partition in payload.partitions:
+            part = payload.partitions[args.partition]
+            data_len = sum(op["data_length"] for op in part["operations"])
+            print("\n分区 %s：%d 个操作，数据段合计 %.1f MB"
+                  % (args.partition, len(part["operations"]), data_len / 1048576))
+            kinds = sorted({OP_NAMES.get(op["type"], str(op["type"])) for op in part["operations"]})
+            print("操作类型：%s" % ",".join(kinds))
+        report["meta"] = {"bytes_downloaded": rr.bytes_downloaded, "requests": rr.requests}
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        print("\n本次下载 %.2f MB（%d 次请求）→ %s"
+              % (rr.bytes_downloaded / 1048576, rr.requests, args.out))
         return 0
 
-    payload_entry = pick_entry(entries, ["payload.bin"])
-    boot_entry = pick_entry(entries, ["%s.img" % args.partition, "boot.img"])
+    if args.partition not in payload.partitions:
+        print("错误：payload 里没有分区 %r" % args.partition, file=sys.stderr)
+        return 5
 
-    boot_path = args.boot_out
-    extracted_info: Optional[Dict[str, Any]] = None
+    try:
+        extracted_info = payload.extract(args.partition, args.boot_out)
+    except Exception as exc:  # noqa: BLE001
+        print("错误：提取失败：%s" % exc, file=sys.stderr)
+        report["error"] = str(exc)
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        return 7
+    print("已流式提取 %s -> %s（%d 字节）"
+          % (args.partition, args.boot_out, extracted_info["extracted_bytes"]))
 
-    if payload_entry is not None:
-        if payload_entry.method != 0:
-            print("错误：payload.bin 是压缩存储（method=%d），无法按 Range 局部解压。"
-                  "请整包下载后用 extract_boot_profile.py。" % payload_entry.method,
-                  file=sys.stderr)
-            return 4
-        base = entry_data_start(rr, payload_entry)
-        print("payload.bin 数据起点：%d" % base)
-        payload = RemotePayload(rr, base, payload_entry.csize)
-        report["payload"] = {
-            "version": payload.version,
-            "manifest_size": payload.manifest_size,
-            "data_start": payload.data_start,
-            "partitions": payload.summary(),
-        }
-        print("payload 分区数：%d" % len(payload.partitions))
-        for item in payload.summary():
-            print("  %-24s %14d  %s" % (item["name"], item["size"], ",".join(item["encode"])))
-        if args.partition not in payload.partitions:
-            print("错误：payload 里没有分区 %r" % args.partition, file=sys.stderr)
-            return 5
-        extracted_info = payload.extract(args.partition, boot_path)
-        print("已流式提取 %s -> %s（%d 字节，本次共下载 %d 字节）"
-              % (args.partition, boot_path, extracted_info["extracted_bytes"],
-                 rr.bytes_downloaded))
-    elif boot_entry is not None:
-        if boot_entry.method != 0:
-            print("错误：zip 里的 %s 是压缩存储，需要整包下载。" % boot_entry.name, file=sys.stderr)
-            return 4
-        base = entry_data_start(rr, boot_entry)
-        data = rr.read(base, boot_entry.usize)
-        with open(boot_path, "wb") as f:
-            f.write(data)
-        extracted_info = {"partition": boot_entry.name, "extracted_bytes": len(data),
-                         "sha256": hashlib.sha256(data).hexdigest()}
-        print("已提取 %s -> %s（%d 字节）" % (boot_entry.name, boot_path, len(data)))
-    else:
-        print("错误：zip 里既没有 payload.bin 也没有 boot.img。"
-              "可能是分卷/加密包，或条目命名不同（见上面的列表）。", file=sys.stderr)
-        return 6
-
-    profile = build_profile("remote-ota", None, boot_path, extracted_info, args.expect_kernel)
+    profile = build_profile("remote-ota", None, args.boot_out, extracted_info, args.expect_kernel)
     profile["adaptation_checklist"] = CHECKLIST
     profile["remote"] = {"url": args.url, "size": total,
                          "bytes_downloaded": rr.bytes_downloaded,
-                         "http_requests": rr.requests}
+                         "http_requests": rr.requests,
+                         "payload_base": payload_base}
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(profile, f, ensure_ascii=False, indent=2)
         f.write("\n")
@@ -403,9 +476,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("内核版本串：%s" % profile["kernel_release"])
     if "kernel_match" in profile:
         print("与目标内核一致：%s" % ("是 ✅" if profile["kernel_match"] else "否 ❌"))
-    print("boot.img SHA256：%s" % (profile.get("extracted", {}).get("sha256", "?")))
+    print("boot.img SHA256：%s" % extracted_info.get("sha256", "?"))
     print("本次下载总量：%.2f MB / %d 次请求"
-          % (rr.bytes_downloaded / (1024 ** 2), rr.requests))
+          % (rr.bytes_downloaded / 1048576, rr.requests))
     print("报告：%s" % args.out)
     return 0
 
