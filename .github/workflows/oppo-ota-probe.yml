@@ -1,0 +1,104 @@
+name: OPPO OTA probe
+
+# 快速探针：只花几十秒，确认直链是否可访问、是否支持 HTTP Range、内容是不是 zip。
+# 与 oppo-ota-extract.yml 互不影响（不同 workflow，独立并发组）。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/oppo-ota-probe.yml
+      - docs/temporary-root/probe-trigger.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oppo-ota-probe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      JOB_JSON: docs/temporary-root/ota-job.json
+      OUT_DIR: probe
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: HEAD
+        continue-on-error: true
+        run: |
+          mkdir -p "$OUT_DIR"
+          URL=$(python3 -c "import json,os;print(json.load(open(os.environ['JOB_JSON']))['url'])")
+          echo "URL=$URL" | tee "$OUT_DIR/url.txt"
+          echo '--- HEAD ---' | tee "$OUT_DIR/head.txt"
+          curl -sS -I -L --max-time 60 "$URL" 2>&1 | tee -a "$OUT_DIR/head.txt" || true
+
+      - name: Range 探测
+        continue-on-error: true
+        run: |
+          URL=$(cat "$OUT_DIR/url.txt" | sed 's/^URL=//')
+          {
+            echo '--- Range bytes=0-0 ---'
+            curl -sS -L --max-time 90 -H 'Range: bytes=0-0' -D - -o "$OUT_DIR/first1.bin" \
+              -w '\nhttp=%{http_code} size=%{size_download} time=%{time_total}\n' "$URL" || true
+            echo '--- Range bytes=0-1048575 ---'
+            curl -sS -L --max-time 180 -H 'Range: bytes=0-1048575' -D - -o "$OUT_DIR/head1m.bin" \
+              -w '\nhttp=%{http_code} size=%{size_download} speed=%{speed_download}B/s time=%{time_total}\n' "$URL" || true
+            echo '--- 尾部 1 MiB（用 HEAD 拿到的长度算，拿不到就跳过）---'
+            LEN=$(curl -sS -I -L --max-time 60 "$URL" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="content-length:"{v=$2} END{print v}')
+            echo "content-length=$LEN"
+            if [ -n "${LEN:-}" ] && [ "$LEN" -gt 1048576 ]; then
+              S=$((LEN-1048576))
+              curl -sS -L --max-time 300 -H "Range: bytes=$S-$((LEN-1))" -D - -o "$OUT_DIR/tail1m.bin" \
+                -w '\nhttp=%{http_code} size=%{size_download} speed=%{speed_download}B/s time=%{time_total}\n' "$URL" || true
+            fi
+          } 2>&1 | tee "$OUT_DIR/range.txt"
+
+      - name: 判断内容
+        continue-on-error: true
+        run: |
+          {
+            echo '--- 文件头 64 字节 ---'
+            xxd -l 64 "$OUT_DIR/head1m.bin" 2>/dev/null || true
+            echo '--- 文件尾 64 字节 ---'
+            tail -c 64 "$OUT_DIR/tail1m.bin" 2>/dev/null | xxd || true
+            echo '--- 头 1MiB 内的 zip / payload 签名 ---'
+            for sig in '504b0304' '504b0506' '43724155'; do
+              printf '%s: ' "$sig"
+              xxd -p "$OUT_DIR/head1m.bin" 2>/dev/null | tr -d '\n' | grep -o "$sig" | wc -l
+            done
+            echo '--- 尾部 1MiB 内的 EOCD 签名计数 ---'
+            xxd -p "$OUT_DIR/tail1m.bin" 2>/dev/null | tr -d '\n' | grep -o '504b0506' | wc -l
+            echo '--- 尾部 1MiB 内可读字符串（前 40 条）---'
+            strings -n 6 "$OUT_DIR/tail1m.bin" 2>/dev/null | head -40 || true
+          } 2>&1 | tee "$OUT_DIR/verdict.txt"
+
+      - name: 写入 Job Summary
+        if: always()
+        run: |
+          {
+            echo '## OPPO OTA 直链探针'
+            echo '```'
+            cat "$OUT_DIR/head.txt" 2>/dev/null | head -30
+            echo '```'
+            echo '### Range'
+            echo '```'
+            grep -E 'HTTP|Content-Range|Accept-Ranges|content-range|http=|content-length' "$OUT_DIR/range.txt" 2>/dev/null | head -40
+            echo '```'
+            echo '### 内容判断'
+            echo '```'
+            head -60 "$OUT_DIR/verdict.txt" 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传探针日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oppo-ota-probe-${{ github.run_id }}
+          if-no-files-found: warn
+          retention-days: 7
+          path: probe/
