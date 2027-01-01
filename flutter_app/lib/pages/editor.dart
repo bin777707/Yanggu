@@ -424,8 +424,8 @@ class _EditorPageState extends State<EditorPage> {
       final d = widget.diary!;
       d
         ..content = text
-        ..mood = mood
-        ..weather = weather
+        ..mood = isNote ? '' : mood
+        ..weather = isNote ? '' : weather
         ..category = category
         ..tags = tagList
         ..images = images
@@ -547,14 +547,14 @@ class _EditorPageState extends State<EditorPage> {
           children: [
             if (!isNote) ...[
               _title('此刻心情'),
-              _choices([for (final m in moods) choiceChip(m.label, mood == m.id, () => setState(() => mood = m.id), icon: m.icon)], 3),
+              _choices([for (final m in moods) choiceChip(m.label, mood == m.id, () => setState(() => mood = mood == m.id ? '' : m.id), icon: m.icon)], 3),
               const SizedBox(height: 18),
               _title('今日天气'),
-              _choices([for (final w in weathers) choiceChip(w.label, weather == w.id, () => setState(() => weather = w.id), icon: w.icon)], 3),
+              _choices([for (final w in weathers) choiceChip(w.label, weather == w.id, () => setState(() => weather = weather == w.id ? '' : w.id), icon: w.icon)], 3),
               const SizedBox(height: 18),
             ],
             _title('分类与标签'),
-            _choices([for (final c in widget.store.data.categories) choiceChip(c, category == c, () => setState(() => category = c))], 4),
+            _choices([for (final c in widget.store.data.categories) choiceChip(c, category == c, () => setState(() => category = category == c ? '' : c))], 4),
             const SizedBox(height: 12),
             Container(
               decoration: _boxDeco,
@@ -717,7 +717,12 @@ class _DetailPageState extends State<DetailPage> {
                       children: [
                         ScriptText(cnDate(d.date), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: pal.ink)),
                         const SizedBox(height: 10),
-                        Row(children: [moodBadge(d.mood), const SizedBox(width: 8), weatherTag(d.weather), const SizedBox(width: 8), softPill(d.category), const SizedBox(width: 8), ScriptText(m.label, style: TextStyle(fontSize: 12, color: pal.muted))]),
+                        Row(children: [
+                          moodBadge(d.isNote ? '' : d.mood),
+                          if (!d.isNote && d.weather.isNotEmpty) ...[const SizedBox(width: 8), weatherTag(d.weather)],
+                          if (d.category.isNotEmpty) ...[const SizedBox(width: 8), softPill(d.category)],
+                          if (d.countsForMood) ...[const SizedBox(width: 8), ScriptText(m.label, style: TextStyle(fontSize: 12, color: pal.muted))],
+                        ]),
                         const SizedBox(height: 16),
                         if (d.blocks.isNotEmpty) ...[
                           // 按段落顺序显示，文字与照片交错

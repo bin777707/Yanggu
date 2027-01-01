@@ -458,7 +458,12 @@ class Store {
       buf
         ..writeln('### ${dt.day} 日 ${weekNames[dt.weekday - 1]}$time')
         ..writeln()
-        ..writeln('心情 **${moodOf(d.mood).label}**　天气 **${weatherOf(d.weather).label}**　分类 **${d.category}**${d.favorite ? '　★ 收藏' : ''}')
+        ..writeln([
+          if (d.countsForMood) '心情 **${moodOf(d.mood).label}**',
+          if (!d.isNote && d.weather.isNotEmpty) '天气 **${weatherOf(d.weather).label}**',
+          if (d.category.isNotEmpty) '分类 **${d.category}**',
+          if (d.favorite) '★ 收藏',
+        ].join('　'))
         ..writeln();
       if (d.tags.isNotEmpty) {
         buf

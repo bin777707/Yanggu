@@ -20,11 +20,14 @@ class MoodPage extends StatefulWidget {
 
 class _MoodPageState extends State<MoodPage> {
   int rangeIndex = 1; // 默认本月
-  String filter = 'positive'; // positive / all / 具体情绪 id
+  String filter = 'positive'; // positive / all / note（笔记）/ 具体情绪 id
 
   RangeKind get range => RangeKind.values[rangeIndex];
 
-  List<Diary> _filtered(MoodReport report) {
+  List<Diary> _filtered(MoodReport report, List<Diary> all, DateTime now) {
+    if (filter == 'note') {
+      return all.where((d) => d.isNote && inRange(d, range, now)).toList().reversed.toList();
+    }
     final list = report.entries.where((d) {
       if (filter == 'all') return true;
       if (filter == 'positive') return positiveMoods.contains(d.mood);
@@ -39,7 +42,7 @@ class _MoodPageState extends State<MoodPage> {
     final all = widget.store.data.diaries;
     final report = buildReport(all, range, now);
     final habits = buildHabits(all, range, now);
-    final shown = _filtered(report);
+    final shown = _filtered(report, all, now);
     final curve = dailyCurve(all, now, 30);
 
     return Scaffold(
@@ -212,14 +215,17 @@ class _MoodPageState extends State<MoodPage> {
     final chips = <Widget>[
       choiceChip('积极情绪', filter == 'positive', () => setState(() => filter = 'positive'), iconData: Icons.wb_sunny_outlined),
       choiceChip('全部', filter == 'all', () => setState(() => filter = 'all'), iconData: Icons.all_inclusive),
+      choiceChip('笔记', filter == 'note', () => setState(() => filter = 'note'), iconData: Icons.edit_note_outlined),
       for (final m in moods)
         choiceChip(m.label, filter == m.id, () => setState(() => filter = m.id), icon: m.icon),
     ];
-    final emptyText = filter == 'positive'
-        ? '${range.label}还没有积极情绪的记录。从今天写下一件小确幸开始吧。'
-        : '${range.label}这一类情绪还没有记录。';
+    final emptyText = filter == 'note'
+        ? '${range.label}还没有笔记。'
+        : filter == 'positive'
+            ? '${range.label}还没有积极情绪的记录。从今天写下一件小确幸开始吧。'
+            : '${range.label}这一类情绪还没有记录。';
     return _card(
-      '回血小屋 · 只看${filter == 'positive' ? '积极情绪' : (filter == 'all' ? '全部' : moodOf(filter).label)}',
+      '回血小屋 · 只看${filter == 'positive' ? '积极情绪' : (filter == 'all' ? '全部' : (filter == 'note' ? '笔记' : moodOf(filter).label))}',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -241,7 +247,7 @@ class _MoodPageState extends State<MoodPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      moodBadge(d.mood),
+                      moodBadge(d.isNote ? '' : d.mood),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(

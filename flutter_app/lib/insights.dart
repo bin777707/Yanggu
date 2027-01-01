@@ -17,7 +17,7 @@ extension RangeKindX on RangeKind {
 }
 
 /// 正向情绪：用于「只看让我开心的事」
-const Set<String> positiveMoods = {'ecstasy', 'excited', 'happy', 'grateful'};
+const Set<String> positiveMoods = {'ecstasy', 'excited', 'happy', 'grateful', 'hopeful', 'motivated'};
 
 DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -70,7 +70,7 @@ class MoodReport {
 }
 
 MoodReport buildReport(List<Diary> all, RangeKind range, DateTime now) {
-  final entries = all.where((d) => inRange(d, range, now)).toList()
+  final entries = all.where((d) => d.countsForMood && inRange(d, range, now)).toList()
     ..sort((a, b) {
       final c = a.date.compareTo(b.date);
       return c != 0 ? c : a.time.compareTo(b.time);
@@ -179,7 +179,7 @@ String timeBucketOf(String time) {
 }
 
 Habits buildHabits(List<Diary> all, RangeKind range, DateTime now) {
-  final list = all.where((d) => inRange(d, range, now)).toList();
+  final list = all.where((d) => d.countsForMood && inRange(d, range, now)).toList();
   final buckets = <String, int>{'早晨': 0, '中午': 0, '下午': 0, '傍晚': 0, '深夜': 0};
   final wkSum = List<double>.filled(7, 0);
   final wkN = List<int>.filled(7, 0);
@@ -192,9 +192,11 @@ Habits buildHabits(List<Diary> all, RangeKind range, DateTime now) {
     final wd = parseDay(d.date).weekday - 1;
     wkSum[wd] += scoreOf(d.mood);
     wkN[wd]++;
-    wxSum[d.weather] = (wxSum[d.weather] ?? 0) + scoreOf(d.mood);
-    wxN[d.weather] = (wxN[d.weather] ?? 0) + 1;
-    cats[d.category] = (cats[d.category] ?? 0) + 1;
+    if (d.weather.isNotEmpty) {
+      wxSum[d.weather] = (wxSum[d.weather] ?? 0) + scoreOf(d.mood);
+      wxN[d.weather] = (wxN[d.weather] ?? 0) + 1;
+    }
+    if (d.category.isNotEmpty) cats[d.category] = (cats[d.category] ?? 0) + 1;
     chars += d.charCount;
   }
   final weekday = [for (var i = 0; i < 7; i++) wkN[i] == 0 ? null : wkSum[i] / wkN[i]];
@@ -225,7 +227,7 @@ Habits buildHabits(List<Diary> all, RangeKind range, DateTime now) {
 /// 最近 days 天每天的平均情绪（没有记录的天为 null），用于折线图
 List<double?> dailyCurve(List<Diary> all, DateTime now, int days) {
   final byDay = <String, List<double>>{};
-  for (final d in all) {
+  for (final d in all.where((d) => d.countsForMood)) {
     byDay.putIfAbsent(d.date, () => []).add(scoreOf(d.mood));
   }
   final today = _dayOnly(now);

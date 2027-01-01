@@ -215,6 +215,7 @@ Widget iconTap(IconData icon, VoidCallback onTap, {Color? color, double size = 2
 
 /// 心情：彩色圆形底 + Fluent 表情
 Widget moodBadge(String id) {
+  if (id.isEmpty) return const SizedBox.shrink();
   final m = moodOf(id);
   return AnimatedContainer(
     duration: kMid,
@@ -228,6 +229,7 @@ Widget moodBadge(String id) {
 
 /// 天气：Fluent 图标 + 文字标签
 Widget weatherTag(String id) {
+  if (id.isEmpty) return const SizedBox.shrink();
   final w = weatherOf(id);
   return Container(
     padding: const EdgeInsets.fromLTRB(6, 3, 9, 3),

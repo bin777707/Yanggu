@@ -180,12 +180,12 @@ class TimelinePageState extends State<TimelinePage> {
         children: [
           Row(
             children: [
-              moodBadge(d.mood),
+              moodBadge(d.isNote ? '' : d.mood),
               const SizedBox(width: 8),
-              weatherTag(d.weather),
+              weatherTag(d.isNote ? '' : d.weather),
               const Spacer(),
               if (d.favorite) const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.star_rounded, size: 18, color: Color(0xFFF1A80B))),
-              if (d.category != '日常') softPill(d.category, size: 11),
+              if (d.category.isNotEmpty && d.category != '日常') softPill(d.category, size: 11),
             ],
           ),
           const SizedBox(height: 10),
@@ -218,7 +218,7 @@ class TimelinePageState extends State<TimelinePage> {
           Row(
             children: [
               Expanded(child: ScriptText('${parseDay(d.date).month}月${parseDay(d.date).day}日', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.deep))),
-              moodBadge(d.mood),
+              moodBadge(d.isNote ? '' : d.mood),
             ],
           ),
           const SizedBox(height: 10),
@@ -230,7 +230,7 @@ class TimelinePageState extends State<TimelinePage> {
           const SizedBox(height: 10),
           Row(
             children: [
-              weatherTag(d.weather),
+              weatherTag(d.isNote ? '' : d.weather),
               const Spacer(),
               if (d.favorite) const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF1A80B)),
             ],

@@ -226,6 +226,11 @@ const List<MoodInfo> moods = [
   MoodInfo('lonely', '孤单', 'pensive-face', Color(0xFF5C6BC0), '想念与陪伴是很自然的需要，可以联系一个想念的人', -1),
   MoodInfo('angry', '生气', 'angry-face', Color(0xFFE53935), '生气说明在意，先深呼吸，再决定怎么表达', -1.2),
   MoodInfo('sad', '难过', 'crying-face', Color(0xFFE91E63), '这段时间辛苦了，给自己一个温暖的拥抱', -1.8),
+  MoodInfo('hopeful', '充满希望', 'sunrise', Color(0xFFFFB300), '前方有光，把想做的事写下第一步', 1.3),
+  MoodInfo('motivated', '干劲十足', 'person-running', Color(0xFF26A69A), '状态很好，记得也给身体留出休息', 1.5),
+  MoodInfo('atease', '安心', 'herb', Color(0xFF26C6DA), '在熟悉的节奏里慢慢呼吸，这就很好', 0.6),
+  MoodInfo('nostalgic', '怀念', 'fallen-leaf', Color(0xFFA1887F), '想起过去的人和事，珍惜这份回忆', 0.1),
+  MoodInfo('confused', '迷茫', 'thinking-face', Color(0xFF78909C), '不确定的时候，先把问题一条条写下来', -0.4),
 ];
 
 MoodInfo moodOf(String id) => moods.firstWhere((m) => m.id == id, orElse: () => moods[2]);

@@ -35,7 +35,7 @@ class BackpackPage extends StatelessWidget {
     final monthChars = month.fold<int>(0, (s, d) => s + d.charCount);
     final allChars = data.diaries.fold<int>(0, (s, d) => s + d.charCount);
     final moodCount = <String, int>{};
-    for (final d in month) {
+    for (final d in month.where((d) => d.countsForMood)) {
       moodCount[d.mood] = (moodCount[d.mood] ?? 0) + 1;
     }
     var topMood = 'calm';

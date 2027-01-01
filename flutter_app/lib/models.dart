@@ -39,6 +39,10 @@ class Diary {
 
   int get charCount => content.replaceAll(RegExp(r'\s'), '').runes.length;
 
+  bool get isNote => kind == 'note';
+  /// 参与心情统计的记录：笔记没有心情，日记的心情也可以不选
+  bool get countsForMood => !isNote && mood.isNotEmpty;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'date': date,
@@ -321,7 +325,7 @@ class Settings {
   }
 }
 
-const List<String> defaultCategories = ['日常', '生活', '旅行', '工作', '学习', '心情', '随笔'];
+const List<String> defaultCategories = ['日常', '生活', '旅行', '工作', '学习', '心情', '随笔', '读书', '美食', '运动', '家人', '梦想'];
 
 class AppData {
   AppData({List<Diary>? diaries, List<Capsule>? capsules, List<Wish>? wishes, List<Leaf>? leaves, List<String>? categories, Settings? settings})

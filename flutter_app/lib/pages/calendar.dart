@@ -159,7 +159,7 @@ class CalendarPageState extends State<CalendarPage> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            moodBadge(d.mood),
+                            moodBadge(d.isNote ? '' : d.mood),
                             const SizedBox(width: 12),
                             Expanded(child: Preview(text: d.content, lines: 2, size: 14)),
                           ],
@@ -190,7 +190,12 @@ class CalendarPageState extends State<CalendarPage> {
     final isSelected = key == selected;
     final today = key == dayKey(DateTime.now());
     Color? dot;
-    if (entries.isNotEmpty) dot = moodOf(entries.first.mood).color;
+    final withMood = entries.where((e) => e.countsForMood);
+    if (withMood.isNotEmpty) {
+      dot = moodOf(withMood.first.mood).color;
+    } else if (entries.isNotEmpty) {
+      dot = pal.primary; // 只有笔记的日子用主题色标记
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() {
