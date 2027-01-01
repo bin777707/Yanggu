@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T19:54:42Z",
-  "run_url": "https://github.com/bin777707/Yanggu/actions/runs/53190754278",
+  "generated_at": "2027-01-01T20:01:43Z",
+  "run_url": "https://github.com/bin777707/Yanggu/actions/runs/53191406700",
   "job": {
     "note": "改这个文件会触发 GitHub Actions 重新抽取 boot.img（push 触发）。allow_full_download 默认 false：这个 CDN 只有约 500 KB/s，整包 6.7 GB 要 3 小时以上，没必要。",
     "url": "https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip",
@@ -12,12 +12,105 @@
     "allow_full_download": false,
     "list_only": false
   },
-  "artifacts": {},
-  "profile": {
-    "url": "https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip",
-    "remote_size": 6742233748,
-    "error": "扫描头部 [8388608, 33554432, 67108864, 134217728] 字节未找到合法 payload（最后一次错误：manifest 大小异常：10300580071261339648）"
+  "artifacts": {
+    "boot.img": true
   },
-  "range_log_tail": "按 zip 偏移读取 payload 失败：manifest 大小异常：10300580071261339648（改用扫描）\n错误：扫描头部 [8388608, 33554432, 67108864] 字节未找到合法 payload（最后一次错误：manifest 大小异常：10300580071261339648）\n远端文件大小：6742233748 字节（6.28 GiB）\nzip 条目数：5（zip64=True，中央目录 424 字节 @ 6742231680）\n  META-INF/com/android/metadata                  method=0         993 ->        993\n  META-INF/com/android/metadata.pb               method=0         833 ->        833\n  payload.bin                                    method=0  6742228172 -> 6742228172\n  payload_properties.txt                         method=0         356 ->        356\n  META-INF/com/android/otacert                   method=8         990 ->       1424\n扫描前 8.0 MB 找 payload 起点…\n扫描前 32.0 MB 找 payload 起点…\n扫描前 64.0 MB 找 payload 起点…\n",
-  "scan_log_tail": "错误：扫描头部 [8388608, 33554432, 67108864, 134217728] 字节未找到合法 payload（最后一次错误：manifest 大小异常：10300580071261339648）\n远端文件大小：6742233748 字节（6.28 GiB）\n扫描前 8.0 MB 找 payload 起点…\n扫描前 32.0 MB 找 payload 起点…\n扫描前 64.0 MB 找 payload 起点…\n扫描前 128.0 MB 找 payload 起点…\n"
+  "profile": {
+    "source_kind": "remote-ota",
+    "extracted": {
+      "partition": "boot",
+      "extracted_bytes": 201326592,
+      "sha256": "83c466005c8878b21f20735bd1151d0b19eb5c4c59dfdbf120fd38ab0532e013"
+    },
+    "input_sha256": "83c466005c8878b21f20735bd1151d0b19eb5c4c59dfdbf120fd38ab0532e013",
+    "input_bytes": 201326592,
+    "boot_image": {
+      "magic": "ANDROID!",
+      "header_version": 3,
+      "kernel_size": 49308160,
+      "ramdisk_size": 402653563,
+      "header_size": 1580,
+      "page_size": 4096
+    },
+    "kernel_sha256": "947aefb992741795e117691659cb1a4a5ceaa4a5517240f6f1217cef01988f81",
+    "kernel_bytes": 49308160,
+    "ramdisk_bytes": 152013268,
+    "kernel_version_strings": [
+      "Linux version 5.4.233-qgki-22709-g578111018ad8 (root@dg02-pool06-kvm30) (Android (6877366 based on r383902b1) clang version 11.0.2 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79), LLD 11.0.2 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79)) #1 SMP PREEMPT Tue Nov 14 11:36:05 CST 2023",
+      "Linux version %s (%s)"
+    ],
+    "ikconfig_bytes": 194777,
+    "ikconfig_sha256": "12037a2d6b9d35f31e768a6b206de0003a825d4f8e24bb8cdc82df60f423caf4",
+    "ikconfig_subset": {
+      "CONFIG_KALLSYMS": "y",
+      "CONFIG_ARM64_4K_PAGES": "y",
+      "CONFIG_RANDOMIZE_BASE": "y",
+      "CONFIG_STACKPROTECTOR": "y",
+      "CONFIG_SHADOW_CALL_STACK": "y",
+      "CONFIG_CFI_CLANG": "y",
+      "CONFIG_MODVERSIONS": "y",
+      "CONFIG_SECURITY_SELINUX": "y"
+    },
+    "kernel_release": "5.4.233-qgki-22709-g578111018ad8",
+    "expect_kernel": "5.4.233-qgki-22709-g578111018ad8",
+    "kernel_match": true,
+    "adaptation_checklist": [
+      {
+        "id": "vermagic",
+        "why": "kernelsu.ko / ghostlock54 模块加载必须与之逐字符一致",
+        "how": "boot.img 内 kernel 解压后搜索 'vermagic=' 或读 include/generated/utsrelease.h"
+      },
+      {
+        "id": "linux_banner",
+        "why": "确认 uname -r 与设备完全一致",
+        "how": "boot.img kernel 段内搜索 'Linux version '"
+      },
+      {
+        "id": "ikconfig",
+        "why": "核对 CONFIG_ 项（KALLSYMS / KASLR / MODULE_SIG / CFI / STACKPROTECTOR）",
+        "how": "kernel 段内 IKCFG_ST 后的 gzip 数据"
+      },
+      {
+        "id": "text_base",
+        "why": "KASLR 泄漏后计算内核基址",
+        "how": "vmlinux-to-elf 解析 _text 虚拟地址，或 /proc/kallsyms（需可读）"
+      },
+      {
+        "id": "symbol_offsets",
+        "why": "init_task / init_cred / selinux_state / __log_buf / futex_wait_requeue_pi",
+        "how": "vmlinux-to-elf 恢复符号；无符号时用 ksymtab + kcrctab 反查"
+      },
+      {
+        "id": "struct_offsets",
+        "why": "task->cred / real_cred / cred->uid / task->seccomp",
+        "how": "按 5.4.233 源码 + 编译器配置生成 pahole/BTF 或手工推导"
+      },
+      {
+        "id": "module_symvers",
+        "why": "finit_module 时内核会校验导出符号 CRC",
+        "how": "从 ksymtab 与 kcrctab 段重建 Module.symvers（参考 mksymvers_k11.py）"
+      },
+      {
+        "id": "futex_geometry",
+        "why": "CVE-2026-43499 的栈泄漏与 stamp 偏移",
+        "how": "按 boot.img 的编译配置（CFI/SCS/stackprotector）实测标定"
+      },
+      {
+        "id": "page_size",
+        "why": "页大小影响 extent 与内存布局",
+        "how": "设备端 getconf PAGE_SIZE；本机通常 4096"
+      }
+    ],
+    "remote": {
+      "url": "https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip",
+      "size": 6742233748,
+      "bytes_downloaded": 39054424,
+      "http_requests": 45,
+      "payload_base": 2030
+    }
+  },
+  "boot_img": {
+    "bytes": 201326592
+  },
+  "range_log_tail": "远端文件大小：6742233748 字节（6.28 GiB）\nzip 条目数：5（zip64=True，中央目录 424 字节 @ 6742231680）\n  META-INF/com/android/metadata                  method=0         993 ->        993\n  META-INF/com/android/metadata.pb               method=0         833 ->        833\n  payload.bin                                    method=0  6742228172 -> 6742228172\n  payload_properties.txt                         method=0         356 ->        356\n  META-INF/com/android/otacert                   method=8         990 ->       1424\npayload.bin 数据起点：2030（来自 zip 中央目录），探测头部字节序：\n  候选：endian=> version=2 manifest=258958 sig=267 → 分区 43 个，boot 数据开头=b'\\xfd7zXZ\\x00\\x00\\x00'\n  候选：endian=> version=2 manifest=258958 sig=0 → 分区 43 个，boot 数据开头=b'Z\\xe0\\xd9\\x08\\x05\\xc2\\x9b\\x85'\n  采用：endian=> manifest=258958 sig=267 data_start=261279（大端头部，OPPO 自家变体）\npayload 分区数：43\n  my_stock                       2270855168  REPLACE,REPLACE_BZ,REPLACE_XZ,ZERO\n  my_heytap                      1362153472  REPLACE,REPLACE_BZ,REPLACE_XZ,ZERO\n  odm                            1344753664  REPLACE,REPLACE_BZ,REPLACE_XZ,ZERO\n  system_ext                     1054093312  REPLACE,REPLACE_BZ,REPLACE_XZ\n  my_bigball                      881463296  REPLACE,REPLACE_BZ,REPLACE_XZ,ZERO\n  system                          687296512  REPLACE,REPLACE_BZ,REPLACE_XZ\n  vendor                          627511296  REPLACE,REPLACE_BZ,REPLACE_XZ\n  my_product                      539394048  REPLACE,REPLACE_BZ,REPLACE_XZ\n  modem                           211136512  REPLACE,REPLACE_BZ,REPLACE_XZ,ZERO\n  vendor_boot                     201326592  REPLACE_BZ,REPLACE_XZ,ZERO\n  boot                            201326592  REPLACE,REPLACE_BZ,REPLACE_XZ,ZERO\n  vm-bootsys                      179998720  REPLACE_BZ,REPLACE_XZ,ZERO\n  dsp                              67108864  REPLACE_XZ,ZERO\n  dtbo                             25165824  REPLACE_XZ\n  splash                            9244672  REPLACE,REPLACE_XZ\n  xbl                               4308992  REPLACE_XZ\n  tz                                3780608  REPLACE_XZ\n  hyp                               3723264  REPLACE_XZ\n  my_region                         3702784  REPLACE_XZ\n  product                           2592768  REPLACE_XZ\n  bluetooth                         1912832  REPLACE_XZ\n  engineering_cdt                   1048576  REPLACE_BZ\n  oplusstanvbk                       663552  REPLACE_XZ\n  my_manifest                        516096  REPLACE_XZ\n  my_carrier                         335872  REPLACE_XZ\n  my_engineering                     335872  REPLACE_XZ\n  oplus_sec                          294912  REPLACE_XZ\n  keymaster                          286720  REPLACE_XZ\n  qweslicstore                       262144  REPLACE_BZ\n  aop                                245760  REPLACE_XZ\n  xbl_config                         221184  REPLACE_XZ\n  abl                                217088  REPLACE_XZ\n  uefisecapp                         126976  REPLACE_XZ\n  cpucp                              106496  REPLACE_XZ\n  imagefv                             94208  REPLACE_XZ\n  featenabler                         90112  REPLACE_XZ\n  qupfw                               57344  REPLACE_XZ\n  devcfg                              53248  REPLACE_XZ\n  shrm                                49152  REPLACE_XZ\n  multiimgoem                         16384  REPLACE_XZ\n  vbmeta                               8192  REPLACE_XZ\n  vbmeta_vendor                        4096  REPLACE_XZ\n  vbmeta_system                        4096  REPLACE_XZ\n已流式提取 boot -> out/boot.img（201326592 字节）\n\n== 结果 ==\n内核版本串：5.4.233-qgki-22709-g578111018ad8\n与目标内核一致：是 ✅\nboot.img SHA256：83c466005c8878b21f20735bd1151d0b19eb5c4c59dfdbf120fd38ab0532e013\n本次下载总量：37.25 MB / 45 次请求\n报告：out/profile.json\n"
 }
