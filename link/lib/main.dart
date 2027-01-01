@@ -9,7 +9,6 @@ import 'src/platform_appearance.dart';
 import 'src/settings.dart';
 import 'src/theme.dart';
 import 'src/ui/shell.dart';
-import 'src/ui/widgets.dart';
 import 'src/window_keeper.dart';
 
 Future<void> main() async {
