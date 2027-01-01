@@ -210,13 +210,15 @@ class _ShuyiAppState extends State<ShuyiApp> with WidgetsBindingObserver {
         bindings: <ShortcutActivator, VoidCallback>{
           const SingleActivator(LogicalKeyboardKey.escape): () => _navKey.currentState?.maybePop(),
         },
+        // 全局字体：选中的（或导入的）中文字体作为根级默认字体，所有未单独指定字体的文字都继承它
         child: DefaultTextStyle(
-          style: const TextStyle(decoration: TextDecoration.none),
+          style: TextStyle(decoration: TextDecoration.none, fontFamily: fontFamily, fontFamilyFallback: kFontFallback),
           child: child ?? const SizedBox.shrink(),
         ),
       ),
       theme: ThemeData(
         useMaterial3: false,
+        fontFamily: fontFamily,
         scaffoldBackgroundColor: pal.bg,
         colorScheme: ColorScheme.fromSeed(seedColor: pal.primary, brightness: pal.dark ? Brightness.dark : Brightness.light),
       ),

@@ -175,6 +175,9 @@ final Set<String> loadedFontFamilies = <String>{};
 
 String customFamilyName(String fontId) => 'UserFont_$fontId';
 
+/// 跨平台的中文回退字体：所选字体缺字时依次回退，避免 Windows 上落到不统一的系统字形
+const List<String> kFontFallback = ['Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'sans-serif'];
+
 /// 三个字体槽位（由 applyFonts 刷新）
 String? fontFamily; // 中文与符号（正文基础字体）
 String? latinFamily; // 英文字母，null 表示跟随中文
