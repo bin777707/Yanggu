@@ -27,6 +27,9 @@ class LinkSettings {
     this.orientation = 'auto',
     this.sideBarOnRight = true, // 与书忆一致：横屏侧栏默认在右侧
     this.iconSync = true,
+    this.winLandscape,
+    this.winPortrait,
+    this.winLastMode = 'portrait',
     List<String>? protocolOrder,
     this.vpnCompat = true,
     List<String>? extraSubnets,
@@ -85,6 +88,13 @@ class LinkSettings {
   /// 桌面图标是否随配色切换（仅 Android）。
   bool iconSync;
 
+  /// 电脑版窗口记忆：横屏、竖屏各自的 [x, y, 宽, 高]；未记录过为 null（使用默认比例）。
+  List<int>? winLandscape;
+  List<int>? winPortrait;
+
+  /// 上次使用的窗口方向：landscape / portrait（屏幕方向为自动时用它决定启动窗口）。
+  String winLastMode;
+
   /// 同一设备有多个连接方式时的优先顺序（从前到后）。
   List<String> protocolOrder;
 
@@ -121,6 +131,9 @@ class LinkSettings {
         'orientation': orientation,
         'sideBarOnRight': sideBarOnRight,
         'iconSync': iconSync,
+        'winLandscape': winLandscape,
+        'winPortrait': winPortrait,
+        'winLastMode': winLastMode,
         'protocolOrder': protocolOrder,
         'vpnCompat': vpnCompat,
         'extraSubnets': extraSubnets,
@@ -148,6 +161,9 @@ class LinkSettings {
       orientation: j['orientation'] as String? ?? fallback.orientation,
       sideBarOnRight: j['sideBarOnRight'] as bool? ?? fallback.sideBarOnRight,
       iconSync: j['iconSync'] as bool? ?? fallback.iconSync,
+      winLandscape: _rectOf(j['winLandscape']),
+      winPortrait: _rectOf(j['winPortrait']),
+      winLastMode: j['winLastMode'] == 'landscape' ? 'landscape' : 'portrait',
       protocolOrder: _strList(j['protocolOrder']) ?? fallback.protocolOrder,
       vpnCompat: j['vpnCompat'] as bool? ?? fallback.vpnCompat,
       extraSubnets: _strList(j['extraSubnets']) ?? fallback.extraSubnets,
@@ -224,4 +240,9 @@ class LinkSettingsStore {
   }
 
   static String get deviceTypeLabel => Platform.isAndroid || Platform.isIOS ? 'phone' : 'desktop';
+}
+
+List<int>? _rectOf(Object? v) {
+  if (v is! List || v.length != 4) return null;
+  return [for (final e in v) (e as num).toInt()];
 }

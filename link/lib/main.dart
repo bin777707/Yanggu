@@ -10,6 +10,7 @@ import 'src/settings.dart';
 import 'src/theme.dart';
 import 'src/ui/shell.dart';
 import 'src/ui/widgets.dart';
+import 'src/window_keeper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,8 +22,21 @@ Future<void> main() async {
   runApp(LinkApp(controller: controller));
   // 屏幕方向与桌面图标在后台同步，不阻塞首屏。
   unawaited(applyPlatformAppearance(settings));
+  // 电脑版：恢复上次的窗口大小与位置（失败时保持系统默认窗口）。
+  unawaited(_initWindow(store, settings));
   // 引擎在后台启动，界面先显示出来。
   unawaited(controller.start());
+}
+
+Future<void> _initWindow(LinkSettingsStore store, LinkSettings settings) async {
+  if (!WindowKeeper.supported) return;
+  try {
+    final keeper = WindowKeeper(settings, () => store.save(settings));
+    gWindowKeeper = keeper;
+    await keeper.start();
+  } catch (_) {
+    gWindowKeeper = null;
+  }
 }
 
 class LinkApp extends StatefulWidget {

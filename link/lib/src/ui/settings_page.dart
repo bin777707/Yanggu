@@ -8,6 +8,7 @@ import '../net_utils.dart';
 import '../netinfo.dart';
 import '../nearby.dart';
 import '../theme.dart';
+import '../window_keeper.dart';
 import 'nearby_sheet.dart';
 import 'transfer_page.dart';
 import 'widgets.dart';
@@ -549,6 +550,21 @@ class _AppearanceCard extends StatelessWidget {
               value: s.iconSync,
               onChanged: (v) => controller.updateAppearance(iconSync: v),
             ),
+            if (kDesktopUi) ...[
+              const Divider(height: 24),
+              Text('窗口', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+              const SizedBox(height: 4),
+              Text(
+                '横屏与竖屏分别记住窗口大小与位置。',
+                style: TextStyle(fontSize: 12.5, color: scheme.outline),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => gWindowKeeper?.resetToDefault(),
+                icon: const Icon(Icons.restart_alt_rounded),
+                label: const Text('一键复原默认比例'),
+              ),
+            ],
           ],
         ),
       ),

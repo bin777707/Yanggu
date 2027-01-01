@@ -5,6 +5,7 @@ import 'dart:io';
 import 'engine.dart';
 import 'model.dart';
 import 'net_utils.dart';
+import 'platform_bridge.dart';
 
 /// 引擎 D：LocalSend v2 协议兼容（只做文件，不做聊天）。
 ///
@@ -37,6 +38,7 @@ class LocalSendEngine extends LinkEngine {
 
   LinkHost? _host;
   RawDatagramSocket? _udp;
+  List<NetworkInterface> _nics = const [];
   HttpServer? _http;
   Timer? _announceTimer;
   final Map<String, _LsSession> _sessions = {};
@@ -57,6 +59,9 @@ class LocalSendEngine extends LinkEngine {
     await stop();
     _host = host;
     _status.clear();
+    // Android 默认丢弃组播报文，必须持有组播锁才能收到 LocalSend 的公告。
+    await PlatformBridge.acquireMulticastLock();
+    _nics = await _ipv4Nics();
 
     try {
       final http = await HttpServer.bind(InternetAddress.anyIPv4, kLocalSendPort, shared: true);
@@ -70,12 +75,25 @@ class LocalSendEngine extends LinkEngine {
     try {
       final udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, kLocalSendPort, reuseAddress: true);
       udp.broadcastEnabled = true;
-      try {
-        udp.joinMulticast(InternetAddress(kLocalSendMulticast));
-        _log('已加入组播 $kLocalSendMulticast');
-      } catch (e) {
-        _log('加入组播失败：$e');
+      // 在每个 IPv4 网卡上都加入组播。只靠系统默认网卡时，VPN 或虚拟网卡会让发现时有时无。
+      var joined = 0;
+      for (final nic in _nics) {
+        try {
+          udp.joinMulticast(InternetAddress(kLocalSendMulticast), nic);
+          joined++;
+        } catch (e) {
+          _log('网卡 ${nic.name} 加入组播失败：$e');
+        }
       }
+      if (joined == 0) {
+        try {
+          udp.joinMulticast(InternetAddress(kLocalSendMulticast));
+          joined++;
+        } catch (e) {
+          _log('加入组播失败：$e');
+        }
+      }
+      _log('已在 $joined 个网卡上加入组播 $kLocalSendMulticast');
       udp.listen((event) {
         if (event != RawSocketEvent.read) return;
         Datagram? dg;
@@ -129,14 +147,39 @@ class LocalSendEngine extends LinkEngine {
   /// LocalSend 设备类型 -> Link 设备类型。
   static String _toLinkType(String? lsType) => (lsType == 'mobile' || lsType == 'tablet') ? 'phone' : 'desktop';
 
+  Future<List<NetworkInterface>> _ipv4Nics() async {
+    try {
+      return await NetworkInterface.list(includeLoopback: false, type: InternetAddressType.IPv4);
+    } catch (_) {
+      return const [];
+    }
+  }
+
   void _announce() {
     final udp = _udp;
     if (udp == null || _host == null) return;
     final payload = utf8.encode(jsonEncode({..._info(), 'announce': true}));
-    try {
-      udp.send(payload, InternetAddress(kLocalSendMulticast), kLocalSendPort);
-    } catch (e) {
-      _log('发送公告失败：$e');
+    _sendMulticast(udp, payload);
+  }
+
+  /// 在每个 IPv4 网卡上各发一份。默认路由走 VPN 或虚拟网卡时，组播会从错误的网卡发出，局域网内的对方收不到。
+  void _sendMulticast(RawDatagramSocket udp, List<int> payload) {
+    final group = InternetAddress(kLocalSendMulticast);
+    if (_nics.isEmpty) {
+      try {
+        udp.send(payload, group, kLocalSendPort);
+      } catch (e) {
+        _log('发送公告失败：$e');
+      }
+      return;
+    }
+    for (final nic in _nics) {
+      try {
+        udp.multicastInterface = nic;
+        udp.send(payload, group, kLocalSendPort);
+      } catch (e) {
+        _log('网卡 ${nic.name} 发送公告失败：$e');
+      }
     }
   }
 
@@ -166,6 +209,11 @@ class LocalSendEngine extends LinkEngine {
         if (last == null || DateTime.now().difference(last) > const Duration(seconds: 10)) {
           _lastRegister[fp] = DateTime.now();
           unawaited(_register(ip, port, scheme));
+          // 协议的回退方式：同时用 UDP 回一条 announce=false 的报文（对方无法 HTTP 回连时仍能认识我们）。
+          final reply = utf8.encode(jsonEncode({..._info(), 'announce': false}));
+          try {
+            _udp?.send(reply, dg.address, dg.port);
+          } catch (_) {}
         }
       }
     } catch (_) {
@@ -188,8 +236,9 @@ class LocalSendEngine extends LinkEngine {
       req.write(jsonEncode(_info()));
       final resp = await req.close().timeout(const Duration(seconds: 5));
       await resp.drain<void>();
-    } catch (_) {
-      // 对方未响应 register 不影响发现（以公告为准）。
+    } catch (e) {
+      // 对方未响应 register 不影响发现（以公告为准）。记录下来，便于排查。
+      _log('回应 $ip:$port 失败：$e');
     } finally {
       client.close(force: true);
     }

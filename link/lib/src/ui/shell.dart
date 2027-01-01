@@ -151,7 +151,10 @@ class _PageStack extends StatelessWidget {
         for (var i = 0; i < pages.length; i++)
           Positioned.fill(
             child: kDesktopUi
-                ? Offstage(offstage: i != index, child: TickerMode(enabled: i == index, child: pages[i]))
+                ? Offstage(
+                    offstage: i != index,
+                    child: TickerMode(enabled: i == index, child: RepaintBoundary(child: pages[i])),
+                  )
                 : IgnorePointer(
                     ignoring: i != index,
                     child: AnimatedOpacity(

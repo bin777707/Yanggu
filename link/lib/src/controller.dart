@@ -17,6 +17,7 @@ import 'net_utils.dart';
 import 'platform_appearance.dart';
 import 'probe.dart';
 import 'settings.dart';
+import 'window_keeper.dart';
 
 class _PendingOffer {
   _PendingOffer(this.offer, this.completer);
@@ -428,8 +429,13 @@ class LinkController extends ChangeNotifier implements LinkHost {
     if (iconSync != null) _settings.iconSync = iconSync;
     await store.save(_settings);
     notifyListeners();
+    // 电脑版：切换屏幕方向时，窗口切到该方向上次使用的大小
+    if (orientation != null) await gWindowKeeper?.switchTo(orientation);
     await applyPlatformAppearance(_settings);
   }
+
+  /// 保存当前设置（窗口记忆等由其他模块改动后调用）。
+  Future<void> persistSettings() => store.save(_settings);
 
   Future<void> updateSettings({
     String? alias,
