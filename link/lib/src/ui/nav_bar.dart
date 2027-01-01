@@ -178,6 +178,7 @@ class _AppBottomBarState extends State<AppBottomBar> {
           ),
         ),
       ),
+      ),
     );
   }
 
