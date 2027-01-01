@@ -547,7 +547,7 @@ class _EditorPageState extends State<EditorPage> {
           children: [
             if (!isNote) ...[
               _title('此刻心情'),
-              _choices([for (final m in moods) choiceChip(m.label, mood == m.id, () => setState(() => mood = mood == m.id ? '' : m.id), icon: m.icon)], 3),
+              _choices([for (final m in moods) choiceChip(m.label, mood == m.id, () => setState(() => mood = m.id), icon: m.icon)], 3),
               const SizedBox(height: 18),
               _title('今日天气'),
               _choices([for (final w in weathers) choiceChip(w.label, weather == w.id, () => setState(() => weather = weather == w.id ? '' : w.id), icon: w.icon)], 3),
