@@ -1,0 +1,96 @@
+# 运行 53191147536
+时间 2027-01-01T19:55:51Z
+
+URL: https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip
+远端大小: 6742233748 字节 (6.28 GiB)
+zip: {"eocd_offset": 6742232180, "zip64": true, "cd_offset": 6742231680, "cd_size": 424, "entries": 5, "file_size": 6742233748}
+  entry META-INF/com/android/metadata            method=0  csize=993 usize=993 lho=0
+  entry META-INF/com/android/metadata.pb         method=0  csize=833 usize=833 lho=1062
+  entry payload.bin                              method=0  csize=6742228172 usize=6742228172 lho=1963
+  entry payload_properties.txt                   method=0  csize=356 usize=356 lho=6742230202
+  entry META-INF/com/android/otacert             method=8  csize=990 usize=1424 lho=6742230616
+payload.bin 数据起点: 2030
+
+--- payload 前 256 字节（起始偏移 2030，共 256 字节）---
+        2030  0x000007ee  43 72 41 55 00 00 00 00 00 00 00 02 00 00 00 00  CrAU............
+        2046  0x000007fe  00 03 f3 8e 00 00 01 0b 18 80 20 20 90 8e e9 8e  ..........  ....
+        2062  0x0000080e  19 28 8b 02 60 07 6a f2 0c 0a 0b 76 65 6e 64 6f  .(..`.j....vendo
+        2078  0x0000081e  72 5f 62 6f 6f 74 3a 27 08 80 80 80 60 12 20 c3  r_boot:'....`. .
+        2094  0x0000082e  e3 77 90 b6 a9 18 09 54 89 16 19 3e d2 a4 ad fa  .w.....T...>....
+        2110  0x0000083e  84 83 74 0a ae 33 5b 9f 70 d4 61 f4 67 08 b7 42  ..t..3[.p.a.g..B
+        2126  0x0000084e  31 08 08 10 00 18 ec 80 7c 32 05 08 00 10 80 04  1.......|2......
+        2142  0x0000085e  42 20 f1 81 c0 72 6c 7c ef 3d 48 1d 56 81 15 1a  B ...rl|.=H.V...
+        2158  0x0000086e  a3 b2 d9 ed 0b 51 6d c3 ee 07 96 f6 6f a4 72 c3  .....Qm.....o.r.
+        2174  0x0000087e  4c 8c 42 34 08 08 10 ec 80 7c 18 b8 8d 07 32 06  L.B4.....|....2.
+        2190  0x0000088e  08 80 04 10 80 04 42 20 89 e2 73 eb 4c 79 0d fa  ......B ..s.Ly..
+        2206  0x0000089e  e6 fe 32 a9 90 3f 7f 2e 67 d7 ac 37 10 ad 76 6d  ..2..?..g..7..vm
+        2222  0x000008ae  7e 98 76 ce 3c 60 1d dc 42 35 08 08 10 a4 8e 83  ~.v.<`..B5......
+        2238  0x000008be  01 18 b4 ab 04 32 06 08 80 08 10 80 04 42 20 23  .....2.......B #
+        2254  0x000008ce  55 4d 64 61 17 22 9f f4 aa 41 41 9f 3b 88 57 0d  UMda."...AA.;.W.
+        2270  0x000008de  9e 29 9d a3 8f 55 df c5 bd 6d b8 7e 74 67 fb 42  .)...U...m.~tg.B
+
+解析尝试：
+  magic=b'CrAU'
+  小端: version=144115188075855872 manifest=10300580071261339648  (0x8ef3030000000000)
+  大端: version=2 manifest=258958  (0x3f38e)
+  偏移 20 的四字节(uint32 LE)=184614912
+  假设 header=24，其后 512 字节可打印字符占比 35.0%
+
+--- 疑似 manifest 前 128 字节（起始偏移 2054，共 128 字节）---
+        2054  0x00000806  18 80 20 20 90 8e e9 8e 19 28 8b 02 60 07 6a f2  ..  .....(..`.j.
+        2070  0x00000816  0c 0a 0b 76 65 6e 64 6f 72 5f 62 6f 6f 74 3a 27  ...vendor_boot:'
+        2086  0x00000826  08 80 80 80 60 12 20 c3 e3 77 90 b6 a9 18 09 54  ....`. ..w.....T
+        2102  0x00000836  89 16 19 3e d2 a4 ad fa 84 83 74 0a ae 33 5b 9f  ...>......t..3[.
+        2118  0x00000846  70 d4 61 f4 67 08 b7 42 31 08 08 10 00 18 ec 80  p.a.g..B1.......
+        2134  0x00000856  7c 32 05 08 00 10 80 04 42 20 f1 81 c0 72 6c 7c  |2......B ...rl|
+        2150  0x00000866  ef 3d 48 1d 56 81 15 1a a3 b2 d9 ed 0b 51 6d c3  .=H.V........Qm.
+        2166  0x00000876  ee 07 96 f6 6f a4 72 c3 4c 8c 42 34 08 08 10 ec  ....o.r.L.B4....
+
+payload 前 1 MiB 内 CrAU 出现位置: [0]
+
+--- payload_properties.txt (356 字节) ---
+FILE_HASH=Z2WL+uDezkZNxre6Z0k5j9qbchQ32vzgOpHoYXchPpw=
+FILE_SIZE=6742228172
+METADATA_HASH=qmZ8B0v/nmQFzwhpZaf3M4oKvpuEq4fgQ0qS6dWplfA=
+METADATA_SIZE=258982
+security_patch=2023-11-05
+oplus_rom_version=V13.1.0
+ota_target_version=PGIM10_11.C.22_1220_202311141226
+oplus_update_engine_verify_disable=0
+security_patch_vendor=2023-11-05
+oplus_separate_soft=21147
+
+
+--- META-INF/com/android/metadata (993 字节) ---
+android_version=13
+build_type=user
+display_os_version=13.1
+google_patch=20231105
+oplus_disable_postinstall=no
+oplus_hex_nv_id=97
+oplus_project_numbers=21147
+os_version=V13.1.0
+ota-id=PGIM10_11.C.22_1220_202311141226
+ota-property-files=payload_metadata.bin:2030:259249,payload.bin:2030:6742228172,payload_properties.txt:6742230260:356,metadata:69:993,metadata.pb:1130:833            
+ota-required-cache=0
+ota-streaming-property-files=payload.bin:2030:6742228172,payload_properties.txt:6742230260:356,metadata:69:993,metadata.pb:1130:833              
+ota-type=AB
+ota_version=PGIM10_11.C.22_1220_202311141226
+patch_type=1
+post-build=OPPO/PGIM10/OP529B:13/TP1A.220905.001/S.148d8d6_4d60_4d61:user/release-keys
+post-build-incremental=S.148d8d6_4d60_4d61
+post-sdk-level=33
+post-security-patch-level=2023-11-05
+post-timestamp=1699881736
+pre-device=OP529B
+product_name=PGIM10
+reserve-image-size=0
+security_patch=2023-11-05
+security_patch_vendor=2023-11-05
+version_name=PGIM10_13.1.0.192(CN01)
+wipe=0
+
+
+payload 解析失败：ValueError('manifest 大小异常：10300580071261339648')
+
+本次下载 5.00 MB / 14 次请求
