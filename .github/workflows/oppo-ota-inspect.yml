@@ -1,0 +1,144 @@
+name: OPPO OTA inspect
+
+# 只下载几 MB：把 payload.bin 头部、payload_properties.txt、metadata 抓出来看结构，
+# 结果直接提交到 docs/temporary-root/payload-header.txt，方便离线阅读。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/oppo-ota-inspect.yml
+      - docs/temporary-root/ota-job.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oppo-ota-inspect
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JOB_JSON: docs/temporary-root/ota-job.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 抓取头部并分析
+        run: |
+          mkdir -p inspect-out
+          python3 - inspect-out/payload-header.txt <<'PYEOF' 2>&1 | tee inspect-out/console.log
+          import json, os, struct, sys
+          sys.path.insert(0, "docs/temporary-root")
+          from remote_ota_fetch import (RangeReader, read_central_directory,
+                                        entry_data_start, pick_entry,
+                                        RemotePayload)
+
+          out_path = sys.argv[1]
+          job = json.load(open(os.environ["JOB_JSON"], encoding="utf-8"))
+          url = job["url"]
+          lines = []
+          def p(s=""):
+              print(s)
+              lines.append(str(s))
+
+          def hexdump(blob, base, title):
+              p("")
+              p("--- %s（起始偏移 %d，共 %d 字节）---" % (title, base, len(blob)))
+              for i in range(0, len(blob), 16):
+                  chunk = blob[i:i + 16]
+                  p("%12d  0x%08x  %-47s  %s" % (base + i, base + i,
+                    " ".join("%02x" % b for b in chunk),
+                    "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)))
+
+          rr = RangeReader(url)
+          total = rr.size()
+          p("URL: %s" % url)
+          p("远端大小: %d 字节 (%.2f GiB)" % (total, total / 1024 ** 3))
+
+          entries, info = read_central_directory(rr, 4 << 20)
+          p("zip: %s" % json.dumps(info, ensure_ascii=False))
+          for e in entries:
+              p("  entry %-40s method=%d  csize=%d usize=%d lho=%d"
+                % (e.name, e.method, e.csize, e.usize, e.lho))
+
+          pe = pick_entry(entries, ["payload.bin"])
+          base = entry_data_start(rr, pe)
+          p("payload.bin 数据起点: %d" % base)
+
+          hexdump(rr.read(base, 256), base, "payload 前 256 字节")
+
+          blob = rr.read(base, 64)
+          p("")
+          p("解析尝试：")
+          p("  magic=%r" % blob[:4])
+          for endian, fmt in (("小端", "<"), ("大端", ">")):
+              ver = struct.unpack_from(fmt + "Q", blob, 4)[0]
+              msz = struct.unpack_from(fmt + "Q", blob, 12)[0]
+              p("  %s: version=%d manifest=%d  (0x%x)" % (endian, ver, msz, msz))
+          p("  偏移 20 的四字节(uint32 LE)=%d" % struct.unpack_from("<I", blob, 20)[0])
+
+          # manifest 区域如果是密文，会呈现高熵；打印可见字符比例
+          guess_hdr = 24
+          guess = rr.read(base + guess_hdr, 512)
+          printable = sum(1 for b in guess if 32 <= b < 127 or b in (9, 10, 13))
+          p("  假设 header=24，其后 512 字节可打印字符占比 %.1f%%" % (printable * 100.0 / len(guess)))
+          hexdump(guess[:128], base + guess_hdr, "疑似 manifest 前 128 字节")
+
+          head = rr.read(base, 1 << 20)
+          hits = []
+          pos = 0
+          while True:
+              i = head.find(b"CrAU", pos)
+              if i < 0:
+                  break
+              hits.append(i)
+              pos = i + 1
+          p("")
+          p("payload 前 1 MiB 内 CrAU 出现位置: %s" % hits[:10])
+
+          for name in ("payload_properties.txt", "metadata"):
+              e = pick_entry(entries, [name])
+              if not e:
+                  continue
+              ds = entry_data_start(rr, e)
+              p("")
+              p("--- %s (%d 字节) ---" % (e.name, e.usize))
+              p(rr.read(ds, e.usize).decode("utf-8", "replace"))
+
+          e = pick_entry(entries, ["payload.bin"])
+          if e is not None:
+              try:
+                  payload = RemotePayload(rr, base)
+                  p("")
+                  p("payload 解析成功：version=%d 分区 %d 个"
+                    % (payload.version, len(payload.partitions)))
+                  for item in payload.summary():
+                      p("  %-26s %14d  %s" % (item["name"], item["size"], ",".join(item["encode"])))
+              except Exception as exc:
+                  p("")
+                  p("payload 解析失败：%r" % (exc,))
+
+          p("")
+          p("本次下载 %.2f MB / %d 次请求" % (rr.bytes_downloaded / 1048576, rr.requests))
+          open(out_path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+          PYEOF
+
+      - name: 提交结果到仓库
+        if: always()
+        run: |
+          set -x
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          { echo "# 运行 ${{ github.run_id }}"; echo "时间 $(date -u +%FT%TZ)"; echo; cat inspect-out/payload-header.txt 2>/dev/null || echo "(没有输出)"; } > docs/temporary-root/payload-header.txt
+          cat docs/temporary-root/payload-header.txt | head -30
+          git add docs/temporary-root/payload-header.txt
+          git commit -m "chore(temporary-root): payload header inspect (${{ github.run_id }})" || echo "nothing to commit"
+          for i in 1 2 3 4 5; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "PUSHED"; break; fi
+            echo "push retry $i"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            sleep 5
+          done
