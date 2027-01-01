@@ -77,6 +77,7 @@ jobs:
             --partition "${{ steps.job.outputs.partition }}" \
             --expect-kernel "${{ steps.job.outputs.expect_kernel }}" \
             --boot-out "$OUT_DIR/boot.img" \
+            --ikconfig-out "$OUT_DIR/kernel.config" \
             --out "$OUT_DIR/profile.json" 2>&1 | tee "$OUT_DIR/range.log"
           rc=${PIPESTATUS[0]}
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
@@ -183,6 +184,7 @@ jobs:
             out/boot.img
             out/profile.json
             out/probe.log
+            out/kernel.config
             out/range.log
             out/scan.log
             out/full.log
@@ -196,6 +198,10 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -s "$OUT_DIR/kernel.config" ]; then
+            cp "$OUT_DIR/kernel.config" docs/temporary-root/kernel-config-5.4.233-qgki-22709-g578111018ad8.txt
+            git add docs/temporary-root/kernel-config-5.4.233-qgki-22709-g578111018ad8.txt
+          fi
           git add docs/temporary-root/ota-report.json
           git commit -m "chore(temporary-root): OTA extract report (${{ github.run_id }})"
           git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true

@@ -401,6 +401,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--partition", default="boot")
     ap.add_argument("--boot-out", default="boot.img")
     ap.add_argument("--out", default="profile.json")
+    ap.add_argument("--ikconfig-out", default=None,
+                    help="把内核 IKCONFIG 解出的 .config 写到这里（移植/编译模块时要用）")
     ap.add_argument("--expect-kernel", default="5.4.233-qgki-22709-g578111018ad8")
     ap.add_argument("--list-only", action="store_true")
     ap.add_argument("--find-payload", action="store_true",
@@ -532,6 +534,11 @@ def main(argv: Optional[List[str]] = None) -> int:
           % (args.partition, args.boot_out, extracted_info["extracted_bytes"]))
 
     profile = build_profile("remote-ota", None, args.boot_out, extracted_info, args.expect_kernel)
+    ikconfig_text = profile.pop("_ikconfig_text", None)
+    if ikconfig_text and args.ikconfig_out:
+        with open(args.ikconfig_out, "w", encoding="utf-8") as f:
+            f.write(ikconfig_text)
+        print("内核 .config 已写出：%s（%d 字节）" % (args.ikconfig_out, len(ikconfig_text)))
     profile["adaptation_checklist"] = CHECKLIST
     profile["remote"] = {"url": args.url, "size": total,
                          "bytes_downloaded": rr.bytes_downloaded,

@@ -360,7 +360,8 @@ def parse_boot_image(data: bytes) -> Dict[str, Any]:
     page_size = struct.unpack("<I", data[36:40])[0]
     header_version = struct.unpack("<I", data[40:44])[0]
     kernel_size = struct.unpack("<I", data[8:12])[0]
-    ramdisk_size = struct.unpack("<I", data[16:20])[0]
+    # v3/v4 头：kernel_size @8、ramdisk_size @12；v0~v2：kernel @8、ramdisk @16
+    ramdisk_size = struct.unpack("<I", data[12:16] if header_version >= 3 else data[16:20])[0]
     info.update({"header_version": header_version, "kernel_size": kernel_size,
                  "ramdisk_size": ramdisk_size})
 
@@ -405,6 +406,25 @@ def find_version_strings(blob: bytes, needle: bytes = b"Linux version ") -> List
         if len(out) > 8:
             break
     return out
+
+
+def find_vermagic(kernel: bytes) -> Optional[str]:
+    """在 Image 里找 vermagic 字符串（模块加载时会逐字符比对）。"""
+    needle = b"vermagic="
+    start = 0
+    for _ in range(8):
+        idx = kernel.find(needle, start)
+        if idx < 0:
+            return None
+        end = idx + len(needle)
+        while end < len(kernel) and 0x20 <= kernel[end] <= 0x7E:
+            end += 1
+        text = kernel[idx + len(needle):end].decode("ascii", "replace").strip()
+        # vermagic 形如 "5.4.233-qgki-22709-g578111018ad8 SMP preempt mod_unload modversions aarch64"
+        if text.count(" ") >= 3 and any(ch.isdigit() for ch in text):
+            return text
+        start = idx + 1
+    return None
 
 
 def extract_ikconfig(kernel: bytes) -> Optional[str]:
@@ -540,7 +560,11 @@ def build_profile(kind: str, payload: Optional[Payload], boot_path: Optional[str
                     if kernel.find(magic, 0, 4096) >= 0:
                         profile["kernel_compression"] = name
                         break
+            vermagic = find_vermagic(kernel)
+            if vermagic:
+                profile["vermagic"] = vermagic
             ikconfig = extract_ikconfig(kernel)
+            profile["_ikconfig_text"] = ikconfig  # 由调用方写出后删除
             if ikconfig:
                 profile["ikconfig_bytes"] = len(ikconfig)
                 profile["ikconfig_sha256"] = hashlib.sha256(ikconfig.encode()).hexdigest()
