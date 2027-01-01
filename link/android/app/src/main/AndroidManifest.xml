@@ -41,25 +41,23 @@
                 <action android:name="android.intent.action.MAIN" />
             </intent-filter>
         </activity>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
+<!-- ICON_ALIASES_BEGIN（由 tools/make_icons.py 生成，勿手改） -->
         <activity-alias
             android:name=".IconTeal"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
             android:icon="@mipmap/ic_launcher"
-            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
         <activity-alias
-            android:name=".IconAutumn"
+            android:name=".IconTealLight"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
-            android:icon="@mipmap/ic_launcher_autumn"
+            android:icon="@mipmap/ic_launcher_teal_light"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -67,12 +65,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
         <activity-alias
-            android:name=".IconSakura"
+            android:name=".IconTealDark"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
-            android:icon="@mipmap/ic_launcher_sakura"
+            android:icon="@mipmap/ic_launcher_teal_dark"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -80,12 +77,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
         <activity-alias
-            android:name=".IconMatcha"
+            android:name=".IconAutumnLight"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
-            android:icon="@mipmap/ic_launcher_matcha"
+            android:icon="@mipmap/ic_launcher_autumn_light"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -93,12 +89,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
         <activity-alias
-            android:name=".IconMorandi"
+            android:name=".IconAutumnDark"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
-            android:icon="@mipmap/ic_launcher_morandi"
+            android:icon="@mipmap/ic_launcher_autumn_dark"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -106,12 +101,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
         <activity-alias
-            android:name=".IconOcean"
+            android:name=".IconNightLight"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
-            android:icon="@mipmap/ic_launcher_ocean"
+            android:icon="@mipmap/ic_launcher_night_light"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -119,12 +113,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
         <activity-alias
-            android:name=".IconGraphite"
+            android:name=".IconNightDark"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
-            android:icon="@mipmap/ic_launcher_graphite"
+            android:icon="@mipmap/ic_launcher_night_dark"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -132,12 +125,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- 桌面图标别名：同一 Activity，按配色启用其中一个 -->
         <activity-alias
-            android:name=".IconMidnight"
+            android:name=".IconPureLight"
             android:targetActivity=".MainActivity"
             android:label="涟 Link"
-            android:icon="@mipmap/ic_launcher_midnight"
+            android:icon="@mipmap/ic_launcher_pure_light"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -145,6 +137,379 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".IconPureDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_pure_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMistLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_mist_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMistDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_mist_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMorandiLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_morandi_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMorandiDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_morandi_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSakuraLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_sakura_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSakuraDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_sakura_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMatchaLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_matcha_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMatchaDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_matcha_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLavenderLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_lavender_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLavenderDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_lavender_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconOceanLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_ocean_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconOceanDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_ocean_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLatteLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_latte_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLatteDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_latte_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMidnightLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_midnight_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMidnightDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_midnight_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGraphiteLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_graphite_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGraphiteDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_graphite_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconPeachLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_peach_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconPeachDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_peach_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconDuskLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_dusk_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconDuskDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_dusk_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconForestLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_forest_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconForestDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_forest_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconEmberLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_ember_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconEmberDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_ember_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSlateLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_slate_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSlateDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_slate_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconCoalLight"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_coal_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconCoalDark"
+            android:targetActivity=".MainActivity"
+            android:label="涟 Link"
+            android:icon="@mipmap/ic_launcher_coal_dark"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+<!-- ICON_ALIASES_END -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

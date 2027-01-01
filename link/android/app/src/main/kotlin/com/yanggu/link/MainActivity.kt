@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import java.net.Inet4Address
@@ -32,6 +34,14 @@ class MainActivity : FlutterActivity() {
     private var nearby: LinkNearby? = null
 
     private val prefs by lazy { getSharedPreferences("launcher_icon", Context.MODE_PRIVATE) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // 必须在 super.onCreate 之前设置窗口底色
+        if (prefs.contains("window_bg")) {
+            window.setBackgroundDrawable(ColorDrawable(prefs.getInt("window_bg", 0)))
+        }
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -70,9 +80,15 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "link/launcher_icon")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setWindowBackground" -> {
+                        // 冷启动时窗口底色，避免 Flutter 首帧前闪出系统默认底色（仿书忆）
+                        val c = call.argument<Number>("color")
+                        if (c != null) prefs.edit().putInt("window_bg", c.toInt()).apply()
+                        result.success(true)
+                    }
                     "setVariant" -> {
                         val variant = call.argument<String>("variant")
-                        if (variant != null && variant in ICON_VARIANTS) {
+                        if (variant != null && ICON_VARIANT.matches(variant)) {
                             prefs.edit().putString("pending", variant).apply()
                             result.success(true)
                         } else {
@@ -143,8 +159,8 @@ class MainActivity : FlutterActivity() {
         val current = prefs.getString("current", "teal") ?: "teal"
         if (pending == current) return
         val pm = packageManager
-        val newAlias = ComponentName(this, "$packageName.Icon${pending.replaceFirstChar { it.uppercase() }}")
-        val oldAlias = ComponentName(this, "$packageName.Icon${current.replaceFirstChar { it.uppercase() }}")
+        val newAlias = ComponentName(this, "$packageName.Icon${aliasSuffix(pending)}")
+        val oldAlias = ComponentName(this, "$packageName.Icon${aliasSuffix(current)}")
         try {
             pm.setComponentEnabledSetting(
                 newAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
@@ -180,8 +196,11 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        private val ICON_VARIANTS = setOf(
-            "teal", "autumn", "sakura", "matcha", "morandi", "ocean", "graphite", "midnight"
-        )
+        /** 图标变体 id：配色 id（可带 _light / _dark 后缀），与清单中的 activity-alias 一一对应。 */
+        private val ICON_VARIANT = Regex("^[a-z]+(_(light|dark))?$")
+
+        /** 变体 id → 别名名称：teal_light → .IconTealLight；旧版 teal → .IconTeal（兼容入口）。 */
+        private fun aliasSuffix(variant: String): String =
+            variant.split('_').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
     }
 }

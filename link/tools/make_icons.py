@@ -1,12 +1,15 @@
-"""生成涟 Link 图标：纯色底 + 纯白链条。无渐变、无阴影。
+"""生成涟 Link 的桌面图标、启动页资源与清单中的图标别名（仿书忆的做法）。
 
-- 链条形状来自 tools/glyph_mask.png（从之前通过的链条图标提取的灰度遮罩，保持原图形不变）
-- 底色 = 调色板 primary（默认涟青 #0E9F9A），链条 = 白色
+规则（与书忆一致）：
+- 图形：白色链条形状（tools/glyph_mask.png，来自已通过的版本）。
+- 亮色图标：纯白底 + 配色主色链条；深色图标：纯黑底 + 配色主色链条。
+  主色与底色对比度不足 3:1 时，自动把主色向黑/白方向调整到可见。
+- 变体：19 个配色 × 亮暗 = 38 个，id 形如 teal_light / night_dark。
+- 启动页：纯色底（亮：teal 配色的 bg；暗：黑）+ 居中链条（与图标同色规则）。
+- 清单：在 AndroidManifest.xml 中用 ICON_ALIASES 标记之间写入 38 个 activity-alias，
+  旧的 .IconTeal 保留为兼容入口（已安装用户升级后由 Dart 同步切换到 TealLight）。
+
 用法：python3 tools/make_icons.py   （需要 pillow）
-输出：
-  assets/icon/app_icon.png                    主图标 1024
-  android/.../mipmap-*/ic_launcher*.png       8 个启动器配色 × 5 个密度
-  launcher/windows/app_icon.ico               Windows 图标
 """
 import os
 import re
@@ -15,50 +18,180 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 THEME = os.path.join(ROOT, 'lib/src/theme.dart')
 MASK = os.path.join(os.path.dirname(__file__), 'glyph_mask.png')
-VARIANTS = ['teal', 'autumn', 'sakura', 'matcha', 'morandi', 'ocean', 'graphite', 'midnight']
+MANIFEST = os.path.join(ROOT, 'android/app/src/main/AndroidManifest.xml')
+RES = os.path.join(ROOT, 'android/app/src/main/res')
 DENSITY = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
 WHITE = (255, 255, 255)
-GLYPH_SCALE = 0.60  # 链条最长边占画布比例
+BLACK = (0, 0, 0)
+GLYPH_SCALE = 0.60
+BEGIN = '<!-- ICON_ALIASES_BEGIN（由 tools/make_icons.py 生成，勿手改） -->'
+END = '<!-- ICON_ALIASES_END -->'
 
 
-def read_primaries():
+def read_palettes():
     src = open(THEME, encoding='utf8').read()
     out = {}
     for m in re.finditer(r"const AppPalette \w+ = AppPalette\((.*?)\);", src, re.S):
         body = m.group(1)
         pid = re.search(r"id: '(\w+)'", body).group(1)
-        hexv = re.search(r"primary: Color\(0xFF(\w{6})\)", body).group(1)
-        out[pid] = tuple(int(hexv[i:i + 2], 16) for i in (0, 2, 4))
+
+        def hx(name):
+            h = re.search(name + r": Color\(0xFF(\w{6})\)", body).group(1)
+            return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+        out[pid] = {'primary': hx('primary'), 'bg': hx('bg')}
+    assert len(out) == 19, f'expected 19 palettes, got {len(out)}'
     return out
 
 
-def render(primary, size):
+def lum(c):
+    def ch(v):
+        v = v / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (ch(x) for x in c)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    la, lb = lum(a), lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def ensure(fg, bg, min_ratio=3.0):
+    """主色与底色对比度不足时，向对立方向（黑/白）调整主色。"""
+    if contrast(fg, bg) >= min_ratio:
+        return fg
+    target = BLACK if lum(bg) > 0.5 else WHITE
+    for i in range(1, 101):
+        t = i / 100
+        c = tuple(round(fg[k] + (target[k] - fg[k]) * t) for k in range(3))
+        if contrast(c, bg) >= min_ratio:
+            return c
+    return target
+
+
+def glyph_mask(size):
     mask = Image.open(MASK).convert('L')
     mask = mask.crop(mask.getbbox())
     scale = size * GLYPH_SCALE / max(mask.size)
-    mask = mask.resize((round(mask.width * scale), round(mask.height * scale)), Image.LANCZOS)
-    canvas = Image.new('RGB', (size, size), primary)
-    solid = Image.new('RGB', mask.size, WHITE)
-    canvas.paste(solid, ((size - mask.width) // 2, (size - mask.height) // 2), mask)
+    return mask.resize((round(mask.width * scale), round(mask.height * scale)), Image.LANCZOS)
+
+
+def place(size, mask):
+    x = (size - mask.width) // 2
+    y = (size - mask.height) // 2
+    return x, y
+
+
+def render(bg, fg, size):
+    mask = glyph_mask(size)
+    canvas = Image.new('RGB', (size, size), bg)
+    canvas.paste(Image.new('RGB', mask.size, fg), place(size, mask), mask)
     return canvas
 
 
+def render_transparent(fg, size):
+    mask = glyph_mask(size)
+    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    canvas.paste(Image.new('RGBA', mask.size, fg + (255,)), place(size, mask), mask)
+    return canvas
+
+
+def hex_argb(c):
+    return '#FF%02X%02X%02X' % c
+
+
+def camel(pid):
+    return ''.join(p[:1].upper() + p[1:] for p in pid.split('_'))
+
+
+def alias_xml(name, icon, enabled):
+    dis = '' if enabled else '\n            android:enabled="false"'
+    return (
+        '        <activity-alias\n'
+        f'            android:name="{name}"\n'
+        '            android:targetActivity=".MainActivity"\n'
+        '            android:label="涟 Link"\n'
+        f'            android:icon="{icon}"{dis}\n'
+        '            android:exported="true">\n'
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.MAIN" />\n'
+        '                <category android:name="android.intent.category.LAUNCHER" />\n'
+        '            </intent-filter>\n'
+        '        </activity-alias>'
+    )
+
+
+def write_manifest(ids):
+    parts = [BEGIN, alias_xml('.IconTeal', '@mipmap/ic_launcher', True)]
+    for pid in ids:
+        for mode in ('light', 'dark'):
+            parts.append(alias_xml(f'.Icon{camel(pid)}{mode.capitalize()}',
+                                   f'@mipmap/ic_launcher_{pid}_{mode}', False))
+    parts.append(END)
+    block = '\n'.join(parts)
+    s = open(MANIFEST, encoding='utf8').read()
+    if BEGIN in s:
+        a = s.index(BEGIN)
+        b = s.index(END) + len(END)
+    else:
+        a = s.index('        <!-- 桌面图标别名')
+        b = s.rindex('</activity-alias>') + len('</activity-alias>')
+    s = s[:a] + block + s[b:]
+    open(MANIFEST, 'w', encoding='utf8').write(s)
+
+
 def main():
-    prim = read_primaries()
-    master = render(prim['teal'], 1024)
+    prim = read_palettes()
+    ids = list(prim.keys())
+    teal = prim['teal']
+
+    # 主图标（亮色，白底 + 涟青链条）
+    master_fg = ensure(teal['primary'], WHITE)
+    master = render(WHITE, master_fg, 1024)
     os.makedirs(os.path.join(ROOT, 'assets/icon'), exist_ok=True)
     master.save(os.path.join(ROOT, 'assets/icon/app_icon.png'))
     master.save(os.path.join(ROOT, 'launcher/windows/app_icon.ico'),
                 sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    res = os.path.join(ROOT, 'android/app/src/main/res')
-    for vid in VARIANTS:
-        big = render(prim[vid], 512)
-        for dens, px in DENSITY.items():
-            name = 'ic_launcher.png' if vid == 'teal' else f'ic_launcher_{vid}.png'
-            folder = os.path.join(res, f'mipmap-{dens}')
-            os.makedirs(folder, exist_ok=True)
-            big.resize((px, px), Image.LANCZOS).save(os.path.join(folder, name))
-    print('ok')
+
+    # 清理旧的无后缀变体 mipmap
+    for dens in DENSITY:
+        folder = os.path.join(RES, f'mipmap-{dens}')
+        os.makedirs(folder, exist_ok=True)
+        for f in os.listdir(folder):
+            if f.startswith('ic_launcher') and f.endswith('.png') and not f.endswith(('_light.png', '_dark.png')) and f != 'ic_launcher.png':
+                os.remove(os.path.join(folder, f))
+
+    # 图标变体：每个配色 × 亮暗
+    for pid in ids:
+        for mode in ('light', 'dark'):
+            bg = WHITE if mode == 'light' else BLACK
+            fg = ensure(prim[pid]['primary'], bg)
+            big = render(bg, fg, 512)
+            names = [f'ic_launcher_{pid}_{mode}.png']
+            if pid == 'teal' and mode == 'light':
+                names.append('ic_launcher.png')
+            for dens, px in DENSITY.items():
+                for name in names:
+                    big.resize((px, px), Image.LANCZOS).save(os.path.join(RES, f'mipmap-{dens}', name))
+
+    # 启动页：底色 + 居中链条（亮：teal 配色 bg；暗：黑）
+    splash_light = teal['bg']
+    os.makedirs(os.path.join(RES, 'drawable-nodpi'), exist_ok=True)
+    os.makedirs(os.path.join(RES, 'drawable-night-nodpi'), exist_ok=True)
+    os.makedirs(os.path.join(RES, 'values'), exist_ok=True)
+    render_transparent(ensure(teal['primary'], splash_light), 480).save(
+        os.path.join(RES, 'drawable-nodpi/ic_splash_glyph.png'))
+    render_transparent(ensure(teal['primary'], BLACK), 480).save(
+        os.path.join(RES, 'drawable-night-nodpi/ic_splash_glyph.png'))
+    with open(os.path.join(RES, 'values/launcher_colors.xml'), 'w', encoding='utf8') as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+                f'    <color name="splash_bg">{hex_argb(splash_light)}</color>\n'
+                '    <color name="splash_bg_dark">#FF000000</color>\n'
+                '</resources>\n')
+
+    write_manifest(ids)
+    print('ok', len(ids), 'palettes ×2 modes')
 
 
 if __name__ == '__main__':
