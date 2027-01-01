@@ -183,6 +183,19 @@ jobs:
           git add -f artifacts/
           git commit -m "chore: 临时寄存 Flutter 签名 APK" || true
           git push origin "HEAD:$GITHUB_REF_NAME"
+      - name: 发布签名 APK 为 GitHub Release（可直接下载，与 Windows 测试版同一做法）
+        if: success() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          out="shuyi-flutter-v3.3.0-${GITHUB_RUN_NUMBER}.apk"
+          cp shuyi-flutter-v3.3.0.apk "$out"
+          gh release create "apk-test-${GITHUB_RUN_NUMBER}" "$out" \
+            --target "$GITHUB_SHA" \
+            --title "书忆 Android 测试版（构建 ${GITHUB_RUN_NUMBER}）" \
+            --notes "Android 签名 APK（与 v3.0.4 同签名，可直接覆盖安装）。" \
+            --prerelease
       - uses: actions/upload-artifact@v4
         if: always()
         with:
