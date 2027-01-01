@@ -56,7 +56,45 @@ class Diary {
         'blocks': blocks,
       };
 
-  factory Diary.fromJson(Map<String, dynamic> j) => Diary(
+  factory Diary.fromJson(Map<String, dynamic> j) {
+    final d = Diary._fromJsonRaw(j);
+    d.upgradeBlocks();
+    return d;
+  }
+
+  /// 旧版记录升级为段落格式（导入备份与读取本机数据时自动执行，重复执行结果不变）：
+  /// - 没有段落数据的旧记录：正文成为第一段，照片依次接在后面；
+  /// - 已有段落数据：去掉越界或重复的照片引用，补上没有被引用的照片；
+  /// - 段落总以文字段结束，方便继续输入；笔记的正文同步为纯文字（用于列表与搜索）。
+  void upgradeBlocks() {
+    final hasBlocks = blocks.isNotEmpty;
+    if (!hasBlocks && content.trim().isEmpty && images.isEmpty) return; // 空的日记保持原样
+    final out = <Map<String, dynamic>>[];
+    final seen = <int>{};
+    if (!hasBlocks) {
+      if (content.trim().isNotEmpty) out.add({'t': 'x', 'v': content});
+    } else {
+      for (final b in blocks) {
+        if (b['t'] == 'i') {
+          final k = (b['i'] as num?)?.toInt();
+          if (k == null || k < 0 || k >= images.length || !seen.add(k)) continue;
+          out.add({'t': 'i', 'i': k});
+        } else {
+          out.add({'t': 'x', 'v': '${b['v'] ?? ''}'});
+        }
+      }
+    }
+    for (var i = 0; i < images.length; i++) {
+      if (seen.add(i)) out.add({'t': 'i', 'i': i});
+    }
+    if (out.isEmpty || out.last['t'] == 'i') out.add({'t': 'x', 'v': ''});
+    blocks = out;
+    if (kind == 'note') {
+      content = [for (final b in out) if (b['t'] == 'x') '${b['v']}'.trim()].where((t) => t.isNotEmpty).join('\n');
+    }
+  }
+
+  factory Diary._fromJsonRaw(Map<String, dynamic> j) => Diary(
         id: '${j['id'] ?? ''}',
         date: '${j['date'] ?? dayKey(DateTime.now())}',
         time: '${j['time'] ?? ''}',
@@ -303,7 +341,7 @@ class AppData {
 
   Map<String, dynamic> toJson() => {
         'app': '书忆',
-        'schema': 2,
+        'schema': 3, // 3：笔记/日记使用段落格式；旧版数据读取时自动升级
         'version': '3.3.0',
         'exportedAt': DateTime.now().millisecondsSinceEpoch,
         'diaries': diaries.map((e) => e.toJson()).toList(),
