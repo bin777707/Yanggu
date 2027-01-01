@@ -108,7 +108,7 @@ jobs:
       - name: Build release APK
         run: |
           set +e
-          flutter build apk --release > build.txt 2>&1
+          flutter build apk --release --target-platform android-arm64 > build.txt 2>&1
           rc=$?
           cat build.txt
           {
