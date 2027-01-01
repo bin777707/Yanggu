@@ -485,21 +485,30 @@ class _AppearanceCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('浅色配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
-            const SizedBox(height: 10),
-            _PaletteCollapsible(
-              selectedId: s.theme,
-              palettes: [for (final p in kPalettes) if (!p.dark) p],
-              onSelect: (id) => controller.updateAppearance(theme: id),
-            ),
-            const SizedBox(height: 12),
-            Text('深色配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
-            const SizedBox(height: 10),
-            _PaletteCollapsible(
-              selectedId: s.darkTheme,
-              palettes: [for (final p in kPalettes) if (p.dark) p],
-              onSelect: (id) => controller.updateAppearance(darkTheme: id),
-            ),
+            // 只显示当前生效模式对应的一组配色，不同时列出浅色与深色。
+            ...() {
+              final platformDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+              final useDark = s.themeMode == 'dark' || (s.themeMode == 'system' && platformDark);
+              return useDark
+                  ? [
+                      Text('深色配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+                      const SizedBox(height: 10),
+                      _PaletteCollapsible(
+                        selectedId: s.darkTheme,
+                        palettes: [for (final p in kPalettes) if (p.dark) p],
+                        onSelect: (id) => controller.updateAppearance(darkTheme: id),
+                      ),
+                    ]
+                  : [
+                      Text('浅色配色', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
+                      const SizedBox(height: 10),
+                      _PaletteCollapsible(
+                        selectedId: s.theme,
+                        palettes: [for (final p in kPalettes) if (!p.dark) p],
+                        onSelect: (id) => controller.updateAppearance(theme: id),
+                      ),
+                    ];
+            }(),
             const SizedBox(height: 16),
             Text('明暗', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
             const SizedBox(height: 8),
