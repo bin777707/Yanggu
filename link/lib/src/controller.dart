@@ -7,6 +7,7 @@ import 'engine.dart';
 import 'history.dart';
 import 'lanchat_engine.dart';
 import 'localsend_engine.dart';
+import 'localsend_identity.dart';
 import 'model.dart';
 import 'nearby.dart';
 import 'netinfo.dart';
@@ -64,6 +65,11 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   String selectedConversation = kGroupId;
   String scanStatus = '';
+  /// 探测进度：已完成 / 总数（总数为 0 时表示未开始）。
+  int scanDone = 0;
+  int scanTotal = 0;
+  bool get scanning => _scanning;
+  double? get scanProgress => scanTotal <= 0 ? null : (scanDone / scanTotal).clamp(0.0, 1.0).toDouble();
   bool _scanning = false;
 
   List<LocalNic> _nics = const [];
@@ -299,7 +305,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     if (last != null && now.difference(last) < const Duration(seconds: 15)) return;
     _bleSeenAt[ip] = now;
     final d = await ProbeTools.probeLink(ip, port: port);
-    if (d != null && d.id != identity.id) onDeviceSeen(d);
+    if (d != null && d.id != identity.id && d.id != cachedLsFingerprint) onDeviceSeen(d);
   }
 
   // ---------------------------------------------------------------- 近场：热点
@@ -561,45 +567,77 @@ class LinkController extends ChangeNotifier implements LinkHost {
           if (parseCidr(c) != null) parseCidr(c)!,
       ];
 
-  Future<void> rescan() async {
-    if (_scanning) return;
-    _nics = await listLocalNics();
-    final targets = [..._scanNics(), ..._extraNics()];
-    final hasSaved = _settings.savedPeers.isNotEmpty;
-    if (!_settings.scanEnabled && !hasSaved) {
-      scanStatus = '子网扫描已关闭';
-      notifyListeners();
-      return;
-    }
+  /// 重新探测。返回给用户看的结果文本，用于按钮反馈。
+  Future<String> rescan() async {
+    if (_scanning) return '正在探测，请等待完成';
     _scanning = true;
+    scanDone = 0;
+    scanTotal = 0;
+    scanStatus = '正在准备探测…';
     notifyListeners();
+    var found = 0;
+    void onFound(Device d) {
+      if (!_devices.containsKey(d.key)) found++;
+      _onScanFound(d);
+    }
     try {
-      final selfIps = {..._localIps, ..._selfAddrs};
+      _nics = await listLocalNics();
+      final targets = [..._scanNics(), ..._extraNics()];
+      final hasSaved = _settings.savedPeers.isNotEmpty;
+      if (!_settings.scanEnabled && !hasSaved) {
+        scanStatus = '子网扫描已关闭';
+        return '子网扫描已关闭，可在设置中开启，或添加常用地址';
+      }
+      final plans = [
+        for (final nic in targets) (nic, hostsToScan(nic)),
+      ];
+      final subnetTotal = _settings.scanEnabled ? plans.fold<int>(0, (a, p) => a + p.$2.length) : 0;
+      scanTotal = _settings.savedPeers.length + subnetTotal;
+      notifyListeners();
+
       // 常用地址：不受“子网扫描”开关影响，直接探测。
       for (final entry in _settings.savedPeers) {
         final parsed = parseHostPort(entry);
-        if (parsed == null) continue;
+        if (parsed == null) {
+          scanDone++;
+          continue;
+        }
         final (ip, port) = parsed;
         final d = await ProbeTools.probeAny(ip, linkPort: port ?? kLinkPort);
-        if (d != null) _onScanFound(d);
+        if (d != null) onFound(d);
+        scanDone++;
+        notifyListeners();
       }
       if (_settings.scanEnabled) {
         if (targets.isEmpty) {
           scanStatus = '未检测到局域网地址';
         }
-        for (final nic in targets) {
-          final hosts = hostsToScan(nic);
+        final selfIps = {..._localIps, ..._selfAddrs};
+        for (final (nic, hosts) in plans) {
+          final base = scanDone;
           scanStatus = '正在探测 ${nic.network}/${nic.prefix} …';
           notifyListeners();
-          await ProbeTools.scanHosts(hosts, selfIps: selfIps, onFound: _onScanFound);
+          await ProbeTools.scanHosts(
+            hosts,
+            selfIps: selfIps,
+            onFound: onFound,
+            onProgress: (done, _) {
+              scanDone = base + done;
+              notifyListeners();
+            },
+          );
+          scanDone = base + hosts.length;
         }
       }
       final t = DateTime.now();
       scanStatus = '上次探测 ${_two(t.hour)}:${_two(t.minute)}';
+      return found == 0 ? '探测完成，未发现新设备' : '探测完成，新找到 $found 台设备';
     } catch (e) {
       scanStatus = '探测失败：$e';
+      return '探测失败：$e';
     } finally {
       _scanning = false;
+      scanTotal = 0;
       notifyListeners();
     }
   }
@@ -630,7 +668,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
     final link = await ProbeTools.fetchJson(ip, kLinkPort, '$kLinkApi/info');
     final ls = link == null ? await ProbeTools.fetchJson(ip, kLocalSendPort, '$kLocalSendApi/info') : null;
     final id = identity.id;
-    final self = link?['id'] == id || ls?['fingerprint'] == id;
+    final lsFp = (await loadLsTlsIdentity()).fingerprint;
+    final self = link?['id'] == id || ls?['fingerprint'] == id || ls?['fingerprint'] == lsFp;
     if (self) _selfAddrs.add(ip);
     return self;
   }
@@ -708,7 +747,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   @override
   void onDeviceSeen(Device device) {
-    if (device.id == identity.id) return;
+    if (device.id == identity.id || device.id == cachedLsFingerprint) return;
     if (_localIps.contains(device.ip) || _selfAddrs.contains(device.ip)) return;
 
     final existing = _devices[device.key];

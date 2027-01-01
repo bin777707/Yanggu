@@ -13,11 +13,16 @@ class ProbeTools {
 
   /// 先试 Link HTTP 接口，再试 LanChat 的消息端口。
   static Future<Device?> probeAny(String ip, {int linkPort = kLinkPort, Duration timeout = const Duration(milliseconds: 700)}) async {
-    final link = await probeLink(ip, port: linkPort, timeout: timeout);
-    if (link != null) return link;
-    final ls = await probeLocalSend(ip, timeout: timeout);
-    if (ls != null) return ls;
-    return probeLanChat(ip, timeout: timeout);
+    // 三种协议并行探测，按优先级取第一个命中的结果，避免死主机上耗时叠加。
+    final results = await Future.wait([
+      probeLink(ip, port: linkPort, timeout: timeout),
+      probeLocalSend(ip, timeout: timeout),
+      probeLanChat(ip, timeout: timeout),
+    ]);
+    for (final d in results) {
+      if (d != null) return d;
+    }
+    return null;
   }
 
   /// LocalSend：GET /api/localsend/v2/info，返回 fingerprint 作为设备 ID。
@@ -210,7 +215,7 @@ class ProbeTools {
     required void Function(Device device) onFound,
     void Function(int done, int total)? onProgress,
   }) async {
-    const batch = 32;
+    const batch = 64;
     final targets = hosts.where((ip) => !selfIps.contains(ip)).toList();
     var done = 0;
     for (var start = 0; start < targets.length; start += batch) {
@@ -231,7 +236,7 @@ class ProbeTools {
     required void Function(Device device) onFound,
     void Function(int done, int total)? onProgress,
   }) async {
-    const batch = 32;
+    const batch = 64;
     final hosts = [for (var i = 1; i <= 254; i++) '$prefix.$i'].where((ip) => !selfIps.contains(ip)).toList();
     var done = 0;
     for (var start = 0; start < hosts.length; start += batch) {

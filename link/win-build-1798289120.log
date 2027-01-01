@@ -1,7 +1,0 @@
-Building Windows application...                                 
-lib/src/ui/chat_page.dart(285,54): error GC2F972A8: The argument type 'Device?' can't be assigned to the parameter type 'Device'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
-lib/src/ui/chat_page.dart(286,73): error G7C168647: Property 'ip' cannot be accessed on 'Device?' because it is potentially null. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
-lib/src/ui/chat_page.dart(284,32): error GC2F972A8: The argument type 'Device?' can't be assigned to the parameter type 'Device'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
-C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Microsoft\VC\v180\Microsoft.CppCommon.targets(254,5): error MSB8066: Custom build for 'D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\CMakeFiles\489843bb634623732c07b73c7160227b\flutter_windows.dll.rule;D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\CMakeFiles\21d5f01b14eb28b5b51641fc80da7952\flutter_assemble.rule;D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\flutter\CMakeLists.txt' exited with code 1. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
-Building Windows application...                                    39.8s
-Build process failed.

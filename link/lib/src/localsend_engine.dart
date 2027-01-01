@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'engine.dart';
+import 'localsend_identity.dart';
 import 'model.dart';
 import 'net_utils.dart';
 import 'platform_bridge.dart';
@@ -44,6 +45,9 @@ class LocalSendEngine extends LinkEngine {
   final Map<String, _LsSession> _sessions = {};
   final Map<String, DateTime> _lastRegister = {};
   final Throttle _throttle = Throttle();
+  /// 本机的 LocalSend TLS 证书上下文（发送时作为客户端证书出示）与指纹。
+  SecurityContext? _tls;
+  String? _lsFp;
 
   void _log(String line) {
     final t = DateTime.now();
@@ -59,6 +63,13 @@ class LocalSendEngine extends LinkEngine {
     await stop();
     _host = host;
     _status.clear();
+    try {
+      final id = await loadLsTlsIdentity();
+      _tls = id.toContext();
+      _lsFp = id.fingerprint;
+    } catch (e) {
+      _log('LocalSend 证书生成失败：$e');
+    }
     // Android 默认丢弃组播报文，必须持有组播锁才能收到 LocalSend 的公告。
     await PlatformBridge.acquireMulticastLock();
     _nics = await _ipv4Nics();
@@ -138,7 +149,7 @@ class LocalSendEngine extends LinkEngine {
         'version': '2.1',
         'deviceModel': _deviceModel,
         'deviceType': _lsDeviceType,
-        'fingerprint': _me.id,
+        'fingerprint': _lsFp ?? _me.id,
         'port': kLocalSendPort,
         'protocol': 'http',
         'download': false,
@@ -189,7 +200,7 @@ class LocalSendEngine extends LinkEngine {
     try {
       final m = jsonDecode(utf8.decode(dg.data)) as Map<String, dynamic>;
       final fp = m['fingerprint'] as String?;
-      if (fp == null || fp == _me.id) return;
+      if (_isSelfFp(fp)) return;
       final port = m['port'] as int? ?? kLocalSendPort;
       final scheme = m['protocol'] == 'https' ? 'https' : 'http';
       final alias = m['alias'] as String? ?? 'LocalSend 设备';
@@ -221,8 +232,12 @@ class LocalSendEngine extends LinkEngine {
     }
   }
 
+  /// 是否为本机的 LocalSend 指纹（旧的 Link 身份或证书指纹）。
+  bool _isSelfFp(String? fp) => fp == null || fp == _me.id || fp == _lsFp;
+
   HttpClient _client({Duration timeout = const Duration(seconds: 5)}) {
-    final c = HttpClient()..connectionTimeout = timeout;
+    // 出示本机证书：LocalSend 的 https 端口会要求客户端证书。
+    final c = HttpClient(context: _tls)..connectionTimeout = timeout;
     // LocalSend 的 https 使用自签证书，这里不做证书校验。
     c.badCertificateCallback = (cert, host, port) => true;
     return c;
@@ -278,7 +293,7 @@ class LocalSendEngine extends LinkEngine {
   Future<void> _onRegister(HttpRequest req, LinkHost host) async {
     final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, dynamic>;
     final fp = body['fingerprint'] as String?;
-    if (fp == null || fp == _me.id) {
+    if (_isSelfFp(fp)) {
       await _json(req, 400, {'message': 'bad fingerprint'});
       return;
     }
@@ -299,7 +314,7 @@ class LocalSendEngine extends LinkEngine {
     final info = (body['info'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
     final fp = info['fingerprint'] as String?;
     final files = (body['files'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
-    if (fp == null || fp == _me.id || files.isEmpty) {
+    if (_isSelfFp(fp) || files.isEmpty) {
       await _json(req, 400, {'message': 'No files provided'});
       return;
     }

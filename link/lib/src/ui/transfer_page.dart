@@ -67,6 +67,13 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
           children: [
             _receiveCard(context),
             const SizedBox(height: 12),
+            if (_c.scanning) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: _c.scanProgress, minHeight: 4),
+              ),
+              const SizedBox(height: 6),
+            ],
             Row(
               children: [
                 Expanded(
@@ -76,9 +83,22 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                   ),
                 ),
                 IconButton(
-                  tooltip: '重新探测',
-                  onPressed: _c.settings.scanEnabled ? () => _c.rescan() : null,
-                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: _c.scanning ? '正在探测' : '重新探测',
+                  onPressed: () async {
+                    final msg = await _c.rescan();
+                    if (!context.mounted) return;
+                    showAppToast(context, msg);
+                  },
+                  icon: _c.scanning
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            value: _c.scanProgress,
+                          ),
+                        )
+                      : const Icon(Icons.refresh_rounded),
                 ),
                 IconButton(
                   tooltip: '手动连接',
