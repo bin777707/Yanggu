@@ -508,6 +508,7 @@ class _EditorPageState extends State<EditorPage> {
             ],
           ),
           AnimatedSize(
+            clipBehavior: Clip.none, // 不裁剪：卡片阴影要完整显示
             duration: kMid,
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
@@ -701,9 +702,10 @@ class _EditorPageState extends State<EditorPage> {
                 ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), // 顶部留出阴影空间
                   children: [
                     AnimatedSize(
+            clipBehavior: Clip.none, // 不裁剪：卡片阴影要完整显示
                       duration: kMid,
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.topCenter,

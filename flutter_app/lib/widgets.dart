@@ -91,12 +91,24 @@ Route<T> slideRoute<T>(Widget page) {
   );
 }
 
+/// 轮播裁剪框：左右只裁到列宽外 16px（内容滑出时不越界到侧栏），上下完全不裁，卡片阴影得以完整显示
+class _SlideClipper extends CustomClipper<Rect> {
+  const _SlideClipper();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-16, -60, size.width + 16, size.height + 60);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
+}
+
 /// 方向感知的翻页切换（与日历翻月一致）：dir 为 1 时新内容从右侧进入，-1 时从左侧进入；高度平滑过渡
 Widget slideSwitcher({required Object key, required int dir, required Widget child}) {
   // 电脑版：只平移（每个子树单独的 RepaintBoundary，滑动时不重绘整页），去掉淡入淡出的离屏叠加
   // 整宽轮播：旧内容整体滑出、新内容从另一侧整体滑入，两者在裁剪框内不叠加（不透明的内容叠在一起会显得错乱）
   if (kDesktopUi) {
     return ClipRect(
+      clipper: const _SlideClipper(),
       child: AnimatedSwitcher(
         duration: kDesktopMid,
         switchInCurve: Curves.easeOutCubic,
@@ -175,7 +187,11 @@ Widget cardBox({required Widget child, EdgeInsets padding = const EdgeInsets.all
       decoration: BoxDecoration(
         color: color ?? pal.card,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+        // 两层阴影：远而柔的扩散层 + 贴近卡片的轻投影，边缘过渡自然
+        boxShadow: const [
+          BoxShadow(color: Color(0x0F000000), blurRadius: 28, spreadRadius: -4, offset: Offset(0, 10)),
+          BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 2)),
+        ],
       ),
       child: child,
     ),
