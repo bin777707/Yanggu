@@ -53,8 +53,8 @@ jobs:
           flutter create --platforms=android --project-name link --org com.yanggu _scaffold
           cp -rn _scaffold/android/. android/
           rm -rf _scaffold
-          # 只保留 arm64：插件自带的 .so（如 ML Kit 条码库）也会按 ABI 全部打包，
-          # 必须用 abiFilters 在 defaultConfig 里过滤，仅靠 --target-platform 不够。
+          # 只保留 arm64：在打包阶段排除 x86_64 / armeabi-v7a 的 .so（包括插件自带的 ML Kit 条码库）。
+          # 仅靠 --target-platform 或 abiFilters 不够：插件的原生库仍会按 ABI 全部打进 APK。
           python3 - <<'PY'
           import glob, re
           files = glob.glob('android/app/build.gradle.kts') + glob.glob('android/app/build.gradle')
@@ -62,13 +62,13 @@ jobs:
           p = files[0]
           s = open(p, encoding='utf-8').read()
           if p.endswith('.kts'):
-              ins = '        ndk { abiFilters += listOf("arm64-v8a") }\n'
+              ins = '    packaging { jniLibs { excludes += setOf("lib/x86_64/**", "lib/armeabi-v7a/**") } }\n'
           else:
-              ins = '        ndk { abiFilters "arm64-v8a" }\n'
-          s, n = re.subn(r'(defaultConfig\s*\{\n)', lambda m: m.group(1) + ins, s, count=1)
-          assert n == 1, 'defaultConfig not found'
+              ins = "    packaging { jniLibs { excludes += ['lib/x86_64/**', 'lib/armeabi-v7a/**'] } }\n"
+          s, n = re.subn(r'(\nandroid\s*\{\n)', lambda m: m.group(1) + ins, s, count=1)
+          assert n == 1, 'android block not found'
           open(p, 'w', encoding='utf-8').write(s)
-          print('abiFilters added to', p)
+          print('packaging excludes added to', p)
           PY
 
       - name: Install dependencies
