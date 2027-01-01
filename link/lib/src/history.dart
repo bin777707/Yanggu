@@ -256,6 +256,16 @@ class HistoryStore {
 
   int get messageCount => _msgs.length;
 
+  /// 全部已保存的消息（用于消息同步核对，包括不在内存中的历史）。
+  List<ChatMessage> snapshotMessages() {
+    final out = <ChatMessage>[];
+    for (final j in _msgs.values) {
+      final m = ChatMessage.fromJson(j);
+      if (m != null) out.add(m);
+    }
+    return out;
+  }
+
   /// 删除指定的聊天消息并整体重写文件（传输记录保留）。
   Future<void> deleteMessages(Set<String> ids) {
     if (ids.isEmpty) return _chain;

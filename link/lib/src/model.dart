@@ -154,6 +154,8 @@ class ChatMessage {
         'type': type,
         'createdAt': createdAt.toIso8601String(),
         if (text != null) 'text': text,
+        if (fileName != null) 'fileName': fileName,
+        if (fileSize != null) 'fileSize': fileSize,
       };
 
   static ChatMessage fromWire(Map<String, dynamic> j, {required String conv}) {
@@ -167,6 +169,8 @@ class ChatMessage {
       createdAt:
           DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
       text: j['text'] as String?,
+      fileName: j['fileName'] as String?,
+      fileSize: (j['fileSize'] as num?)?.toInt(),
     );
   }
 

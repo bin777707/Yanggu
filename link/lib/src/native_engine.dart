@@ -247,6 +247,10 @@ class NativeEngine extends LinkEngine {
         await _onUpload(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/pair') {
         await _onPair(req, host);
+      } else if (req.method == 'POST' && path == '$kLinkApi/sync') {
+        await _onSync(req, host);
+      } else if (req.method == 'POST' && path == '$kLinkApi/sync/push') {
+        await _onSyncPush(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/cancel') {
         await _onCancel(req, host);
       } else {
@@ -302,6 +306,50 @@ class NativeEngine extends LinkEngine {
       'protocol': kProtoLink,
       'ack': ack,
     });
+  }
+
+  /// 核对：对方给出它已有的 id；我返回它缺的消息，以及它有而我缺的 id。
+  Future<void> _onSync(HttpRequest req, LinkHost host) async {
+    final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, dynamic>;
+    final peerId = body['from'] as String?;
+    if (peerId == null || peerId == host.identity.id) {
+      await _json(req, 400, {'error': 'bad peer'});
+      return;
+    }
+    final have = ((body['ids'] as List<dynamic>?) ?? const <dynamic>[]).cast<String>().toSet();
+    final mine = host.syncSnapshot().where((m) => isChatWithPeer(m, peerId)).toList();
+    final mineIds = {for (final m in mine) m.id};
+    await _json(req, 200, {
+      'messages': [for (final m in mine) if (!have.contains(m.id)) m.toWire()],
+      'want': [for (final id in have) if (!mineIds.contains(id)) id],
+    });
+  }
+
+  /// 推送：接收对方自己发出的私聊消息，以及群聊消息；其余忽略。
+  Future<void> _onSyncPush(HttpRequest req, LinkHost host) async {
+    final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, dynamic>;
+    final peerId = body['from'] as String?;
+    if (peerId == null || peerId == host.identity.id) {
+      await _json(req, 400, {'error': 'bad peer'});
+      return;
+    }
+    final sender = Device(
+      id: peerId,
+      protocol: kProtoLink,
+      alias: body['alias'] as String? ?? 'Link 设备',
+      ip: req.connectionInfo?.remoteAddress.address ?? '',
+      port: kLinkPort,
+      deviceType: 'desktop',
+    );
+    final msgs = <ChatMessage>[];
+    for (final raw in ((body['messages'] as List<dynamic>?) ?? const <dynamic>[])) {
+      final w = raw as Map<String, dynamic>;
+      if (w['senderId'] != peerId && w['targetId'] != kGroupId) continue;
+      msgs.add(ChatMessage.fromWire(w, conv: ''));
+    }
+    host.onDeviceSeen(sender);
+    host.onSyncedMessages(msgs, sender);
+    await _json(req, 200, {'ok': true, 'count': msgs.length});
   }
 
   Future<void> _onMessage(HttpRequest req, LinkHost host) async {
@@ -463,6 +511,47 @@ class NativeEngine extends LinkEngine {
   // ---------------------------------------------------------------- 客户端
 
   HttpClient _client() => HttpClient()..connectionTimeout = const Duration(seconds: 5);
+
+  @override
+  Future<ChatSyncReply> syncChat(Device to, List<String> haveIds) async {
+    final host = _host;
+    if (host == null) throw StateError('引擎未启动');
+    final body = await _postJson(to, '$kLinkApi/sync', {
+      'from': host.identity.id,
+      'alias': host.identity.alias,
+      'ids': haveIds,
+    });
+    return ChatSyncReply(
+      messages: ((body['messages'] as List<dynamic>?) ?? const <dynamic>[]).cast<Map<String, dynamic>>(),
+      want: ((body['want'] as List<dynamic>?) ?? const <dynamic>[]).cast<String>(),
+    );
+  }
+
+  @override
+  Future<void> pushChat(Device to, List<ChatMessage> messages) async {
+    final host = _host;
+    if (host == null) throw StateError('引擎未启动');
+    await _postJson(to, '$kLinkApi/sync/push', {
+      'from': host.identity.id,
+      'alias': host.identity.alias,
+      'messages': [for (final m in messages) m.toWire()],
+    });
+  }
+
+  Future<Map<String, dynamic>> _postJson(Device to, String path, Map<String, dynamic> payload) async {
+    final client = _client();
+    try {
+      final req = await client.postUrl(Uri.parse('http://${to.ip}:${to.port}$path'));
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode(payload));
+      final resp = await req.close().timeout(const Duration(seconds: 20));
+      final text = await utf8.decoder.bind(resp).join();
+      if (resp.statusCode != 200) throw StateError('对方返回 ${resp.statusCode}');
+      return jsonDecode(text) as Map<String, dynamic>;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   /// 发送聊天消息。连接层错误（超时、断开、连接失败）自动重试；对方返回的错误状态不重试。
   /// 消息带有唯一 id，接收方会去重，因此重试不会产生重复消息。

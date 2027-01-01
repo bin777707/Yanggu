@@ -809,6 +809,78 @@ class LinkController extends ChangeNotifier implements LinkHost {
     notifyListeners();
   }
 
+  @override
+  List<ChatMessage> syncSnapshot() {
+    final byId = <String, ChatMessage>{};
+    for (final m in _history?.snapshotMessages() ?? const <ChatMessage>[]) {
+      byId[m.id] = m;
+    }
+    for (final m in _messages) {
+      byId[m.id] = m;
+    }
+    return byId.values.toList();
+  }
+
+  @override
+  void onSyncedMessages(List<ChatMessage> messages, Device from) {
+    _mergeSynced(messages, from);
+  }
+
+  /// 合并从对方同步来的消息：去重、按对方视角归位会话、方向按 senderId 判定、不计未读。
+  int _mergeSynced(List<ChatMessage> incoming, Device from) {
+    var added = 0;
+    final peer = peerKeyOf(from);
+    for (final m in incoming) {
+      if (!_seenMessageIds.add(m.id)) continue;
+      final conv = m.targetId == kGroupId ? kGroupId : peer;
+      final stored = ChatMessage(
+        id: m.id,
+        conv: conv,
+        senderId: m.senderId,
+        senderName: m.senderName,
+        targetId: m.targetId,
+        type: m.type,
+        createdAt: m.createdAt,
+        text: m.text,
+        fileName: m.fileName,
+        fileSize: m.fileSize,
+        outgoing: m.senderId == identity.id,
+        delivery: 'sent',
+      );
+      _addMessage(stored, notify: false);
+      added++;
+    }
+    if (added > 0) {
+      _messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      notifyListeners();
+    }
+    return added;
+  }
+
+  /// 与某台设备手工核对并同步消息（双向，包括历史）。返回结果文字。
+  Future<String> syncChatWith(Device d) async {
+    if (d.protocol != kProtoLink) return '该设备的协议不支持消息同步，仅 Link 设备可用';
+    final engine = _engineFor(d.protocol);
+    if (!engine.running) return 'Link 引擎未运行';
+    final local = <String, ChatMessage>{
+      for (final m in syncSnapshot())
+        if (isChatWithPeer(m, d.id)) m.id: m,
+    };
+    try {
+      final reply = await engine.syncChat(d, local.keys.toList());
+      final got = _mergeSynced([for (final w in reply.messages) ChatMessage.fromWire(w, conv: '')], d);
+      final toPush = <ChatMessage>[];
+      for (final id in reply.want) {
+        final m = local[id];
+        if (m != null) toPush.add(m);
+      }
+      if (toPush.isNotEmpty) await engine.pushChat(d, toPush);
+      return '与 ${d.alias} 同步完成：收到 $got 条，发送 ${toPush.length} 条';
+    } catch (e) {
+      return '与 ${d.alias} 同步失败：$e';
+    }
+  }
+
   /// 对方重新上线时，补发之前因离线而失败的文字消息，避免消息丢失。
   void _retryFailedTo(Device d) {
     if (!d.supportsChat) return;

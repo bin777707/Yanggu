@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
 
 import '../controller.dart';
 import '../model.dart';
@@ -323,31 +326,110 @@ class _ChatRoomViewState extends State<ChatRoomView> {
       icon: const Icon(Icons.more_vert_rounded),
       enabled: messages.isNotEmpty,
       onSelected: (v) {
+        if (v == 'sync') _syncNow();
         if (v == 'select') _enterSelect(null);
         if (v == 'clear') _clearConversation();
       },
       itemBuilder: (_) => const [
+        PopupMenuItem(value: 'sync', child: Text('同步消息')),
         PopupMenuItem(value: 'select', child: Text('多选删除')),
         PopupMenuItem(value: 'clear', child: Text('清空此会话记录')),
       ],
     );
   }
 
+  /// 手工同步：私聊同步该设备；群聊同步所有在线 Link 设备。双向核对，包括历史消息。
+  Future<void> _syncNow() async {
+    final now = DateTime.now();
+    final targets = _isGroup
+        ? _c.devices.where((d) => d.protocol == kProtoLink && d.isOnline(now)).toList()
+        : [if (_c.deviceByKey(widget.conv) case final d?) d];
+    if (targets.isEmpty) {
+      _snack('没有可同步的在线 Link 设备');
+      return;
+    }
+    final progress = ValueNotifier<String>('准备中…');
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        content: Row(
+          children: [
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ValueListenableBuilder<String>(
+                valueListenable: progress,
+                builder: (_, text, _) => Text(text),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final results = <String>[];
+    for (var i = 0; i < targets.length; i++) {
+      progress.value = '正在同步 ${i + 1}/${targets.length}：${targets[i].alias}';
+      results.add(await _c.syncChatWith(targets[i]));
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    _snack(results.join('\n'));
+  }
+
   /// 单条消息：长按进入多选并选中；选择模式下点击切换选中。
+  /// 选择模式下每条消息前显示勾选圈，选中的消息加主色底与边框，未选中的略微淡化。
   Widget _selectableRow(ChatMessage m) {
     final selected = _selected.contains(m.id);
-    return Material(
-      color: selected ? context.brand.withValues(alpha: 0.10) : Colors.transparent,
-      child: InkWell(
-        onTap: _selecting ? () => _toggleSelect(m.id) : null,
-        onLongPress: _selecting ? null : () => _enterSelect(m.id),
-        child: IgnorePointer(
-          ignoring: _selecting,
-          child: _Bubble(
-            controller: _c,
-            message: m,
-            showSender: _isGroup,
-            selecting: _selecting,
+    final brand = context.brand;
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(14);
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 180),
+      opacity: _selecting && !selected ? 0.72 : 1,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        decoration: BoxDecoration(
+          color: selected ? brand.withValues(alpha: 0.14) : Colors.transparent,
+          borderRadius: radius,
+          border: Border.all(color: selected ? brand : Colors.transparent, width: 2),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: _selecting ? () => _toggleSelect(m.id) : null,
+            onLongPress: _selecting ? null : () => _enterSelect(m.id),
+            child: Row(
+              children: [
+                if (_selecting)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Icon(
+                      selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                      size: 22,
+                      color: selected ? brand : scheme.outline,
+                    ),
+                  ),
+                Expanded(
+                  child: IgnorePointer(
+                    ignoring: _selecting,
+                    child: _Bubble(
+                      controller: _c,
+                      message: m,
+                      showSender: _isGroup,
+                      selecting: _selecting,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -567,9 +649,46 @@ class _Bubble extends StatelessWidget {
           bottomRight: Radius.circular(mine ? 4 : 16),
         ),
       ),
-      child: SelectableText(
-        message.text ?? '',
-        style: TextStyle(color: mine ? Colors.white : scheme.onSurface, fontSize: 15, height: 1.5),
+      child: _markdownBody(context, mine),
+    );
+  }
+
+  /// 文字消息按 Markdown 渲染，$...$ / $$...$$ 与 \(...\) / \[...\] 渲染为 LaTeX 公式。
+  /// 聊天里的单个换行保留为换行，而不是被 Markdown 合并成空格。
+  Widget _markdownBody(BuildContext context, bool mine) {
+    final fg = mine ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    final base = MarkdownStyleSheet.fromTheme(Theme.of(context));
+    final text = (message.text ?? '').replaceAll('\n', '  \n');
+    return MarkdownBody(
+      data: text,
+      selectable: true,
+      shrinkWrap: true,
+      builders: {
+        'latex': LatexElementBuilder(textStyle: TextStyle(color: fg, fontSize: 15)),
+      },
+      extensionSet: md.ExtensionSet(
+        [...md.ExtensionSet.gitHubFlavored.blockSyntaxes, LatexBlockSyntax()],
+        [...md.ExtensionSet.gitHubFlavored.inlineSyntaxes, LatexInlineSyntax()],
+      ),
+      styleSheet: base.copyWith(
+        p: TextStyle(color: fg, fontSize: 15, height: 1.5),
+        strong: TextStyle(color: fg, fontWeight: FontWeight.w700),
+        em: TextStyle(color: fg, fontStyle: FontStyle.italic),
+        a: TextStyle(color: fg, decoration: TextDecoration.underline),
+        code: TextStyle(
+          color: fg,
+          fontSize: 13.5,
+          fontFamily: 'monospace',
+          backgroundColor: fg.withValues(alpha: 0.12),
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: fg.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        blockquoteDecoration: BoxDecoration(
+          border: Border(left: BorderSide(color: fg.withValues(alpha: 0.5), width: 3)),
+        ),
+        listBullet: TextStyle(color: fg, fontSize: 15),
       ),
     );
   }
