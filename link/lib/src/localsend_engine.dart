@@ -200,7 +200,7 @@ class LocalSendEngine extends LinkEngine {
     try {
       final m = jsonDecode(utf8.decode(dg.data)) as Map<String, dynamic>;
       final fp = m['fingerprint'] as String?;
-      if (_isSelfFp(fp)) return;
+      if (fp == null || _isSelfFp(fp)) return;
       final port = m['port'] as int? ?? kLocalSendPort;
       final scheme = m['protocol'] == 'https' ? 'https' : 'http';
       final alias = m['alias'] as String? ?? 'LocalSend 设备';
@@ -233,7 +233,7 @@ class LocalSendEngine extends LinkEngine {
   }
 
   /// 是否为本机的 LocalSend 指纹（旧的 Link 身份或证书指纹）。
-  bool _isSelfFp(String? fp) => fp == null || fp == _me.id || fp == _lsFp;
+  bool _isSelfFp(String fp) => fp == _me.id || fp == _lsFp;
 
   HttpClient _client({Duration timeout = const Duration(seconds: 5)}) {
     // 出示本机证书：LocalSend 的 https 端口会要求客户端证书。
@@ -293,7 +293,7 @@ class LocalSendEngine extends LinkEngine {
   Future<void> _onRegister(HttpRequest req, LinkHost host) async {
     final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, dynamic>;
     final fp = body['fingerprint'] as String?;
-    if (_isSelfFp(fp)) {
+    if (fp == null || _isSelfFp(fp)) {
       await _json(req, 400, {'message': 'bad fingerprint'});
       return;
     }
@@ -314,7 +314,7 @@ class LocalSendEngine extends LinkEngine {
     final info = (body['info'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
     final fp = info['fingerprint'] as String?;
     final files = (body['files'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
-    if (_isSelfFp(fp) || files.isEmpty) {
+    if (fp == null || _isSelfFp(fp) || files.isEmpty) {
       await _json(req, 400, {'message': 'No files provided'});
       return;
     }
