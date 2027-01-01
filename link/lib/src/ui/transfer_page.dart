@@ -59,7 +59,7 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
       builder: (context, _) {
         final now = DateTime.now();
         final devices = _c.devices;
-        final records = _c.transfers.reversed.toList();
+        final records = [..._c.transfers]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
         final hasFinished = records.any((r) => !r.active);
         final scheme = Theme.of(context).colorScheme;
 

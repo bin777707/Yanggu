@@ -135,11 +135,7 @@ class _NearbySheetState extends State<_NearbySheet> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(kRadiusControl),
                     ),
-                    child: QrImageView(
-                      data: c.pairingPayload(),
-                      size: 180,
-                      backgroundColor: Colors.white,
-                    ),
+                    child: _DeferredQr(data: c.pairingPayload(), size: 180),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -317,3 +313,31 @@ class _ScanPageState extends State<_ScanPage> {
   }
 }
 
+/// 二维码等路由转场结束后再绘制，避免打开页面时掉帧。
+class _DeferredQr extends StatefulWidget {
+  const _DeferredQr({required this.data, required this.size});
+
+  final String data;
+  final double size;
+
+  @override
+  State<_DeferredQr> createState() => _DeferredQrState();
+}
+
+class _DeferredQrState extends State<_DeferredQr> {
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(kRouteIn + const Duration(milliseconds: 40), () {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return SizedBox(width: widget.size, height: widget.size);
+    return QrImageView(data: widget.data, size: widget.size, backgroundColor: Colors.white);
+  }
+}

@@ -770,6 +770,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
     final existing = _devices[device.key];
     if (existing != null) {
+      final wasOnline = existing.isOnline(DateTime.now());
       final changed = existing.alias != device.alias ||
           existing.ip != device.ip ||
           existing.port != device.port ||
@@ -780,6 +781,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       existing.scheme = device.scheme;
       existing.lastSeen = DateTime.now();
       if (changed) notifyListeners();
+      if (!wasOnline) _retryFailedTo(existing);
       return;
     }
 
@@ -803,7 +805,42 @@ class LinkController extends ChangeNotifier implements LinkHost {
     if (_migrated.add(device.key)) {
       _migrateConversation(device.key, peerKeyOf(device));
     }
+    _retryFailedTo(device);
     notifyListeners();
+  }
+
+  /// 对方重新上线时，补发之前因离线而失败的文字消息，避免消息丢失。
+  void _retryFailedTo(Device d) {
+    if (!d.supportsChat) return;
+    final conv = peerKeyOf(d);
+    for (final m in _messages) {
+      if (m.outgoing && m.conv == conv && m.type == 'text' && m.delivery == 'failed') {
+        unawaited(_resendText(d, m));
+      }
+    }
+  }
+
+  Future<void> _resendText(Device d, ChatMessage msg) async {
+    msg.delivery = 'sending';
+    notifyListeners();
+    final sent = await _deliverText(d, msg);
+    msg.delivery = sent ? 'sent' : 'failed';
+    _history?.updateMessage(msg);
+    notifyListeners();
+  }
+
+  /// 按优先级依次尝试各协议，失败则回退到下一个；全部失败返回 false。
+  Future<bool> _deliverText(Device primary, ChatMessage msg) async {
+    for (final d in candidatesFor(primary.ip)) {
+      if (!d.supportsChat) continue;
+      final engine = _engineFor(d.protocol);
+      if (!engine.running) continue;
+      try {
+        await engine.sendChat(d, msg);
+        return true;
+      } catch (_) {}
+    }
+    return false;
   }
 
   final Set<String> _migrated = {};
@@ -1011,18 +1048,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       delivery: 'sending',
     );
     _addMessage(msg);
-    // 按优先级依次尝试各协议，失败则自动回退到下一个。
-    var sent = false;
-    for (final d in candidatesFor(primary.ip)) {
-      if (!d.supportsChat) continue;
-      final engine = _engineFor(d.protocol);
-      if (!engine.running) continue;
-      try {
-        await engine.sendChat(d, msg);
-        sent = true;
-        break;
-      } catch (_) {}
-    }
+    final sent = await _deliverText(primary, msg);
     msg.delivery = sent ? 'sent' : 'failed';
     _history?.updateMessage(msg);
     notifyListeners();

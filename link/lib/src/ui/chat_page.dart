@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../controller.dart';
 import '../model.dart';
@@ -187,6 +190,7 @@ class ChatRoomView extends StatefulWidget {
 
 class _ChatRoomViewState extends State<ChatRoomView> {
   final TextEditingController _input = TextEditingController();
+  final FocusNode _inputFocus = FocusNode();
   bool _sending = false;
   bool _selecting = false;
   final Set<String> _selected = {};
@@ -198,6 +202,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
   @override
   void dispose() {
     _input.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -210,6 +215,8 @@ class _ChatRoomViewState extends State<ChatRoomView> {
     final text = _input.text;
     if (text.trim().isEmpty || _sending) return;
     _input.clear();
+    // 发送后保持焦点，方便连续输入。
+    _inputFocus.requestFocus();
     setState(() => _sending = true);
     try {
       await _c.sendText(widget.conv, text);
@@ -438,6 +445,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                   border: Border(top: BorderSide(color: scheme.outlineVariant)),
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (!_isGroup)
                       IconButton(
@@ -446,10 +454,16 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                         onPressed: online ? () => _attach(device!) : null,
                       ),
                     Expanded(
-                      child: TextField(
+                      child: CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(LogicalKeyboardKey.enter, control: true): _send,
+                        },
+                        child: TextField(
+                        focusNode: _inputFocus,
                         controller: _input,
+                        keyboardType: TextInputType.multiline,
                         minLines: 1,
-                        maxLines: 1,
+                        maxLines: 4,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _send(),
                         decoration: InputDecoration(
@@ -462,6 +476,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                             borderSide: BorderSide.none,
                           ),
                         ),
+                      ),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -566,8 +581,12 @@ class _Bubble extends StatelessWidget {
     final failed = record != null &&
         (record.state == TransferState.failed || record.state == TransferState.rejected);
     // 已完成的接收文件可点击，用系统默认应用打开（与传输页一致）。
-    final savedPath = !mine && !selecting && record?.state == TransferState.done
-        ? record?.savedPath
+    // 已完成的文件可点击：接收的用保存路径，发出的用原文件路径。
+    final openPath = !selecting && record?.state == TransferState.done
+        ? (mine ? record?.localPath : record?.savedPath)
+        : null;
+    final imagePath = openPath != null && _isImageName(message.fileName) && File(openPath).existsSync()
+        ? openPath
         : null;
     final card = Container(
       width: 280,
@@ -580,6 +599,20 @@ class _Bubble extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (imagePath != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(kRadiusControl),
+              child: Image.file(
+                File(imagePath),
+                width: double.infinity,
+                height: 160,
+                fit: BoxFit.cover,
+                cacheWidth: 560,
+                errorBuilder: (ctx, err, st) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Row(
             children: [
               Icon(Icons.insert_drive_file_rounded, color: failed ? scheme.error : context.brand),
@@ -610,12 +643,12 @@ class _Bubble extends StatelessWidget {
         ],
       ),
     );
-    if (savedPath == null) return card;
+    if (openPath == null) return card;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(kRadiusInner),
-        onTap: () => openReceivedFile(context, savedPath),
+        onTap: () => openReceivedFile(context, openPath),
         child: card,
       ),
     );
@@ -656,4 +689,10 @@ Widget _clearAllAction(BuildContext context, LinkController controller) {
             if (ok) await controller.clearAllMessages();
           },
   );
+}
+
+bool _isImageName(String? name) {
+  if (name == null) return false;
+  final lower = name.toLowerCase();
+  return const ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'].any((e) => lower.endsWith(e));
 }
