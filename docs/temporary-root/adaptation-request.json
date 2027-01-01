@@ -1,0 +1,66 @@
+{
+  "request_type": "temporary_root_adaptation",
+  "app": "Help Root",
+  "app_repo": "https://github.com/80290457/helproot",
+  "created_at": "2027-01-01",
+  "device": {
+    "brand": "OPPO",
+    "model": "OPPO K10 Pro 5G",
+    "market_name_cn": "OPPO K10 Pro",
+    "codename": "OP529B",
+    "model_number": "PGIM10",
+    "soc": "Qualcomm Snapdragon 888 (SM8350 / lahaina)",
+    "android_version": "13",
+    "display_id": "PGIM10_13.1.0.192(CN01)",
+    "kernel_release": "5.4.233-qgki-22709-g578111018ad8",
+    "kernel_build": "g578111018ad8",
+    "kernel_release_verified": "screenshot-zoom",
+    "kernel_release_note": "App 的手写字体里 g 与 q 形状接近；放大截图逐字符确认为 qgki（高通 GKI 命名）。提交前请用 uname -r 再核对一遍，逐字符粘贴。",
+    "security_patch": null,
+    "page_size": null
+  },
+  "firmware_reference": {
+    "coloros_version": "ColorOS 13.1.0.192(CN01) / C.22",
+    "full_ota_filename": "PGIM10domestic_11_13.1.0.192CN01_2023111412260116.zip",
+    "full_ota_size": "~8.33 GB",
+    "incremental_ota_filename": "PGIM10_13.1.0.192(CN01)_CN.zip",
+    "incremental_ota_size": "~6.58 GB",
+    "sources": [
+      "https://yun.daxiaamu.com/OPPO_Roms/OPPO%20K10%20Pro%20(PGIM10)/",
+      "https://pan.quark.cn/s/80c8032faa24",
+      "https://qlmflasherpro.com/index.php?a=downloads&b=folder&id=1733&p_start=5"
+    ],
+    "official_kernel_source": {
+      "repo": "https://github.com/oppo-source/android_kernel_oppo_sm8350",
+      "closest_branch": "oppo/sm8350_u_14.0_k10_pro_5g",
+      "note": "5.4.233 for PGIM10, but published for ColorOS 14.0.0.500(CN01); vermagic and offsets for 13.1.0.192 must be derived from the exact boot.img."
+    }
+  },
+  "one_click_match_snapshot": {
+    "available_configs": 1,
+    "self_serve_modes": 1,
+    "modes": {
+      "GhostLock VR": "暂不可用：没有找到与当前内核完全一致的可用配置",
+      "GhostKey": "暂不可用：没有找到与当前内核完全一致的可用配置",
+      "DirtyFrag VR": "暂不可用：APK 内置模块没有覆盖内核 5.4",
+      "载荷模式": "推荐尝试：App 内置 1 个候选",
+      "UHIDRoot": "自助导入：当前没有已发布配置，可导入 boot/OTA 生成",
+      "Shark-Moto": "暂不可用：当前内核没有可用的执行器映射",
+      "99491 执行": "暂不可用：当前内核不属于 99491 支持家族"
+    }
+  },
+  "recommended_order": [
+    "1. 载荷模式：进入并运行 App 内置的那 1 个候选，多次重试",
+    "2. UHIDRoot 自助导入：导入 PGIM10_13.1.0.192(CN01) 的 boot.img 或 OTA 包做校准",
+    "3. 申请适配：优先选择「有 OTA 链接」提交官方全量包直链；无直链则选择「没有 OTA 链接」并附上本文件的 device 字段",
+    "4. 自助技术路线：基于 CVE-2026-43499 的 GhostLock54（OPPO 5.4 内核移植）+ KernelSU LKM late-load，需先取得精确 boot.img 标定偏移"
+  ],
+  "local_tools": {
+    "plan": "OP529B-临时root适配方案.md",
+    "device_collector": "collect_device_info.sh（Termux 或 ADB，只读 build/kernel 属性）",
+    "ota_extractor": "extract_boot_profile.py（零依赖；zip/payload.bin/boot.img；校验内核串、解 IKCONFIG、输出 SHA-256 与标定清单）",
+    "extractor_example": "python3 extract_boot_profile.py --input PGIM10domestic_11_13.1.0.192CN01_2023111412260116.zip --partition boot --boot-out boot.img --out profile.json"
+  },
+  "submission_text": "品牌/型号：OPPO OPPO K10 Pro 5G（PGIM10）\n设备代号：OP529B\nAndroid：13\n系统版本：PGIM10_13.1.0.192(CN01)（ColorOS 13.1.0.192 / C.22）\n内核版本：5.4.233-qgki-22709-g578111018ad8\n内核构建：g578111018ad8\n官方固件：PGIM10domestic_11_13.1.0.192CN01_2023111412260116.zip（约 8.33 GB）\n备注：一键匹配仅「载荷模式」有 1 个内置候选，GhostLock VR / GhostKey / Shark-Moto / 99491 / DirtyFrag VR 均无配置；已尝试载荷模式与 UHIDRoot 导入 boot.img。",
+  "privacy": "仅提交品牌、型号、设备代号、系统版本、内核版本、内核构建和 OTA 链接；不含 IMEI、序列号等个人信息。"
+}
