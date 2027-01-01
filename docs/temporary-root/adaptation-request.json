@@ -56,7 +56,7 @@
     "4. 自助技术路线：基于 CVE-2026-43499 的 GhostLock54（OPPO 5.4 内核移植）+ KernelSU LKM late-load，需先取得精确 boot.img 标定偏移"
   ],
   "local_tools": {
-    "plan": "OP529B-临时root适配方案.md",
+    "plan": "OP529B-temporary-root-plan.md",
     "device_collector": "collect_device_info.sh（Termux 或 ADB，只读 build/kernel 属性）",
     "ota_extractor": "extract_boot_profile.py（零依赖；zip/payload.bin/boot.img；校验内核串、解 IKCONFIG、输出 SHA-256 与标定清单）",
     "extractor_example": "python3 extract_boot_profile.py --input PGIM10domestic_11_13.1.0.192CN01_2023111412260116.zip --partition boot --boot-out boot.img --out profile.json"
