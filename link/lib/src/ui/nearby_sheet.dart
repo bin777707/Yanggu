@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../controller.dart';
 import '../nearby.dart';
+import '../theme.dart';
 import 'widgets.dart';
 
 /// 近场连接面板：二维码配对、热点直连、蓝牙近场发现。
@@ -119,7 +121,6 @@ class _NearbySheetState extends State<_NearbySheet> {
                   style: TextStyle(fontSize: 12, color: scheme.outline),
                 ),
                 const SizedBox(height: 16),
-                // 二维码配对
                 const Text('二维码配对', style: TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 Text(
@@ -132,7 +133,7 @@ class _NearbySheetState extends State<_NearbySheet> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(kRadiusControl),
                     ),
                     child: QrImageView(
                       data: c.pairingPayload(),
@@ -156,7 +157,6 @@ class _NearbySheetState extends State<_NearbySheet> {
                     style: TextStyle(fontSize: 12, color: scheme.outline),
                   ),
                 const Divider(height: 32),
-                // 热点直连
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Wi-Fi 热点直连'),
@@ -176,14 +176,13 @@ class _NearbySheetState extends State<_NearbySheet> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(kRadiusControl),
                       ),
                       child: QrImageView(data: hotspotQr, size: 160, backgroundColor: Colors.white),
                     ),
                   ),
                 ],
                 const Divider(height: 32),
-                // 蓝牙近场发现
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('蓝牙近场发现'),
@@ -213,8 +212,20 @@ class _ScanPage extends StatefulWidget {
 }
 
 class _ScanPageState extends State<_ScanPage> {
-  final MobileScannerController _scanner = MobileScannerController();
+  // 只识别二维码，减少 ML Kit 负担；相机等路由动画结束后再启动，避免转场卡顿。
+  final MobileScannerController _scanner = MobileScannerController(
+    autoStart: false,
+    formats: const [BarcodeFormat.qrCode],
+  );
   bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(kRouteIn + const Duration(milliseconds: 60), () {
+      if (mounted && !_done) _scanner.start();
+    });
+  }
 
   @override
   void dispose() {
@@ -235,14 +246,64 @@ class _ScanPageState extends State<_ScanPage> {
     }
   }
 
+  String _errorText(MobileScannerException e) {
+    switch (e.errorCode) {
+      case MobileScannerErrorCode.permissionDenied:
+        return '没有相机权限，请在系统设置中允许“涟”使用相机';
+      case MobileScannerErrorCode.unsupported:
+        return '这台设备不支持扫码';
+      default:
+        return '相机启动失败，可能被其他应用占用';
+    }
+  }
+
+  Widget _errorView(MobileScannerException e) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.no_photography_rounded, size: 48, color: Colors.white70),
+            const SizedBox(height: 16),
+            Text(
+              _errorText(e),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, height: 1.5),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: () => _scanner.start(),
+              child: const Text('重试'),
+            ),
+            if (e.errorCode == MobileScannerErrorCode.permissionDenied) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => openAppSettings(),
+                child: const Text('打开系统设置'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.black,
       appBar: AppBar(title: const Text('扫描二维码')),
       body: Stack(
         alignment: Alignment.center,
         children: [
-          MobileScanner(controller: _scanner, onDetect: _onDetect),
+          MobileScanner(
+            controller: _scanner,
+            onDetect: _onDetect,
+            placeholderBuilder: (context, _) =>
+                const ColoredBox(color: Colors.black),
+            errorBuilder: (context, error, _) => _errorView(error),
+          ),
           const Positioned(
             bottom: 40,
             child: Text(

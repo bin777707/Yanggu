@@ -81,12 +81,6 @@ class _LinkAppState extends State<LinkApp> {
           themeMode: mode,
           theme: _lightTheme,
           darkTheme: _darkTheme,
-          // 自绘组件读取的全局配色必须与当前实际亮度一致（系统跟随时也会随系统变化）。
-          builder: (context, child) {
-            final dark = Theme.of(context).brightness == Brightness.dark;
-            setActivePalette(dark ? _darkPal! : _lightPal!);
-            return child!;
-          },
           home: LinkShell(controller: widget.controller),
         );
       },

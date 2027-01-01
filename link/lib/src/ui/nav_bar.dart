@@ -58,7 +58,7 @@ class _AppBottomBarState extends State<AppBottomBar> {
 
   Widget _item(int i, bool active) {
     final item = widget.items[i];
-    final color = active ? kPal.primary : kPal.muted;
+    final color = active ? context.pal.primary : context.pal.muted;
     return Expanded(
       child: PressScale(
         scale: 0.92,
@@ -102,7 +102,7 @@ class _AppBottomBarState extends State<AppBottomBar> {
 
   @override
   Widget build(BuildContext context) {
-    final p = kPal;
+    final p = context.pal;
     final n = widget.items.length;
     return SizedBox(
       height: AppBottomBar.height,
@@ -240,7 +240,7 @@ class _AppSideBarState extends State<AppSideBar> {
   Widget _item(int i, bool active) {
     final item = widget.items[i];
     // 侧栏可读性：选中用 deep（亮暗两种模式都与底色形成足够对比），未选中用正文色，避免发灰看不清。
-    final color = active ? kPal.deep : kPal.ink.withValues(alpha: 0.62);
+    final color = active ? context.pal.deep : context.pal.ink.withValues(alpha: 0.62);
     return Expanded(
       child: PressScale(
         scale: 0.92,
@@ -272,7 +272,7 @@ class _AppSideBarState extends State<AppSideBar> {
 
   @override
   Widget build(BuildContext context) {
-    final p = kPal;
+    final p = context.pal;
     final n = widget.items.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
@@ -280,7 +280,7 @@ class _AppSideBarState extends State<AppSideBar> {
         width: AppSideBar.width - 16,
         decoration: BoxDecoration(
           color: p.card,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(kRadiusPill),
           boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: LayoutBuilder(
@@ -321,7 +321,7 @@ class _AppSideBarState extends State<AppSideBar> {
                       decoration: BoxDecoration(
                         // 选中底：主色的淡叠加，比 soft 更明显，在深色卡片上也能看清
                         color: p.primary.withValues(alpha: p.dark ? 0.24 : 0.16),
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(kRadiusPill),
                       ),
                     ),
                   ),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -205,12 +206,21 @@ class LinkSettingsStore {
     return '$base${sep}Link';
   }
 
+  static const _aliasAdjectives = [
+    'Swift', 'Quiet', 'Bright', 'Calm', 'Brave', 'Clever', 'Gentle', 'Lucky',
+    'Mellow', 'Nimble', 'Sunny', 'Misty', 'Rapid', 'Lively', 'Amber', 'Crisp',
+  ];
+  static const _aliasNouns = [
+    'Falcon', 'Maple', 'River', 'Comet', 'Otter', 'Pine', 'Harbor', 'Meadow',
+    'Lark', 'Fox', 'Cedar', 'Willow', 'Ember', 'Orbit', 'Heron', 'Summit',
+  ];
+
+  /// 新安装时的默认设备名：随机英文名（如 Swift Falcon），不暴露主机名。
   static String _defaultAlias() {
-    try {
-      final host = Platform.localHostname;
-      if (host.isNotEmpty) return host;
-    } catch (_) {}
-    return 'Link 设备';
+    final rnd = Random();
+    final adj = _aliasAdjectives[rnd.nextInt(_aliasAdjectives.length)];
+    final noun = _aliasNouns[rnd.nextInt(_aliasNouns.length)];
+    return '$adj $noun';
   }
 
   Future<LinkSettings> load() async {

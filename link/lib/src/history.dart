@@ -122,7 +122,6 @@ class HistoryStore {
       });
     }
 
-    // 每会话条数上限：保留最新的。
     final byConv = <String, List<MapEntry<String, Map<String, dynamic>>>>{};
     for (final e in _msgs.entries) {
       (byConv[e.value['conv'] as String? ?? ''] ??= []).add(e);
@@ -136,7 +135,6 @@ class HistoryStore {
       }
     }
 
-    // 传输记录总数上限。
     if (_xfers.length > maxTransfers) {
       final sorted = _xfers.entries.toList()
         ..sort((a, b) => (a.value['startedAt'] as String? ?? '')
@@ -257,6 +255,17 @@ class HistoryStore {
   }
 
   int get messageCount => _msgs.length;
+
+  /// 删除指定的聊天消息并整体重写文件（传输记录保留）。
+  Future<void> deleteMessages(Set<String> ids) {
+    if (ids.isEmpty) return _chain;
+    for (final id in ids) {
+      _msgs.remove(id);
+    }
+    // 内存状态已是最新，重写会同时清空待写队列。
+    _chain = _chain.then((_) => _rewrite()).catchError((_) {});
+    return _chain;
+  }
 
   /// 删除所有历史（保留正在进行中的传输记录）。
   Future<void> clearAll() async {

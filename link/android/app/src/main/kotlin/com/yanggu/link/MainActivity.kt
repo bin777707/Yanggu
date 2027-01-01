@@ -1,5 +1,6 @@
 package com.yanggu.link
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -41,6 +42,8 @@ class MainActivity : FlutterActivity() {
             window.setBackgroundDrawable(ColorDrawable(prefs.getInt("window_bg", 0)))
         }
         super.onCreate(savedInstanceState)
+        // 每次启动都把启动入口收敛为“恰好一个”，避免别名状态与记录不一致时出现双图标。
+        syncLauncherAlias(prefs.getString("current", "teal") ?: "teal")
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -135,13 +138,15 @@ class MainActivity : FlutterActivity() {
     private fun openFile(path: String): Boolean {
         val file = File(path)
         if (!file.exists()) return false
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        val ext = file.extension.lowercase()
-        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
+            // getUriForFile 也可能因路径不在 FileProvider 范围内而抛出，必须放进 try。
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val ext = file.extension.lowercase()
+            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, mime)
+                .setClipData(ClipData.newRawUri("", uri))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
             true
         } catch (e: Exception) {
@@ -158,20 +163,42 @@ class MainActivity : FlutterActivity() {
         val pending = prefs.getString("pending", null) ?: return
         val current = prefs.getString("current", "teal") ?: "teal"
         if (pending == current) return
-        val pm = packageManager
-        val newAlias = ComponentName(this, "$packageName.Icon${aliasSuffix(pending)}")
-        val oldAlias = ComponentName(this, "$packageName.Icon${aliasSuffix(current)}")
-        try {
-            pm.setComponentEnabledSetting(
-                newAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
-            )
-            pm.setComponentEnabledSetting(
-                oldAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP
-            )
+        if (syncLauncherAlias(pending)) {
             prefs.edit().putString("current", pending).apply()
-        } catch (_: IllegalArgumentException) {
-            // 别名不存在（例如未打包该配色），保持当前图标
         }
+    }
+
+    /**
+     * 只保留 [variant] 对应的启动别名处于启用状态，其余全部禁用。
+     * 枚举的是系统中真实存在的别名，而不是依赖记录，因此不会残留多余入口。
+     * 返回 false 表示未找到目标别名（例如未打包该配色），此时保持现状。
+     */
+    private fun syncLauncherAlias(variant: String): Boolean {
+        val pm = packageManager
+        val wanted = "Icon${aliasSuffix(variant)}"
+        val probe = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(packageName)
+        val aliases = pm.queryIntentActivities(probe, PackageManager.MATCH_DISABLED_COMPONENTS)
+            .map { it.activityInfo.name.substringAfterLast('.') }
+            .filter { it.startsWith("Icon") }
+            .toSet()
+        if (wanted !in aliases) return false
+        for (name in aliases) {
+            val state = if (name == wanted) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            try {
+                pm.setComponentEnabledSetting(
+                    ComponentName(this, "$packageName.$name"), state, PackageManager.DONT_KILL_APP
+                )
+            } catch (_: IllegalArgumentException) {
+                // 单个别名异常不影响其余别名
+            }
+        }
+        return true
     }
 
     private fun acquireMulticastLock() {

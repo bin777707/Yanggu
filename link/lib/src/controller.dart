@@ -505,7 +505,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
       if (scanEnabled) unawaited(rescan());
     }
 
-    // 历史相关设置。
     if (keepHistory != null && keepHistory != _settings.keepHistory) {
       _settings.keepHistory = keepHistory;
       if (keepHistory) {
@@ -552,6 +551,25 @@ class LinkController extends ChangeNotifier implements LinkHost {
     await _history?.clearAll();
     notifyListeners();
   }
+
+  /// 删除指定消息的本地记录（不影响文件传输记录）。
+  Future<void> deleteMessages(Set<String> ids) async {
+    if (ids.isEmpty) return;
+    _messages.removeWhere((m) => ids.contains(m.id));
+    _seenMessageIds.removeAll(ids);
+    await _history?.deleteMessages(ids);
+    notifyListeners();
+  }
+
+  /// 清空某个会话的聊天记录。
+  Future<void> clearConversation(String conv) =>
+      deleteMessages(messagesFor(conv).map((m) => m.id).toSet());
+
+  /// 内存中的聊天消息条数。
+  int get chatMessageCount => _messages.length;
+
+  /// 清空全部聊天记录（不影响文件传输记录）。
+  Future<void> clearAllMessages() => deleteMessages(_messages.map((m) => m.id).toSet());
 
   // ---------------------------------------------------------------- 引擎 C：探测
 

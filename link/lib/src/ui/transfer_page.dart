@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../model.dart';
+import '../theme.dart';
 import 'nearby_sheet.dart';
 import 'widgets.dart';
 
@@ -210,13 +211,13 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                             height: 52 * (0.7 + 0.3 * t),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: kBrand.withValues(alpha: 0.18 * (1 - t)),
+                              color: context.brand.withValues(alpha: 0.18 * (1 - t)),
                             ),
                           ),
                           Container(
                             width: 40,
                             height: 40,
-                            decoration: BoxDecoration(color: kBrand, shape: BoxShape.circle),
+                            decoration: BoxDecoration(color: context.brand, shape: BoxShape.circle),
                             child: const Icon(Icons.wifi_tethering_rounded, color: Colors.white, size: 22),
                           ),
                         ],

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../model.dart';
+import '../theme.dart';
 import 'widgets.dart';
 
 /// 聊天模式（主模式）：左侧会话列表，右侧聊天区。窄屏时点击进入独立页面。
@@ -32,13 +33,19 @@ class ChatPage extends StatelessWidget {
         final list = _ConversationList(controller: controller, onOpen: open);
         if (!wide) {
           return Scaffold(
-            appBar: AppBar(title: const Text('聊天')),
+            appBar: AppBar(title: const Text('聊天'), actions: [_clearAllAction(context, controller)]),
             body: list,
           );
         }
         return Row(
           children: [
-            SizedBox(width: 300, child: Scaffold(appBar: AppBar(title: const Text('聊天')), body: list)),
+            SizedBox(
+              width: 300,
+              child: Scaffold(
+                appBar: AppBar(title: const Text('聊天'), actions: [_clearAllAction(context, controller)]),
+                body: list,
+              ),
+            ),
             const VerticalDivider(width: 1),
             Expanded(
               child: ChatRoomView(
@@ -75,8 +82,8 @@ class _ConversationList extends StatelessWidget {
           context,
           conv: kGroupId,
           leading: CircleAvatar(
-            backgroundColor: kBrand.withValues(alpha: 0.14),
-            child: Icon(Icons.groups_rounded, color: kBrand),
+            backgroundColor: context.brand.withValues(alpha: 0.14),
+            child: Icon(Icons.groups_rounded, color: context.brand),
           ),
           title: '群聊',
           subtitle: _preview(kGroupId, '$onlineCount 台在线设备'),
@@ -133,7 +140,7 @@ class _ConversationList extends StatelessWidget {
       onTap: () => onOpen(conv),
       child: ListTile(
       selected: selected,
-      selectedTileColor: kBrand.withValues(alpha: 0.08),
+      selectedTileColor: context.brand.withValues(alpha: 0.08),
       leading: leading,
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600)),
@@ -149,7 +156,7 @@ class _ConversationList extends StatelessWidget {
           if (unread > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(color: scheme.error, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: scheme.error, borderRadius: BorderRadius.circular(kRadiusPill)),
               child: Text('$unread', style: TextStyle(color: scheme.onError, fontSize: 11)),
             )
           else if (trailing != null)
@@ -181,6 +188,8 @@ class ChatRoomView extends StatefulWidget {
 class _ChatRoomViewState extends State<ChatRoomView> {
   final TextEditingController _input = TextEditingController();
   bool _sending = false;
+  bool _selecting = false;
+  final Set<String> _selected = {};
 
   LinkController get _c => widget.controller;
 
@@ -224,6 +233,120 @@ class _ChatRoomViewState extends State<ChatRoomView> {
     }
   }
 
+  void _enterSelect(String? firstId) {
+    setState(() {
+      _selecting = true;
+      _selected.clear();
+      if (firstId != null) _selected.add(firstId);
+    });
+  }
+
+  void _exitSelect() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  void _toggleSelect(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final ok = await _confirmChat(
+      context,
+      title: '删除聊天记录',
+      body: '确定删除选中的 ${_selected.length} 条消息吗？文件传输记录会保留。',
+    );
+    if (!ok) return;
+    await _c.deleteMessages(Set<String>.of(_selected));
+    _exitSelect();
+  }
+
+  Future<void> _clearConversation() async {
+    final ok = await _confirmChat(
+      context,
+      title: '清空聊天记录',
+      body: '确定清空此会话的所有消息吗？文件传输记录会保留。',
+    );
+    if (!ok) return;
+    await _c.clearConversation(widget.conv);
+    _exitSelect();
+  }
+
+  /// 选择模式下替换顶部栏：取消、计数、全选、删除。
+  Widget _selectionBar(List<ChatMessage> messages) {
+    final scheme = Theme.of(context).colorScheme;
+    final allSelected = messages.isNotEmpty && _selected.length == messages.length;
+    return Row(
+      children: [
+        IconButton(
+          tooltip: '取消',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: _exitSelect,
+        ),
+        Expanded(
+          child: Text(
+            '已选择 ${_selected.length} 条',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+        ),
+        TextButton(
+          onPressed: () => setState(() {
+            _selected
+              ..clear()
+              ..addAll(allSelected ? const <String>[] : messages.map((m) => m.id));
+          }),
+          child: Text(allSelected ? '取消全选' : '全选'),
+        ),
+        IconButton(
+          tooltip: '删除',
+          icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
+          onPressed: _selected.isEmpty ? null : _deleteSelected,
+        ),
+      ],
+    );
+  }
+
+  Widget _moreMenu(List<ChatMessage> messages) {
+    return PopupMenuButton<String>(
+      tooltip: '更多',
+      icon: const Icon(Icons.more_vert_rounded),
+      enabled: messages.isNotEmpty,
+      onSelected: (v) {
+        if (v == 'select') _enterSelect(null);
+        if (v == 'clear') _clearConversation();
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'select', child: Text('多选删除')),
+        PopupMenuItem(value: 'clear', child: Text('清空此会话记录')),
+      ],
+    );
+  }
+
+  /// 单条消息：长按进入多选并选中；选择模式下点击切换选中。
+  Widget _selectableRow(ChatMessage m) {
+    final selected = _selected.contains(m.id);
+    return Material(
+      color: selected ? context.brand.withValues(alpha: 0.10) : Colors.transparent,
+      child: InkWell(
+        onTap: _selecting ? () => _toggleSelect(m.id) : null,
+        onLongPress: _selecting ? null : () => _enterSelect(m.id),
+        child: IgnorePointer(
+          ignoring: _selecting,
+          child: _Bubble(
+            controller: _c,
+            message: m,
+            showSender: _isGroup,
+            selecting: _selecting,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -247,7 +370,9 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                 color: scheme.surface,
                 border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
               ),
-              child: Row(
+              child: _selecting
+                  ? _selectionBar(messages)
+                  : Row(
                 children: [
                   if (widget.showBack)
                     IconButton(
@@ -256,8 +381,8 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                     ),
                   if (_isGroup)
                     CircleAvatar(
-                      backgroundColor: kBrand.withValues(alpha: 0.12),
-                      child: Icon(Icons.groups_rounded, color: kBrand),
+                      backgroundColor: context.brand.withValues(alpha: 0.12),
+                      child: Icon(Icons.groups_rounded, color: context.brand),
                     )
                   else
                     DeviceAvatar(type: device!.deviceType, online: online, size: 40),
@@ -285,6 +410,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                       options: _c.protocolOptionsFor(device),
                       onSelected: (p) => _c.setPreferredProtocol(device.ip, p),
                     ),
+                  _moreMenu(messages),
                 ],
               ),
             ),
@@ -299,7 +425,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                       itemCount: messages.length,
                       itemBuilder: (context, i) {
                         final m = messages[messages.length - 1 - i];
-                        return _Bubble(controller: _c, message: m, showSender: _isGroup);
+                        return _selectableRow(m);
                       },
                     ),
             ),
@@ -332,7 +458,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(kRadiusPill),
                             borderSide: BorderSide.none,
                           ),
                         ),
@@ -356,11 +482,17 @@ class _ChatRoomViewState extends State<ChatRoomView> {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.controller, required this.message, required this.showSender});
+  const _Bubble({
+    required this.controller,
+    required this.message,
+    required this.showSender,
+    this.selecting = false,
+  });
 
   final LinkController controller;
   final ChatMessage message;
   final bool showSender;
+  final bool selecting;
 
   @override
   Widget build(BuildContext context) {
@@ -412,10 +544,10 @@ class _Bubble extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: mine ? kBrand : scheme.surfaceContainerHigh,
+        color: mine ? context.brand : scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(16),
-          topRight: const Radius.circular(16),
+          topLeft: const Radius.circular(kRadiusControl),
+          topRight: const Radius.circular(kRadiusControl),
           bottomLeft: Radius.circular(mine ? 16 : 4),
           bottomRight: Radius.circular(mine ? 4 : 16),
         ),
@@ -433,12 +565,16 @@ class _Bubble extends StatelessWidget {
     final mine = message.outgoing;
     final failed = record != null &&
         (record.state == TransferState.failed || record.state == TransferState.rejected);
-    return Container(
+    // 已完成的接收文件可点击，用系统默认应用打开（与传输页一致）。
+    final savedPath = !mine && !selecting && record?.state == TransferState.done
+        ? record?.savedPath
+        : null;
+    final card = Container(
       width: 280,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: mine ? kBrand.withValues(alpha: 0.12) : scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        color: mine ? context.brand.withValues(alpha: 0.12) : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(kRadiusInner),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -446,7 +582,7 @@ class _Bubble extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.insert_drive_file_rounded, color: failed ? scheme.error : kBrand),
+              Icon(Icons.insert_drive_file_rounded, color: failed ? scheme.error : context.brand),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -474,5 +610,50 @@ class _Bubble extends StatelessWidget {
         ],
       ),
     );
+    if (savedPath == null) return card;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(kRadiusInner),
+        onTap: () => openReceivedFile(context, savedPath),
+        child: card,
+      ),
+    );
   }
+}
+
+Future<bool> _confirmChat(
+  BuildContext context, {
+  required String title,
+  required String body,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('删除')),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+Widget _clearAllAction(BuildContext context, LinkController controller) {
+  return IconButton(
+    tooltip: '清空全部聊天记录',
+    icon: const Icon(Icons.delete_sweep_rounded),
+    onPressed: controller.chatMessageCount == 0
+        ? null
+        : () async {
+            final ok = await _confirmChat(
+              context,
+              title: '清空全部聊天记录',
+              body: '将删除所有会话的消息，文件传输记录会保留。此操作无法撤销。',
+            );
+            if (ok) await controller.clearAllMessages();
+          },
+  );
 }

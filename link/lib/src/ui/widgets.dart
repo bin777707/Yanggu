@@ -24,18 +24,6 @@ const Duration kListIn = Duration(milliseconds: 520);
 /// 电脑端（Windows / macOS / Linux）：切换类动效只用位移，不做整层淡入，不做背景模糊。
 final bool kDesktopUi = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
-/// 当前主色（随配色切换更新，见 setActivePalette）。
-Color kBrand = palTeal.primary;
-
-/// 当前配色（供需要读取背景、卡片等颜色的自绘组件使用）。
-AppPalette kPal = palTeal;
-
-/// 切换全局配色：更新 kBrand 与 kPal。在 MaterialApp 重建前调用。
-void setActivePalette(AppPalette p) {
-  kPal = p;
-  kBrand = p.primary;
-}
-
 /// 按下时轻微缩放的点击反馈，用于卡片、按钮与导航项。
 class PressScale extends StatefulWidget {
   const PressScale({super.key, required this.child, required this.onTap, this.scale = 0.96});
@@ -140,7 +128,7 @@ class DeviceAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final base = color ?? kBrand;
+    final base = color ?? context.brand;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -184,7 +172,7 @@ class ProtocolChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLink = protocol == kProtoLink;
-    final color = isLink ? kBrand : const Color(0xFF6366F1);
+    final color = isLink ? context.brand : const Color(0xFF6366F1);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -242,7 +230,7 @@ Future<T?> showAppSheet<T>({
             color: scheme.surface,
             clipBehavior: Clip.antiAlias,
             shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kRadiusDialog)),
             ),
             child: SingleChildScrollView(child: builder(ctx)),
           ),
@@ -366,7 +354,7 @@ class _TransferTileState extends State<TransferTile> {
           children: [
             Icon(
               isSend ? Icons.upload_rounded : Icons.download_rounded,
-              color: failed ? scheme.error : kBrand,
+              color: failed ? scheme.error : context.brand,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -431,7 +419,7 @@ class SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Text(
         text,
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: kPal.deep),
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.pal.deep),
       ),
     );
   }
@@ -652,7 +640,7 @@ class _ToastBubbleState extends State<_ToastBubble> {
           curve: Curves.easeOutCubic,
           child: Material(
             color: scheme.inverseSurface,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(kRadiusInner),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Text(

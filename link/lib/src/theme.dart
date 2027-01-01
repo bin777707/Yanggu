@@ -229,6 +229,7 @@ ThemeData buildAppTheme(AppPalette p) {
     colorScheme: scheme,
     textTheme: text,
     scaffoldBackgroundColor: p.bg,
+    extensions: [PaletteTheme(p)],
     appBarTheme: AppBarTheme(
       backgroundColor: p.bg,
       foregroundColor: p.ink,
@@ -245,12 +246,12 @@ ThemeData buildAppTheme(AppPalette p) {
       surfaceTintColor: Colors.transparent,
       color: p.card,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusCard)),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusDialog)),
       titleTextStyle: text.titleMedium,
       contentTextStyle: text.bodyMedium,
     ),
@@ -265,10 +266,10 @@ ThemeData buildAppTheme(AppPalette p) {
       fillColor: p.card,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(kRadiusInner), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(kRadiusInner), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(kRadiusInner),
         borderSide: BorderSide(color: p.primary, width: 1.2),
       ),
     ),
@@ -276,8 +277,34 @@ ThemeData buildAppTheme(AppPalette p) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.ink,
       contentTextStyle: TextStyle(color: p.bg, fontSize: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusInner)),
     ),
     dividerColor: p.soft,
   );
+}
+
+/// 配色随 ThemeData 下发：组件用 context.pal / context.brand 读取，切换配色时自动重建。
+/// 圆角token（对齐书忆 06-布局与尺寸）：全局只用这几个值。
+const double kRadiusPill = 999; // 底栏、分段、输入框、徽标
+const double kRadiusCard = 20; // 卡片
+const double kRadiusControl = 16; // 气泡、选项块、分段内部
+const double kRadiusInner = 14; // 文件卡片、输入框、提示条
+const double kRadiusDialog = 26; // 对话框、底部弹层
+
+class PaletteTheme extends ThemeExtension<PaletteTheme> {
+  const PaletteTheme(this.p);
+
+  final AppPalette p;
+
+  @override
+  PaletteTheme copyWith({AppPalette? p}) => PaletteTheme(p ?? this.p);
+
+  @override
+  PaletteTheme lerp(ThemeExtension<PaletteTheme>? other, double t) => this;
+}
+
+extension PaletteContext on BuildContext {
+  AppPalette get pal => Theme.of(this).extension<PaletteTheme>()?.p ?? palTeal;
+
+  Color get brand => pal.primary;
 }
