@@ -37,6 +37,12 @@ class _AppBottomBarState extends State<AppBottomBar> {
 
   static const double _pad = 5;
 
+  /// 选中块上下留白：胶囊 64 高，选中块 44 高，与书忆一致。
+  static const double _vInset = 10;
+
+  /// 选中块宽度上限：只包住图标与文字，不占满整个槽位。
+  static const double _indicatorMaxW = 56;
+
   int _nearest(double x, double w) {
     final n = widget.items.length;
     final slotW = (w - _pad * 2) / n;
@@ -128,10 +134,10 @@ class _AppBottomBarState extends State<AppBottomBar> {
                 builder: (context, c) {
                   final w = c.maxWidth;
                   final slotW = (w - _pad * 2) / n;
-                  final indicatorW = slotW - 8;
+                  final indicatorW = (slotW - 12) < _indicatorMaxW ? slotW - 12 : _indicatorMaxW;
                   final dragging = _dragX != null;
                   final shown = dragging ? _nearest(_dragX!, w) : widget.index;
-                  final targetLeft = _pad + shown * slotW + 4;
+                  final targetLeft = _pad + shown * slotW + (slotW - indicatorW) / 2;
                   final left = dragging
                       ? (_dragX! - indicatorW / 2).clamp(_pad + 2, w - _pad - 2 - indicatorW).toDouble()
                       : targetLeft;
@@ -155,14 +161,14 @@ class _AppBottomBarState extends State<AppBottomBar> {
                         AnimatedPositioned(
                           duration: dragging ? Duration.zero : kMid,
                           curve: Curves.easeOutCubic,
-                          top: _pad,
-                          bottom: _pad,
+                          top: _vInset,
+                          bottom: _vInset,
                           left: left,
                           width: indicatorW,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: p.soft,
-                              borderRadius: BorderRadius.circular(27),
+                              borderRadius: BorderRadius.circular(22),
                             ),
                           ),
                         ),
@@ -192,8 +198,10 @@ class _AppBottomBarState extends State<AppBottomBar> {
   /// 电脑：0.96 不透明度、不做模糊，大窗口上逐帧模糊开销很大（书忆设计文档第 8 节）。
   Widget _pill(BuildContext context, AppPalette p, {required Widget child}) {
     final mobile = Platform.isAndroid || Platform.isIOS;
+    // 深色纯黑模式下卡片色接近黑色，叠在黑底上看不出透明；适当往 soft 色提亮，模糊与透明才可见。
+    final base = p.dark ? Color.alphaBlend(p.soft.withValues(alpha: 0.45), p.card) : p.card;
     final body = Container(
-      color: p.card.withValues(alpha: mobile ? 0.78 : 0.96),
+      color: base.withValues(alpha: mobile ? 0.78 : 0.96),
       child: child,
     );
     if (!mobile) return body;
