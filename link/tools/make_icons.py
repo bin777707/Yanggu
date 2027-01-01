@@ -141,6 +141,75 @@ def write_manifest(ids):
     open(MANIFEST, 'w', encoding='utf8').write(s)
 
 
+# ---- 自适应图标（安卓 8.0+，mipmap-anydpi-v26）----
+# 背景层：纯色（亮 #FFFFFF / 深 #000000）；前景层：链条，按 108dp 画布的 66dp 安全圆内缩放，
+# 这样无论启动器裁成圆角方形、圆形还是其他形状，链条都不会被切掉。
+FG_SIZE = 432                # 108dp × 4
+SAFE_RADIUS = 0.29           # 安全圆半径占画布的比例（33dp / 108dp ≈ 0.306，留一点余量）
+
+
+def glyph_fit(size, allowed_frac):
+    """缩放链条，使其所有像素都位于半径 allowed_frac×size 的圆内（以画布中心计）。"""
+    m = glyph_mask(size)
+    x0, y0 = place(size, m)
+    px = m.load()
+    c = size / 2
+    r = 0.0
+    for y in range(m.height):
+        for x in range(m.width):
+            if px[x, y] > 64:
+                dx = x0 + x + 0.5 - c
+                dy = y0 + y + 0.5 - c
+                d = (dx * dx + dy * dy) ** 0.5
+                if d > r:
+                    r = d
+    allowed = allowed_frac * size
+    if r > allowed:
+        f = allowed / r
+        m = m.resize((round(m.width * f), round(m.height * f)), Image.LANCZOS)
+    return m
+
+
+def render_fg(fg, size):
+    m = glyph_fit(size, SAFE_RADIUS)
+    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    canvas.paste(Image.new('RGBA', m.size, fg + (255,)), place(size, m), m)
+    return canvas
+
+
+def adaptive_xml(bg_name, fg_name):
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        f'    <background android:drawable="@color/{bg_name}" />\n'
+        f'    <foreground android:drawable="@drawable/{fg_name}" />\n'
+        f'    <monochrome android:drawable="@drawable/{fg_name}" />\n'
+        '</adaptive-icon>\n'
+    )
+
+
+def write_adaptive(prim, ids, splash_light):
+    os.makedirs(os.path.join(RES, 'mipmap-anydpi-v26'), exist_ok=True)
+    os.makedirs(os.path.join(RES, 'drawable-nodpi'), exist_ok=True)
+    for pid in ids:
+        for mode in ('light', 'dark'):
+            bg = WHITE if mode == 'light' else BLACK
+            fg = ensure(prim[pid]['primary'], bg)
+            fg_name = f'ic_fg_{pid}_{mode}'
+            render_fg(fg, FG_SIZE).save(os.path.join(RES, 'drawable-nodpi', fg_name + '.png'))
+            xml = adaptive_xml(f'icon_bg_{mode}', fg_name)
+            open(os.path.join(RES, 'mipmap-anydpi-v26', f'ic_launcher_{pid}_{mode}.xml'), 'w', encoding='utf8').write(xml)
+            if pid == 'teal' and mode == 'light':
+                open(os.path.join(RES, 'mipmap-anydpi-v26', 'ic_launcher.xml'), 'w', encoding='utf8').write(xml)
+    with open(os.path.join(RES, 'values/launcher_colors.xml'), 'w', encoding='utf8') as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+                f'    <color name="splash_bg">{hex_argb(splash_light)}</color>\n'
+                '    <color name="splash_bg_dark">#FF000000</color>\n'
+                '    <color name="icon_bg_light">#FFFFFFFF</color>\n'
+                '    <color name="icon_bg_dark">#FF000000</color>\n'
+                '</resources>\n')
+
+
 def main():
     prim = read_palettes()
     ids = list(prim.keys())
@@ -190,6 +259,7 @@ def main():
                 '    <color name="splash_bg_dark">#FF000000</color>\n'
                 '</resources>\n')
 
+    write_adaptive(prim, ids, splash_light)
     write_manifest(ids)
     print('ok', len(ids), 'palettes ×2 modes')
 
