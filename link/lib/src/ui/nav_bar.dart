@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -17,8 +20,8 @@ class NavItem {
 class AppBottomBar extends StatefulWidget {
   const AppBottomBar({super.key, required this.items, required this.index, required this.onChanged});
 
-  /// 栏占用的总高度（含底部边距）。胶囊高 56，左右各 16，底部 12；比书忆原规格更紧凑。
-  static const double height = 88;
+  /// 栏占用的总高度 96（与书忆一致）：胶囊高 64，左右各 14，底部 10；上方 22 为内容可滑到的留白。
+  static const double height = 96;
 
   final List<NavItem> items;
   final int index;
@@ -107,15 +110,17 @@ class _AppBottomBarState extends State<AppBottomBar> {
       child: SizedBox(
         height: AppBottomBar.height,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(14, 22, 14, 10),
           child: Container(
-            height: 56,
+            height: 64,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(kRadiusCard),
-              boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 6, offset: Offset(0, 2))],
+              borderRadius: BorderRadius.circular(32),
+              // 书忆规格：阴影 #1A000000，模糊 14，偏移 (0, 4)；仅底栏有 1px soft 描边。
+              boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 14, offset: Offset(0, 4))],
+              border: Border.all(color: p.soft, width: 1),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(kRadiusCard),
+              borderRadius: BorderRadius.circular(32),
             child: _pill(
               context,
               p,
@@ -157,7 +162,7 @@ class _AppBottomBarState extends State<AppBottomBar> {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: p.soft,
-                              borderRadius: BorderRadius.circular(kRadiusInner),
+                              borderRadius: BorderRadius.circular(27),
                             ),
                           ),
                         ),
@@ -182,11 +187,19 @@ class _AppBottomBarState extends State<AppBottomBar> {
     );
   }
 
-  /// 胶囊底：纯色，不做背景模糊（模糊每帧都要在滚动内容上重算，是卡顿来源）。
+  /// 胶囊底：与书忆一致的半透明。
+  /// 手机：卡片色 0.78 透明度 + 背景模糊（sigma 16），让下方内容透出来。
+  /// 电脑：0.96 不透明度、不做模糊，大窗口上逐帧模糊开销很大（书忆设计文档第 8 节）。
   Widget _pill(BuildContext context, AppPalette p, {required Widget child}) {
-    return Container(
-      color: p.card.withValues(alpha: 0.97),
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    final body = Container(
+      color: p.card.withValues(alpha: mobile ? 0.78 : 0.96),
       child: child,
+    );
+    if (!mobile) return body;
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+      child: body,
     );
   }
 }
