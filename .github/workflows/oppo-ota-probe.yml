@@ -93,6 +93,68 @@ jobs:
               --out "$OUT_DIR/list-scan.json" 2>&1 || echo "扫描路线退出码=$?"
           } 2>&1 | tee "$OUT_DIR/extract.log"
 
+      - name: 头部字节级检查（payload 起点附近）
+        continue-on-error: true
+        run: |
+          URL=$(cat "$OUT_DIR/url.txt" | sed 's/^URL=//')
+          python3 - "$URL" "$OUT_DIR" <<'PYEOF' 2>&1 | tee "$OUT_DIR/hexdump.log"
+          import json, os, struct, sys
+          sys.path.insert(0, "docs/temporary-root")
+          from remote_ota_fetch import RangeReader, read_central_directory, entry_data_start, pick_entry
+
+          url, out = sys.argv[1], sys.argv[2]
+          rr = RangeReader(url)
+          entries, info = read_central_directory(rr, 4 << 20)
+          print("zip:", json.dumps(info))
+          for e in entries:
+              print("  entry:", e.name, "method", e.method, "size", e.usize, "lho", e.lho)
+          pe = pick_entry(entries, ["payload.bin"])
+          base = entry_data_start(rr, pe)
+          print("payload.bin data start:", base)
+
+          blob = rr.read(base, 256)
+          print("\n--- 前 256 字节 ---")
+          for i in range(0, len(blob), 16):
+              chunk = blob[i:i+16]
+              print("%08x  %-47s  %s" % (base + i,
+                    " ".join("%02x" % b for b in chunk),
+                    "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)))
+
+          print("\n--- 前 16 字节的几种解释 ---")
+          print("  magic=%r" % blob[:4])
+          print("  le: version=%d manifest=%d sig=%d" % (
+              struct.unpack_from("<Q", blob, 4)[0],
+              struct.unpack_from("<Q", blob, 12)[0],
+              struct.unpack_from("<I", blob, 20)[0]))
+          print("  be: version=%d manifest=%d" % (
+              struct.unpack_from(">Q", blob, 4)[0],
+              struct.unpack_from(">Q", blob, 12)[0]))
+
+          # 在整个 payload 里找其它 CrAU（前 64 KB）
+          head = rr.read(base, 65536)
+          pos, hits = 0, []
+          while True:
+              i = head.find(b"CrAU", pos)
+              if i < 0:
+                  break
+              hits.append(i)
+              pos = i + 1
+          print("\n前 64KB 内的 CrAU 偏移:", hits[:10])
+
+          # payload_properties.txt 往往写着真实的大小 / 版本
+          t = pick_entry(entries, ["payload_properties.txt"])
+          if t:
+              ds = entry_data_start(rr, t)
+              print("\n--- payload_properties.txt ---")
+              print(rr.read(ds, t.usize).decode("utf-8", "replace"))
+          m = pick_entry(entries, ["metadata"])
+          if m:
+              ds = entry_data_start(rr, m)
+              print("\n--- META-INF/com/android/metadata ---")
+              print(rr.read(ds, m.usize).decode("utf-8", "replace"))
+          print("下载合计 %.2f MB" % (rr.bytes_downloaded / 1048576))
+          PYEOF
+
       - name: 写入 Job Summary
         if: always()
         run: |
@@ -139,6 +201,10 @@ jobs:
             echo '## 内容判断'
             echo '```'
             head -80 probe/verdict.txt 2>/dev/null || echo '(无)'
+            echo '```'
+            echo '## 头部字节检查'
+            echo '```'
+            head -120 probe/hexdump.log 2>/dev/null || echo '(无)'
             echo '```'
             echo '## 提取器探针'
             echo '```'
