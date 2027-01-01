@@ -14,10 +14,10 @@
     "display_id": "PGIM10_13.1.0.192(CN01)",
     "kernel_release": "5.4.233-qgki-22709-g578111018ad8",
     "kernel_build": "g578111018ad8",
-    "kernel_release_verified": "screenshot-zoom",
+    "kernel_release_verified": "boot.img (Linux version banner)",
     "kernel_release_note": "App 的手写字体里 g 与 q 形状接近；放大截图逐字符确认为 qgki（高通 GKI 命名）。提交前请用 uname -r 再核对一遍，逐字符粘贴。",
-    "security_patch": null,
-    "page_size": null
+    "security_patch": "2023-11-05",
+    "page_size": 4096
   },
   "firmware_reference": {
     "coloros_version": "ColorOS 13.1.0.192(CN01) / C.22",
@@ -34,6 +34,18 @@
       "repo": "https://github.com/oppo-source/android_kernel_oppo_sm8350",
       "closest_branch": "oppo/sm8350_u_14.0_k10_pro_5g",
       "note": "5.4.233 for PGIM10, but published for ColorOS 14.0.0.500(CN01); vermagic and offsets for 13.1.0.192 must be derived from the exact boot.img."
+    },
+    "verified": true,
+    "verified_ota_url": "https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip",
+    "ota_ucfp": "UCFP:01e61893-9bf2-42d9-a91f-2342344ce9fc-1798831451711",
+    "verified_package": {
+      "size": 6742233748,
+      "payload_header_endian": "big",
+      "payload_manifest_size": 258958,
+      "payload_signature_size": 267,
+      "ota_target_version": "PGIM10_11.C.22_1220_202311141226",
+      "oplus_rom_version": "V13.1.0",
+      "security_patch": "2023-11-05"
     }
   },
   "one_click_match_snapshot": {
@@ -61,6 +73,20 @@
     "ota_extractor": "extract_boot_profile.py（零依赖；zip/payload.bin/boot.img；校验内核串、解 IKCONFIG、输出 SHA-256 与标定清单）",
     "extractor_example": "python3 extract_boot_profile.py --input PGIM10domestic_11_13.1.0.192CN01_2023111412260116.zip --partition boot --boot-out boot.img --out profile.json"
   },
-  "submission_text": "品牌/型号：OPPO OPPO K10 Pro 5G（PGIM10）\n设备代号：OP529B\nAndroid：13\n系统版本：PGIM10_13.1.0.192(CN01)（ColorOS 13.1.0.192 / C.22）\n内核版本：5.4.233-qgki-22709-g578111018ad8\n内核构建：g578111018ad8\n官方固件：PGIM10domestic_11_13.1.0.192CN01_2023111412260116.zip（约 8.33 GB）\n备注：一键匹配仅「载荷模式」有 1 个内置候选，GhostLock VR / GhostKey / Shark-Moto / 99491 / DirtyFrag VR 均无配置；已尝试载荷模式与 UHIDRoot 导入 boot.img。",
-  "privacy": "仅提交品牌、型号、设备代号、系统版本、内核版本、内核构建和 OTA 链接；不含 IMEI、序列号等个人信息。"
+  "submission_text": "品牌/型号：OPPO OPPO K10 Pro 5G（PGIM10）\n设备代号：OP529B\nAndroid：13\n系统版本：PGIM10_13.1.0.192(CN01)（ColorOS 13.1.0.192 / C.22）\n安全补丁：2023-11-05\n内核版本：5.4.233-qgki-22709-g578111018ad8\n内核构建：g578111018ad8\n页大小：4096\nOTA 链接：https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip\n备注：该包已实测为 C.22/13.1.0.192 官方全量包（ota_target_version=PGIM10_11.C.22_1220_202311141226），已用 Range 抽取 payload.bin 的 boot 分区，boot.img=192MiB，SHA-256 83c466005c8878b21f20735bd1151d0b19eb5c4c59dfdbf120fd38ab0532e013，内核串与设备完全一致；GhostLock VR / GhostKey / Shark-Moto / 99491 / DirtyFrag VR 均无配置，载荷模式内置 1 个候选。",
+  "privacy": "仅提交品牌、型号、设备代号、系统版本、内核版本、内核构建和 OTA 链接；不含 IMEI、序列号等个人信息。",
+  "boot_image_verified": {
+    "size": 201326592,
+    "sha256": "83c466005c8878b21f20735bd1151d0b19eb5c4c59dfdbf120fd38ab0532e013",
+    "header_version": 3,
+    "page_size": 4096,
+    "kernel_size": 49308160,
+    "ramdisk_size": 21787265,
+    "kernel_sha256": "947aefb992741795e117691659cb1a4a5ceaa4a5517240f6f1217cef01988f81",
+    "kernel_banner": "Linux version 5.4.233-qgki-22709-g578111018ad8 (root@dg02-pool06-kvm30) (Android (6877366 based on r383902b1) clang version 11.0.2 ...) #1 SMP PREEMPT Tue Nov 14 11:36:05 CST 2023",
+    "kernel_release": "5.4.233-qgki-22709-g578111018ad8",
+    "ikconfig_lines": 7111,
+    "ikconfig_file": "kernel-config-5.4.233-qgki-22709-g578111018ad8.txt",
+    "artifact_run": "https://github.com/bin777707/Yanggu/actions/runs/53192167629"
+  }
 }

@@ -31,8 +31,8 @@
 | 软件版本号 | `PGIM10_13.1.0.192(CN01)`（ColorOS 13.1.0.192，C.22） |
 | 内核版本 (`uname -r`) | `5.4.233-qgki-22709-g578111018ad8` |
 | 内核构建 | `g578111018ad8` |
-| 安全补丁级别 | 待补齐（可用随附 `collect_device_info.sh` 读取） |
-| 页大小 | 待补齐（通常 4096，须实测） |
+| 安全补丁级别 | `2023-11-05`（取自官方包 `payload_properties.txt`，本机可用 `collect_device_info.sh` 复核） |
+| 页大小 | `4096`（`boot.img` 头 header v3、page_size=4096 已确认） |
 
 > Help Root 的精确匹配**只认完整内核串逐字符相等**：`5.4.233-qgki-22709-g578111018ad8` 中的 `qgki-22709-` 与结尾哈希 `g578111018ad8` 一个字符都不能省略。同型号不同系统版本的内核串不同，配置不能混用。
 >
@@ -58,6 +58,36 @@
 - 官方内核源码参考：[oppo-source/android_kernel_oppo_sm8350](https://github.com/oppo-source/android_kernel_oppo_sm8350)，分支 `oppo/sm8350_u_14.0_k10_pro_5g` 是 **5.4.233 的 PGIM10 内核**（对应 ColorOS 14.0.0.500(CN01)，不是本机的 13.1.0.192）。可用于参考 5.4.233 的头文件/配置结构，但 `vermagic` 与符号偏移**必须以本机 13.1.0.192 的 boot.img 为准**，不能拿 14.0 的偏移直接跑。
 
 ---
+
+### 3.1 官方包已实测解析（2027-01-01，GitHub Actions runner 上完成）
+
+你给的直链已经跑通，**并且已从中抽出 boot.img**，内核串与设备完全一致：
+
+| 项目 | 实测结果 |
+| --- | --- |
+| 直链 | `https://gauss-opexcostmanual-cn.allawnfs.com/remove-72ab9fb6555102e433cf6b482ff49154/component-ota/23/11/15/ac30448e182c441c851eff59bd7b85a1.zip` |
+| 文件大小 | 6,742,233,748 字节（6.28 GiB） |
+| 包结构 | 标准 zip（ZIP64），5 个条目；`payload.bin` 以 STORED 存放，位于偏移 2030 |
+| payload 头部 | **大端**写法（OPPO 自家变体）：version=2、manifest=258,958 字节、签名 267 字节 |
+| 包内元数据 | `security_patch=2023-11-05`、`oplus_rom_version=V13.1.0`、`ota_target_version=PGIM10_11.C.22_1220_202311141226` → **正是 C.22 / 13.1.0.192** |
+| boot.img | 201,326,592 字节（192 MiB 分区），SHA-256 `83c466005c8878b21f20735bd1151d0b19eb5c4c59dfdbf120fd38ab0532e013` |
+| boot 头 | header v3、page_size 4096、kernel 49,308,160 字节、ramdisk 21,787,265 字节 |
+| 内核 banner | `Linux version 5.4.233-qgki-22709-g578111018ad8 (root@dg02-pool06-kvm30) … clang 11.0.2 (based on r383902b1) #1 SMP PREEMPT Tue Nov 14 11:36:05 CST 2023` |
+| 内核串校验 | **与设备逐字符一致 ✅**（也顺带证明截图里是 `qgki`） |
+| 内核 .config | 已解出（194,777 字节，7111 行）→ 见 `kernel-config-5.4.233-qgki-22709-g578111018ad8.txt` |
+| 关键 CONFIG | `CONFIG_CFI_CLANG=y`、`CONFIG_SHADOW_CALL_STACK=y`、`CONFIG_STACKPROTECTOR=y`、`CONFIG_MODVERSIONS=y`、`CONFIG_RANDOMIZE_BASE=y`、`CONFIG_KALLSYMS=y`、`CONFIG_ARM64_4K_PAGES=y` |
+| 流量代价 | 只下了 **37 MB / 47 次 Range 请求**，没整包下载 |
+
+**boot.img 去哪拿**：Actions 产物（保留 14 天）
+<https://github.com/bin777707/Yanggu/actions/runs/53192167629> → Artifacts → `oppo-ota-53192167629.zip`（内含 `boot.img`、`profile.json`、`kernel.config`、日志）。
+
+这个结果对三条路线的影响：
+
+1. **「申请适配」直接升级为「有 OTA 链接」**：把上面那条直链原样贴进去即可，开发者不用再自己找包，工单权重也更高。
+2. **UHIDRoot 可以自助导入**：要么直接把这条 zip 直链/文件喂给 UHIDRoot（6.7 GB，手机上得留够空间），要么用产物里的 `boot.img`（192 MiB，更省事）。
+3. **自行移植所需的前置数据基本齐了**：内核镜像 + 完整 .config + 精确内核串；剩下要标定的是符号/结构体偏移（需要 `vmlinux` 或 `vmlinux-to-elf` 处理过的内核）。
+
+> 注意：`CONFIG_CFI_CLANG=y` + `CONFIG_SHADOW_CALL_STACK=y` 会让「任意写」类利用的标定更挑剔，做 GhostLock54 移植时必须以本机 kernel 为准逐项验证，不要照抄别的机型偏移。
 
 ## 4. 手机上现在该怎么操作（按顺序）
 
@@ -141,4 +171,11 @@
 | --- | --- |
 | `adaptation-request.json` | 可直接复制的工单字段、官方固件索引、模式诊断与推荐顺序 |
 | `collect_device_info.sh` | 在手机 Termux 或电脑 ADB 上读取完整指纹（不含 IMEI/序列号） |
-| `extract_boot_profile.py` | 零依赖解析 OTA `payload.bin` / `boot.img`，校验内核串、解 IKCONFIG、生成适配标定清单 |
+| `extract_boot_profile.py` | 零依赖解析本地 OTA `payload.bin` / `boot.img`，校验内核串、解 IKCONFIG、生成标定清单 |
+| `remote_ota_fetch.py` | 从**远端直链**流式抽取：只下几十 MB 就能拼出 boot.img（支持 OPPO 大端 payload 头部） |
+| `ota-job.json` | CI 任务参数（改 url 并 push 即触发重新抽取） |
+| `ota-report.json` | 最近一次抽取的完整结果（内核串、分区表、SHA-256、日志尾巴） |
+| `kernel-config-5.4.233-qgki-22709-g578111018ad8.txt` | 从官方 boot.img 解出的内核 .config（7111 行） |
+| `payload-header.txt` / `probe-report.md` | 直链探针与 payload 头部的字节级分析记录 |
+| `.github/workflows/oppo-ota-extract.yml` | 自动抽取 boot.img 的 Actions 任务（push 触发 + 手动触发） |
+| `.github/workflows/oppo-ota-probe.yml` / `oppo-ota-inspect.yml` | 直链可达性 / 头部结构探针 |
