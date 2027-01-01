@@ -263,29 +263,93 @@ def entry_data_start(rr: RangeReader, entry: ZipEntry) -> int:
 # --------------------------------------------------------------------------
 
 class RemotePayload(PayloadBase):
-    """把远端 payload.bin 当成本地文件用（通过 Range 读取）。"""
+    """把远端 payload.bin 当成本地文件用（通过 Range 读取）。
 
-    def __init__(self, rr: RangeReader, base: int, limit: Optional[int] = None):
+    注意：OPPO/一加（allawn）的 component-ota 包里，payload 头部是**大端**的
+    （标准 AOSP 是小端），所以这里显式记录 endian，由 open_remote_payload 探测。
+    """
+
+    def __init__(self, rr: RangeReader, base: int, version: int, manifest_size: int,
+                 sig_size: int, endian: str = "<"):
         self.rr = rr
         self.base = base
-        self.limit = limit
-        head = rr.read(base, 24)
-        if head[:4] != PAYLOAD_MAGIC:
-            raise ValueError("远端 payload 的 magic 不是 CrAU（拿到 %r）" % head[:4])
-        self.version = _u64(head, 4)
-        self.manifest_size = _u64(head, 12)
-        self.sig_size = _u32(head, 20) if self.version >= 2 else 0
-        self.header_size = 24 if self.version >= 2 else 20
-        if not (0 < self.manifest_size <= (64 << 20)):
-            raise ValueError("manifest 大小异常：%d" % self.manifest_size)
-        manifest = rr.read(base + self.header_size, self.manifest_size)
-        self.data_start = base + self.header_size + self.manifest_size + self.sig_size
+        self.endian = endian
+        self.version = version
+        self.manifest_size = manifest_size
+        self.sig_size = sig_size
+        self.header_size = 24 if version >= 2 else 20
+        if not (0 < manifest_size <= (64 << 20)):
+            raise ValueError("manifest 大小异常：%d" % manifest_size)
+        manifest = rr.read(base + self.header_size, manifest_size)
+        self.data_start = base + self.header_size + manifest_size + sig_size
         self.manifest = self._parse_manifest(manifest)
         if not self.manifest["partitions"]:
             raise ValueError("manifest 里没有解析出任何分区")
 
     def _read_data(self, offset: int, length: int) -> bytes:
         return self.rr.read(self.data_start + offset, length)
+
+    def probe_partition_head(self, partition: str = "boot", n: int = 8) -> bytes:
+        """取某个分区第一条数据的最前面几个字节，用于验证 data_start 猜得对不对。"""
+        part = self.partitions.get(partition)
+        if not part:
+            return b""
+        for op in part["operations"]:
+            if op["data_length"] and op["type"] in (0, 1, 8):
+                return self._read_data(op["data_offset"], n)
+        return b""
+
+
+def open_remote_payload(rr: RangeReader, base: int, verbose: bool = True) -> RemotePayload:
+    """探测 payload 头部（小端/大端 + 签名长度），返回可用的 RemotePayload。
+
+    判定顺序：manifest 能解析出分区 → 该分区的数据开头看起来像 boot 镜像
+    （"ANDROID!" 魔数）；这样即使头部字节序或 sig_size 有差异也能自愈。
+    """
+    head = rr.read(base, 32)
+    if head[:4] != PAYLOAD_MAGIC:
+        raise ValueError("远端 payload 的 magic 不是 CrAU（拿到 %r）" % head[:4])
+
+    candidates = []
+    for endian in ("<", ">"):
+        version = struct.unpack_from(endian + "Q", head, 4)[0]
+        msize = struct.unpack_from(endian + "Q", head, 12)[0]
+        if version > 16 or not (0 < msize <= (64 << 20)):
+            continue
+        sig_options: List[int] = [0]
+        if version >= 2:
+            sig_be = struct.unpack_from(">I", head, 20)[0]
+            sig_le = struct.unpack_from("<I", head, 20)[0]
+            # 大端头部优先试大端签名长度，再试小端
+            sig_options = ([sig_be, sig_le, 0] if endian == ">" else [sig_le, sig_be, 0])
+        for sig in sig_options:
+            if sig > (1 << 20):
+                continue
+            candidates.append((endian, version, msize, sig))
+
+    errors: List[str] = []
+    best: Optional[RemotePayload] = None
+    for endian, version, msize, sig in candidates:
+        try:
+            payload = RemotePayload(rr, base, version, msize, sig, endian)
+        except Exception as exc:  # noqa: BLE001
+            errors.append("%s v=%d m=%d sig=%d: %s" % (endian, version, msize, sig, exc))
+            continue
+        head_bytes = payload.probe_partition_head("boot", 8)
+        looks_boot = head_bytes[:8] == b"ANDROID!"
+        if verbose:
+            print("  候选：endian=%s version=%d manifest=%d sig=%d → 分区 %d 个，"
+                  "boot 数据开头=%r%s"
+                  % (endian, version, msize, sig, len(payload.partitions),
+                     head_bytes[:8], "（命中）" if looks_boot else ""))
+        if looks_boot:
+            return payload
+        if best is None:
+            best = payload
+    if best is not None:
+        return best
+    raise ValueError("无法解析 payload 头部（尝试 %d 种组合）：%s"
+                     % (len(candidates), errors[:4]))
 
 
 def find_payload_by_scan(rr: RangeReader, windows: List[int], verbose: bool = True) -> Tuple[RemotePayload, int]:
@@ -304,7 +368,7 @@ def find_payload_by_scan(rr: RangeReader, windows: List[int], verbose: bool = Tr
                 break
             pos = idx + 1
             try:
-                payload = RemotePayload(rr, idx)
+                payload = open_remote_payload(rr, idx, verbose=verbose)
             except Exception as exc:  # noqa: BLE001
                 last_err = exc
                 continue
@@ -383,9 +447,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     if payload_entry is not None and payload_entry.method == 0:
         try:
             base = entry_data_start(rr, payload_entry)
-            payload = RemotePayload(rr, base, payload_entry.csize)
+            print("payload.bin 数据起点：%d（来自 zip 中央目录），探测头部字节序：" % base)
+            payload = open_remote_payload(rr, base)
             payload_base = base
-            print("payload.bin 数据起点：%d（来自 zip 中央目录）" % base)
+            print("  采用：endian=%s manifest=%d sig=%d data_start=%d（%s）"
+                  % (payload.endian, payload.manifest_size, payload.sig_size,
+                     payload.data_start,
+                     "大端头部，OPPO 自家变体" if payload.endian == ">" else "标准小端"))
         except Exception as exc:  # noqa: BLE001
             print("按 zip 偏移读取 payload 失败：%s（改用扫描）" % exc, file=sys.stderr)
             payload = None
@@ -421,7 +489,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         report["payload_base"] = payload_base
     report["payload"] = {
         "version": payload.version,
+        "endian": payload.endian,
         "manifest_size": payload.manifest_size,
+        "sig_size": payload.sig_size,
         "data_start": payload.data_start,
         "partitions": payload.summary(),
     }
