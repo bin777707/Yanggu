@@ -486,7 +486,7 @@ class _AppearanceCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 只显示当前生效模式对应的一组配色，不同时列出浅色与深色。
-            ...() {
+            ...(() {
               final platformDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
               final useDark = s.themeMode == 'dark' || (s.themeMode == 'system' && platformDark);
               return useDark
@@ -508,7 +508,7 @@ class _AppearanceCard extends StatelessWidget {
                         onSelect: (id) => controller.updateAppearance(theme: id),
                       ),
                     ];
-            }(),
+            })(),
             const SizedBox(height: 16),
             Text('明暗', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface)),
             const SizedBox(height: 8),
