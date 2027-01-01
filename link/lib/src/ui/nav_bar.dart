@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -19,8 +17,8 @@ class NavItem {
 class AppBottomBar extends StatefulWidget {
   const AppBottomBar({super.key, required this.items, required this.index, required this.onChanged});
 
-  /// 栏占用的总高度（含底部边距）。胶囊高 64，左右各 14，底部 10（设计说明 06 章）。
-  static const double height = 96;
+  /// 栏占用的总高度（含底部边距）。胶囊高 56，左右各 16，底部 12；比书忆原规格更紧凑。
+  static const double height = 88;
 
   final List<NavItem> items;
   final int index;
@@ -34,7 +32,7 @@ class _AppBottomBarState extends State<AppBottomBar> {
   /// 拖动中滑块的中心 x（胶囊内坐标）；null 表示未拖动。
   double? _dragX;
 
-  static const double _pad = 6;
+  static const double _pad = 5;
 
   int _nearest(double x, double w) {
     final n = widget.items.length;
@@ -67,9 +65,9 @@ class _AppBottomBarState extends State<AppBottomBar> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedScale(
-              scale: active ? 1.08 : 1,
+              scale: active ? 1.05 : 1,
               duration: kMid,
-              curve: Curves.easeOutBack,
+              curve: Curves.easeOutCubic,
               child: AnimatedSwitcher(
                 duration: kFast,
                 transitionBuilder: (child, anim) => ScaleTransition(
@@ -79,7 +77,7 @@ class _AppBottomBarState extends State<AppBottomBar> {
                 child: Icon(
                   active ? item.activeIcon : item.icon,
                   key: ValueKey<bool>(active),
-                  size: 22,
+                  size: 20,
                   color: color,
                 ),
               ),
@@ -104,18 +102,20 @@ class _AppBottomBarState extends State<AppBottomBar> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final n = widget.items.length;
-    return SizedBox(
-      height: AppBottomBar.height,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-        child: Container(
-          height: 64,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+    // 独立重绘层：页面切换与滑块动画不会带动整条栏重绘。
+    return RepaintBoundary(
+      child: SizedBox(
+        height: AppBottomBar.height,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Container(
+            height: 56,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(kRadiusCard),
+              boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 6, offset: Offset(0, 2))],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(kRadiusCard),
             child: _pill(
               context,
               p,
@@ -157,7 +157,7 @@ class _AppBottomBarState extends State<AppBottomBar> {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: p.soft,
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(kRadiusInner),
                             ),
                           ),
                         ),
@@ -181,14 +181,12 @@ class _AppBottomBarState extends State<AppBottomBar> {
     );
   }
 
-  /// 胶囊底：手机端做背景模糊；电脑端不做模糊，用更实的底色。
+  /// 胶囊底：纯色，不做背景模糊（模糊每帧都要在滚动内容上重算，是卡顿来源）。
   Widget _pill(BuildContext context, AppPalette p, {required Widget child}) {
-    final body = Container(
-      color: p.card.withValues(alpha: kDesktopUi ? 0.96 : 0.78),
+    return Container(
+      color: p.card.withValues(alpha: 0.97),
       child: child,
     );
-    if (kDesktopUi) return body;
-    return BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: body);
   }
 }
 
@@ -249,9 +247,9 @@ class _AppSideBarState extends State<AppSideBar> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedScale(
-              scale: active ? 1.08 : 1,
+              scale: active ? 1.05 : 1,
               duration: kMid,
-              curve: Curves.easeOutBack,
+              curve: Curves.easeOutCubic,
               child: Icon(active ? item.activeIcon : item.icon, size: 24, color: color),
             ),
             const SizedBox(height: 4),
