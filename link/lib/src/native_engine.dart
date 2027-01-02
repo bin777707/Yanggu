@@ -6,7 +6,6 @@ import 'engine.dart';
 import 'model.dart';
 import 'net_utils.dart';
 import 'netinfo.dart';
-import 'pairing.dart';
 import 'platform_bridge.dart';
 
 /// 引擎 A：Link 原生协议（参考 LocalSend 的思路）。
@@ -248,8 +247,6 @@ class NativeEngine extends LinkEngine {
         await _onOffer(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/upload') {
         await _onUpload(req, host);
-      } else if (req.method == 'POST' && path == '$kLinkApi/pair') {
-        await _onPair(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/sync') {
         await _onSync(req, host);
       } else if (req.method == 'POST' && path == '$kLinkApi/sync/push') {
@@ -267,49 +264,6 @@ class NativeEngine extends LinkEngine {
     }
   }
 
-  /// 配对：对方提交 HMAC(code, nonce+id)。校验通过后返回自己的 ack，并消耗这个配对码。
-  Future<void> _onPair(HttpRequest req, LinkHost host) async {
-    final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, dynamic>;
-    final guard = host.pairingGuard;
-    if (guard.locked) {
-      await _json(req, 429, {'error': 'too many attempts'});
-      return;
-    }
-    final code = host.pairingCode;
-    final nonce = body['nonce'] as String?;
-    final peerId = body['id'] as String?;
-    final mac = body['mac'] as String?;
-    if (code == null || nonce == null || peerId == null || mac == null ||
-        peerId == host.identity.id) {
-      await _json(req, 403, {'error': 'pairing unavailable'});
-      return;
-    }
-    if (!constantTimeEquals(mac, pairMac(code, 'pair:$nonce:$peerId'))) {
-      guard.recordFailure();
-      await _json(req, 403, {'error': 'bad code'});
-      return;
-    }
-    guard.recordSuccess();
-    final remote = req.connectionInfo?.remoteAddress.address ?? '';
-    final device = Device(
-      id: peerId,
-      protocol: kProtoLink,
-      alias: body['alias'] as String? ?? 'Link 设备',
-      ip: _pickPeerIp(remote, body['addrs']),
-      port: kLinkPort,
-      deviceType: body['deviceType'] as String? ?? 'desktop',
-    );
-    final ack = pairMac(code, 'ack:$nonce:${host.identity.id}');
-    host.onPaired(device);
-    _log('已通过配对码与 ${device.alias} 配对');
-    await _json(req, 200, {
-      'id': host.identity.id,
-      'alias': host.identity.alias,
-      'deviceType': host.identity.deviceType,
-      'protocol': kProtoLink,
-      'ack': ack,
-    });
-  }
 
   /// 核对：对方给出它已有的 id；我返回它缺的消息，以及它有而我缺的 id。
   Future<void> _onSync(HttpRequest req, LinkHost host) async {

@@ -11,7 +11,6 @@ import 'localsend_identity.dart';
 import 'model.dart';
 import 'nearby.dart';
 import 'netinfo.dart';
-import 'pairing.dart';
 import 'native_engine.dart';
 import 'net_utils.dart';
 import 'platform_appearance.dart';
@@ -112,13 +111,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
   /// 本机开启的热点（ssid 与密码）；未开启时为 null。
   Map<String, String>? hotspot;
 
-  // 配对码：本机显示的 6 位数字，单次有效，过期自动换新。
-  String? _pairCode;
-  DateTime _pairExpiresAt = DateTime.fromMillisecondsSinceEpoch(0);
-  final PairingGuard _pairGuard = PairingGuard();
-  bool pairing = false;
-  String pairStatus = '';
-  double pairProgress = 0;
 
   Timer? _tickTimer;
 
@@ -147,7 +139,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
   Future<void> start() async {
     _localIps = await localIPv4Addresses();
     _nics = await listLocalNics();
-    _refreshPairingCode();
     try {
       await Directory(_settings.saveDir).create(recursive: true);
     } catch (_) {}
@@ -178,102 +169,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
       }
     } finally {
       _heartbeating = false;
-    }
-  }
-
-  void _refreshPairingCode() {
-    _pairCode = newPairingCode();
-    _pairExpiresAt = DateTime.now().add(kPairingCodeTtl);
-  }
-
-  /// 本机当前显示的配对码（过期后自动换新）。
-  String get currentPairingCode {
-    if (_pairCode == null || DateTime.now().isAfter(_pairExpiresAt)) {
-      _refreshPairingCode();
-    }
-    return _pairCode!;
-  }
-
-  int get pairingSecondsLeft {
-    final left = _pairExpiresAt.difference(DateTime.now()).inSeconds;
-    return left < 0 ? 0 : left;
-  }
-
-  /// 手动换一个新的配对码。
-  void regeneratePairingCode() {
-    _refreshPairingCode();
-    notifyListeners();
-  }
-
-  /// 输入对方屏幕上的 6 位配对码，在同一网络内查找对方并完成配对。返回给用户看的结果。
-  Future<String> pairByCode(String input, {List<String> hintIps = const [], int port = kLinkPort}) async {
-    final code = input.replaceAll(RegExp(r'\s'), '');
-    if (!isValidPairingCode(code)) return '请输入 6 位数字配对码';
-    if (pairing) return '正在配对，请稍候';
-    final physical = _scanNics();
-    if (physical.isEmpty) return '未检测到可用的局域网网卡';
-
-    pairing = true;
-    pairProgress = 0;
-    pairStatus = '正在查找对方…';
-    notifyListeners();
-    try {
-      final selfIps = {..._localIps, ..._selfAddrs};
-      final hosts = <String>[];
-      final seen = <String>{};
-      // 已知设备的地址优先，其次按网段展开。
-      for (final d in _devices.values) {
-        if (!d.isPlaceholder && seen.add(d.ip) && !selfIps.contains(d.ip)) hosts.add(d.ip);
-      }
-      for (final n in physical) {
-        for (final ip in hostsToScan(n)) {
-          if (seen.add(ip) && !selfIps.contains(ip)) hosts.add(ip);
-        }
-      }
-      final myAddrs = [for (final n in _nics) if (n.physical) n.ip];
-      // 二维码里带来的地址先直接探测，成功就不用扫整个网段。
-      Device? found;
-      final hinted = await Future.wait([
-        for (final ip in hintIps)
-          ProbeTools.probePair(
-            ip,
-            code,
-            myId: identity.id,
-            myAlias: identity.alias,
-            myType: identity.deviceType,
-            myAddrs: myAddrs,
-            port: port,
-          ),
-      ]);
-      for (final d in hinted) {
-        found ??= d;
-      }
-      found ??= await ProbeTools.pairScan(
-        hosts,
-        code: code,
-        myId: identity.id,
-        myAlias: identity.alias,
-        myType: identity.deviceType,
-        myAddrs: myAddrs,
-        onProgress: (done, total) {
-          pairProgress = total == 0 ? 0 : done / total;
-          notifyListeners();
-        },
-      );
-      if (found == null) {
-        return '没有找到使用该配对码的设备。请确认两台设备在同一网络，且对方正在显示配对码。';
-      }
-      found.pinned = true;
-      onDeviceSeen(found);
-      _devices[found.key]?.pinned = true;
-      notifyListeners();
-      return '已与 ${found.alias} 配对';
-    } catch (e) {
-      return '配对失败：$e';
-    } finally {
-      pairing = false;
-      pairStatus = '';
-      notifyListeners();
     }
   }
 
@@ -337,21 +232,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
   Future<void> stopHotspot() async {
     await NearbyBridge.stopHotspot();
     hotspot = null;
-    notifyListeners();
-  }
-
-  @override
-  String? get pairingCode => currentPairingCode;
-
-  @override
-  PairingGuard get pairingGuard => _pairGuard;
-
-  @override
-  void onPaired(Device device) {
-    onDeviceSeen(device);
-    _devices[device.key]?.pinned = true;
-    // 配对码单次有效：成功后立即换一个新的。
-    _refreshPairingCode();
     notifyListeners();
   }
 

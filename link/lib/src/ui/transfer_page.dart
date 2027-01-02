@@ -194,11 +194,6 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                       : const Icon(Icons.refresh_rounded),
                 ),
                 IconButton(
-                  tooltip: '数字辅助码',
-                  onPressed: () => showPairSheet(context, _c),
-                  icon: const Icon(Icons.pin_rounded),
-                ),
-                IconButton(
                   tooltip: '手动连接',
                   onPressed: () => showManualConnectDialog(context, _c),
                   icon: const Icon(Icons.add_link_rounded),
@@ -217,11 +212,6 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                     Text('找不到对方？试试右上角的“手动连接”',
                         style: TextStyle(color: scheme.outline, fontSize: 12)),
                     const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: () => showPairSheet(context, _c),
-                      icon: const Icon(Icons.pin_rounded, size: 18),
-                      label: const Text('仍然搜不到？用数字辅助搜索'),
-                    ),
                     if (NearbyBridge.supported)
                       TextButton.icon(
                         onPressed: () => showNearbySheet(context, _c),
@@ -463,134 +453,3 @@ class _DeviceCard extends StatelessWidget {
 }
 
 /// 自动搜索搜不到设备时的辅助：显示本机数字，或输入对方显示的数字去查找。
-Future<void> showPairSheet(BuildContext context, LinkController c) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  return showAppSheet<void>(
-    context: context,
-    builder: (ctx) => _PairSheet(controller: c, messenger: messenger),
-  );
-}
-
-class _PairSheet extends StatefulWidget {
-  const _PairSheet({required this.controller, required this.messenger});
-
-  final LinkController controller;
-  final ScaffoldMessengerState? messenger;
-
-  @override
-  State<_PairSheet> createState() => _PairSheetState();
-}
-
-class _PairSheetState extends State<_PairSheet> {
-  final _input = TextEditingController();
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search() async {
-    final text = _input.text;
-    if (text.trim().isEmpty) return;
-    final nav = Navigator.of(context);
-    final result = await widget.controller.pairByCode(text);
-    if (!mounted) return;
-    nav.pop();
-    showAppToastVia(widget.messenger, result);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.controller;
-    final scheme = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: c,
-      builder: (context, _) {
-        final code = c.currentPairingCode;
-        final spaced = '${code.substring(0, 3)} ${code.substring(3)}';
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('用数字辅助搜索', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                const SizedBox(height: 4),
-                Text(
-                  '仅在自动搜索找不到设备时使用。两台设备需处于同一网络（同一 Wi-Fi 或同一虚拟局域网）。',
-                  style: TextStyle(fontSize: 12, color: scheme.outline),
-                ),
-                const SizedBox(height: 18),
-                Text('让对方输入这组数字', style: TextStyle(color: scheme.outline, fontSize: 12)),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        spaced,
-                        style: const TextStyle(
-                            fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 4),
-                      ),
-                    ),
-                    Text('${c.pairingSecondsLeft}s 后更换',
-                        style: TextStyle(fontSize: 12, color: scheme.outline)),
-                    IconButton(
-                      tooltip: '更换',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: c.regeneratePairingCode,
-                      icon: const Icon(Icons.refresh_rounded),
-                    ),
-                  ],
-                ),
-                const Divider(height: 28),
-                Text('输入对方显示的数字', style: TextStyle(color: scheme.outline, fontSize: 12)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _input,
-                        enabled: !c.pairing,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        decoration: const InputDecoration(
-                          hintText: '6 位数字',
-                          counterText: '',
-                        ),
-                        onSubmitted: (_) => _search(),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      onPressed: c.pairing ? null : _search,
-                      child: const Text('查找'),
-                    ),
-                  ],
-                ),
-                if (c.pairing) ...[
-                  const SizedBox(height: 12),
-                  Text('${c.pairStatus} ${(c.pairProgress * 100).round()}%',
-                      style: TextStyle(fontSize: 12, color: scheme.outline)),
-                  const SizedBox(height: 6),
-                  LinearProgressIndicator(value: c.pairProgress),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}

@@ -1,5 +1,4 @@
 import 'model.dart';
-import 'pairing.dart';
 
 /// 引擎回调给上层（控制器）的接口。
 abstract class LinkHost {
@@ -25,14 +24,6 @@ abstract class LinkHost {
 
   void onTransferChanged(TransferRecord record);
 
-  /// 当前有效的配对码；未开启配对时为 null。
-  String? get pairingCode;
-
-  /// 配对失败次数限流。
-  PairingGuard get pairingGuard;
-
-  /// 对方用配对码完成配对后调用，应把设备固定到列表中。
-  void onPaired(Device device);
 }
 
 /// 某条消息是否属于与 peerId 的会话（消息同步的核对范围）。

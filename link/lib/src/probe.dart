@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'model.dart';
-import 'pairing.dart';
 
 /// 引擎 C：不依赖组播 / 广播的兜底发现。
 ///
@@ -126,87 +125,6 @@ class ProbeTools {
     }
   }
 
-  /// 用配对码探测一个地址。对方必须能算出同样的 HMAC，本端也会校验对方的回应。
-  static Future<Device?> probePair(
-    String ip,
-    String code, {
-    required String myId,
-    required String myAlias,
-    required String myType,
-    required List<String> myAddrs,
-    int port = kLinkPort,
-    Duration timeout = const Duration(milliseconds: 900),
-  }) async {
-    final client = HttpClient()..connectionTimeout = timeout;
-    try {
-      final nonce = newNonce();
-      final req = await client.postUrl(Uri.parse('http://$ip:$port$kLinkApi/pair')).timeout(timeout);
-      req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({
-        'id': myId,
-        'alias': myAlias,
-        'deviceType': myType,
-        'addrs': myAddrs,
-        'nonce': nonce,
-        'mac': pairMac(code, 'pair:$nonce:$myId'),
-      }));
-      final resp = await req.close().timeout(timeout);
-      final text = await utf8.decoder.bind(resp).join();
-      if (resp.statusCode != 200) return null;
-      final body = jsonDecode(text) as Map<String, dynamic>;
-      final id = body['id'] as String?;
-      final ack = body['ack'] as String?;
-      if (id == null || ack == null || body['protocol'] != kProtoLink) return null;
-      // 只有对方也持有同一个配对码，才会算出正确的 ack。
-      if (!constantTimeEquals(ack, pairMac(code, 'ack:$nonce:$id'))) return null;
-      return Device(
-        id: id,
-        protocol: kProtoLink,
-        alias: body['alias'] as String? ?? ip,
-        ip: ip,
-        port: port,
-        deviceType: body['deviceType'] as String? ?? 'desktop',
-      );
-    } catch (_) {
-      return null;
-    } finally {
-      client.close(force: true);
-    }
-  }
-
-  /// 在一组地址中并发查找配对码对应的设备，找到第一个即停止。
-  static Future<Device?> pairScan(
-    List<String> hosts, {
-    required String code,
-    required String myId,
-    required String myAlias,
-    required String myType,
-    required List<String> myAddrs,
-    void Function(int done, int total)? onProgress,
-  }) async {
-    const batch = 48;
-    var done = 0;
-    for (var start = 0; start < hosts.length; start += batch) {
-      final slice = hosts.skip(start).take(batch).toList();
-      final results = await Future.wait(slice.map((ip) async {
-        final d = await probePair(
-          ip,
-          code,
-          myId: myId,
-          myAlias: myAlias,
-          myType: myType,
-          myAddrs: myAddrs,
-        );
-        done++;
-        return d;
-      }));
-      onProgress?.call(done, hosts.length);
-      for (final d in results) {
-        if (d != null) return d;
-      }
-    }
-    return null;
-  }
 
   /// 扫描给定的地址列表（跳过本机地址），分批并发探测。
   static Future<void> scanHosts(
