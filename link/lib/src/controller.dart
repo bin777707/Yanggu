@@ -264,7 +264,54 @@ class LinkController extends ChangeNotifier implements LinkHost {
     }
   }
 
+  // ---------------------------------------------------------------- 近场：BLE
+
+  /// 开启或关闭蓝牙近场发现（仅 Android）。需要蓝牙与定位权限。
+  Future<String> setBluetoothDiscovery(bool on) async {
+    if (!NearbyBridge.supported) return '蓝牙近场发现仅支持 Android';
+    if (on && !await NearbyBridge.requestBlePermissions()) {
+      return '需要蓝牙和定位权限才能开启近场发现';
+    }
+    await updateSettings(bleEnabled: on);
+    return on ? '已开启蓝牙近场发现' : '已关闭蓝牙近场发现';
+  }
+
+  Future<void> _applyBle() async {
+    if (!NearbyBridge.supported) return;
+    if (!_settings.bleEnabled) {
+      await _bleSub?.cancel();
+      _bleSub = null;
+      await NearbyBridge.stopBle();
+      return;
+    }
+    LocalNic? nic;
+    for (final n in _nics) {
+      if (n.physical) {
+        nic = n;
+        break;
+      }
+    }
+    if (nic == null) return;
+    _bleSub ??= NearbyBridge.bleEvents().listen(_onBleFound, onError: (_) {});
+    await NearbyBridge.startBle(nic.ip, kLinkPort);
+  }
+
+  /// BLE 给出的只是地址线索，身份仍通过 HTTP 确认。同一地址 15 秒内只探测一次。
+  Future<void> _onBleFound(Map<dynamic, dynamic> e) async {
+    final ip = e['ip'] as String?;
+    final port = e['port'] as int?;
+    if (ip == null || port == null) return;
+    if (_localIps.contains(ip) || _selfAddrs.contains(ip)) return;
+    final now = DateTime.now();
+    final last = _bleSeenAt[ip];
+    if (last != null && now.difference(last) < const Duration(seconds: 15)) return;
+    _bleSeenAt[ip] = now;
+    final d = await ProbeTools.probeLink(ip, port: port);
+    if (d != null && d.id != identity.id && d.id != cachedLsFingerprint) onDeviceSeen(d);
+  }
+
   // ---------------------------------------------------------------- 近场：热点
+
 
   /// 开启本机热点（仅 Android）。返回 SSID 与密码，由用户手动在对方设备上加入。
   Future<String> startHotspot() async {
