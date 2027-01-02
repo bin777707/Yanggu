@@ -277,8 +277,17 @@ def derive_selinux(syms: Dict[str, int], text_base: int):
     return None
 
 
+SCRATCH_BLOCKLIST = {
+    "empty_zero_page", "selinux_state", "init_task", "init_mm", "init_cred",
+    "init_uts_ns", "root_task_group", "security_hook_heads", "kmalloc_caches",
+    "swapper_pg_dir", "init_thread_union", "init_stack", "__bss_start",
+    "memstart_addr", "kimage_vaddr", "kimage_voffset", "vabits_actual",
+}
+
+
 def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int,
-                 data: bytes = b"", delta=None, want: int = 2):
+                 data: bytes = b"", delta=None, want: int = 2,
+                 reserved: Optional[set] = None):
     """给 GhostLock 的 stamp 挑一块「页起点 + ≥4KiB 没人用」的 .bss 空间。
 
     raspite 目标用的是 fs/proc/vmcore.c 的 dump_skip_zeroes（它后面整页都是零）；
@@ -292,7 +301,8 @@ def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int,
     """
     bss = [(addr, name) for name, addr in syms.items() if types.get(name, "").lower() == "b"]
     bss.sort()
-    good_names = ("reserve", "unused", "pad", "scratch", "zero", "bss", "spare")
+    good_names = ("reserve", "unused", "pad", "scratch", "bss", "spare", "slack")
+    blocked = set(SCRATCH_BLOCKLIST) | set(reserved or ())
     cands = []
     for i, (addr, name) in enumerate(bss[:-1]):
         if addr & 0xFFF:
@@ -304,11 +314,17 @@ def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int,
         off = addr - text_base
         if not (0 <= off < IMAGE_SPAN - 0x2000):
             continue
-        nice = any(k in name.lower() for k in good_names)
-        cands.append((0 if nice else 1, gap, off, name, bss[i + 1][1]))
+        next_name = bss[i + 1][1]
+        if name in blocked or next_name in blocked:
+            continue
+        # 越靠后（越接近 __bss_stop 的尾部填充）越安全
+        tail = 0 if next_name in ("__bss_stop", "_end") else 1
+        nice = 0 if any(k in name.lower() for k in good_names) else 1
+        cands.append((tail, nice, -gap, -addr, off, name, next_name, gap))
     cands.sort()
-    return [(off, "bss 页 %s（下一符号 %s，%d 字节空间）" % (name, nxt, gap))
-            for _n, gap, off, name, nxt in cands[:want]]
+    return [(off, "bss 页 %s（下一符号 %s，%d 字节空间%s）"
+             % (name, nxt, gap, "，位于 __bss_stop 尾部填充" if tail == 0 else ""))
+            for tail, _nice, _g, _a, off, name, nxt, gap in cands[:want]]
 
 
 def diagnose(syms: Dict[str, int], data: bytes, text_base: int) -> None:
@@ -630,7 +646,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             derived["selinux_enforcing_off"] = sel[1]
         deltas = file_va_deltas(syms, data)
         scratch = pick_scratch(syms, types, text_base, data,
-                               deltas[0] if deltas else None)
+                               deltas[0] if deltas else None,
+                               reserved={v for v in used.values() if isinstance(v, str)})
         if scratch and 0 <= scratch[0][0] < IMAGE_SPAN - 0x2000:
             offs["dump_skip_zeroes_off"] = scratch[0][0]
             used["dump_skip_zeroes_off"] = "scratch: " + scratch[0][1]
