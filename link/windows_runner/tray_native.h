@@ -8,6 +8,7 @@
 #include <wchar.h>
 
 #include <functional>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,25 @@ inline WNDPROC g_prev_proc = nullptr;
 inline HWND g_hwnd = nullptr;
 inline NOTIFYICONDATAW g_nid = {};
 inline UINT g_taskbar_created = 0;
+// 托盘图标添加失败时（如开机自启时任务栏尚未就绪）每隔几秒重试，直到成功或达到次数上限。
+constexpr UINT_PTR kTrayRetryTimer = 1;
+constexpr UINT kTrayRetryMs = 3000;
+constexpr int kTrayRetryMax = 200;
+inline int g_tray_retries = 0;
+
+// 诊断日志：%LOCALAPPDATA%\Link\tray.log，便于排查托盘图标为何没有出现。
+inline void TrayLog(const std::wstring& line) {
+  wchar_t dir[MAX_PATH * 2] = {};
+  DWORD n = ::GetEnvironmentVariableW(L"LOCALAPPDATA", dir, ARRAYSIZE(dir));
+  if (n == 0 || n >= ARRAYSIZE(dir)) return;
+  std::wstring folder = std::wstring(dir) + L"\\Link";
+  ::CreateDirectoryW(folder.c_str(), nullptr);
+  std::wofstream out(folder + L"\\tray.log", std::ios::app);
+  SYSTEMTIME st = {};
+  ::GetLocalTime(&st);
+  out << st.wYear << L"-" << st.wMonth << L"-" << st.wDay << L" " << st.wHour << L":" << st.wMinute << L":"
+      << st.wSecond << L" " << line << L"\n";
+}
 // 把文件路径发给已运行实例时使用的 WM_COPYDATA 标记（"LINK"）。
 constexpr ULONG_PTR kPathsCopyDataTag = 0x4C494E4B;
 // 通道回调：收到路径（拖入、右键/发送到、二次启动）时交给 Dart；Dart 未就绪时先暂存。
@@ -167,10 +187,19 @@ inline void Exit() {
   if (g_hwnd != nullptr) ::DestroyWindow(g_hwnd);
 }
 
+inline bool AddTrayIcon();
+
 inline LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
   if (g_taskbar_created != 0 && message == g_taskbar_created) {
     // 资源管理器重启后托盘图标会丢失，需要重新添加。
-    ::Shell_NotifyIconW(NIM_ADD, &g_nid);
+    g_tray_retries = 0;
+    AddTrayIcon();
+    return 0;
+  } else if (message == WM_TIMER && wparam == kTrayRetryTimer) {
+    if (AddTrayIcon() || g_tray_retries >= kTrayRetryMax) {
+      ::KillTimer(hwnd, kTrayRetryTimer);
+    }
+    return 0;
   } else if (message == kTrayMessage) {
     switch (LOWORD(lparam)) {
       case WM_LBUTTONUP:
@@ -208,16 +237,38 @@ inline LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         break;
     }
   }
+  if (g_prev_proc == nullptr) return ::DefWindowProcW(hwnd, message, wparam, lparam);
   return ::CallWindowProcW(g_prev_proc, hwnd, message, wparam, lparam);
 }
 
-// 安装托盘：替换窗口过程以接收托盘消息，并添加托盘图标。
+// 添加托盘图标；成功返回 true。失败时记录原因（错误码），由调用方安排重试。
+inline bool AddTrayIcon() {
+  if (g_hwnd == nullptr) return false;
+  if (g_nid.hIcon == nullptr) {
+    // 应用图标加载失败时退回系统默认图标，保证托盘位置一定有图标。
+    g_nid.hIcon = ::LoadIconW(nullptr, IDI_APPLICATION);
+  }
+  g_tray_retries++;
+  if (::Shell_NotifyIconW(NIM_ADD, &g_nid) == TRUE) {
+    TrayLog(L"tray icon added");
+    return true;
+  }
+  // 可能已存在（如上次未正常移除），改用更新方式。
+  if (::Shell_NotifyIconW(NIM_MODIFY, &g_nid) == TRUE) {
+    TrayLog(L"tray icon modified (already present)");
+    return true;
+  }
+  TrayLog(L"tray icon add failed, error " + std::to_wstring(::GetLastError()) + L", retry " +
+          std::to_wstring(g_tray_retries));
+  return false;
+}
+
+// 安装托盘：替换窗口过程以接收托盘消息，并添加托盘图标。添加失败时定时重试。
 inline bool Install(HWND hwnd) {
   g_hwnd = hwnd;
   g_taskbar_created = ::RegisterWindowMessageW(L"TaskbarCreated");
   LONG_PTR prev = ::SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&TrayWndProc));
-  if (prev == 0) return false;
-  g_prev_proc = reinterpret_cast<WNDPROC>(prev);
+  if (prev != 0) g_prev_proc = reinterpret_cast<WNDPROC>(prev);
   g_nid = {};
   g_nid.cbSize = sizeof(g_nid);
   g_nid.hWnd = hwnd;
@@ -226,7 +277,9 @@ inline bool Install(HWND hwnd) {
   g_nid.uCallbackMessage = kTrayMessage;
   g_nid.hIcon = ::LoadIconW(::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
   wcsncpy_s(g_nid.szTip, kAppName, _TRUNCATE);
-  return ::Shell_NotifyIconW(NIM_ADD, &g_nid) == TRUE;
+  if (AddTrayIcon()) return true;
+  ::SetTimer(hwnd, kTrayRetryTimer, kTrayRetryMs, nullptr);
+  return false;
 }
 
 // 系统通知：通过托盘气泡显示（Windows 10/11 以通知中心形式呈现）。
