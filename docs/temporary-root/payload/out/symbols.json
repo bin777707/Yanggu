@@ -33,7 +33,7 @@
     "slide_nfulnl_logger_off": "0x02baacd8",
     "init_cred_off": "0x02caf8fc",
     "panic_scratch_off": "0x02f1877c",
-    "dump_skip_zeroes_off": "0x00000000"
+    "dump_skip_zeroes_off": "0x0331b000"
   },
   "resolved_from": {
     "random_misc_fops_off": "random_fops",
@@ -63,18 +63,17 @@
     "slide_random_boot_id_data_off": "sysctl_bootid",
     "slide_sysctl_bootid_off": "random_table+5*64+8(推算)",
     "selinux_enforcing_off": "selinux_state+1(.enforcing)",
-    "dump_skip_zeroes_off": "scratch: bss 空隙（init_pg_end..selinux_state，49319936 字节）"
+    "dump_skip_zeroes_off": "scratch: bss 空隙（ipa_fmwk_init.__key..msm_usb_bam，78156 字节，已按镜像校验为全 0）"
   },
   "missing": [
     "configfs_read_file_off",
-    "configfs_write_bin_file_off",
-    "dump_skip_zeroes_off"
+    "configfs_write_bin_file_off"
   ],
   "derived": {
     "slide_random_boot_id_data_off": "sysctl_bootid",
     "slide_sysctl_bootid_off": "random_table+5*64+8(推算)",
     "selinux_enforcing_off": "selinux_state+1(.enforcing)",
-    "dump_skip_zeroes_off": "scratch: bss 空隙（init_pg_end..selinux_state，49319936 字节）"
+    "dump_skip_zeroes_off": "scratch: bss 空隙（ipa_fmwk_init.__key..msm_usb_bam，78156 字节，已按镜像校验为全 0）"
   },
   "diagnostics": {
     "candidate_bases": {

@@ -47,7 +47,7 @@
 #define SLIDE_NFULNL_LOGGER_OFF          0x02baacd8ULL
 #define INIT_CRED_OFF                    0x02caf8fcULL
 #define PANIC_SCRATCH_OFF                0x02f1877cULL
-#define DUMP_SKIP_ZEROES_OFF             0x00000000ULL  /* 未解析：0 = 不可用 */
+#define DUMP_SKIP_ZEROES_OFF             0x0331b000ULL
 
 #define SLIDE_INIT_TASK_OFF INIT_TASK_OFF
 #define SLIDE_ROOT_TASK_GROUP_OFF ROOT_TASK_GROUP_OFF
