@@ -97,13 +97,29 @@ jobs:
               python3 -m pip install --quiet vmlinux-to-elf
               echo "ver $(python3 -m pip show vmlinux-to-elf 2>/dev/null | awk '/^Version/{print $2}')"
 
-              echo "=== 3. kallsyms-finder（直接输出符号表）==="
+              echo "=== 3. kallsyms-finder（只借它定位各个表）==="
               if kallsyms-finder "$WORK/Image" --output "$WORK/syms" \
                    >"$WORK/kf.stdout" 2>"$WORK/kf.stderr"; then
-                tail -5 "$WORK/kf.stderr" | sed 's/^/  | /'
-                awk 'NF>=3 {printf "%s\t0x%s\n", $3, $1}' "$WORK/syms.kallsyms" > "$WORK/nm.txt"
-                echo "kallsyms-finder -> $(wc -l < "$WORK/nm.txt") 个符号"
-                [ -s "$WORK/nm.txt" ] && ok=1
+                tail -6 "$WORK/kf.stderr" | sed 's/^/  | /'
+
+                echo "=== 3b. 用它的表偏移 + 我们自己的地址解释 ==="
+                if python3 docs/temporary-root/payload/kallsyms_extract.py "$WORK/Image" \
+                     --hint-log "$WORK/kf.stderr" -o "$WORK/nm_hint.txt"; then
+                  if grep -qE "^_text[[:space:]]+0xffff" "$WORK/nm_hint.txt"; then
+                    mv -f "$WORK/nm_hint.txt" "$WORK/nm.txt"
+                    echo "hint 路线成功 -> $(wc -l < "$WORK/nm.txt") 个符号"
+                    ok=1
+                  else
+                    echo "hint 路线的 _text 不像内核地址，弃用"
+                  fi
+                fi
+
+                if [ "$ok" -eq 0 ]; then
+                  echo "=== 3c. 最后兜底：直接用 kallsyms-finder 的地址（可能不准）==="
+                  awk 'NF>=3 {printf "%s\t0x%s\n", $3, $1}' "$WORK/syms.kallsyms" > "$WORK/nm.txt"
+                  echo "kallsyms-finder -> $(wc -l < "$WORK/nm.txt") 个符号"
+                  [ -s "$WORK/nm.txt" ] && ok=1
+                fi
               else
                 echo "kallsyms-finder 失败："
                 tail -12 "$WORK/kf.stderr" 2>/dev/null | sed 's/^/  | /'

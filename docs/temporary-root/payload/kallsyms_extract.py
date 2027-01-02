@@ -53,27 +53,32 @@ def find_token_index(data: bytes, start: int = 0) -> Tuple[int, int, List[bytes]
     避免在 49MB 镜像上做逐字节 Python 循环。
     """
     pos = data.find(b"\x00\x00", start)
-    seen = 0
     n = len(data)
+    coarse = 0
+    shaped = 0
     while pos != -1:
         if pos + 1024 > n:
             break
-        # 粗筛：idx[1] 是个小的偶数偏移，idx[2] 同理
-        if 0 < data[pos + 2] < 0x40 and data[pos + 3] == 0:
-            seen += 1
+        # 粗筛：idx[0]==0，idx[1] 非 0（token_table 里 token 0 的长度+1）
+        if data[pos + 2] != 0 and data[pos + 3] == 0:
+            coarse += 1
             idx = struct.unpack_from("<256H", data, pos)
-            if idx[255] < 8192:
+            if idx[0] == 0 and idx[255] < 16384:
+                # 注意：token 可以是空串，所以是「非递减」而不是严格递增
+                shaped += 1
                 ok = True
                 for i in range(255):
-                    if idx[i] >= idx[i + 1]:
+                    if idx[i] > idx[i + 1]:
                         ok = False
                         break
                 if ok:
                     found = _resolve_token_table(data, pos, idx)
                     if found is not None:
-                        log("[+] token_index 粗筛命中 %d 个候选，取 0x%08x" % (seen, pos))
+                        log("[+] token_index @0x%08x（粗筛 %d 个、形状匹配 %d 个）"
+                            % (pos, coarse, shaped))
                         return found
         pos = data.find(b"\x00\x00", pos + 1)
+    log("[!] 粗筛命中 %d 个位置，形状匹配 %d 个，都没通过 token_table 校验" % (coarse, shaped))
     raise SystemExit("找不到 kallsyms_token_index")
 
 
@@ -204,6 +209,116 @@ def find_core(data: bytes):
     raise SystemExit("无法确定 kallsyms 布局（relative_base/offsets/names 都对不上）")
 
 
+def parse_hint(path: str) -> Dict[str, int]:
+    """从 vmlinux-to-elf / kallsyms-finder 的日志里取各个表的文件偏移。
+
+    它们的「表位置」是对的，只有地址解释错了；所以拿它的偏移给我们自己用。
+    """
+    import re
+
+    keys = {
+        "token_table": (r"kallsyms_token_table at file offset 0x([0-9a-fA-F]+)", 16),
+        "token_index": (r"kallsyms_token_index at file offset 0x([0-9a-fA-F]+)", 16),
+        "markers": (r"kallsyms_markers at file offset 0x([0-9a-fA-F]+)", 16),
+        "names": (r"kallsyms_names at file offset 0x([0-9a-fA-F]+)", 16),
+        "num_syms": (r"kallsyms_num_syms at file offset 0x([0-9a-fA-F]+)", 16),
+        "addresses": (r"kallsyms_(?:addresses|offsets) at file offset 0x([0-9a-fA-F]+)", 16),
+        "nsyms_value": (r"kallsyms_names at file offset 0x[0-9a-fA-F]+ \((\d+) symbols\)", 10),
+    }
+    out: Dict[str, int] = {}
+    try:
+        text = open(path, "r", encoding="utf-8", errors="replace").read()
+    except OSError:
+        return out
+    if "\x1b" in text:  # 去掉颜色
+        text = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    for key, (pat, radix) in keys.items():
+        m = re.search(pat, text)
+        if m:
+            out[key] = int(m.group(1), radix)
+    return out
+
+
+def find_from_hint(data: bytes, hint: Dict[str, int]) -> Optional[Tuple[int, int, int, List, List[bytes], str]]:
+    """用日志里的表偏移解码；地址表步长/口径由数据自身验证决定。"""
+    idx_off = hint.get("token_index")
+    n = hint.get("nsyms_value") or 0
+    num_syms_off = hint.get("num_syms")
+    if idx_off is None:
+        return None
+    idx = struct.unpack_from("<256H", data, idx_off)
+    res = _resolve_token_table(data, idx_off, idx)
+    if res is None:
+        log("[!] hint 给的 token_index 0x%08x 附近找不到 token_table" % idx_off)
+        return None
+    _tt, _ti, tokens = res
+    log("[+] hint: token_table=0x%08x token_index=0x%08x" % (_tt, _ti))
+
+    # num_syms：优先用日志里紧跟在 num_syms 偏移处的 u32，其次用 "(N symbols)"
+    cands = []
+    if num_syms_off is not None:
+        cands.append(struct.unpack_from("<I", data, num_syms_off)[0])
+    if n:
+        cands.append(n)
+
+    for num_syms in cands:
+        if not (1000 < num_syms < 2000000):
+            continue
+        for names_off in filter(None, [hint.get("names"), (num_syms_off or 0) + 12, (num_syms_off or 0) + 16]):
+            try:
+                syms = decode_names(data, names_off, num_syms, tokens)
+            except Exception:
+                continue
+            if not looks_like_symbols(syms):
+                continue
+            log("[+] hint: num_syms=%d names=0x%08x，解码成功" % (num_syms, names_off))
+            plans = []
+            for a_off in filter(None, [hint.get("addresses")]):
+                plans.append((a_off, 4))
+                plans.append((a_off, 8))
+            if num_syms_off:
+                plans.append((num_syms_off - 4 * num_syms, 4))
+                plans.append((num_syms_off - 8 * num_syms, 8))
+            for a_off, stride in plans:
+                if a_off < 0 or a_off + stride * num_syms > len(data):
+                    continue
+                got = _try_addr_plan(data, a_off, num_syms, stride, syms)
+                if got is not None:
+                    base, addrs, note = got
+                    log("[+] hint: 地址表=0x%08x 步长=%d %s" % (a_off, stride, note))
+                    return base, a_off, num_syms, syms, tokens, note
+    return None
+
+
+def _try_addr_plan(data: bytes, off: int, num_syms: int, stride: int, syms: List[Tuple[int, str]]):
+    step = max(1, num_syms // 512)
+    raw = [struct.unpack_from("<i" if stride == 4 else "<Q", data, off + stride * i)[0]
+           for i in range(0, num_syms, step)]
+    if stride == 4:
+        # 基址相对偏移：应当大部分是小正数
+        ok = sum(1 for v in raw if -0x1000 <= v < SPAN)
+        if ok < len(raw) * 0.98:
+            return None
+        base = _guess_base_from_offsets(raw)
+        addrs = []
+        for i in range(num_syms):
+            v = struct.unpack_from("<i", data, off + 4 * i)[0]
+            addrs.append(base + v if v >= 0 else base - 1 - v)
+        return base, addrs, "（4 字节基址相对）"
+    ok = sum(1 for v in raw if KERNEL_BASE_LO <= v < KERNEL_BASE_HI)
+    if ok < len(raw) * 0.98:
+        return None
+    addrs = [struct.unpack_from("<Q", data, off + 8 * i)[0] for i in range(num_syms)]
+    base = next((a for (_t, nm), a in zip(syms, addrs) if nm in ("_text", "_stext")), min(addrs))
+    return base, addrs, "（8 字节绝对地址）"
+
+
+def _guess_base_from_offsets(raw: List[int]) -> int:
+    """偏移表里第一个符号通常是 _text（偏移 0）；基址取默认内核基址即可，
+    因为下游只用到「相对 _text 的偏移」。"""
+    return 0xFFFFFF8008080000
+
+
 def _validate_addr_table(data: bytes, off: int, num_syms: int, stride: int, base: int) -> bool:
     if off + stride * num_syms > len(data):
         return False
@@ -240,6 +355,8 @@ def main() -> None:
     ap.add_argument("image", nargs="?", help="kernel Image 路径")
     ap.add_argument("-o", "--out", help="输出 name<TAB>0xaddr 文本")
     ap.add_argument("--expect-base", help="期望的 _text 基址（十六进制，仅用于校验提示）")
+    ap.add_argument("--hint-log", help="vmlinux-to-elf/kallsyms-finder 的日志（只借它定位表）")
+    ap.add_argument("--base", help="hint 模式下展示用的基址（十六进制）")
     ap.add_argument("--self-test", action="store_true", help="构造假镜像自测")
     args = ap.parse_args()
 
@@ -252,9 +369,22 @@ def main() -> None:
             data = f.read()
         truth, base = None, None
 
-    base, addr_off, num_syms, syms, tokens, stride = find_core(data)
-    log("[+] 地址表：0x%08x，步长 %d，基址 0x%016x" % (addr_off, stride, base))
-    addrs = read_addresses(data, addr_off, num_syms, stride, base)
+    try:
+        base, addr_off, num_syms, syms, tokens, stride = find_core(data)
+        log("[+] 地址表：0x%08x，步长 %d，基址 0x%016x" % (addr_off, stride, base))
+        addrs = read_addresses(data, addr_off, num_syms, stride, base)
+    except SystemExit:
+        if not args.hint_log:
+            raise
+        hint = parse_hint(args.hint_log)
+        log("[+] 借用日志里的表偏移：%s" % {k: hex(v) for k, v in hint.items()})
+        got = find_from_hint(data, hint)
+        if got is None:
+            raise
+        base, addr_off, num_syms, syms, tokens, note = got
+        if args.base:
+            base = int(args.base, 16)
+        addrs = read_addresses(data, addr_off, num_syms, 4 if "4 字节" in note else 8, base)
 
     pairs = [(name, addrs[i], syms[i][0]) for i, (_t, name) in enumerate(syms)]
     text = next((a for n_, a, _ in pairs if n_ in ("_text", "_stext")), min(a for _n, a, _t in pairs))
@@ -323,6 +453,7 @@ def build_synthetic() -> Tuple[bytes, Dict[str, int], int]:
     alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$."
     tokens = [alphabet[i % len(alphabet)].encode() for i in range(250)]
     tokens += [b"sym_", b"init_", b"ashmem_", b"configfs_", b"selinux_", b"__"]
+    tokens[7] = b""  # 真实 kallsyms 里会出现空 token，这里故意造一个
     assert len(tokens) == 256
     token_table = b"".join(t + b"\0" for t in tokens)
     idx: List[int] = []
