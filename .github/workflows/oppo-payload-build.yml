@@ -83,7 +83,8 @@ jobs:
           {
             echo "=== 1. 自研 kallsyms 解析器（基址取自镜像里的 kallsyms_relative_base，不猜）==="
             ok=0
-            if python3 docs/temporary-root/payload/kallsyms_extract.py "$WORK/Image" -o "$WORK/nm.txt"; then
+            if python3 docs/temporary-root/payload/kallsyms_extract.py "$WORK/Image" --with-type \
+                 -o "$WORK/nm.txt"; then
               n=$(wc -l < "$WORK/nm.txt")
               echo "kallsyms_extract -> $n 个符号"
               [ "$n" -gt 1000 ] && ok=1
@@ -104,7 +105,7 @@ jobs:
 
                 echo "=== 3b. 用它的表偏移 + 我们自己的地址解释 ==="
                 if python3 docs/temporary-root/payload/kallsyms_extract.py "$WORK/Image" \
-                     --hint-log "$WORK/kf.stderr" -o "$WORK/nm_hint.txt"; then
+                     --hint-log "$WORK/kf.stderr" --with-type -o "$WORK/nm_hint.txt"; then
                   if grep -qE "^_text[[:space:]]+0xffff" "$WORK/nm_hint.txt"; then
                     mv -f "$WORK/nm_hint.txt" "$WORK/nm.txt"
                     echo "hint 路线成功 -> $(wc -l < "$WORK/nm.txt") 个符号"
@@ -155,6 +156,7 @@ jobs:
               "$WORK/nm.txt" 2>/dev/null | head -20
           } > "$OUT/nm-sample.txt" 2>/dev/null || true
           cp -f "$LOG" "$OUT/kallsyms.log" 2>/dev/null || true
+          gzip -9 -c "$WORK/nm.txt" > "$OUT/nm.txt.gz" 2>/dev/null || true
 
           if [ ! -s "$WORK/nm.txt" ]; then
             echo "::error::没拿到任何符号"; exit 1
@@ -173,7 +175,7 @@ jobs:
         run: |
           set -e
           python3 docs/temporary-root/payload/collect_symbols.py \
-            --symbols "$WORK/nm.txt" \
+            --symbols "$WORK/nm.txt" --with-type --image "$WORK/Image" \
             --out-target "$OUT/target.h" \
             --out-registry "$OUT/registry-entry.c" \
             --out-json "$OUT/symbols.json" 2>&1 | tee "$WORK/collect.log"

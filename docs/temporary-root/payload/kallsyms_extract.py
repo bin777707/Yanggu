@@ -381,6 +381,7 @@ def main() -> None:
     ap.add_argument("image", nargs="?", help="kernel Image 路径")
     ap.add_argument("-o", "--out", help="输出 name<TAB>0xaddr 文本")
     ap.add_argument("--expect-base", help="期望的 _text 基址（十六进制，仅用于校验提示）")
+    ap.add_argument("--with-type", action="store_true", help="第三列输出符号类型（T/D/B/…）")
     ap.add_argument("--hint-log", help="vmlinux-to-elf/kallsyms-finder 的日志（只借它定位表）")
     ap.add_argument("--base", help="hint 模式下展示用的基址（十六进制）")
     ap.add_argument("--self-test", action="store_true", help="构造假镜像自测")
@@ -430,7 +431,10 @@ def main() -> None:
             log("[!] 提示：_text=0x%016x 与期望 0x%016x 相差 0x%x（链接期基址与运行时可能不同，仅提示）"
                 % (text, exp, abs(text - exp)))
 
-    lines = ["%s\t0x%016x" % (name, addr) for name, addr, _t in pairs]
+    if args.with_type:
+        lines = ["%s\t0x%016x\t%s" % (name, addr, _t) for name, addr, _t in pairs]
+    else:
+        lines = ["%s\t0x%016x" % (name, addr) for name, addr, _t in pairs]
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
