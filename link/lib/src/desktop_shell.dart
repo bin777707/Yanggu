@@ -134,12 +134,16 @@ $s.Save()
   }
 
   /// 收到消息或文件请求时调用。窗口在后台则闪烁任务栏并弹出系统通知；隐藏在托盘时直接唤起主窗口。
-  Future<void> attention(String title, String body) async {
+  /// 有消息或请求时：隐藏在托盘或最小化时唤起主窗口，并切到对应页面（[onRestore]）。
+  Future<void> attention(String title, String body, int tab, void Function() onRestore) async {
     if (!supported) return;
     try {
-      if (!await windowManager.isVisible()) {
+      final hidden = !await windowManager.isVisible();
+      final minimized = await windowManager.isMinimized();
+      if (hidden) {
         await _channel.invokeMethod<void>('show');
       }
+      if (hidden || minimized) onRestore();
       if (await windowManager.isFocused()) return;
       await _channel.invokeMethod<void>('flash');
       await _channel.invokeMethod<void>('notify', {'title': title, 'body': body});

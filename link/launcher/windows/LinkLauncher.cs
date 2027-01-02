@@ -22,7 +22,9 @@ internal static class Program
         try
         {
             string root = AppDomain.CurrentDomain.BaseDirectory;
-            string appDir = Path.Combine(root, AppFolder);
+            // 旧版本可能仍在托盘中运行，其 flutter_windows.dll 等文件被锁定，不能原地覆盖。
+            // 因此每个新构建解压到独立目录 link-<版本短号>；已存在且版本一致则直接复用。
+            string appDir = Path.Combine(root, AppFolder + "-" + BuildId.Substring(0, 8));
             string mainPath = Path.Combine(appDir, MainExe);
             string stampPath = Path.Combine(appDir, StampFile);
 
@@ -33,6 +35,7 @@ internal static class Program
             {
                 Extract(appDir);
             }
+            CleanupOldFolders(root, appDir);
 
             var psi = new ProcessStartInfo(mainPath)
             {
@@ -63,6 +66,26 @@ internal static class Program
             parts[i] = plain ? a : "\"" + a.Replace("\"", "\\\"") + "\"";
         }
         return string.Join(" ", parts);
+    }
+
+    // 删除其它版本的旧目录（包括早期版本的 link 目录）。只在没有涟 Link 进程运行时清理，
+    // 避免删掉正在使用的程序资源。
+    private static void CleanupOldFolders(string root, string keepDir)
+    {
+        try
+        {
+            if (Process.GetProcessesByName("link").Length > 0) return;
+            var candidates = new System.Collections.Generic.List<string>();
+            candidates.AddRange(Directory.GetDirectories(root, AppFolder + "-*"));
+            string legacy = Path.Combine(root, AppFolder);
+            if (Directory.Exists(legacy)) candidates.Add(legacy);
+            foreach (string dir in candidates)
+            {
+                if (string.Equals(Path.GetFullPath(dir), Path.GetFullPath(keepDir), StringComparison.OrdinalIgnoreCase)) continue;
+                try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception) { }
     }
 
     private static void Extract(string appDir)

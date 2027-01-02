@@ -68,7 +68,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
   final Map<String, _PendingSend> _pendingSends = {};
 
   /// 需要提醒用户时调用（收到消息或文件请求）。桌面端用于闪烁任务栏、弹出通知、从托盘唤起。
-  void Function(String title, String body)? onAttention;
+  /// 需要提醒用户时回调：标题、正文、对应页面（0 = 聊天，1 = 传输）。
+  void Function(String title, String body, int tab)? onAttention;
   List<String> _localIps = [];
 
   /// 本地历史存储；keepHistory 关闭时为 null。
@@ -948,6 +949,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     onAttention?.call(
       from.alias,
       message.type == 'file' ? '发来文件：${message.fileName ?? ''}' : (message.text ?? ''),
+      0,
     );
   }
 
@@ -984,7 +986,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
         _unread[peer] = (_unread[peer] ?? 0) + 1;
       }
     }
-    onAttention?.call(offer.from.alias, '请求发送 ${offer.records.length} 个文件，请确认');
+    onAttention?.call(offer.from.alias, '请求发送 ${offer.records.length} 个文件，请确认', 1);
     final completer = Completer<bool>();
     final pending = _PendingOffer(offer, completer);
     _offers.add(pending);

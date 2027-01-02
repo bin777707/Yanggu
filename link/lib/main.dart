@@ -21,7 +21,8 @@ Future<void> main() async {
   final controller = LinkController(store: store, settings: settings, historyDir: historyDir);
   // 电脑版：收到消息或请求时闪烁任务栏、弹出通知，隐藏在托盘时唤起主窗口。
   gDesktopShell = DesktopShell(settings, () => store.save(settings));
-  controller.onAttention = (title, body) => unawaited(gDesktopShell?.attention(title, body));
+  controller.onAttention = (title, body, tab) =>
+      unawaited(gDesktopShell?.attention(title, body, tab, () => controller.requestTab(tab)));
   // 拖入窗口、右键/发送到或二次启动带来的文件：加入待发送列表，并切到“传输”页。
   gDesktopShell?.onPaths = (paths) async {
     await controller.stagePaths(paths);
