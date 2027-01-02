@@ -8,6 +8,10 @@ name: wacown-pgim10 build (CVE-2026-99491)
 # device, so this is re-run by hand after every profile tweak.
 
 on:
+  push:
+    paths:
+      - "docs/temporary-root/wacown/**"
+      - ".github/workflows/wacown-build.yml"
   workflow_dispatch:
     inputs:
       perf_ret_setuid_off:
