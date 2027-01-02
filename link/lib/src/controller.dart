@@ -904,6 +904,15 @@ class LinkController extends ChangeNotifier implements LinkHost {
     }
   }
 
+  /// 手动重发一条发送失败的文字消息（用户点击红点触发）。返回是否发送成功。
+  Future<bool> retryMessage(ChatMessage msg) async {
+    if (!msg.outgoing || msg.type != 'text' || msg.delivery != 'failed') return false;
+    final d = deviceByKey(msg.conv);
+    if (d == null) return false;
+    await _resendText(d, msg);
+    return msg.delivery == 'sent';
+  }
+
   Future<void> _resendText(Device d, ChatMessage msg) async {
     msg.delivery = 'sending';
     notifyListeners();

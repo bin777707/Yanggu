@@ -226,6 +226,12 @@ class _ChatRoomViewState extends State<ChatRoomView> {
     }
   }
 
+  /// 手动重发失败的消息；找不到可用连接时提示。
+  Future<void> _retry(ChatMessage m) async {
+    final ok = await _c.retryMessage(m);
+    if (!ok) _snack('对方仍不可用，稍后再试');
+  }
+
   Future<void> _attach(Device d) async {
     final result = await FilePicker.platform.pickFiles(allowMultiple: true);
     if (result == null) return;
@@ -430,6 +436,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                         message: m,
                         showSender: _isGroup,
                         selecting: _selecting,
+                        onRetry: () => _retry(m),
                       ),
                     ),
                   ),
@@ -602,12 +609,16 @@ class _Bubble extends StatelessWidget {
     required this.message,
     required this.showSender,
     this.selecting = false,
+    this.onRetry,
   });
 
   final LinkController controller;
   final ChatMessage message;
   final bool showSender;
   final bool selecting;
+
+  /// 发送失败时点击红点触发的手动重发。
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -633,11 +644,11 @@ class _Bubble extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(formatTime(m.createdAt), style: TextStyle(fontSize: 11, color: scheme.outline)),
-              if (mine && m.delivery == 'failed') ...[
-                const SizedBox(width: 4),
-                Icon(Icons.error_outline_rounded, size: 14, color: scheme.error),
-                Text(' 发送失败', style: TextStyle(fontSize: 11, color: scheme.error)),
-              ],
+              if (mine && m.delivery == 'failed')
+                Tooltip(
+                  message: '发送失败，点击重发',
+                  child: _BreathingDot(color: scheme.error, onTap: onRetry),
+                ),
             ],
           ),
         ),
@@ -832,4 +843,57 @@ bool _isImageName(String? name) {
   if (name == null) return false;
   final lower = name.toLowerCase();
   return const ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'].any((e) => lower.endsWith(e));
+}
+
+/// 发送失败的红点：持续呼吸闪烁（透明度与大小同步起伏），点击即可重发。
+class _BreathingDot extends StatefulWidget {
+  const _BreathingDot({required this.color, this.onTap});
+
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  State<_BreathingDot> createState() => _BreathingDotState();
+}
+
+class _BreathingDotState extends State<_BreathingDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = CurvedAnimation(parent: _c, curve: Curves.easeInOut);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      child: SizedBox(
+        width: 24,
+        height: 24,
+        child: Center(
+          child: AnimatedBuilder(
+            animation: t,
+            builder: (context, _) => Opacity(
+              opacity: 0.35 + 0.65 * t.value,
+              child: Transform.scale(
+                scale: 0.75 + 0.35 * t.value,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
