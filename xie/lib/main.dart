@@ -71,6 +71,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int? _startedAt;
   int _elapsed = 0;
   Timer? _tick;
+  Timer? _watch;
+  int _watchLeft = 0;
+  bool _watching = false;
 
   static const _problemSources = {'err', 'verdict'};
 
@@ -87,6 +90,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void dispose() {
     _sub?.cancel();
     _tick?.cancel();
+    _watch?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _scroll.dispose();
     super.dispose();
@@ -172,6 +176,60 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _follow();
   }
 
+  /// 一键准备：装 → 打开 Shizuku 启动服务 → 自动等 binder → 自动授权 → 直接开跑。
+  /// 唯一必须人工的环节是「在 Shizuku 里点启动无线调试」——那一步属于 adb 配对，
+  /// 只有持有 shell 身份的进程能做，普通 App 无法代劳（详见 README「能不能嵌」）。
+  Future<void> _autoPrepare() async {
+    final installed = _shizuku['installed'] == true;
+    final running = _shizuku['running'] == true;
+    final granted = _shizuku['granted'] == true;
+
+    if (!installed) {
+      await _installShizuku();
+      _local('装好分支版后回到这里，再点一次「自动准备」');
+      return;
+    }
+    if (!running) {
+      _local('打开 Shizuku-Next：进「无线调试」点启动，我在这里等着（最多 3 分钟）');
+      await _ch.invokeMethod('openApp', {'pkg': ''});
+      _startWatching();
+      return;
+    }
+    if (!granted) {
+      await _requestPermission();
+      return;
+    }
+    await _start();
+  }
+
+  void _startWatching() {
+    _watch?.cancel();
+    setState(() {
+      _watching = true;
+      _watchLeft = 180;
+    });
+    _watch = Timer.periodic(const Duration(seconds: 1), (t) async {
+      if (!mounted) return;
+      if (_watchLeft <= 0) {
+        t.cancel();
+        setState(() => _watching = false);
+        _local('等待超时：Shizuku 服务还没起来（看它的首页是否显示版本号）');
+        return;
+      }
+      setState(() => _watchLeft--);
+      if (_watchLeft % 2 == 0) {
+        await _refreshStatus();
+        if (!mounted) return;
+        if (_shizuku['running'] == true) {
+          t.cancel();
+          setState(() => _watching = false);
+          _local('Shizuku 服务已就绪，自动请求授权…');
+          if (_shizuku['granted'] != true) await _requestPermission();
+        }
+      }
+    });
+  }
+
   bool get _shizukuOk =>
       _shizuku['running'] == true && _shizuku['granted'] == true;
 
@@ -204,6 +262,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       setState(() => _state = 'idle');
       _local('启动被拒绝：请先完成 Shizuku 授权');
     }
+  }
+
+  Future<void> _showAdbHint() async {
+    final hint = await _ch.invokeMethod<String>('adbHint') ?? '';
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('用电脑启动服务（可选）'),
+        content: SelectableText(hint,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5)),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: hint));
+              Navigator.pop(c);
+            },
+            child: const Text('复制'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('关闭')),
+        ],
+      ),
+    );
   }
 
   Future<void> _stop() async {
@@ -363,19 +444,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 6),
           Text(
-            '官方版在 ColorOS 上容易掉线；内置分支版带 watchdog / 开机自启 / 自动恢复。'
-            '装好后进它的“无线调试”启动服务，回来点授权。',
+            '能嵌的都嵌了：APK 里带分支版安装包，授权弹窗、shell 执行、日志全部由「颉」'
+            '直接用 binder API 完成，Shizuku 的界面只在“启动服务”那一步出现一次。'
+            '那一步必须由 uid=2000 的进程做（无线调试配对），普通 App 无权代劳。',
             style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton.tonal(
+              onPressed: _state == 'running' ? null : _autoPrepare,
+              child: Text(
+                _watching
+                    ? '等待 Shizuku 服务… ${_watchLeft}s'
+                    : (_shizukuOk ? '自动准备（已就绪 → 直接跑）' : '自动准备：装 / 启动 / 授权'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.tonalIcon(
+              OutlinedButton.icon(
                 onPressed: _installShizuku,
                 icon: const Icon(Icons.download_rounded, size: 18),
-                label: const Text('安装内置分支版'),
+                label: const Text('装内置分支版'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _ch.invokeMethod('openApp', {'pkg': ''}),
@@ -386,6 +481,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onPressed: _shizukuOk ? null : _requestPermission,
                 icon: const Icon(Icons.verified_user_outlined, size: 18),
                 label: Text(granted ? '已授权' : '请求授权'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _ch.invokeMethod('openWirelessDebug'),
+                icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
+                label: const Text('无线调试设置'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _showAdbHint,
+                icon: const Icon(Icons.terminal_rounded, size: 18),
+                label: const Text('PC 启动命令'),
               ),
             ],
           ),

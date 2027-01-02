@@ -17,6 +17,25 @@ Flutter UI ＋ 内置 Shizuku-Next（分支版）＋ 本机标定的 GhostLock 5
                                                         └─ 失败 → 导出诊断包到 Download
 ```
 
+## 「能不能直接把 Shizuku 嵌进来？」——能嵌的已经嵌了，剩一步嵌不了
+
+| 部分 | 能否嵌进「颉」 | 现状 |
+| --- | --- | --- |
+| Binder 客户端（调 API、执行 shell、权限请求） | ✅ 能，且**早就不需要 Shizuku 的界面** | `dev.rikka.shizuku:api` + 我们自己的 `IShizukuService/IRemoteProcess` 封装，全在本 APK 里 |
+| 权限弹窗 | ✅ 由本 App 触发（`Shizuku.requestPermission`） | 已内嵌，Shizuku UI 不出现 |
+| 进度 / 终端 / 日志 / 诊断包 | ✅ 全在本 App | 已内嵌 |
+| Shizuku 安装包 | ✅ 打包进 assets | 已内嵌，一键装 |
+| **Shizuku server 进程** | ❌ **嵌不了** | 它必须是一个 **uid=2000(shell)** 的独立进程，只能由 adb / root 拉起。普通 App 是 uid 10xxx，SELinux 域也不对 —— 这是内核 uid 边界，不是打包问题 |
+| **无线调试配对（6 位码 + TLS/SPAKE2）** | ❌ 嵌不了（工程上不划算） | 这一步同样只能由 server 侧做。`dadb` 这类“把 adb 塞进 App”的库只实现经典明文 CNXN，**不支持 Android 11+ 无线调试的 TLS 配对**，自己实现等于重写 Shizuku 的 starter |
+
+所以「颉」现在的做法是：把 Shizuku 压缩成**只在“启动服务”那一下露一次面**的隐藏依赖。
+
+- 点「自动准备」：没装 → 装；装了没跑 → 打开它并**自动轮询 binder 最多 3 分钟**，一就绪就自动请求授权；
+- 授权通过后 Shizuku 永远不用再打开，之后每次只需点「一键启动」；
+- 有电脑的话还有一条更彻底的路：卡片里「PC 启动命令」给出一条 `adb shell sh …/start.sh`，复制到电脑上一次即可，之后手机端全自动。
+
+真的想完全零第三方 App，只有两条路：① 自己实现无线调试配对（TLS+SPAKE2，且我这边没有真机验证，风险大于收益）；② 先有 root 再谈（那不是这个工具的目标）。
+
 ## 为什么是这三个件
 
 | 件 | 选择 | 原因 |

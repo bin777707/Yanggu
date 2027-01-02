@@ -103,6 +103,8 @@ class MainActivity : FlutterActivity() {
                     "exportLog" -> pool.execute { result.success(exportLog()) }
                     "clearLog" -> { synchronized(logLock) { logRing.clear() }; result.success(true) }
                     "deviceInfo" -> pool.execute { result.success(deviceInfo()) }
+                    "adbHint" -> result.success(adbStartHint())
+                    "openWirelessDebug" -> { openWirelessDebugging(); result.success(true) }
                     "reboot" -> pool.execute { result.success(shellRun("svc power reboot 2>&1 || reboot 2>&1", 20000)) }
                     "verdict" -> result.success(lastVerdict)
                     else -> result.notImplemented()
@@ -248,6 +250,38 @@ class MainActivity : FlutterActivity() {
             m["message"] = "调起安装器失败：${t.message ?: t.javaClass.simpleName}"
         }
         return m
+    }
+
+    /** 给有电脑的人：一条 adb 命令把分支版服务拉起来（无线调试开启后）。 */
+    private fun adbStartHint(): String {
+        val pkg = SHIZUKU_PKG
+        val paths = listOf(
+            "/storage/emulated/0/Android/data/$pkg/start.sh",
+            "/storage/emulated/0/Android/data/$pkg/files/start.sh",
+            "/sdcard/Android/data/$pkg/start.sh"
+        )
+        return "adb shell sh ${paths[0]}\n" +
+            "# 若提示找不到，试：\n" +
+            "#   adb shell sh ${paths[1]}\n" +
+            "#   adb shell sh ${paths[2]}\n" +
+            "# 或者：adb shell pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"
+    }
+
+    /** 直接跳到系统「无线调试」页（Shizuku 的启动靠它）。 */
+    private fun openWirelessDebugging() {
+        val candidates = listOf(
+            Intent("android.settings.APPLICATION_DEVELOPMENT_SETTINGS"),
+            Intent(android.provider.Settings.ACTION_SETTINGS)
+        )
+        for (i in candidates) {
+            try {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                return
+            } catch (_: Throwable) {
+            }
+        }
+        toast("打不开开发者选项，请手动进 设置 → 开发者选项 → 无线调试")
     }
 
     private fun openShizukuApp(pkg: String) {
