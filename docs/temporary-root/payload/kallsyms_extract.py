@@ -46,72 +46,85 @@ def log(msg: str) -> None:
 # --------------------------------------------------------------------------- #
 # 定位 kallsyms_relative_base / num_syms / names / token_table / token_index
 # --------------------------------------------------------------------------- #
-def find_token_index(data: bytes, start: int = 0) -> Tuple[int, int, List[bytes]]:
-    """返回 (token_table 起始, token_index 偏移, tokens)。
+def _split_tokens(blob: bytes):
+    tokens: List[bytes] = []
+    offs: List[int] = []
+    i = 0
+    while i < len(blob):
+        offs.append(i)
+        j = blob.find(b"\0", i)
+        if j < 0:
+            return None
+        tokens.append(blob[i:j])
+        i = j + 1
+    return tokens, offs
 
-    用 bytes.find 找 b"\\x00\\x00"（token_index[0] == 0）做粗筛，再精细校验，
-    避免在 49MB 镜像上做逐字节 Python 循环。
+
+def _printable_blob(blob: bytes) -> bool:
+    for b in blob:
+        if b != 0 and not (0x20 <= b < 0x7F):
+            return False
+    return True
+
+
+def _resolve_token_table(
+    data: bytes, idx_off: int, idx: Tuple[int, ...], tt_hint: Optional[int] = None
+):
+    """给定 token_index 位置，找出 token_table 起点并校验。
+
+    真实内核里 token_table 与 token_index 之间可能有对齐填充，最后一个 token
+    也可能长短不一，所以这里同时枚举「填充 pad」和「最后 token 长度 tail」。
     """
-    pos = data.find(b"\x00\x00", start)
+    last = idx[255]
+    cands = []
+    if tt_hint is not None and tt_hint < idx_off:
+        cands.append(tt_hint)
+    seen = set()
+    for pad in (0, 1, 2, 4, 6, 8, 12, 16):
+        endp = idx_off - pad
+        for tail in range(0, 96):
+            st = endp - last - 1 - tail
+            if st < 0 or st in seen:
+                continue
+            seen.add(st)
+            cands.append(st)
+    for st in cands:
+        blob = data[st:idx_off]
+        if not blob or not _printable_blob(blob):
+            continue
+        got = _split_tokens(blob)
+        if got is None:
+            continue
+        tokens, offs = got
+        if len(tokens) == 256 and tuple(offs) == tuple(idx):
+            return st, idx_off, tokens
+    return None
+
+
+def find_token_index(data: bytes, start: int = 0):
+    """返回 (token_table 起始, token_index 偏移, tokens)。"""
     n = len(data)
-    coarse = 0
-    shaped = 0
+    pos = data.find(b"\x00\x00", start)
+    coarse = shaped = 0
     while pos != -1:
         if pos + 1024 > n:
             break
-        # 粗筛：idx[0]==0，idx[1] 非 0（token_table 里 token 0 的长度+1）
         if data[pos + 2] != 0 and data[pos + 3] == 0:
             coarse += 1
             idx = struct.unpack_from("<256H", data, pos)
             if idx[0] == 0 and idx[255] < 16384:
-                # 注意：token 可以是空串，所以是「非递减」而不是严格递增
-                shaped += 1
-                ok = True
-                for i in range(255):
-                    if idx[i] > idx[i + 1]:
-                        ok = False
-                        break
-                if ok:
-                    found = _resolve_token_table(data, pos, idx)
-                    if found is not None:
-                        log("[+] token_index @0x%08x（粗筛 %d 个、形状匹配 %d 个）"
-                            % (pos, coarse, shaped))
-                        return found
+                # token 允许是空串，所以是「非递减」
+                if all(idx[i] <= idx[i + 1] for i in range(255)):
+                    shaped += 1
+                    # 便宜的形态学预筛：token_table 全是可打印 ASCII
+                    if _printable_blob(data[max(0, pos - 512):pos]):
+                        found = _resolve_token_table(data, pos, idx)
+                        if found is not None:
+                            log("[+] token_index @0x%08x（粗筛 %d，形状 %d）" % (pos, coarse, shaped))
+                            return found
         pos = data.find(b"\x00\x00", pos + 1)
-    log("[!] 粗筛命中 %d 个位置，形状匹配 %d 个，都没通过 token_table 校验" % (coarse, shaped))
+    log("[!] 粗筛 %d 个、形状匹配 %d 个，都没通过 token_table 校验" % (coarse, shaped))
     raise SystemExit("找不到 kallsyms_token_index")
-
-
-def _resolve_token_table(
-    data: bytes, idx_off: int, idx: Tuple[int, ...]
-) -> Optional[Tuple[int, int, List[bytes]]]:
-    last = idx[255]
-    for tail in range(0, 48):
-        start = idx_off - last - 1 - tail
-        if start < 0:
-            break
-        blob = data[start:idx_off]
-        tokens: List[bytes] = []
-        offs: List[int] = []
-        i = 0
-        broken = False
-        while i < len(blob):
-            if len(tokens) > 256:
-                broken = True
-                break
-            offs.append(i)
-            j = blob.find(b"\0", i)
-            if j < 0:
-                broken = True
-                break
-            tokens.append(blob[i:j])
-            i = j + 1
-        if broken or len(tokens) != 256:
-            continue
-        if tuple(offs) != tuple(idx):
-            continue
-        return start, idx_off, tokens
-    return None
 
 
 def decode_names(data: bytes, off: int, count: int, tokens: List[bytes]) -> List[Tuple[int, str]]:
@@ -247,12 +260,25 @@ def find_from_hint(data: bytes, hint: Dict[str, int]) -> Optional[Tuple[int, int
     if idx_off is None:
         return None
     idx = struct.unpack_from("<256H", data, idx_off)
-    res = _resolve_token_table(data, idx_off, idx)
-    if res is None:
-        log("[!] hint 给的 token_index 0x%08x 附近找不到 token_table" % idx_off)
-        return None
-    _tt, _ti, tokens = res
-    log("[+] hint: token_table=0x%08x token_index=0x%08x" % (_tt, _ti))
+    tokens = None
+    tt = hint.get("token_table")
+    if tt is not None and 0 <= tt < idx_off:
+        got = _split_tokens(data[tt:idx_off])
+        if got:
+            toks, _offs = got
+            while len(toks) > 256 and toks[-1] == b"":
+                toks.pop()
+            if len(toks) == 256:
+                tokens = toks
+                log("[+] hint: 直接按日志范围切 token_table 0x%08x..0x%08x 成功（%d 字节）"
+                    % (tt, idx_off, idx_off - tt))
+    if tokens is None:
+        res = _resolve_token_table(data, idx_off, idx, tt_hint=tt)
+        if res is None:
+            log("[!] hint 给的 token_index 0x%08x 附近找不到 token_table" % idx_off)
+            return None
+        _tt, _ti, tokens = res
+        log("[+] hint: token_table=0x%08x token_index=0x%08x（枚举得到）" % (_tt, _ti))
 
     # num_syms：优先用日志里紧跟在 num_syms 偏移处的 u32，其次用 "(N symbols)"
     cands = []
