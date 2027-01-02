@@ -1,4 +1,4 @@
-# xie build log · run 53252837418 · 2027-01-02T05:17:30Z
+# xie build log · run 53253378627 · 2027-01-02T05:23:12Z
 # flutter: Flutter 3.50.4 • channel stable • https://github.com/flutter/flutter.git Framework • revision fd84ba6db8 (2 weeks ago) • 2026-12-18 15:50:26 -0800 
 
 + gh run download 53246869503 -R bin777707/Yanggu -n ghostlock54-pgim10-53246869503 -D /tmp/gl
@@ -16,7 +16,7 @@
 + cp /tmp/gl/unz/ghostlock-pgim10-v1.0.0/bin/preload /tmp/gl/payload/preload
 + chmod 755 /tmp/gl/payload/preload
 + ls -l /tmp/gl/payload/preload
--rwxr-xr-x 1 runner runner 5548360 Jan  2 05:14 /tmp/gl/payload/preload
+-rwxr-xr-x 1 runner runner 5548360 Jan  2 05:20 /tmp/gl/payload/preload
 + sha256sum /tmp/gl/payload/preload
 9ebc389f84be489aa365d5cc27d7d1e8b4de0e17890a7f084a47368978215a97  /tmp/gl/payload/preload
 + flutter --version
@@ -58,13 +58,13 @@ Your application code is in ../../../../../tmp/app/lib/main.dart.
 + ls -l /tmp/app/assets/payload /tmp/app/assets/shizuku
 /tmp/app/assets/payload:
 total 5428
--rw-r--r-- 1 runner runner      60 Jan  2 05:15 VERSION
--rw-r--r-- 1 runner runner    1446 Jan  2 05:15 ionstack-pgim10.conf
--rwxr-xr-x 1 runner runner 5548360 Jan  2 05:15 preload
+-rw-r--r-- 1 runner runner      60 Jan  2 05:20 VERSION
+-rw-r--r-- 1 runner runner    1446 Jan  2 05:20 ionstack-pgim10.conf
+-rwxr-xr-x 1 runner runner 5548360 Jan  2 05:20 preload
 
 /tmp/app/assets/shizuku:
 total 8204
--rw-r--r-- 1 runner runner 8399903 Jan  2 05:15 shizuku-next.apk
+-rw-r--r-- 1 runner runner 8399903 Jan  2 05:20 shizuku-next.apk
 + python3 -
 --- build.gradle.kts ---
 plugins {
@@ -158,7 +158,6 @@ Try `flutter pub outdated` for more information.
 Analyzing app...                                                
 
    info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/main.dart:3:1 • deprecated_member_use
-  error • The argument type 'CardTheme' can't be assigned to the parameter type 'CardThemeData?'.  • lib/main.dart:31:20 • argument_type_not_assignable
    info • The imported package 'flutter_test' isn't a dependency of the importing package. Try adding a dependency for 'flutter_test' in the 'pubspec.yaml' file • test/widget_test.dart:8:8 • depend_on_referenced_packages
   error • Target of URI doesn't exist: 'package:flutter_test/flutter_test.dart'. Try creating the file referenced by the URI, or try using a URI for a file that does exist • test/widget_test.dart:8:8 • uri_does_not_exist
    info • The imported package 'material_ui' isn't a dependency of the importing package. Try adding a dependency for 'material_ui' in the 'pubspec.yaml' file • test/widget_test.dart:9:8 • depend_on_referenced_packages
@@ -181,7 +180,7 @@ Analyzing app...
   error • Undefined name 'find'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:28:12 • undefined_identifier
   error • Undefined name 'findsOneWidget'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:28:28 • undefined_identifier
 
-23 issues found. (ran in 4.4s)
+22 issues found. (ran in 3.8s)
 + true
 + flutter build apk --release
 Running Gradle task 'assembleRelease'...                        
@@ -277,35 +276,12 @@ Loading local repository...
 [=====================                  ] 55% Unzipping... android-ndk-r28c/CHAN
 [=======================================] 100% Unzipping... android-ndk-r28c/CHA
 
-lib/main.dart:31:20: Error: The argument type 'CardTheme' can't be assigned to the parameter type 'CardThemeData?'.
- - 'CardTheme' is from 'package:flutter/src/material/card_theme.dart' ('/opt/hostedtoolcache/flutter/stable-3.50.4-x64/flutter/packages/flutter/lib/src/material/card_theme.dart').
- - 'CardThemeData' is from 'package:flutter/src/material/card_theme.dart' ('/opt/hostedtoolcache/flutter/stable-3.50.4-x64/flutter/packages/flutter/lib/src/material/card_theme.dart').
-        cardTheme: CardTheme(
-                   ^
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:60:32 Unresolved reference 'REQ_SHIZUKU_PERMISSION'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:65:21 No value passed for parameter 'state'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:90:56 Unresolved reference 'installBundledShizuku'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:91:36 Unresolved reference 'openShizukuApp'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:92:64 Unresolved reference 'preparePayload'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:95:25 Unresolved reference 'startRun'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:97:33 Unresolved reference 'stopRun'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:98:66 Unresolved reference 'exportLog'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:100:67 Unresolved reference 'deviceInfo'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:101:63 Unresolved reference 'shellRun'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:109:9 Unresolved reference 'stopRun'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:155:43 Unresolved reference 'SHIZUKU_PKG'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:188:21 Unresolved reference 'SHIZUKU_FORK_NAME'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:189:28 Unresolved reference 'SHIZUKU_FORK_VERSION'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:204:39 Unresolved reference 'REQ_SHIZUKU_PERMISSION'.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:210:6 Syntax error: Missing '}.
-e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:696:1 Syntax error: Unclosed comment.
-Target kernel_snapshot_program failed: Exception
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:271:25 Cannot access 'static fun newProcess(p0: Array<(out) String!>, p1: Array<(out) String!>?, p2: String?): ShizukuRemoteProcess!': it is private in 'rikka.shizuku.Shizuku'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:426:33 Cannot access 'static fun newProcess(p0: Array<(out) String!>, p1: Array<(out) String!>?, p2: String?): ShizukuRemoteProcess!': it is private in 'rikka.shizuku.Shizuku'.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 3440 bytes (99.8% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
 
+FAILURE: Build failed with an exception.
 
-FAILURE: Build completed with 2 failures.
-
-1: Task failed with an exception.
------------
 * What went wrong:
 Execution failed for task ':app:compileReleaseKotlin' (registered by plugin 'kotlin-android').
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
@@ -316,23 +292,9 @@ Execution failed for task ':app:compileReleaseKotlin' (registered by plugin 'kot
 > Run with --info or --debug option to get more log output.
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 > Get more help at https://help.gradle.org.
-==============================================================================
 
-2: Task failed with an exception.
------------
-* What went wrong:
-Execution failed for task ':app:compileFlutterBuildRelease' (registered by plugin 'com.android.internal.application').
-> Process 'command '/opt/hostedtoolcache/flutter/stable-3.50.4-x64/flutter/bin/flutter'' finished with non-zero exit value 1
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-==============================================================================
-
-BUILD FAILED in 2m 10s
-Running Gradle task 'assembleRelease'...                          131.5s
+BUILD FAILED in 2m 25s
+Running Gradle task 'assembleRelease'...                          146.7s
 Gradle task assembleRelease failed with exit code 1
 
 ## flutter build log
