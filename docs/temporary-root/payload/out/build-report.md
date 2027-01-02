@@ -1,6 +1,6 @@
 # GhostLock54 payload build
 
-运行：https://github.com/bin777707/Yanggu/actions/runs/53241503060
+运行：https://github.com/bin777707/Yanggu/actions/runs/53242521948
 
 ## 符号标定
 ```
@@ -25,19 +25,19 @@
   empty_zero_page_off              0x02f0a000  empty_zero_page
   root_task_group_off              0x02f1b96c  root_task_group
   selinux_blob_sizes_off           0x02568d18  selinux_blob_sizes
-  selinux_enforcing_off            0x00000000  （缺失）
+  selinux_enforcing_off            0x02f09001  selinux_state+1(.enforcing)
   security_hook_heads_off          0x02566fd4  security_hook_heads
   kmalloc_caches_off               0x025665c8  kmalloc_caches
   anon_pipe_buf_ops_off            0x0243efb8  anon_pipe_buf_ops
-  slide_random_boot_id_data_off    0x00000000  （缺失）
-  slide_sysctl_bootid_off          0x032e8828  sysctl_bootid
+  slide_random_boot_id_data_off    0x032e8828  sysctl_bootid
+  slide_sysctl_bootid_off          0x02d1c2f8  random_table+5*64+8(推算)
   slide_loggers_0_1_off            0x02bb3098  loggers
   slide_nfulnl_logger_off          0x02baacd8  nfulnl_logger
   init_cred_off                    0x02caf8fc  init_cred
   panic_scratch_off                0x02f1877c  panic_blink
-  dump_skip_zeroes_off             0x00000000  （缺失）
+  dump_skip_zeroes_off             0x00000000  scratch: bss 空隙（init_pg_end..selinux_state，49319936 字节）
 
-缺失 5 项：configfs_read_file_off, configfs_write_bin_file_off, selinux_enforcing_off, slide_random_boot_id_data_off, dump_skip_zeroes_off（这些功能会不可用，其余照常）
+缺失 3 项：configfs_read_file_off, configfs_write_bin_file_off, dump_skip_zeroes_off（这些功能会不可用，其余照常）
 
 已写出：docs/temporary-root/payload/out/target.h / docs/temporary-root/payload/out/registry-entry.c / docs/temporary-root/payload/out/symbols.json
 ```
@@ -59,19 +59,19 @@
 [+] 已写 build/payload/nm_hint.txt（189384 行）
 hint 路线成功 -> 189384 个符号
 === 关键符号抽样 ===
-_text	0xffffff8008080044
-_stext	0xffffff80080810a8
-ashmem_fops	0xffffff800a492fd8
-stext	0xffffff800a780000
-ashmem_misc	0xffffff800acb4098
-init_task	0xffffff800ad23e20
-init_cred	0xffffff800ad2f8fc
+_text	0xffffff8008080044	T
+_stext	0xffffff80080810a8	T
+ashmem_fops	0xffffff800a492fd8	d
+stext	0xffffff800a780000	T
+ashmem_misc	0xffffff800acb4098	d
+init_task	0xffffff800ad23e20	D
+init_cred	0xffffff800ad2f8fc	D
 === 头 3 行 / 尾 2 行 ===
-_head	0xffffff8008080040
-_text	0xffffff8008080044
-pe_header	0xffffff8008080058
-init_pg_end	0xffffff8008080000
-_end	0xffffff8008080000
+_head	0xffffff8008080040	t
+_text	0xffffff8008080044	T
+pe_header	0xffffff8008080058	t
+init_pg_end	0xffffff8008080000	B
+_end	0xffffff8008080000	B
 ok=1
 ```
 
@@ -88,8 +88,8 @@ make: *** [Makefile:144: build/pgim10/embed/su_daemon_arm32_static] Error 1
 试 2：PROJECT=pgim10 sh makedist.sh（自动下载并缓存 NDK r29）
 == 结果 ==
 /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock
-/home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
 /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0
+/home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
 编译成功
 =compiler-rt --unwindlib=none -march=armv7-a -mfloat-abi=softfp -O2 -g0 -Wall -Wextra -Isrc  -Wno-unused-parameter -Wno-sign-compare -Wno-unused-function \
   -DTARGET_CONFIG_H=\"targets/pgim10/target.h\" -fPIE -pie -static src/su_daemon.c -fuse-ld=lld -Wl,-rpath-link,/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi/28 -L/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi/28 -L/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi -Wl,-dynamic-linker,/system/bin/linker -o build/pgim10/embed/su_daemon_arm32_static
@@ -115,26 +115,26 @@ src/q3slide.c:199:28: warning: variable 'last_bucket' set but not used [-Wunused
 1 warning generated.
 
 Wrote /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
-        0  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/
-     7671  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/root.sh
-      138  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/root.bat
-        6  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/VERSION
-     8563  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/root.ps1
-      605  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/README.md
-        0  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/
-        0  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/linux/
- 11114880  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/linux/adb
-        0  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/mac/
- 19722944  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/mac/adb
-        0  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/windows/
-   108184  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinApi.dll
-    73368  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinUsbApi.dll
-  8659608  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/windows/adb.exe
-  5548360  2027-01-02 03:27   ghostlock-pgim10-v1.0.0/bin/preload
-96ae19d5aac5e2312914ebe303ea17a185332a7fd36dc16052fc766e769a25d6  /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
+        0  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/
+      605  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/README.md
+     7671  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/root.sh
+      138  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/root.bat
+        6  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/VERSION
+        0  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/
+  5548360  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/preload
+        0  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/linux/
+ 11114880  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/linux/adb
+        0  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/windows/
+  8659608  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/windows/adb.exe
+    73368  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinUsbApi.dll
+   108184  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinApi.dll
+        0  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/mac/
+ 19722944  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/bin/mac/adb
+     8563  2027-01-02 03:37   ghostlock-pgim10-v1.0.0/root.ps1
+351088270bac5319fe6beedd0c83810ec91c856c6681eab68606c4c7e48f1c2d  /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
 == 结果 ==
 /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock
-/home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
 /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0
+/home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
 编译成功
 ```

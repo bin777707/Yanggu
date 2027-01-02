@@ -1,12 +1,12 @@
 # 符号总数：189384
-_head	0xffffff8008080040
-_text	0xffffff8008080044
-pe_header	0xffffff8008080058
-coff_header	0xffffff8008080070
-optional_header	0xffffff80080800f8
-_text	0xffffff8008080044
-_stext	0xffffff80080810a8
-ashmem_fops	0xffffff800a492fd8
-ashmem_misc	0xffffff800acb4098
-init_task	0xffffff800ad23e20
-init_cred	0xffffff800ad2f8fc
+_head	0xffffff8008080040	t
+_text	0xffffff8008080044	T
+pe_header	0xffffff8008080058	t
+coff_header	0xffffff8008080070	t
+optional_header	0xffffff80080800f8	t
+_text	0xffffff8008080044	T
+_stext	0xffffff80080810a8	T
+ashmem_fops	0xffffff800a492fd8	d
+ashmem_misc	0xffffff800acb4098	d
+init_task	0xffffff800ad23e20	D
+init_cred	0xffffff800ad2f8fc	D

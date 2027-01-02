@@ -26,17 +26,17 @@ ver 1.4.0
 [+] 已写 build/payload/nm_hint.txt（189384 行）
 hint 路线成功 -> 189384 个符号
 === 关键符号抽样 ===
-_text	0xffffff8008080044
-_stext	0xffffff80080810a8
-ashmem_fops	0xffffff800a492fd8
-stext	0xffffff800a780000
-ashmem_misc	0xffffff800acb4098
-init_task	0xffffff800ad23e20
-init_cred	0xffffff800ad2f8fc
+_text	0xffffff8008080044	T
+_stext	0xffffff80080810a8	T
+ashmem_fops	0xffffff800a492fd8	d
+stext	0xffffff800a780000	T
+ashmem_misc	0xffffff800acb4098	d
+init_task	0xffffff800ad23e20	D
+init_cred	0xffffff800ad2f8fc	D
 === 头 3 行 / 尾 2 行 ===
-_head	0xffffff8008080040
-_text	0xffffff8008080044
-pe_header	0xffffff8008080058
-init_pg_end	0xffffff8008080000
-_end	0xffffff8008080000
+_head	0xffffff8008080040	t
+_text	0xffffff8008080044	T
+pe_header	0xffffff8008080058	t
+init_pg_end	0xffffff8008080000	B
+_end	0xffffff8008080000	B
 ok=1

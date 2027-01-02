@@ -37,12 +37,12 @@
 #define EMPTY_ZERO_PAGE_OFF              0x02f0a000ULL
 #define ROOT_TASK_GROUP_OFF              0x02f1b96cULL
 #define SELINUX_BLOB_SIZES_OFF           0x02568d18ULL
-#define SELINUX_ENFORCING_OFF            0x00000000ULL  /* 未解析：0 = 不可用 */
+#define SELINUX_ENFORCING_OFF            0x02f09001ULL
 #define SECURITY_HOOK_HEADS_OFF          0x02566fd4ULL
 #define KMALLOC_CACHES_OFF               0x025665c8ULL
 #define ANON_PIPE_BUF_OPS_OFF            0x0243efb8ULL
-#define SLIDE_RANDOM_BOOT_ID_DATA_OFF    0x00000000ULL  /* 未解析：0 = 不可用 */
-#define SLIDE_SYSCTL_BOOTID_OFF          0x032e8828ULL
+#define SLIDE_RANDOM_BOOT_ID_DATA_OFF    0x032e8828ULL
+#define SLIDE_SYSCTL_BOOTID_OFF          0x02d1c2f8ULL
 #define SLIDE_LOGGERS_0_1_OFF            0x02bb3098ULL
 #define SLIDE_NFULNL_LOGGER_OFF          0x02baacd8ULL
 #define INIT_CRED_OFF                    0x02caf8fcULL
