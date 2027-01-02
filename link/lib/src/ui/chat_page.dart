@@ -102,11 +102,7 @@ class _ConversationList extends StatelessWidget {
             leading: DeviceAvatar(type: d.deviceType, online: d.isOnline(now), size: 40),
             title: d.alias,
             subtitle: _preview(c.peerKeyOf(d), d.ip),
-            trailing: ProtocolPicker(
-              current: d,
-              options: c.protocolOptionsFor(d),
-              onSelected: (p) => c.setPreferredProtocol(d.ip, p),
-            ),
+            trailing: ProtocolChip(protocol: d.protocol),
           ),
         if (devices.isEmpty)
           Padding(
@@ -493,12 +489,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                       ],
                     ),
                   ),
-                  if (device != null)
-                    ProtocolPicker(
-                      current: device,
-                      options: _c.protocolOptionsFor(device),
-                      onSelected: (p) => _c.setPreferredProtocol(device.ip, p),
-                    ),
+                  if (device != null) ProtocolChip(protocol: device.protocol),
                   _moreMenu(messages),
                 ],
               ),
