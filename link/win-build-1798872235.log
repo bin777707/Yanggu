@@ -1,0 +1,8 @@
+Building Windows application...                                 
+lib/src/controller.dart(143,41): error GE5CFE876: The method '_applyBle' isn't defined for the type 'LinkController'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/src/controller.dart(472,27): error GE5CFE876: The method '_applyBle' isn't defined for the type 'LinkController'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/src/ui/settings_page.dart(239,58): error GE5CFE876: The method 'setBluetoothDiscovery' isn't defined for the type 'LinkController'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+lib/src/ui/nearby_sheet.dart(54,41): error GE5CFE876: The method 'setBluetoothDiscovery' isn't defined for the type 'LinkController'. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Microsoft\VC\v180\Microsoft.CppCommon.targets(254,5): error MSB8066: Custom build for 'D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\CMakeFiles\489843bb634623732c07b73c7160227b\flutter_windows.dll.rule;D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\CMakeFiles\21d5f01b14eb28b5b51641fc80da7952\flutter_assemble.rule;D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\flutter\CMakeLists.txt' exited with code 1. [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\flutter\flutter_assemble.vcxproj]
+Building Windows application...                                    49.9s
+Build process failed.
