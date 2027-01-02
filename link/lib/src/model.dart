@@ -106,7 +106,8 @@ String protocolBadge(String protocol) {
       // LanChat 已并入 Link 链路（作者授权），不再单独显示；Link 链路本身即为双协议。
       return linkBrandName();
     default:
-      return 'LocalSend';
+      // 文件互传是涟的一条协议，不单独使用其他产品的名称。
+      return linkBrandName() == '涟' ? '涟 · 文件' : 'Link · File';
   }
 }
 

@@ -555,7 +555,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       linkPort: port ?? kLinkPort,
       timeout: const Duration(seconds: 2),
     );
-    if (device == null) return '无法连接 $ip（Link、LocalSend 端口都不可达）';
+    if (device == null) return '无法连接 $ip（Link 与文件互传端口都不可达）';
     onDeviceSeen(device);
     _devices[device.key]?.pinned = true;
     // 主动告诉对方本机的存在（丢包时隔几秒再发一次），对方随即回应，双方都能看到对方。
@@ -572,7 +572,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
   Future<bool> _isSelfAddress(String ip) async {
     if (_selfAddrs.contains(ip)) return true;
     final link = await ProbeTools.fetchJson(ip, kLinkPort, '$kLinkApi/info');
-    final ls = link == null ? await ProbeTools.fetchJson(ip, kLocalSendPort, '$kLocalSendApi/info') : null;
+    final ls = link == null ? await ProbeTools.fetchLocalSendInfo(ip) : null;
     final id = identity.id;
     final lsFp = (await loadLsTlsIdentity()).fingerprint;
     final self = link?['id'] == id || ls?['fingerprint'] == id || ls?['fingerprint'] == lsFp;

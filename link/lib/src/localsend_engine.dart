@@ -26,7 +26,7 @@ class LocalSendEngine extends LinkEngine {
   String get protocol => kProtoLocalSend;
 
   @override
-  String get label => 'LocalSend 兼容引擎（组播 + HTTP）';
+  String get label => '文件互传引擎（组播 + HTTP）';
 
   final List<String> _status = [];
   bool _running = false;
@@ -68,7 +68,7 @@ class LocalSendEngine extends LinkEngine {
       _tls = id.toContext();
       _lsFp = id.fingerprint;
     } catch (e) {
-      _log('LocalSend 证书生成失败：$e');
+      _log('文件互传证书生成失败：$e');
     }
     // Android 默认丢弃组播报文，必须持有组播锁才能收到 LocalSend 的公告。
     await PlatformBridge.acquireMulticastLock();
@@ -80,7 +80,7 @@ class LocalSendEngine extends LinkEngine {
       _http = http;
       _log('HTTP 接口已监听 $kLocalSendPort');
     } catch (e) {
-      _log('HTTP 接口启动失败（端口可能被 LocalSend 占用）：$e');
+      _log('HTTP 接口启动失败（端口可能被其他程序占用）：$e');
     }
 
     try {
@@ -203,7 +203,7 @@ class LocalSendEngine extends LinkEngine {
       if (fp == null || _isSelfFp(fp)) return;
       final port = m['port'] as int? ?? kLocalSendPort;
       final scheme = m['protocol'] == 'https' ? 'https' : 'http';
-      final alias = m['alias'] as String? ?? 'LocalSend 设备';
+      final alias = m['alias'] as String? ?? '设备';
       final ip = dg.address.address;
       host.onDeviceSeen(Device(
         id: fp,
@@ -300,7 +300,7 @@ class LocalSendEngine extends LinkEngine {
     host.onDeviceSeen(Device(
       id: fp,
       protocol: kProtoLocalSend,
-      alias: body['alias'] as String? ?? 'LocalSend 设备',
+      alias: body['alias'] as String? ?? '设备',
       ip: req.connectionInfo?.remoteAddress.address ?? '',
       port: body['port'] as int? ?? kLocalSendPort,
       deviceType: _toLinkType(body['deviceType'] as String?),
@@ -328,7 +328,7 @@ class LocalSendEngine extends LinkEngine {
     final sender = Device(
       id: fp,
       protocol: kProtoLocalSend,
-      alias: info['alias'] as String? ?? 'LocalSend 设备',
+      alias: info['alias'] as String? ?? '设备',
       ip: req.connectionInfo?.remoteAddress.address ?? '',
       port: info['port'] as int? ?? kLocalSendPort,
       deviceType: _toLinkType(info['deviceType'] as String?),
@@ -454,7 +454,7 @@ class LocalSendEngine extends LinkEngine {
 
   @override
   Future<void> sendChat(Device to, ChatMessage message) async {
-    throw UnsupportedError('LocalSend 协议不支持文字消息');
+    throw UnsupportedError('文件互传不支持文字消息');
   }
 
   static String _mimeOf(String name) {

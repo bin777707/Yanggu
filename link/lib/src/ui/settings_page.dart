@@ -122,8 +122,8 @@ class SettingsPage extends StatelessWidget {
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   SwitchListTile(
                     secondary: const Icon(Icons.send_to_mobile_outlined),
-                    title: const Text('LocalSend 兼容'),
-                    subtitle: const Text('与 LocalSend 设备互传文件（不支持聊天）'),
+                    title: const Text('文件互传'),
+                    subtitle: const Text('与其他设备互传文件（不支持聊天）'),
                     value: s.localSendEnabled,
                     onChanged: (v) => controller.updateSettings(localSendEnabled: v),
                   ),
@@ -291,7 +291,7 @@ class SettingsPage extends StatelessWidget {
                     title: Text('产品介绍'),
                     subtitle: Text(
                       '涟 Link 是一款开源的局域网点对点工具，用于在电脑与手机之间传输文件、收发消息，不经过任何服务器。'
-                      '兼容 LocalSend 设备。',
+                      '支持与其他设备互传文件。',
                     ),
                   ),
                 ],
