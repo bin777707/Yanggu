@@ -1,5 +1,15 @@
 # 颉 —— 临时 Root 启动器（OPPO K10 Pro 5G / PGIM10）
 
+**下载（免登录直链）**
+<https://github.com/bin777707/Yanggu/releases/download/xie-v1.0.0/xie-1.0.0.apk>
+（24,620,778 字节，arm64，sha256 `f3c0562417f397e8e1d8d83c00db44e3c90a876fdd987b1894f1318059ae0a74`，debug 签名可直接侧载）
+
+第一次用按这个顺序：
+1. 卸载官方 Shizuku（`adb shell pm uninstall moe.shizuku.privileged.api` 或在设置里卸载）——分支版签名不同；
+2. 装本 APK → 打开「颉」→ 点「安装内置分支版」→ 系统弹窗允许安装未知应用 → 装好 Shizuku-Next；
+3. 打开 Shizuku-Next → 无线调试里启动服务（它自带 watchdog/自动恢复，掉线会自己拉回来）→ 回「颉」点「请求授权」；
+4. 状态变绿后点 **一键启动**，终端会实时出日志；失败点「导出诊断包到 Download」。
+
 Flutter UI ＋ 内置 Shizuku-Next（分支版）＋ 本机标定的 GhostLock 5.4 载荷，一条链，一键跑。
 
 ```
