@@ -282,12 +282,18 @@ int acceptWaitSeconds(TransferRecord r) => r.protocol == kProtoLanChat ? 120 : 9
 
 /// 传输记录卡片（发送 / 接收共用）。
 class TransferTile extends StatefulWidget {
-  const TransferTile({super.key, required this.record, this.onCancel});
+  const TransferTile({super.key, required this.record, this.onCancel, this.onDelete, this.onDeleteWithFile});
 
   final TransferRecord record;
 
   /// 非空时显示取消按钮（仅用于进行中的发送，包括等待确认阶段）。
   final VoidCallback? onCancel;
+
+  /// 删除记录（非空时在已结束的记录上显示菜单）。
+  final VoidCallback? onDelete;
+
+  /// 删除记录并删除已接收的文件（仅接收且文件存在时提供）。
+  final VoidCallback? onDeleteWithFile;
 
   @override
   State<TransferTile> createState() => _TransferTileState();
@@ -399,6 +405,20 @@ class _TransferTileState extends State<TransferTile> {
                 visualDensity: VisualDensity.compact,
                 onPressed: widget.onCancel,
                 icon: const Icon(Icons.close_rounded),
+              ),
+            if (!r.active && widget.onDelete != null)
+              PopupMenuButton<String>(
+                tooltip: '更多',
+                icon: const Icon(Icons.more_vert_rounded, size: 20),
+                onSelected: (v) {
+                  if (v == 'record') widget.onDelete?.call();
+                  if (v == 'file') widget.onDeleteWithFile?.call();
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'record', child: Text('删除记录')),
+                  if (widget.onDeleteWithFile != null)
+                    const PopupMenuItem(value: 'file', child: Text('删除记录和文件')),
+                ],
               ),
           ],
         ),

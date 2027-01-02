@@ -277,6 +277,17 @@ class HistoryStore {
     return _chain;
   }
 
+  /// 删除指定的传输记录（不删除文件）。
+  Future<void> deleteTransfers(Set<String> ids) {
+    if (ids.isEmpty) return _chain;
+    for (final id in ids) {
+      _xfers.remove(id);
+      _xferStates.remove(id);
+    }
+    _chain = _chain.then((_) => _rewrite()).catchError((_) {});
+    return _chain;
+  }
+
   /// 删除所有历史（保留正在进行中的传输记录）。
   Future<void> clearAll() async {
     _flushTimer?.cancel();

@@ -46,6 +46,9 @@ class DesktopShell with WindowListener {
     } catch (_) {
       // 忽略：通道不可用时不影响正常启动。
     }
+    // 右键菜单与“发送到”快捷方式记录的是启动器路径：每次启动按当前路径刷新，
+    // 避免程序移动、升级后右键或发送到没有反应。
+    unawaited(_refreshShellEntries());
     // 启动时最小化到任务栏（开机自启已直接进入托盘，不再处理）。
     try {
       final hidden = await _channel.invokeMethod<bool>('startedHidden') ?? false;
@@ -70,6 +73,15 @@ class DesktopShell with WindowListener {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<void> _refreshShellEntries() async {
+    try {
+      if (await isSendMenuEnabled()) await setSendMenuEnabled(true);
+    } catch (_) {}
+    try {
+      if (await isSendToEnabled()) await setSendToEnabled(true);
+    } catch (_) {}
   }
 
   /// “发送到”快捷方式位于 %APPDATA%\Microsoft\Windows\SendTo。

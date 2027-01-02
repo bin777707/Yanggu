@@ -270,6 +270,10 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                   onCancel: r.direction == TransferDirection.send
                       ? () => _c.cancelTransfer(r.id)
                       : null,
+                  onDelete: () => _c.deleteTransfer(r),
+                  onDeleteWithFile: r.direction == TransferDirection.receive && r.savedPath != null
+                      ? () => _c.deleteTransfer(r, withFile: true)
+                      : null,
                 ),
           ],
         );

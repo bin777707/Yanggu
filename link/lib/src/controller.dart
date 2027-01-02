@@ -1281,7 +1281,34 @@ class LinkController extends ChangeNotifier implements LinkHost {
   /// 把待发送列表发给某台设备（列表保留，便于发给多台设备）。
   Future<void> sendStagedTo(Device d) async {
     if (_staged.isEmpty) throw StateError('请先添加要发送的文件');
-    await sendFiles(d, List.of(_staged));
+    // 发送开始后清空候发池；若发送根本没有开始（如没有可用连接），再放回去，避免文件丢失。
+    final files = List<OutgoingFile>.of(_staged);
+    _staged.clear();
+    notifyListeners();
+    try {
+      await sendFiles(d, files);
+    } catch (_) {
+      _staged.insertAll(0, files);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// 删除一条传输记录（进行中的记录不能删）。withFile 为 true 时同时删除已接收保存的文件。
+  Future<void> deleteTransfer(TransferRecord r, {bool withFile = false}) async {
+    if (r.active) return;
+    final saved = r.savedPath;
+    if (withFile && r.direction == TransferDirection.receive && saved != null) {
+      try {
+        final f = File(saved);
+        if (await f.exists()) await f.delete();
+      } catch (_) {
+        // 文件可能正被占用或已被移走：记录仍然删除。
+      }
+    }
+    _transfers.remove(r);
+    unawaited(_history?.deleteTransfers({r.id}) ?? Future<void>.value());
+    notifyListeners();
   }
 
   /// 向某台设备发送文件。按协议优先级发送；若请求在传输开始前失败，自动换下一个协议重试。
