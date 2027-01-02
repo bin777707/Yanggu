@@ -1,6 +1,24 @@
-# xie build log · run 53252659931 · 2027-01-02T05:13:25Z
+# xie build log · run 53252837418 · 2027-01-02T05:17:30Z
 # flutter: Flutter 3.50.4 • channel stable • https://github.com/flutter/flutter.git Framework • revision fd84ba6db8 (2 weeks ago) • 2026-12-18 15:50:26 -0800 
 
++ gh run download 53246869503 -R bin777707/Yanggu -n ghostlock54-pgim10-53246869503 -D /tmp/gl
++ mkdir -p /tmp/gl/payload
++ IFS=
++ read -r z
+++ find /tmp/gl -name '*.zip'
++ unzip -o -q /tmp/gl/docs/temporary-root/payload/out/dist/ghostlock-pgim10-v1.0.0.zip -d /tmp/gl/unz
++ IFS=
++ read -r z
+++ find /tmp/gl -type f -name preload -size +1M
+++ head -1
++ PRE=/tmp/gl/unz/ghostlock-pgim10-v1.0.0/bin/preload
++ test -n /tmp/gl/unz/ghostlock-pgim10-v1.0.0/bin/preload
++ cp /tmp/gl/unz/ghostlock-pgim10-v1.0.0/bin/preload /tmp/gl/payload/preload
++ chmod 755 /tmp/gl/payload/preload
++ ls -l /tmp/gl/payload/preload
+-rwxr-xr-x 1 runner runner 5548360 Jan  2 05:14 /tmp/gl/payload/preload
++ sha256sum /tmp/gl/payload/preload
+9ebc389f84be489aa365d5cc27d7d1e8b4de0e17890a7f084a47368978215a97  /tmp/gl/payload/preload
 + flutter --version
 Flutter 3.50.4 • channel stable • https://github.com/flutter/flutter.git
 Framework • revision fd84ba6db8 (2 weeks ago) • 2026-12-18 15:50:26 -0800
@@ -32,12 +50,289 @@ Your application code is in ../../../../../tmp/app/lib/main.dart.
 + mkdir -p /tmp/app/android/app/src/main/res/xml
 + cp xie/android/app/src/main/res/xml/file_paths.xml /tmp/app/android/app/src/main/res/xml/file_paths.xml
 + mkdir -p /tmp/app/assets/payload /tmp/app/assets/shizuku
-++ find /tmp/gl -type f -name preload
-++ head -1
-+ PRELOAD=
-+ test -s ''
-+ echo 'payload preload not found'
-payload preload not found
-+ exit 1
++ test -s /tmp/gl/payload/preload
++ cp /tmp/gl/payload/preload /tmp/app/assets/payload/preload
++ cp docs/temporary-root/payload/out/ionstack-pgim10.conf /tmp/app/assets/payload/ionstack-pgim10.conf
++ cp /tmp/sz/shizuku-next.apk /tmp/app/assets/shizuku/shizuku-next.apk
++ printf '%s\n' 'ghostlock54-pgim10@53246869503 + Shizuku-Next v14.0.49-next'
++ ls -l /tmp/app/assets/payload /tmp/app/assets/shizuku
+/tmp/app/assets/payload:
+total 5428
+-rw-r--r-- 1 runner runner      60 Jan  2 05:15 VERSION
+-rw-r--r-- 1 runner runner    1446 Jan  2 05:15 ionstack-pgim10.conf
+-rwxr-xr-x 1 runner runner 5548360 Jan  2 05:15 preload
+
+/tmp/app/assets/shizuku:
+total 8204
+-rw-r--r-- 1 runner runner 8399903 Jan  2 05:15 shizuku-next.apk
++ python3 -
+--- build.gradle.kts ---
+plugins {
+    id("com.android.application")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+android {
+    namespace = "com.yanggu.xie"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "com.yanggu.xie"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdk = 26
+        targetSdk = flutter.targetSdkVersion
+        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
+        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
+        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
+        // flag during build.
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            // TODO: Add your own signing config for the release build.
+            // Signing with the debug keys for now, so `flutter run --release` works.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("androidx.core:core-ktx:1.13.1")
+}
+
++ cd /tmp/app
++ flutter pub get
+Resolving dependencies...
+Downloading packages...
+< flutter_lints 4.0.0 (was 6.0.0) (6.0.0 available)
+  flutter_localizations 0.0.0 from sdk flutter (from transitive dependency to direct dependency)
+< lints 4.0.0 (was 6.1.0) (6.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  vector_math 2.4.3 (2.4.4 available)
+These packages are no longer being depended on:
+- async 2.13.1
+- boolean_selector 2.1.2
+- cupertino_icons 1.0.9
+- cupertino_ui 1.1.8
+- fake_async 1.3.3
+- flutter_test 0.0.0 from sdk flutter
+- leak_tracker 11.0.2
+- leak_tracker_flutter_testing 3.0.10
+- leak_tracker_testing 3.0.2
+- matcher 0.12.20
+- material_ui 1.14.0
+- source_span 1.10.2
+- stack_trace 1.12.2
+- stream_channel 2.1.4
+- string_scanner 1.4.1
+- term_glyph 1.2.2
+- test_api 0.7.14
+- vm_service 15.4.0
+Changed 21 dependencies!
+4 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
++ flutter analyze --no-fatal-infos
+Analyzing app...                                                
+
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/main.dart:3:1 • deprecated_member_use
+  error • The argument type 'CardTheme' can't be assigned to the parameter type 'CardThemeData?'.  • lib/main.dart:31:20 • argument_type_not_assignable
+   info • The imported package 'flutter_test' isn't a dependency of the importing package. Try adding a dependency for 'flutter_test' in the 'pubspec.yaml' file • test/widget_test.dart:8:8 • depend_on_referenced_packages
+  error • Target of URI doesn't exist: 'package:flutter_test/flutter_test.dart'. Try creating the file referenced by the URI, or try using a URI for a file that does exist • test/widget_test.dart:8:8 • uri_does_not_exist
+   info • The imported package 'material_ui' isn't a dependency of the importing package. Try adding a dependency for 'material_ui' in the 'pubspec.yaml' file • test/widget_test.dart:9:8 • depend_on_referenced_packages
+  error • Target of URI doesn't exist: 'package:material_ui/material_ui.dart'. Try creating the file referenced by the URI, or try using a URI for a file that does exist • test/widget_test.dart:9:8 • uri_does_not_exist
+  error • The function 'testWidgets' isn't defined. Try importing the library that defines 'testWidgets', correcting the name to the name of an existing function, or defining a function named 'testWidgets' • test/widget_test.dart:14:3 • undefined_function
+  error • Undefined class 'WidgetTester'. Try changing the name to the name of an existing class, or creating a class with the name 'WidgetTester' • test/widget_test.dart:14:49 • undefined_class
+  error • The name 'MyApp' isn't a class. Try correcting the name to match an existing class • test/widget_test.dart:16:35 • creation_with_non_type
+  error • The function 'expect' isn't defined. Try importing the library that defines 'expect', correcting the name to the name of an existing function, or defining a function named 'expect' • test/widget_test.dart:19:5 • undefined_function
+  error • Undefined name 'find'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:19:12 • undefined_identifier
+  error • Undefined name 'findsOneWidget'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:19:28 • undefined_identifier
+  error • The function 'expect' isn't defined. Try importing the library that defines 'expect', correcting the name to the name of an existing function, or defining a function named 'expect' • test/widget_test.dart:20:5 • undefined_function
+  error • Undefined name 'find'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:20:12 • undefined_identifier
+  error • Undefined name 'findsNothing'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:20:28 • undefined_identifier
+  error • Undefined name 'find'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:23:22 • undefined_identifier
+  error • Undefined name 'Icons'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:23:34 • undefined_identifier
+  error • The function 'expect' isn't defined. Try importing the library that defines 'expect', correcting the name to the name of an existing function, or defining a function named 'expect' • test/widget_test.dart:27:5 • undefined_function
+  error • Undefined name 'find'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:27:12 • undefined_identifier
+  error • Undefined name 'findsNothing'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:27:28 • undefined_identifier
+  error • The function 'expect' isn't defined. Try importing the library that defines 'expect', correcting the name to the name of an existing function, or defining a function named 'expect' • test/widget_test.dart:28:5 • undefined_function
+  error • Undefined name 'find'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:28:12 • undefined_identifier
+  error • Undefined name 'findsOneWidget'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:28:28 • undefined_identifier
+
+23 issues found. (ran in 4.4s)
++ true
++ flutter build apk --release
+Running Gradle task 'assembleRelease'...                        
+Loading package information...                                                  
+Loading local repository...                                                     
+[                                       ] 3% Loading local repository...        
+[                                       ] 3% Fetch remote repository...         
+[=                                      ] 3% Fetch remote repository...         
+[=                                      ] 4% Fetch remote repository...         
+[=                                      ] 5% Fetch remote repository...         
+[==                                     ] 5% Fetch remote repository...         
+[==                                     ] 6% Fetch remote repository...         
+[==                                     ] 7% Fetch remote repository...         
+[==                                     ] 7% Computing updates...               
+[===                                    ] 8% Computing updates...               
+[===                                    ] 10% Computing updates...              
+[===                                    ] 10% Installing NDK (Side by side) 28.2
+[===                                    ] 10% Downloading android-ndk-r28c-linux
+[====                                   ] 10% Downloading android-ndk-r28c-linux
+[====                                   ] 11% Downloading android-ndk-r28c-linux
+[====                                   ] 12% Downloading android-ndk-r28c-linux
+[=====                                  ] 13% Downloading android-ndk-r28c-linux
+[=====                                  ] 14% Downloading android-ndk-r28c-linux
+[=====                                  ] 15% Downloading android-ndk-r28c-linux
+[======                                 ] 15% Downloading android-ndk-r28c-linux
+[======                                 ] 16% Downloading android-ndk-r28c-linux
+[======                                 ] 17% Downloading android-ndk-r28c-linux
+[=======                                ] 18% Downloading android-ndk-r28c-linux
+[=======                                ] 19% Downloading android-ndk-r28c-linux
+[=======                                ] 20% Downloading android-ndk-r28c-linux
+[========                               ] 20% Downloading android-ndk-r28c-linux
+[========                               ] 21% Downloading android-ndk-r28c-linux
+[========                               ] 22% Downloading android-ndk-r28c-linux
+[=========                              ] 23% Downloading android-ndk-r28c-linux
+[=========                              ] 24% Downloading android-ndk-r28c-linux
+[=========                              ] 25% Downloading android-ndk-r28c-linux
+[==========                             ] 25% Downloading android-ndk-r28c-linux
+[==========                             ] 26% Downloading android-ndk-r28c-linux
+[==========                             ] 27% Downloading android-ndk-r28c-linux
+[===========                            ] 28% Downloading android-ndk-r28c-linux
+[===========                            ] 29% Downloading android-ndk-r28c-linux
+[===========                            ] 30% Downloading android-ndk-r28c-linux
+[============                           ] 30% Downloading android-ndk-r28c-linux
+[============                           ] 31% Downloading android-ndk-r28c-linux
+[============                           ] 32% Downloading android-ndk-r28c-linux
+[============                           ] 33% Downloading android-ndk-r28c-linux
+[============                           ] 33% Unzipping...                      
+[============                           ] 33% Unzipping... android-ndk-r28c/    
+[============                           ] 33% Unzipping... android-ndk-r28c/READ
+[=============                          ] 33% Unzipping... android-ndk-r28c/READ
+[=============                          ] 33% Unzipping... android-ndk-r28c/meta
+[=============                          ] 33% Unzipping... android-ndk-r28c/shad
+[=============                          ] 33% Unzipping... android-ndk-r28c/ndk-
+[=============                          ] 33% Unzipping... android-ndk-r28c/wrap
+[=============                          ] 33% Unzipping... android-ndk-r28c/ndk-
+[=============                          ] 33% Unzipping... android-ndk-r28c/tool
+[=============                          ] 34% Unzipping... android-ndk-r28c/tool
+[=============                          ] 35% Unzipping... android-ndk-r28c/tool
+[==============                         ] 35% Unzipping... android-ndk-r28c/tool
+[==============                         ] 36% Unzipping... android-ndk-r28c/tool
+[==============                         ] 37% Unzipping... android-ndk-r28c/tool
+[===============                        ] 38% Unzipping... android-ndk-r28c/tool
+[===============                        ] 39% Unzipping... android-ndk-r28c/tool
+[===============                        ] 40% Unzipping... android-ndk-r28c/tool
+[================                       ] 40% Unzipping... android-ndk-r28c/tool
+[================                       ] 41% Unzipping... android-ndk-r28c/tool
+[================                       ] 42% Unzipping... android-ndk-r28c/tool
+[=================                      ] 43% Unzipping... android-ndk-r28c/tool
+[=================                      ] 44% Unzipping... android-ndk-r28c/tool
+[=================                      ] 45% Unzipping... android-ndk-r28c/tool
+[==================                     ] 45% Unzipping... android-ndk-r28c/tool
+[==================                     ] 46% Unzipping... android-ndk-r28c/tool
+[==================                     ] 47% Unzipping... android-ndk-r28c/tool
+[===================                    ] 48% Unzipping... android-ndk-r28c/tool
+[===================                    ] 49% Unzipping... android-ndk-r28c/tool
+[===================                    ] 50% Unzipping... android-ndk-r28c/tool
+[====================                   ] 50% Unzipping... android-ndk-r28c/tool
+[====================                   ] 51% Unzipping... android-ndk-r28c/tool
+[====================                   ] 52% Unzipping... android-ndk-r28c/tool
+[=====================                  ] 53% Unzipping... android-ndk-r28c/tool
+[=====================                  ] 54% Unzipping... android-ndk-r28c/tool
+[=====================                  ] 54% Unzipping... android-ndk-r28c/buil
+[=====================                  ] 54% Unzipping... android-ndk-r28c/sour
+[=====================                  ] 54% Unzipping... android-ndk-r28c/NOTI
+[=====================                  ] 54% Unzipping... android-ndk-r28c/ndk-
+[=====================                  ] 54% Unzipping... android-ndk-r28c/NOTI
+[=====================                  ] 54% Unzipping... android-ndk-r28c/pyth
+[=====================                  ] 54% Unzipping... android-ndk-r28c/preb
+[=====================                  ] 54% Unzipping... android-ndk-r28c/ndk-
+[=====================                  ] 54% Unzipping... android-ndk-r28c/sour
+[=====================                  ] 54% Unzipping... android-ndk-r28c/simp
+[=====================                  ] 55% Unzipping... android-ndk-r28c/simp
+[=====================                  ] 55% Unzipping... android-ndk-r28c/CHAN
+[=======================================] 100% Unzipping... android-ndk-r28c/CHA
+
+lib/main.dart:31:20: Error: The argument type 'CardTheme' can't be assigned to the parameter type 'CardThemeData?'.
+ - 'CardTheme' is from 'package:flutter/src/material/card_theme.dart' ('/opt/hostedtoolcache/flutter/stable-3.50.4-x64/flutter/packages/flutter/lib/src/material/card_theme.dart').
+ - 'CardThemeData' is from 'package:flutter/src/material/card_theme.dart' ('/opt/hostedtoolcache/flutter/stable-3.50.4-x64/flutter/packages/flutter/lib/src/material/card_theme.dart').
+        cardTheme: CardTheme(
+                   ^
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:60:32 Unresolved reference 'REQ_SHIZUKU_PERMISSION'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:65:21 No value passed for parameter 'state'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:90:56 Unresolved reference 'installBundledShizuku'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:91:36 Unresolved reference 'openShizukuApp'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:92:64 Unresolved reference 'preparePayload'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:95:25 Unresolved reference 'startRun'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:97:33 Unresolved reference 'stopRun'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:98:66 Unresolved reference 'exportLog'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:100:67 Unresolved reference 'deviceInfo'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:101:63 Unresolved reference 'shellRun'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:109:9 Unresolved reference 'stopRun'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:155:43 Unresolved reference 'SHIZUKU_PKG'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:188:21 Unresolved reference 'SHIZUKU_FORK_NAME'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:189:28 Unresolved reference 'SHIZUKU_FORK_VERSION'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:204:39 Unresolved reference 'REQ_SHIZUKU_PERMISSION'.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:210:6 Syntax error: Missing '}.
+e: file:///tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt:696:1 Syntax error: Unclosed comment.
+Target kernel_snapshot_program failed: Exception
+
+
+FAILURE: Build completed with 2 failures.
+
+1: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':app:compileReleaseKotlin' (registered by plugin 'kotlin-android').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+==============================================================================
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':app:compileFlutterBuildRelease' (registered by plugin 'com.android.internal.application').
+> Process 'command '/opt/hostedtoolcache/flutter/stable-3.50.4-x64/flutter/bin/flutter'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+==============================================================================
+
+BUILD FAILED in 2m 10s
+Running Gradle task 'assembleRelease'...                          131.5s
+Gradle task assembleRelease failed with exit code 1
 
 ## flutter build log
