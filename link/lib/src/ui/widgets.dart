@@ -254,7 +254,7 @@ Future<T?> showAppSheet<T>({
   );
 }
 
-/// 页面切换：进入 320 毫秒、退出 260 毫秒。手机：淡入加 0.06 水平位移；电脑：只用位移。
+/// 页面切换：进入 320 毫秒、退出 260 毫秒。手机：淡入加从右侧 0.12 的水平滑入；电脑：只用位移。
 class LinkRoute<T> extends PageRouteBuilder<T> {
   LinkRoute({required WidgetBuilder builder})
       : super(
@@ -268,7 +268,7 @@ class LinkRoute<T> extends PageRouteBuilder<T> {
               reverseCurve: Curves.easeInCubic,
             );
             final slide = SlideTransition(
-              position: Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero).animate(curved),
+              position: Tween<Offset>(begin: const Offset(0.12, 0), end: Offset.zero).animate(curved),
               child: child,
             );
             if (kDesktopUi) return slide;
@@ -501,10 +501,13 @@ Future<T?> showAppDialog<T>({
 
 /// 列表项入场：淡入加轻微上移，总时长 520 毫秒，按序号错峰（每项延迟约 80 毫秒，最多到 60% 处开始）。
 class StaggerIn extends StatefulWidget {
-  const StaggerIn({super.key, required this.index, required this.child});
+  const StaggerIn({super.key, required this.index, required this.child, this.from = const Offset(0, 0.04)});
 
   final int index;
   final Widget child;
+
+  /// 进场起点（相对自身尺寸的比例），决定滑入方向。
+  final Offset from;
 
   @override
   State<StaggerIn> createState() => _StaggerInState();
@@ -539,7 +542,7 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
     return FadeTransition(
       opacity: _anim,
       child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(_anim),
+        position: Tween<Offset>(begin: widget.from, end: Offset.zero).animate(_anim),
         child: widget.child,
       ),
     );
@@ -642,6 +645,59 @@ class _ToastBubbleState extends State<_ToastBubble> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 方向性进场：从 from 方向滑入并淡入，只在挂载时播放一次（列表复用时不重复播放）。
+/// animate 为 false 时直接显示（用于历史消息，避免打开会话时整屏闪动）。
+class DirectionalIn extends StatefulWidget {
+  const DirectionalIn({
+    super.key,
+    required this.child,
+    required this.from,
+    this.animate = true,
+    this.duration = kMid,
+  });
+
+  final Widget child;
+  final Offset from;
+  final bool animate;
+  final Duration duration;
+
+  @override
+  State<DirectionalIn> createState() => _DirectionalInState();
+}
+
+class _DirectionalInState extends State<DirectionalIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+    value: widget.animate ? 0 : 1,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+    return AnimatedBuilder(
+      animation: curved,
+      builder: (context, child) => Opacity(
+        opacity: curved.value,
+        child: FractionalTranslation(translation: widget.from * (1 - curved.value), child: child),
+      ),
+      child: widget.child,
     );
   }
 }

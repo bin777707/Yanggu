@@ -172,7 +172,10 @@ class _PageStack extends StatelessWidget {
                       duration: kMid,
                       curve: Curves.easeOut,
                       child: AnimatedSlide(
-                        offset: i == index ? Offset.zero : const Offset(0, 0.025),
+                        // 方向性切换：目标页从右侧滑入（前进）或左侧滑入（后退），离开的页反向滑出。
+                        offset: i == index
+                            ? Offset.zero
+                            : (i < index ? const Offset(-1, 0) : const Offset(1, 0)),
                         duration: kMid,
                         curve: Curves.easeOutCubic,
                         child: pages[i],

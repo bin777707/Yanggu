@@ -70,7 +70,8 @@ class SettingsPage extends StatelessWidget {
       builder: (context, _) {
         final scheme = Theme.of(context).colorScheme;
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          // 底部留白读取实际底栏高度（底栏半透明浮在内容上方），确保“关于”等末尾内容能完整滑出。
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + MediaQuery.paddingOf(context).bottom),
           children: [
             const SectionTitle('身份'),
             Card(
@@ -278,6 +279,12 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.info_outline_rounded),
                     title: Text('版本 $kAppVersion（$kAppBuild）'),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  const ListTile(
+                    leading: Icon(Icons.person_outline_rounded),
+                    title: Text('制作者'),
+                    subtitle: Text('bin777707'),
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   const ListTile(

@@ -212,13 +212,15 @@ class _ChatRoomViewState extends State<ChatRoomView> {
 
   Future<void> _send() async {
     final text = _input.text;
-    if (text.trim().isEmpty || _sending) return;
+    if (text.trim().isEmpty) return;
     _input.clear();
-    // 发送后保持焦点，方便连续输入。
+    // 发送后保持焦点，方便连续输入；发送不阻塞输入，消息会先以“发送中”状态出现在列表里。
     _inputFocus.requestFocus();
     setState(() => _sending = true);
     try {
       await _c.sendText(widget.conv, text);
+    } catch (e) {
+      _snack('发送失败：$e');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -384,7 +386,11 @@ class _ChatRoomViewState extends State<ChatRoomView> {
     final brand = context.brand;
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(14);
-    return AnimatedOpacity(
+    // 新消息按发送方向进场：自己发的从右滑入，对方发的从左滑入；历史消息直接显示。
+    final recent = DateTime.now().difference(m.createdAt) < const Duration(seconds: 4);
+    return KeyedSubtree(
+      key: ValueKey(m.id),
+      child: AnimatedOpacity(
       duration: const Duration(milliseconds: 180),
       opacity: _selecting && !selected ? 0.72 : 1,
       child: AnimatedContainer(
@@ -416,11 +422,15 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                 Expanded(
                   child: IgnorePointer(
                     ignoring: _selecting,
-                    child: _Bubble(
-                      controller: _c,
-                      message: m,
-                      showSender: _isGroup,
-                      selecting: _selecting,
+                    child: DirectionalIn(
+                      animate: recent,
+                      from: Offset(m.outgoing ? 0.12 : -0.12, 0),
+                      child: _Bubble(
+                        controller: _c,
+                        message: m,
+                        showSender: _isGroup,
+                        selecting: _selecting,
+                      ),
                     ),
                   ),
                 ),
@@ -429,6 +439,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -555,8 +566,24 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                     const SizedBox(width: 6),
                     IconButton.filled(
                       tooltip: '发送',
-                      onPressed: _sending ? null : _send,
-                      icon: const Icon(Icons.send_rounded),
+                      onPressed: _send,
+                      icon: AnimatedSwitcher(
+                        duration: kFast,
+                        switchInCurve: Curves.easeOutBack,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, anim) => ScaleTransition(
+                          scale: anim,
+                          child: FadeTransition(opacity: anim, child: child),
+                        ),
+                        child: _sending
+                            ? const SizedBox(
+                                key: ValueKey('sending'),
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.send_rounded, key: ValueKey('send')),
+                      ),
                     ),
                   ],
                 ),
