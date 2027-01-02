@@ -2,10 +2,10 @@
 #define TARGET_H
 
 /* 由 collect_symbols.py 自动生成：由 nm.txt 生成
- * 内核：5.4.233-qgki-22709-g578111018ad8   _text 符号：_text=0x27c44873b50a5aeb
+ * 内核：5.4.233-qgki-22709-g578111018ad8   _text 符号：min=0xffffff8008080000
  * 未解析的符号见 symbols.json 的 missing 列表（对应值写 0，切勿当成真值）。 */
 
-#define KIMAGE_TEXT_BASE_DEFAULT 0x27c44873b50a5aebULL
+#define KIMAGE_TEXT_BASE_DEFAULT 0xffffff8008080000ULL
 
 #define P0_PAGE_OFFSET 0xffffff8000000000ULL
 #define P0_PHYS_OFFSET 0x40000000ULL
@@ -18,35 +18,35 @@
 
 #define PERF_LEAK_RETURNS_KIMAGE_BASE 1
 
-#define RANDOM_MISC_FOPS_OFF             0x-270a9b43b450adebULL
-#define ASHMEM_MISC_FOPS_OFF             0x-2558c8c0b29edb50ULL
-#define ASHMEM_FOPS_OFF                  0x-27215aabb4676ddfULL
-#define ASHMEM_IOCTL_OFF                 0x-2229664ac1800c1fULL
-#define ASHMEM_COMPAT_IOCTL_OFF          0x623176b08824a118ULL
-#define ASHMEM_MMAP_OFF                  0xace0305771ae16eULL
-#define ASHMEM_OPEN_OFF                  0x1295cf0e8899c976ULL
-#define ASHMEM_RELEASE_OFF               0x3046ac5781c94196ULL
-#define ASHMEM_SHOW_FDINFO_OFF           0x9dd700250cff0263ULL
-#define ASHMEM_READ_ITER_OFF             0x8ce2b6a76d80bc54ULL
+#define RANDOM_MISC_FOPS_OFF             0x02497da0ULL
+#define ASHMEM_MISC_FOPS_OFF             0x02c34098ULL
+#define ASHMEM_FOPS_OFF                  0x02412fd8ULL
+#define ASHMEM_IOCTL_OFF                 0x00168f58ULL
+#define ASHMEM_COMPAT_IOCTL_OFF          0x001690fcULL
+#define ASHMEM_MMAP_OFF                  0x00169174ULL
+#define ASHMEM_OPEN_OFF                  0x00169290ULL
+#define ASHMEM_RELEASE_OFF               0x0016930cULL
+#define ASHMEM_SHOW_FDINFO_OFF           0x00169314ULL
+#define ASHMEM_READ_ITER_OFF             0x00168f04ULL
 #define CONFIGFS_READ_FILE_OFF           0x00000000ULL  /* 未解析：0 = 不可用 */
 #define CONFIGFS_WRITE_BIN_FILE_OFF      0x00000000ULL  /* 未解析：0 = 不可用 */
-#define COPY_SPLICE_READ_OFF             0x25321524e27b2d86ULL
-#define NOOP_LLSEEK_OFF                  0x-629d421289e1689ULL
-#define INIT_TASK_OFF                    0x-2557eed9b29e0164ULL
-#define INIT_UTS_NS_OFF                  0x-2557ef64b29e01f4ULL
-#define EMPTY_ZERO_PAGE_OFF              0x-24dcee0bb22300c3ULL
-#define ROOT_TASK_GROUP_OFF              0x-24d92fe3b21f42a3ULL
-#define SELINUX_BLOB_SIZES_OFF           0x-26d3b257b419c5efULL
+#define COPY_SPLICE_READ_OFF             0x0052afe8ULL
+#define NOOP_LLSEEK_OFF                  0x004e2050ULL
+#define INIT_TASK_OFF                    0x02ca3e20ULL
+#define INIT_UTS_NS_OFF                  0x02ca26b0ULL
+#define EMPTY_ZERO_PAGE_OFF              0x02f0a000ULL
+#define ROOT_TASK_GROUP_OFF              0x02f1b96cULL
+#define SELINUX_BLOB_SIZES_OFF           0x02568d18ULL
 #define SELINUX_ENFORCING_OFF            0x00000000ULL  /* 未解析：0 = 不可用 */
-#define SECURITY_HOOK_HEADS_OFF          0x-26d3be6fb419d183ULL
-#define KMALLOC_CACHES_OFF               0x-26d3d64fb419e953ULL
-#define ANON_PIPE_BUF_OPS_OFF            0x-2717c34fb45dd5e7ULL
+#define SECURITY_HOOK_HEADS_OFF          0x02566fd4ULL
+#define KMALLOC_CACHES_OFF               0x025665c8ULL
+#define ANON_PIPE_BUF_OPS_OFF            0x0243efb8ULL
 #define SLIDE_RANDOM_BOOT_ID_DATA_OFF    0x00000000ULL  /* 未解析：0 = 不可用 */
-#define SLIDE_SYSCTL_BOOTID_OFF          0x-24d35d7bb2196ffbULL
-#define SLIDE_LOGGERS_0_1_OFF            0x-255d6c4bb2a37edbULL
-#define SLIDE_NFULNL_LOGGER_OFF          0x-255dca0bb2a3dc9bULL
-#define INIT_CRED_OFF                    0x-2557b0a3b29dc343ULL
-#define PANIC_SCRATCH_OFF                0x-24d96013b21f7293ULL
+#define SLIDE_SYSCTL_BOOTID_OFF          0x032e8828ULL
+#define SLIDE_LOGGERS_0_1_OFF            0x02bb3098ULL
+#define SLIDE_NFULNL_LOGGER_OFF          0x02baacd8ULL
+#define INIT_CRED_OFF                    0x02caf8fcULL
+#define PANIC_SCRATCH_OFF                0x02f1877cULL
 #define DUMP_SKIP_ZEROES_OFF             0x00000000ULL  /* 未解析：0 = 不可用 */
 
 #define SLIDE_INIT_TASK_OFF INIT_TASK_OFF

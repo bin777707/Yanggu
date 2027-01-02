@@ -1,0 +1,36 @@
+符号总数：185419，基址取自 min = 0xffffff8008080000（落在镜像范围内的符号 185419 个）
+诊断：raw_text=0xffffff8008080044 min=0xffffff8008080000 max=0xffffff800b3cf000
+  random_misc_fops_off             0x02497da0  random_fops
+  ashmem_misc_fops_off             0x02c34098  ashmem_misc
+  ashmem_fops_off                  0x02412fd8  ashmem_fops
+  ashmem_ioctl_off                 0x00168f58  ashmem_ioctl
+  ashmem_compat_ioctl_off          0x001690fc  compat_ashmem_ioctl
+  ashmem_mmap_off                  0x00169174  ashmem_mmap
+  ashmem_open_off                  0x00169290  ashmem_open
+  ashmem_release_off               0x0016930c  ashmem_release
+  ashmem_show_fdinfo_off           0x00169314  ashmem_show_fdinfo
+  ashmem_read_iter_off             0x00168f04  ashmem_read_iter
+  configfs_read_file_off           0x00000000  （缺失）
+  configfs_write_bin_file_off      0x00000000  （缺失）
+  copy_splice_read_off             0x0052afe8  generic_file_splice_read
+  noop_llseek_off                  0x004e2050  noop_llseek
+  init_task_off                    0x02ca3e20  init_task
+  init_uts_ns_off                  0x02ca26b0  init_uts_ns
+  empty_zero_page_off              0x02f0a000  empty_zero_page
+  root_task_group_off              0x02f1b96c  root_task_group
+  selinux_blob_sizes_off           0x02568d18  selinux_blob_sizes
+  selinux_enforcing_off            0x00000000  （缺失）
+  security_hook_heads_off          0x02566fd4  security_hook_heads
+  kmalloc_caches_off               0x025665c8  kmalloc_caches
+  anon_pipe_buf_ops_off            0x0243efb8  anon_pipe_buf_ops
+  slide_random_boot_id_data_off    0x00000000  （缺失）
+  slide_sysctl_bootid_off          0x032e8828  sysctl_bootid
+  slide_loggers_0_1_off            0x02bb3098  loggers
+  slide_nfulnl_logger_off          0x02baacd8  nfulnl_logger
+  init_cred_off                    0x02caf8fc  init_cred
+  panic_scratch_off                0x02f1877c  panic_blink
+  dump_skip_zeroes_off             0x00000000  （缺失）
+
+缺失 5 项：configfs_read_file_off, configfs_write_bin_file_off, selinux_enforcing_off, slide_random_boot_id_data_off, dump_skip_zeroes_off（这些功能会不可用，其余照常）
+
+已写出：docs/temporary-root/payload/out/target.h / docs/temporary-root/payload/out/registry-entry.c / docs/temporary-root/payload/out/symbols.json
