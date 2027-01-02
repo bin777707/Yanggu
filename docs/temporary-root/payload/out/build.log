@@ -1,0 +1,8 @@
+== 克隆 https://github.com/R0rt1z2/GhostLock (5.4) ==
+commit: a8c48bd
+== 安装 target ==
+== 打 registry 补丁 ==
+registry.c 已插入 1 个条目（39 行）
+== 编译 ==
+build/payload/build.log: No such file or directory (os error 2)
+使用 NDK：/usr/local/lib/android/sdk/ndk/27.3.13750724
