@@ -125,6 +125,13 @@ void FlutterWindow::HandleMethodCall(
     result->Success(flutter::EncodableValue(tray_native::IsAutostart()));
   } else if (method == "startedHidden") {
     result->Success(flutter::EncodableValue(start_hidden_));
+  } else if (method == "revealFile") {
+    // 用 ShellExecute 直接传递 /select,"路径"：Dart 的 Process.start 会对含空格的参数再加一层引号，
+    // 资源管理器因此解析失败，只会打开默认位置（文档）。
+    std::wstring path = Utf8ToWideString(args ? StringArg(*args, "path") : "");
+    std::wstring params = L"/select,\"" + path + L"\"";
+    HINSTANCE rc = ::ShellExecuteW(nullptr, L"open", L"explorer.exe", params.c_str(), nullptr, SW_SHOWNORMAL);
+    result->Success(flutter::EncodableValue(reinterpret_cast<INT_PTR>(rc) > 32));
   } else if (method == "takePaths") {
     flutter::EncodableList list;
     for (const auto& p : tray_native::g_pending_paths) {
