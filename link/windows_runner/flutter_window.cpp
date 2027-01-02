@@ -1,12 +1,22 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "tray_native.h"
-#include "utils.h"
 
 namespace {
+
+// UTF-8 转宽字符串（Windows API 需要 UTF-16）。
+std::wstring Utf8ToWideString(const std::string& text) {
+  if (text.empty()) return L"";
+  int length = ::MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0);
+  std::wstring out(static_cast<size_t>(length), L'\0');
+  ::MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), out.data(), length);
+  return out;
+}
 
 std::string StringArg(const flutter::EncodableMap& map, const char* key) {
   auto it = map.find(flutter::EncodableValue(std::string(key)));
@@ -82,8 +92,8 @@ void FlutterWindow::HandleMethodCall(
     tray_native::Flash();
     result->Success();
   } else if (method == "notify") {
-    std::wstring title = Utf8ToWide(args ? StringArg(*args, "title") : "");
-    std::wstring body = Utf8ToWide(args ? StringArg(*args, "body") : "");
+    std::wstring title = Utf8ToWideString(args ? StringArg(*args, "title") : "");
+    std::wstring body = Utf8ToWideString(args ? StringArg(*args, "body") : "");
     tray_native::Notify(title, body);
     result->Success();
   } else if (method == "setAutostart") {
