@@ -1,0 +1,43 @@
+# xie build log · run 53252659931 · 2027-01-02T05:13:25Z
+# flutter: Flutter 3.50.4 • channel stable • https://github.com/flutter/flutter.git Framework • revision fd84ba6db8 (2 weeks ago) • 2026-12-18 15:50:26 -0800 
+
++ flutter --version
+Flutter 3.50.4 • channel stable • https://github.com/flutter/flutter.git
+Framework • revision fd84ba6db8 (2 weeks ago) • 2026-12-18 15:50:26 -0800
+Engine • hash 6aa67838bbe1e919781ec2a6ce134be17d726f7e (revision 9cd60c2018) (17 days ago) • 2026-12-15 23:03:13.000Z
+Tools • Dart 3.14.4 • DevTools 2.61.0
++ flutter create --platforms=android --org com.yanggu --project-name xie /tmp/app
+Creating project ../../../../../tmp/app...
+Got dependencies in `../../../../../tmp/app`.
+Wrote 35 files.
+
+All done!
+You can find general documentation for Flutter at: https://docs.flutter.dev/
+Detailed API documentation is available at: https://api.flutter.dev/
+If you prefer video documentation, consider: https://www.youtube.com/c/flutterdev
+
+In order to run your application, type:
+
+  $ cd ../../../../../tmp/app
+  $ flutter run
+
+Your application code is in ../../../../../tmp/app/lib/main.dart.
+
++ rm -rf /tmp/app/lib
++ cp -r xie/lib /tmp/app/lib
++ cp xie/pubspec.yaml /tmp/app/pubspec.yaml
++ cp xie/android/app/src/main/AndroidManifest.xml /tmp/app/android/app/src/main/AndroidManifest.xml
++ mkdir -p /tmp/app/android/app/src/main/kotlin/com/yanggu/xie
++ cp xie/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt /tmp/app/android/app/src/main/kotlin/com/yanggu/xie/MainActivity.kt
++ mkdir -p /tmp/app/android/app/src/main/res/xml
++ cp xie/android/app/src/main/res/xml/file_paths.xml /tmp/app/android/app/src/main/res/xml/file_paths.xml
++ mkdir -p /tmp/app/assets/payload /tmp/app/assets/shizuku
+++ find /tmp/gl -type f -name preload
+++ head -1
++ PRELOAD=
++ test -s ''
++ echo 'payload preload not found'
+payload preload not found
++ exit 1
+
+## flutter build log
