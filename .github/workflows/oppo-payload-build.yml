@@ -81,69 +81,63 @@ jobs:
           rm -f "$OUT/nm.txt" "$OUT/kallsyms.log"
 
           {
-            echo "=== pip ==="
-            python3 -m pip install --quiet --upgrade pip
-            python3 -m pip install --quiet vmlinux-to-elf
-            echo "vmlinux-to-elf: $(command -v vmlinux-to-elf) / ver $(python3 -m pip show vmlinux-to-elf 2>/dev/null | awk '/^Version/{print $2}')"
-            echo "nm: $(command -v nm)  file: $(command -v file)"
-
-            echo "=== vmlinux-to-elf ==="
-            vmlinux-to-elf "$WORK/Image" "$WORK/vmlinux.elf" || echo "vmlinux-to-elf rc=$?"
-            if [ ! -s "$WORK/vmlinux.elf" ]; then
-              echo "重试：--kallsyms"
-              vmlinux-to-elf --kallsyms "$WORK/Image" "$WORK/vmlinux.elf" || echo "retry rc=$?"
-            fi
-            ls -l "$WORK/vmlinux.elf" 2>&1 || true
-            file "$WORK/vmlinux.elf" 2>&1 || true
-
-            echo "=== 抽取符号 ==="
+            echo "=== 1. 自研 kallsyms 解析器（基址取自镜像里的 kallsyms_relative_base，不猜）==="
             ok=0
-            if kallsyms-finder "$WORK/Image" --output "$WORK/syms.raw" \
-                 >"$WORK/kf.stdout" 2>"$WORK/kf.stderr"; then
-              echo "kallsyms-finder 成功（stderr $(wc -l < "$WORK/kf.stderr") 行）"
-              tail -6 "$WORK/kf.stderr" | sed 's/^/  | /'
-              awk 'NF>=3 {printf "%s\t0x%s\n", $3, $1}' "$WORK/syms.raw" > "$WORK/nm.txt"
-              echo "kallsyms-finder -> $(wc -l < "$WORK/nm.txt") 个符号"
-              [ -s "$WORK/nm.txt" ] && ok=1
+            if python3 docs/temporary-root/payload/kallsyms_extract.py "$WORK/Image" -o "$WORK/nm.txt"; then
+              n=$(wc -l < "$WORK/nm.txt")
+              echo "kallsyms_extract -> $n 个符号"
+              [ "$n" -gt 1000 ] && ok=1
             else
-              echo "kallsyms-finder 失败，尾部："
-              tail -12 "$WORK/kf.stderr" 2>/dev/null | sed 's/^/  | /'
+              echo "kallsyms_extract 失败，走回退路线"
             fi
-            if [ "$ok" -eq 0 ] && [ -s "$WORK/vmlinux.elf" ]; then
-              echo "退回 nm(vmlinux.elf)"
-              if nm -n "$WORK/vmlinux.elf" > "$WORK/nm.raw"; then
-                awk 'NF>=3 {print $3"\t"$1}' "$WORK/nm.raw" > "$WORK/nm.txt"
-                echo "nm -> $(wc -l < "$WORK/nm.txt") 个符号"
+
+            if [ "$ok" -eq 0 ]; then
+              echo "=== 2. 安装 vmlinux-to-elf（回退路线才需要）==="
+              python3 -m pip install --quiet --upgrade pip
+              python3 -m pip install --quiet vmlinux-to-elf
+              echo "ver $(python3 -m pip show vmlinux-to-elf 2>/dev/null | awk '/^Version/{print $2}')"
+
+              echo "=== 3. kallsyms-finder（直接输出符号表）==="
+              if kallsyms-finder "$WORK/Image" --output "$WORK/syms" \
+                   >"$WORK/kf.stdout" 2>"$WORK/kf.stderr"; then
+                tail -5 "$WORK/kf.stderr" | sed 's/^/  | /'
+                awk 'NF>=3 {printf "%s\t0x%s\n", $3, $1}' "$WORK/syms.kallsyms" > "$WORK/nm.txt"
+                echo "kallsyms-finder -> $(wc -l < "$WORK/nm.txt") 个符号"
                 [ -s "$WORK/nm.txt" ] && ok=1
               else
-                echo "nm 失败 rc=$?"
+                echo "kallsyms-finder 失败："
+                tail -12 "$WORK/kf.stderr" 2>/dev/null | sed 's/^/  | /'
               fi
-            fi
-            if [ "$ok" -eq 0 ] && [ -s "$WORK/vmlinux.elf" ]; then
-              echo "退回 elf_symbols.py"
-              python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" \
-                || echo "elf_symbols rc=$?"
-              [ -s "$WORK/nm.txt" ] && ok=1
+
+              if [ "$ok" -eq 0 ]; then
+                echo "=== 4. vmlinux-to-elf 重建 ELF + nm ==="
+                vmlinux-to-elf "$WORK/Image" "$WORK/vmlinux.elf" || echo "vmlinux-to-elf rc=$?"
+                file "$WORK/vmlinux.elf" 2>&1 || true
+                if [ -s "$WORK/vmlinux.elf" ]; then
+                  if nm -n "$WORK/vmlinux.elf" > "$WORK/nm.raw"; then
+                    awk 'NF>=3 {print $3"\t"$1}' "$WORK/nm.raw" > "$WORK/nm.txt"
+                    [ -s "$WORK/nm.txt" ] && ok=1
+                  fi
+                  echo "nm -> $(wc -l < "$WORK/nm.txt" 2>/dev/null || echo 0) 个符号"
+                fi
+              fi
             fi
 
             echo "=== 关键符号抽样 ==="
             grep -E "^(_text|_stext|stext|init_task|init_cred|ashmem_fops|ashmem_misc|selinux_enforcing)[[:space:]]" \
               "$WORK/nm.txt" 2>/dev/null | head -15 || echo "(无匹配)"
-            echo "=== 头 5 行 ==="
-            head -5 "$WORK/nm.txt" 2>/dev/null || true
-            echo "=== 尾 3 行 ==="
-            tail -3 "$WORK/nm.txt" 2>/dev/null || true
+            echo "=== 头 3 行 / 尾 2 行 ==="
+            head -3 "$WORK/nm.txt" 2>/dev/null || true
+            tail -2 "$WORK/nm.txt" 2>/dev/null || true
             echo "ok=$ok"
           } 2>&1 | tee "$LOG"
 
           {
             echo "# 符号总数：$(wc -l < "$WORK/nm.txt" 2>/dev/null || echo 0)"
-            echo "# 前 5 行 / 末 3 行"
             head -5 "$WORK/nm.txt" 2>/dev/null
-            tail -3 "$WORK/nm.txt" 2>/dev/null
+            grep -E "^(_text|_stext|init_task|init_cred|ashmem_fops|ashmem_misc|selinux_)[[:space:]]" \
+              "$WORK/nm.txt" 2>/dev/null | head -20
           } > "$OUT/nm-sample.txt" 2>/dev/null || true
-          grep -E "^(_text|_stext|init_task|init_cred|ashmem_fops|ashmem_misc|selinux_)[[:space:]]" \
-            "$WORK/nm.txt" 2>/dev/null | head -20 >> "$OUT/nm-sample.txt" || true
           cp -f "$LOG" "$OUT/kallsyms.log" 2>/dev/null || true
 
           if [ ! -s "$WORK/nm.txt" ]; then
@@ -156,7 +150,7 @@ jobs:
           echo "_text=$TB"
           case "$TB" in
             ffffff*|ffffffff*) echo "基址形态正常" ;;
-            *) echo "::warning::_text=$TB 不像内核地址，后面会由 collect_symbols.py 复核" ;;
+            *) echo "::warning::_text=$TB 不像内核地址" ;;
           esac
 
       - name: 生成 target.h / registry 条目
