@@ -1,0 +1,66 @@
+name: wacown-pgim10 build (CVE-2026-99491)
+
+# Builds R0rt1z2/CVE-2026-99491 ("wacown") with the hand-authored PGIM10
+# target profile (5.4.233-qgki-22709-g578111018ad8) and uploads the static
+# aarch64 binary + the profile header as an artifact.
+#
+# Manual only: calibration of the two perf return-address offsets needs the
+# device, so this is re-run by hand after every profile tweak.
+
+on:
+  workflow_dispatch:
+    inputs:
+      perf_ret_setuid_off:
+        description: "override perf_ret_setuid_off (hex, offset from image base)"
+        required: false
+        default: ""
+      perf_ret_wrapper_off:
+        description: "override perf_ret_wrapper_off (hex, offset from image base)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Regenerate profile from the real kallsyms table
+        run: |
+          cd docs/temporary-root/wacown
+          cp ../payload/out/nm.txt.gz .
+          args=""
+          if [ -n "${{ inputs.perf_ret_setuid_off }}" ]; then
+            args="$args --perf-ret-setuid-off ${{ inputs.perf_ret_setuid_off }}"
+          fi
+          if [ -n "${{ inputs.perf_ret_wrapper_off }}" ]; then
+            args="$args --perf-ret-wrapper-off ${{ inputs.perf_ret_wrapper_off }}"
+          fi
+          python3 gen_profile.py --nm nm.txt.gz --out pgim10.h $args
+
+      - name: Build with NDK
+        env:
+          ANDROID_NDK_LATEST_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d /usr/local/lib/android/sdk/ndk/* | tail -1)}"
+          echo "NDK=$NDK"
+          NDK="$NDK" OUT_DIR="$PWD/docs/temporary-root/wacown/out" \
+            bash docs/temporary-root/wacown/build_wacown.sh
+
+      - name: Show result
+        run: |
+          ls -l docs/temporary-root/wacown/out/
+          cat docs/temporary-root/wacown/out/wacown.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wacown-pgim10-${{ github.run_id }}
+          path: |
+            docs/temporary-root/wacown/out/wacown
+            docs/temporary-root/wacown/out/pgim10.h
+            docs/temporary-root/wacown/out/wacown.sha256
+          if-no-files-found: error
