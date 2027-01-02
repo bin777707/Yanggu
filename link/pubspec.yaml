@@ -1,7 +1,7 @@
 name: link
 description: "涟 Link：局域网点对点聊天与文件传输（Flutter），内置 Link 原生引擎、LanChat 兼容引擎与子网探测。"
 publish_to: "none"
-version: 0.2.6+8
+version: 0.2.7+9
 
 environment:
   sdk: ^3.7.0
