@@ -1,4 +1,4 @@
-# xie build log · run 53254030301 · 2027-01-02T05:30:07Z
+# xie build log · run 53254668403 · 2027-01-02T05:36:17Z
 # flutter: Flutter 3.50.4 • channel stable • https://github.com/flutter/flutter.git Framework • revision fd84ba6db8 (2 weeks ago) • 2026-12-18 15:50:26 -0800 
 
 + gh run download 53246869503 -R bin777707/Yanggu -n ghostlock54-pgim10-53246869503 -D /tmp/gl
@@ -16,7 +16,7 @@
 + cp /tmp/gl/unz/ghostlock-pgim10-v1.0.0/bin/preload /tmp/gl/payload/preload
 + chmod 755 /tmp/gl/payload/preload
 + ls -l /tmp/gl/payload/preload
--rwxr-xr-x 1 runner runner 5548360 Jan  2 05:26 /tmp/gl/payload/preload
+-rwxr-xr-x 1 runner runner 5548360 Jan  2 05:33 /tmp/gl/payload/preload
 + sha256sum /tmp/gl/payload/preload
 9ebc389f84be489aa365d5cc27d7d1e8b4de0e17890a7f084a47368978215a97  /tmp/gl/payload/preload
 + flutter --version
@@ -58,13 +58,13 @@ Your application code is in ../../../../../tmp/app/lib/main.dart.
 + ls -l /tmp/app/assets/payload /tmp/app/assets/shizuku
 /tmp/app/assets/payload:
 total 5428
--rw-r--r-- 1 runner runner      60 Jan  2 05:27 VERSION
--rw-r--r-- 1 runner runner    1446 Jan  2 05:27 ionstack-pgim10.conf
--rwxr-xr-x 1 runner runner 5548360 Jan  2 05:27 preload
+-rw-r--r-- 1 runner runner      60 Jan  2 05:33 VERSION
+-rw-r--r-- 1 runner runner    1446 Jan  2 05:33 ionstack-pgim10.conf
+-rwxr-xr-x 1 runner runner 5548360 Jan  2 05:33 preload
 
 /tmp/app/assets/shizuku:
 total 8204
--rw-r--r-- 1 runner runner 8399903 Jan  2 05:27 shizuku-next.apk
+-rw-r--r-- 1 runner runner 8399903 Jan  2 05:33 shizuku-next.apk
 + python3 -
 --- build.gradle.kts ---
 plugins {
@@ -180,9 +180,9 @@ Analyzing app...
   error • Undefined name 'find'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:28:12 • undefined_identifier
   error • Undefined name 'findsOneWidget'. Try correcting the name to one that is defined, or defining the name • test/widget_test.dart:28:28 • undefined_identifier
 
-22 issues found. (ran in 3.9s)
+22 issues found. (ran in 3.7s)
 + true
-+ flutter build apk --release
++ flutter build apk --release --target-platform android-arm64
 Running Gradle task 'assembleRelease'...                        
 Loading package information...                                                  
 Loading local repository...                                                     
@@ -278,7 +278,21 @@ Loading local repository...
 
 Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 3440 bytes (99.8% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
 Caught exception: Already watching path: /tmp/app/android
-Running Gradle task 'assembleRelease'...                          178.1s
-✓ Built build/app/outputs/flutter-apk/app-release.apk (55.5MB)
+Running Gradle task 'assembleRelease'...                          139.7s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (24.6MB)
++ mkdir -p /home/runner/work/Yanggu/Yanggu/out
++ cp /tmp/app/build/app/outputs/flutter-apk/app-release.apk /home/runner/work/Yanggu/Yanggu/out/颉-xie-1.0.0.apk
++ sha256sum /home/runner/work/Yanggu/Yanggu/out/颉-xie-1.0.0.apk
++ tee /home/runner/work/Yanggu/Yanggu/out/sha256.txt
+3541c23d6186c6c538f7737efe49a3de9cdd63c73919278e6915b4593140841d  /home/runner/work/Yanggu/Yanggu/out/颉-xie-1.0.0.apk
++ ls -l /home/runner/work/Yanggu/Yanggu/out
+total 24048
+-rw-r--r-- 1 runner runner      120 Jan  2 05:36 sha256.txt
+-rw-r--r-- 1 runner runner 24620778 Jan  2 05:36 颉-xie-1.0.0.apk
++ TAG=xie-v1.0.0-r53254668403
++ gh release view xie-v1.0.0-r53254668403 -R bin777707/Yanggu
++ true
++ gh release create xie-v1.0.0-r53254668403 /home/runner/work/Yanggu/Yanggu/out/颉-xie-1.0.0.apk#颉-xie-1.0.0.apk /home/runner/work/Yanggu/Yanggu/out/sha256.txt#sha256.txt -R bin777707/Yanggu --title '颉 · 临时 Root 启动器 v1.0.0 (xie-v1.0.0-r53254668403)' --notes 'Flutter UI + 内置 Shizuku-Next(v14.0.49-next) + 本机标定的 GhostLock 5.4 载荷（PGIM10 / 5.4.233-qgki-22709-g578111018ad8）。首次运行前请先卸载官方 Shizuku。失败请在 App 内『导出诊断包到 Download』。'
+https://github.com/bin777707/Yanggu/releases/tag/xie-v1.0.0-r53254668403
 
 ## flutter build log
