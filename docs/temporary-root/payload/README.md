@@ -108,6 +108,52 @@ adb shell /data/local/tmp/ghostlock54 -f /data/local/tmp/kernelsu.ko -s
 
 ---
 
+## 4. 本机的实际标定结果（2027-01-02 实跑）
+
+`symbols.json` / `target.h` 里的 30 个字段现在是这样来的（`_text = 0xffffff8008080000`，
+符号表 189,384 条，从 OTA 的 `boot.img` 内核里直接解出）：
+
+| 字段 | 值 | 来源 |
+| --- | --- | --- |
+| `ashmem_*`（9 项） | 0x00168f04 ~ 0x02c34098 | 符号真名直取 |
+| `random_misc_fops` / `copy_splice_read` / `noop_llseek` | 0x02497da0 / 0x0052afe8 / 0x004e2050 | 符号真名直取 |
+| `init_task` / `init_cred` / `init_uts_ns` | 0x02ca3e20 / 0x02caf8fc / 0x02ca26b0 | 符号真名直取 |
+| `empty_zero_page` / `root_task_group` | 0x02f0a000 / 0x02f1b96c | 符号真名直取 |
+| `selinux_blob_sizes` / `security_hook_heads` / `kmalloc_caches` / `anon_pipe_buf_ops` | 0x02568d18 / 0x02566fd4 / 0x025665c8 / 0x0243efb8 | 符号真名直取 |
+| `loggers` / `nfulnl_logger` | 0x02bb3098 / 0x02baacd8 | 符号真名直取 |
+| `selinux_enforcing` | **0x02f09001** = `selinux_state + 1` | 5.4 没有 `selinux_enforcing` 这个全局变量了，开关是 `struct selinux_state.enforcing`（`CONFIG_SECURITY_SELINUX_DEVELOP=y` 时为第 2 个字节） |
+| `slide_random_boot_id_data` | **0x032e8828** = `sysctl_bootid` | `drivers/char/random.c` 里 `static char sysctl_bootid[16]`，就是 boot_id 的数据缓冲区 |
+| `slide_sysctl_bootid` | **0x02d1c2f8** = `random_table + 5*64 + 8` | boot_id 那条 `ctl_table` 的 `.data` 字段（`random_table[5]`，`struct ctl_table` 在 5.4 是 64 字节、`.data` 在第 8 字节）——**属推算，见下面风险 ①** |
+| `dump_skip_zeroes`（被当作 scratch 基址） | **0x0334c000** | 本机 `CONFIG_PROC_VMCORE=n`，`dump_skip_zeroes` 不存在；改为在 `.bss` 里挑一块页对齐、后面连着 `__bss_stop` 的 3 页尾部填充（0x0334c000~0x0334efff）当 scratch |
+| `panic_scratch` | 0x02f1877c = `panic_blink` | 本机没有 `panic_scratch`；这个字段在本版代码里其实用不到（都被 `target.h` 的宏覆盖了），留一个真·可写 `.bss` 变量而不是 `.text` 上的假地址 |
+| `configfs_read_file` / `configfs_write_bin_file` | 0 | 这版 GhostLock 源码里这两个宏**根本没被引用**（只在 `config.h` 定义），填 0 不影响；LTO 也把它们内联掉了 |
+
+### 运行时还能改：`out/ionstack-pgim10.conf`
+
+`GhostLock` 启动时读 `IONSTACK_CONFIG` 或 `/data/local/tmp/ionstack.conf`，逐项覆盖 `g_ksym`。
+所以**任何一项偏移你觉得不对，不用重新编译**：
+
+```bash
+adb push out/ionstack-pgim10.conf /data/local/tmp/ionstack.conf
+adb shell /data/local/tmp/ghostlock54 --leak-only      # 改完再跑
+```
+
+### 四个必须提醒的风险点
+
+1. **`slide_sysctl_bootid` 是推算值**。任意读原语靠它把 `boot_id` 的 `.data` 指针改掉；
+   我尝试从镜像里按内容直接定位（找「值等于 `sysctl_bootid` 地址、maxlen=16、mode=0444」的 8 字节），
+   但这颗 PIE/LTO 镜像里没找到，只能退到「`random_table` + 第 5 条」的算法。
+   **判断方法**：跑 `--leak-only`，如果日志里 `bootid` 那段读不出变化（`lo/hi` 一直是原值），就是这里不对；
+   把 `random_table` 附近的条目按 64 字节步进试 `+8/+16/+24...`，或用 `ionstack.conf` 覆盖。
+2. **`kernel_phys_load` 仍是 5.4 参考值 `0x40080000`**（见上一节第 1 条）。
+3. **`P0_PAGE_OFFSET` / `DIRECT_MAP_*` 沿用上游 5.4 目标的常量**（`0xffffff8000000000` 起）。
+   实测这颗内核的页指针形态是 `0xffffffc0xxxxxxxx`（39 位 VA，`CONFIG_ARM64_VA_BITS=39`），
+   如果 stage 卡在 `vmemmap` / `p0 alias` 上，第一件事就是把这几项改成 39 位布局后重编。
+4. **scratch 区是「.bss 尾部填充」**，正常内核不会碰它；但如果某次构建里 `__bss_stop` 前那 3 页被新对象占用，
+   现象会是奇怪的内存损坏而不是直接崩溃——换 `dump_skip_zeroes_off` 到别的页即可。
+
+---
+
 ## 4. 风险与边界
 
 - 这是**利用内核漏洞提权**的代码，只在你自己持有、且已备份数据的设备上测试；写错偏移可能直接 kernel panic 重启（临时 Root 的好处是重启即恢复）。
