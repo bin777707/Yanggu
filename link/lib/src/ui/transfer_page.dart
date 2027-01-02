@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../model.dart';
+import '../nearby.dart';
 import '../theme.dart';
 import 'nearby_sheet.dart';
 import 'widgets.dart';
@@ -193,6 +194,11 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                       : const Icon(Icons.refresh_rounded),
                 ),
                 IconButton(
+                  tooltip: '数字辅助码',
+                  onPressed: () => showPairSheet(context, _c),
+                  icon: const Icon(Icons.pin_rounded),
+                ),
+                IconButton(
                   tooltip: '手动连接',
                   onPressed: () => showManualConnectDialog(context, _c),
                   icon: const Icon(Icons.add_link_rounded),
@@ -216,11 +222,12 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                       icon: const Icon(Icons.pin_rounded, size: 18),
                       label: const Text('仍然搜不到？用数字辅助搜索'),
                     ),
-                    TextButton.icon(
-                      onPressed: () => showNearbySheet(context, _c),
-                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                      label: const Text('扫码或热点直连'),
-                    ),
+                    if (NearbyBridge.supported)
+                      TextButton.icon(
+                        onPressed: () => showNearbySheet(context, _c),
+                        icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
+                        label: const Text('热点直连与蓝牙'),
+                      ),
                   ],
                 ),
               )

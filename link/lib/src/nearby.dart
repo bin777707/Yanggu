@@ -34,12 +34,6 @@ class NearbyBridge {
     return statuses.values.every((s) => s.isGranted || s.isLimited);
   }
 
-  static Future<bool> requestCameraPermission() async {
-    if (!(Platform.isAndroid || Platform.isIOS)) return false;
-    final status = await Permission.camera.request();
-    return status.isGranted;
-  }
-
   static Future<bool> startBle(String ip, int port) async {
     if (!supported) return false;
     try {

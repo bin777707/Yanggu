@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'model.dart';
 
 /// 默认协议优先级：Link 最先，其次 LocalSend，最后 LanChat。
-const List<String> kDefaultProtocolOrder = [kProtoLink, kProtoLocalSend, kProtoLanChat];
+const List<String> kDefaultProtocolOrder = [kProtoLink, kProtoLocalSend];
 
 class LinkSettings {
   LinkSettings({
@@ -180,7 +180,7 @@ class LinkSettings {
       winLandscape: _rectOf(j['winLandscape']),
       winPortrait: _rectOf(j['winPortrait']),
       winLastMode: j['winLastMode'] == 'landscape' ? 'landscape' : 'portrait',
-      protocolOrder: _strList(j['protocolOrder']) ?? fallback.protocolOrder,
+      protocolOrder: _normOrder(_strList(j['protocolOrder'])) ?? fallback.protocolOrder,
       vpnCompat: j['vpnCompat'] as bool? ?? fallback.vpnCompat,
       extraSubnets: _strList(j['extraSubnets']) ?? fallback.extraSubnets,
       savedPeers: _strList(j['savedPeers']) ?? fallback.savedPeers,
@@ -190,6 +190,20 @@ class LinkSettings {
       launchAtLogin: j['launchAtLogin'] as bool? ?? fallback.launchAtLogin,
       startMinimized: j['startMinimized'] as bool? ?? fallback.startMinimized,
     );
+  }
+
+  /// 规范化协议优先级：LanChat 已并入 Link，旧配置中的 lanchat 折叠为 link；去重；补齐缺失的协议。
+  static List<String>? _normOrder(List<String>? v) {
+    if (v == null) return null;
+    final out = <String>[];
+    for (final p in v) {
+      final q = p == kProtoLanChat ? kProtoLink : p;
+      if ((q == kProtoLink || q == kProtoLocalSend) && !out.contains(q)) out.add(q);
+    }
+    for (final d in kDefaultProtocolOrder) {
+      if (!out.contains(d)) out.add(d);
+    }
+    return out;
   }
 
   static List<String>? _strList(Object? v) =>

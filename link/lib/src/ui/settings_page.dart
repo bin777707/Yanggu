@@ -68,6 +68,7 @@ class SettingsPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
@@ -221,9 +222,9 @@ class SettingsPage extends StatelessWidget {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.qr_code_2_rounded),
-                    title: const Text('二维码配对与热点直连'),
-                    subtitle: const Text('扫码交换地址；Android 可开启热点，绕开 AP 隔离'),
+                    leading: const Icon(Icons.wifi_tethering_rounded),
+                    title: const Text('热点直连与蓝牙'),
+                    subtitle: const Text('Android 可开启热点，绕开 AP 隔离；蓝牙仅交换地址线索'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => showNearbySheet(context, controller),
                   ),
@@ -256,13 +257,18 @@ class SettingsPage extends StatelessWidget {
                         height: 72,
                         clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          // 背景：深色模式黑、浅色模式白；字形跟随主题色。
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black
+                              : Colors.white,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(12),
                           child: Image.asset(
-                            'assets/icon/app_icon.png',
+                            'assets/icon/app_glyph_mask.png',
+                            color: scheme.primary,
+                            colorBlendMode: BlendMode.srcIn,
                             fit: BoxFit.contain,
                           ),
                         ),
@@ -841,7 +847,7 @@ class _PaletteChip extends StatelessWidget {
 
 /// 协议优先级：同一设备有多个连接方式时，按从上到下的顺序尝试，失败后换下一个。
 Future<void> _editProtocolOrder(BuildContext context, LinkController c) async {
-  // LanChat 已并入 Link，不在列表中显示；保存时仍保留在末尾供内部回退使用。
+  // LanChat 已并入 Link，不在列表中显示（设置读取时已折叠为 Link）。
   final order = c.settings.protocolOrder.where((p) => p != kProtoLanChat).toList();
   final result = await showDialog<List<String>>(
     context: context,
@@ -897,7 +903,7 @@ Future<void> _editProtocolOrder(BuildContext context, LinkController c) async {
       ),
     ),
   );
-  if (result != null) await c.updateSettings(protocolOrder: [...result, kProtoLanChat]);
+  if (result != null) await c.updateSettings(protocolOrder: result);
 }
 
 /// 通用的字符串列表编辑框：添加（经过校验）、删除。点保存返回新列表，取消返回 null。

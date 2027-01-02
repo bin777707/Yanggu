@@ -22,7 +22,8 @@ void main() {
       jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>,
       fallback,
     );
-    expect(back.protocolOrder, [kProtoLanChat, kProtoLink]);
+    // LanChat 已并入 Link：旧配置中的 lanchat 折叠为 link，不再重复出现。
+    expect(back.protocolOrder, [kProtoLink, kProtoLocalSend]);
     expect(back.vpnCompat, isFalse);
     expect(back.extraSubnets, ['10.1.2.0/24']);
     expect(back.savedPeers, ['192.168.1.5:53320']);
@@ -39,8 +40,8 @@ void main() {
     expect(back.preferredProtocols, isEmpty);
   });
 
-  test('默认协议顺序为 Link、LocalSend、LanChat', () {
-    expect(kDefaultProtocolOrder, [kProtoLink, kProtoLocalSend, kProtoLanChat]);
+  test('默认协议顺序为 Link、LocalSend', () {
+    expect(kDefaultProtocolOrder, [kProtoLink, kProtoLocalSend]);
   });
 
   test('CIDR 解析：合法网段通过，过大或格式错误被拒绝', () {
