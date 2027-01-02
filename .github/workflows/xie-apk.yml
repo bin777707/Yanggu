@@ -13,11 +13,12 @@ on:
   push:
     paths:
       - "xie/**"
+      - "!xie/.ci/**"
       - ".github/workflows/xie-apk.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 env:
@@ -60,8 +61,10 @@ jobs:
           cache: true
 
       - name: Scaffold flutter project and overlay our sources
+        shell: bash
         run: |
-          set -eux
+          exec > >(tee -a /tmp/xie-build.log) 2>&1
+          set -euxo pipefail
           flutter --version
           flutter create --platforms=android --org com.yanggu --project-name xie /tmp/app
           rm -rf /tmp/app/lib
@@ -88,8 +91,10 @@ jobs:
           ls -l /tmp/app/assets/payload /tmp/app/assets/shizuku
 
       - name: Patch android/app/build.gradle.kts (Shizuku API + minSdk)
+        shell: bash
         run: |
-          set -eux
+          exec > >(tee -a /tmp/xie-build.log) 2>&1
+          set -euxo pipefail
           python3 - <<'PY'
           import pathlib, re
 
@@ -114,8 +119,10 @@ jobs:
           PY
 
       - name: Build release APK
+        shell: bash
         run: |
-          set -eux
+          exec > >(tee -a /tmp/xie-build.log) 2>&1
+          set -euxo pipefail
           cd /tmp/app
           flutter pub get
           flutter analyze --no-fatal-infos || true
@@ -136,3 +143,25 @@ jobs:
             out/颉-xie-1.0.0.apk
             out/sha256.txt
           if-no-files-found: error
+
+      - name: Publish build log back to the branch
+        if: always()
+        shell: bash
+        run: |
+          set -xo pipefail
+          mkdir -p xie/.ci
+          {
+            echo "# xie build log · run ${GITHUB_RUN_ID} · $(date -u +%FT%TZ)"
+            echo "# flutter: $(flutter --version 2>&1 | head -2 | tr '\n' ' ')"
+            echo
+            cat /tmp/xie-build.log 2>/dev/null || echo "(no log captured)"
+            echo
+            echo "## flutter build log"
+            tail -n 400 /tmp/app/build.log 2>/dev/null || true
+          } > xie/.ci/last-build.log
+          wc -l xie/.ci/last-build.log
+          git config user.name "xie-ci"
+          git config user.email "xie-ci@users.noreply.github.com"
+          git add -f xie/.ci/last-build.log
+          git commit -m "chore(xie): CI build log (run ${GITHUB_RUN_ID})" || echo "nothing to commit"
+          git push || echo "push failed"
