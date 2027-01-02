@@ -1,0 +1,23 @@
+name: xie
+description: 颉 —— OPPO K10 Pro 5G (PGIM10) 临时 Root 启动器
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 只为了 FileProvider/Intent 便捷，Flutter 模板本身已带 androidx.core
+  flutter_localizations:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/payload/
+    - assets/shizuku/
