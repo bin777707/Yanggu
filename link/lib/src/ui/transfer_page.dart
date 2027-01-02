@@ -5,7 +5,6 @@ import '../controller.dart';
 import '../model.dart';
 import '../nearby.dart';
 import '../theme.dart';
-import 'nearby_sheet.dart';
 import 'widgets.dart';
 
 /// 传输模式（文件对接）：接收状态、附近设备、传输记录合并在同一页，交互参考 LocalSend。
@@ -211,13 +210,6 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                     const SizedBox(height: 4),
                     Text('找不到对方？试试右上角的“手动连接”',
                         style: TextStyle(color: scheme.outline, fontSize: 12)),
-                    const SizedBox(height: 8),
-                    if (NearbyBridge.supported)
-                      TextButton.icon(
-                        onPressed: () => showNearbySheet(context, _c),
-                        icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
-                        label: const Text('热点直连与蓝牙'),
-                      ),
                   ],
                 ),
               )

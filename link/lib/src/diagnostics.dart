@@ -82,8 +82,7 @@ Future<List<DiagItem>> runDiagnostics({
     null,
     '1) 两台设备连接同一个 Wi-Fi，且访客网络未开启“AP 隔离”；'
         '2) 允许 Link 通过 Windows 防火墙 / Android 网络权限；'
-        '3) 在“设置 → 手动连接”输入对方 IP；'
-        '4) 实在不行，用一台手机开热点，让另一台连接它。',
+        '3) 在“设置 → 手动连接”输入对方 IP。',
   ));
 
   return items;

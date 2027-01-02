@@ -11,7 +11,6 @@ import '../netinfo.dart';
 import '../nearby.dart';
 import '../theme.dart';
 import '../window_keeper.dart';
-import 'nearby_sheet.dart';
 import 'transfer_page.dart';
 import 'widgets.dart';
 
@@ -222,14 +221,6 @@ class SettingsPage extends StatelessWidget {
             Card(
               child: Column(
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.wifi_tethering_rounded),
-                    title: const Text('热点直连与蓝牙'),
-                    subtitle: const Text('Android 可开启热点，绕开 AP 隔离；蓝牙仅交换地址线索'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => showNearbySheet(context, controller),
-                  ),
-                  const Divider(height: 1, indent: 16, endIndent: 16),
                   SwitchListTile(
                     secondary: const Icon(Icons.bluetooth_searching_rounded),
                     title: const Text('蓝牙近场发现'),
@@ -284,7 +275,7 @@ class SettingsPage extends StatelessWidget {
                   const ListTile(
                     leading: Icon(Icons.person_outline_rounded),
                     title: Text('制作者'),
-                    subtitle: Text('bin777707'),
+                    subtitle: Text('HongbinZ'),
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   const ListTile(

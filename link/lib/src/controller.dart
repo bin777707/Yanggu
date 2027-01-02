@@ -108,9 +108,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
 
   bool get bleEnabled => _settings.bleEnabled;
 
-  /// 本机开启的热点（ssid 与密码）；未开启时为 null。
-  Map<String, String>? hotspot;
-
 
   Timer? _tickTimer;
 
@@ -218,24 +215,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
     if (d != null && d.id != identity.id && d.id != cachedLsFingerprint) onDeviceSeen(d);
   }
 
-  // ---------------------------------------------------------------- 近场：热点
-
-
-  /// 开启本机热点（仅 Android）。返回 SSID 与密码，由用户手动在对方设备上加入。
-  Future<String> startHotspot() async {
-    final r = await NearbyBridge.startHotspot();
-    hotspot = {'ssid': r.ssid, 'password': r.password};
-    notifyListeners();
-    return r.ssid;
-  }
-
-  Future<void> stopHotspot() async {
-    await NearbyBridge.stopHotspot();
-    hotspot = null;
-    notifyListeners();
-  }
-
-
   /// 打开历史存储并把已保存的记录合并进内存（按 id 去重）。
   Future<void> _openHistory() async {
     final history = HistoryStore(
@@ -283,8 +262,6 @@ class LinkController extends ChangeNotifier implements LinkHost {
     _heartbeatTimer?.cancel();
     _bleSub?.cancel();
     unawaited(NearbyBridge.stopBle());
-    unawaited(NearbyBridge.stopHotspot());
-    unawaited(NearbyBridge.leaveHotspot());
     unawaited(_native.stop());
     unawaited(_lanchat.stop());
     unawaited(_localSend.stop());
