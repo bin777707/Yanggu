@@ -6,13 +6,18 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import moe.shizuku.server.IShizukuService
+import moe.shizuku.server.IRemoteProcess
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -45,7 +50,7 @@ class MainActivity : FlutterActivity() {
     private val logRing = ArrayList<String>()
     private val logLock = Any()
 
-    private var proc: Process? = null
+    private var proc: IRemoteProcess? = null
     @Volatile private var running = false
     private var runLogFile: File? = null
     private var lastVerdict: String = "none"
@@ -266,35 +271,70 @@ class MainActivity : FlutterActivity() {
     private fun shellRun(script: String, timeoutMs: Long = 30000): String {
         if (!shizukuReady()) return "E_SHIZUKU: 未授权 Shizuku"
         val sb = StringBuilder()
-        var p: Process? = null
+        var shell: Shell? = null
         try {
-            p = Shizuku.newProcess(arrayOf("sh", "-c", script), null, null)
+            val sh = spawn(script)
+            shell = sh
             val err = StringBuilder()
             val t2 = Thread {
                 try {
-                    BufferedReader(InputStreamReader(p.errorStream)).use { r ->
+                    BufferedReader(InputStreamReader(sh.err)).use { r ->
                         r.forEachLine { err.append(it).append('\n') }
                     }
                 } catch (_: Throwable) {
                 }
             }
             t2.start()
-            BufferedReader(InputStreamReader(p.inputStream)).use { r ->
+            BufferedReader(InputStreamReader(sh.out)).use { r ->
                 r.forEachLine { sb.append(it).append('\n') }
             }
             t2.join(2000)
-            p.waitFor()
+            sh.remote.waitFor()
             if (err.isNotEmpty()) sb.append(err)
         } catch (t: Throwable) {
             sb.append("E_SHIZUKU: ").append(t.message ?: t.javaClass.simpleName).append('\n')
         } finally {
-            try {
-                p?.destroy()
-            } catch (_: Throwable) {
-            }
+            shell?.destroy()
         }
         return sb.toString()
     }
+
+    /** Shizuku 服务端 Binder（v11+ 直接用 getBinder，老版本走 SystemServiceHelper 包装）。 */
+    private fun shizukuService(): IShizukuService {
+        val binder = Shizuku.getBinder() ?: throw IllegalStateException("Shizuku binder 已断开")
+        val preV11 = try {
+            Shizuku.isPreV11()
+        } catch (_: Throwable) {
+            false
+        }
+        val target = if (preV11) {
+            ShizukuBinderWrapper(SystemServiceHelper.getSystemService("shizuku"))
+        } else {
+            binder
+        }
+        return IShizukuService.Stub.asInterface(target)
+    }
+
+    private class Shell {
+        val remote: IRemoteProcess
+        val out: java.io.InputStream
+        val err: java.io.InputStream
+
+        constructor(remote: IRemoteProcess) {
+            this.remote = remote
+            this.out = ParcelFileDescriptor.AutoCloseInputStream(remote.inputStream)
+            this.err = ParcelFileDescriptor.AutoCloseInputStream(remote.errorStream)
+        }
+
+        fun destroy() = try {
+            remote.destroy()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 以 shell 身份起一个 sh -c <script>，拿到流。 */
+    private fun spawn(script: String): Shell =
+        Shell(shizukuService().newProcess(arrayOf("sh", "-c", script), null, null))
 
     private fun shizukuReady(): Boolean = try {
         Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
@@ -422,12 +462,14 @@ class MainActivity : FlutterActivity() {
             var exitCode = -1
             var timedOut = false
             val started = System.currentTimeMillis()
+            var shell: Shell? = null
             try {
-                val p = Shizuku.newProcess(arrayOf("sh", "-c", script), null, null)
-                proc = p
+                val sh = spawn(script)
+                shell = sh
+                proc = sh.remote
                 val errThread = Thread {
                     try {
-                        BufferedReader(InputStreamReader(p.errorStream)).use { r ->
+                        BufferedReader(InputStreamReader(sh.err)).use { r ->
                             r.forEachLine { logLine("err", it) }
                         }
                     } catch (_: Throwable) {
@@ -435,16 +477,13 @@ class MainActivity : FlutterActivity() {
                 }
                 errThread.start()
                 val deadline = started + timeoutSec * 1000
-                BufferedReader(InputStreamReader(p.inputStream)).use { r ->
+                BufferedReader(InputStreamReader(sh.out)).use { r ->
                     var line = r.readLine()
                     while (line != null) {
                         logLine("out", line)
                         if (System.currentTimeMillis() > deadline) {
                             timedOut = true
-                            try {
-                                p.destroy()
-                            } catch (_: Throwable) {
-                            }
+                            sh.destroy()
                             break
                         }
                         line = r.readLine()
@@ -452,7 +491,7 @@ class MainActivity : FlutterActivity() {
                 }
                 errThread.join(3000)
                 exitCode = try {
-                    p.waitFor()
+                    sh.remote.waitFor()
                 } catch (_: Throwable) {
                     -1
                 }
@@ -461,6 +500,7 @@ class MainActivity : FlutterActivity() {
                 logLine("app", "→ 常见原因：Shizuku 服务已断开（掉线）、被系统冻结、或 /data/local/tmp 不可写")
                 exitCode = -2
             } finally {
+                shell?.destroy()
                 proc = null
             }
 
