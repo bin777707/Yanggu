@@ -1,0 +1,156 @@
+name: OPPO GhostLock54 payload build
+
+# 用刚抽出来的 PGIM10 boot.img：
+#   1) 取出内核 Image
+#   2) vmlinux-to-elf 还原符号表（Image 里有 KALLSYMS_ALL）
+#   3) 生成 GhostLock 5.4 端口需要的 target.h + registry 条目
+#   4) 把 R0rt1z2/GhostLock@5.4 拉下来装上我们的 target 并编译
+# 结果提交到 docs/temporary-root/payload/out/，产物走 artifacts。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - docs/temporary-root/payload/**
+      - .github/workflows/oppo-payload-build.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oppo-payload-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      JOB_JSON: docs/temporary-root/ota-job.json
+      OUT: docs/temporary-root/payload/out
+      WORK: build/payload
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 环境准备
+        run: |
+          set -e
+          mkdir -p "$OUT" "$WORK"
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc 2>/dev/null || true
+          python3 -V
+          git --version
+          java -version 2>&1 | head -2 || true
+          nproc
+          df -h / | tail -1
+
+      - name: 取 boot.img 并拆出内核 Image
+        run: |
+          set -e
+          python3 docs/temporary-root/remote_ota_fetch.py \
+            --url "$(python3 -c "import json,os;print(json.load(open(os.environ['JOB_JSON']))['url'])")" \
+            --partition boot \
+            --boot-out "$WORK/boot.img" \
+            --out "$WORK/profile.json" \
+            --expect-kernel 5.4.233-qgki-22709-g578111018ad8 2>&1 | tee "$WORK/extract.log"
+          python3 - "$WORK/boot.img" "$WORK/Image" <<'PY' | tee -a "$WORK/extract.log"
+          import sys
+          sys.path.insert(0, "docs/temporary-root")
+          from extract_boot_profile import parse_boot_image
+          boot = parse_boot_image(open(sys.argv[1], "rb").read())
+          kernel = boot["kernel"]
+          open(sys.argv[2], "wb").write(kernel)
+          print("header_version=%s kernel=%d 字节 ramdisk=%d 字节"
+                % (boot["header_version"], len(kernel), boot.get("ramdisk_size", 0)))
+          print("前 8 字节：%r" % kernel[:8])
+          PY
+          ls -l "$WORK/Image"
+
+      - name: 还原内核符号表
+        run: |
+          set -e
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet vmlinux-to-elf
+          vmlinux-to-elf --help >/dev/null 2>&1 || true
+          vmlinux-to-elf "$WORK/Image" "$WORK/vmlinux.elf" 2>&1 | tee "$WORK/kallsyms.log" || true
+          if [ ! -s "$WORK/vmlinux.elf" ]; then
+            echo "vmlinux-to-elf 没产出 ELF，尝试 --kallsyms 参数重试"
+            vmlinux-to-elf --kallsyms "$WORK/Image" "$WORK/vmlinux.elf" 2>&1 | tee -a "$WORK/kallsyms.log" || true
+          fi
+          ls -l "$WORK/vmlinux.elf" || true
+          python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" \
+            2>&1 | tee -a "$WORK/kallsyms.log" || echo "符号导出失败"
+
+      - name: 生成 target.h / registry 条目
+        run: |
+          set -e
+          python3 docs/temporary-root/payload/collect_symbols.py \
+            --symbols "$WORK/nm.txt" \
+            --out-target "$OUT/target.h" \
+            --out-registry "$OUT/registry-entry.c" \
+            --out-json "$OUT/symbols.json" 2>&1 | tee "$WORK/collect.log"
+
+      - name: 编译 GhostLock 5.4（装我们的 target）
+        continue-on-error: true
+        run: |
+          sh docs/temporary-root/payload/vendor_build_ghostlock54.sh \
+            "$OUT/target.h" "$OUT/registry-entry.c" "$WORK" 2>&1 | tee "$WORK/build.log"
+          rc=$?
+          echo "build rc=$rc"
+          cp -f "$WORK/build.log" "$OUT/build.log" 2>/dev/null || true
+          mkdir -p "$OUT/dist"
+          find "$WORK/ghostlock" -maxdepth 2 -name '*.zip' -exec cp -f {} "$OUT/dist/" \; 2>/dev/null || true
+          find "$WORK/ghostlock" -maxdepth 3 -name 'preload' -exec cp -f {} "$OUT/dist/" \; 2>/dev/null || true
+          ls -l "$OUT/dist" || true
+          exit 0
+
+      - name: 汇总
+        if: always()
+        run: |
+          {
+            echo "# GhostLock54 payload build"
+            echo
+            echo "运行：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '## 符号标定'
+            echo '```'
+            tail -40 "$WORK/collect.log" 2>/dev/null || echo '(无)'
+            echo '```'
+            echo '## 编译'
+            echo '```'
+            tail -60 "$WORK/build.log" 2>/dev/null || echo '(无)'
+            echo '```'
+          } > "$OUT/build-report.md"
+          cat "$OUT/build-report.md"
+
+      - name: 上传产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghostlock54-pgim10-${{ github.run_id }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            docs/temporary-root/payload/out/**
+            build/payload/*.log
+            build/payload/profile.json
+
+      - name: 回写生成物
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/temporary-root/payload/out || true
+          if git diff --cached --quiet; then
+            echo "没有变化"
+            exit 0
+          fi
+          git commit -m "chore(temporary-root): GhostLock54 payload build (${{ github.run_id }})" || true
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo PUSHED; break; fi
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            sleep 5
+          done

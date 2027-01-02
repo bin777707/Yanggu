@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""把内核镜像里的符号表，变成 GhostLock 5.4 端口需要的 offsets。
+
+输入：`nm` 风格文本（name<TAB>addr）或 elf_symbols.py 的输出。
+输出：
+  * `target.h`：GhostLock 5.4 的 src/targets/<项目>/target.h（由同款 5.4 目标改写）
+  * `registry-entry.c`：插进 src/registry.c 的 g_targets[] 条目
+  * `symbols.json`：完整标定结果（含缺失项清单）
+
+设计原则：拿不到的符号就写 0 并在报告里点名，绝不瞎猜——用错偏移的后果是
+「没有崩溃、也没有效果」，比直接失败更难查。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from typing import Dict, List, Optional, Tuple
+
+# ksym 字段 -> 候选符号名（按优先级）
+SYMBOL_MAP: List[Tuple[str, List[str]]] = [
+    ("random_misc_fops_off", ["random_fops", "random_misc_fops", "random_misc"]),
+    ("ashmem_misc_fops_off", ["ashmem_misc", "ashmem_misc_fops"]),
+    ("ashmem_fops_off", ["ashmem_fops"]),
+    ("ashmem_ioctl_off", ["ashmem_ioctl"]),
+    ("ashmem_compat_ioctl_off", ["compat_ashmem_ioctl", "ashmem_compat_ioctl"]),
+    ("ashmem_mmap_off", ["ashmem_mmap"]),
+    ("ashmem_open_off", ["ashmem_open"]),
+    ("ashmem_release_off", ["ashmem_release"]),
+    ("ashmem_show_fdinfo_off", ["ashmem_show_fdinfo"]),
+    ("ashmem_read_iter_off", ["ashmem_read_iter"]),
+    ("configfs_read_file_off", ["configfs_read_file"]),
+    ("configfs_write_bin_file_off", ["configfs_write_bin_file"]),
+    ("copy_splice_read_off", ["copy_splice_read", "generic_file_splice_read"]),
+    ("noop_llseek_off", ["noop_llseek"]),
+    ("init_task_off", ["init_task"]),
+    ("init_uts_ns_off", ["init_uts_ns"]),
+    ("empty_zero_page_off", ["empty_zero_page"]),
+    ("root_task_group_off", ["root_task_group"]),
+    ("selinux_blob_sizes_off", ["selinux_blob_sizes"]),
+    ("selinux_enforcing_off", ["selinux_enforcing"]),
+    ("security_hook_heads_off", ["security_hook_heads"]),
+    ("kmalloc_caches_off", ["kmalloc_caches"]),
+    ("anon_pipe_buf_ops_off", ["anon_pipe_buf_ops"]),
+    ("slide_random_boot_id_data_off", ["random_boot_id_data", "random_boot_id"]),
+    ("slide_sysctl_bootid_off", ["sysctl_bootid", "bootid"]),
+    ("slide_loggers_0_1_off", ["loggers", "loggers_0_1"]),
+    ("slide_nfulnl_logger_off", ["nfulnl_logger"]),
+    ("init_cred_off", ["init_cred"]),
+    ("panic_scratch_off", ["panic_scratch", "crash_scratch_area", "panic_blink"]),
+    ("dump_skip_zeroes_off", ["dump_skip_zeroes", "skip_zeroes"]),
+]
+
+# target.h 里同名的宏（大小写不同）
+MACRO_BY_FIELD = {
+    "random_misc_fops_off": "RANDOM_MISC_FOPS_OFF",
+    "ashmem_misc_fops_off": "ASHMEM_MISC_FOPS_OFF",
+    "ashmem_fops_off": "ASHMEM_FOPS_OFF",
+    "ashmem_ioctl_off": "ASHMEM_IOCTL_OFF",
+    "ashmem_compat_ioctl_off": "ASHMEM_COMPAT_IOCTL_OFF",
+    "ashmem_mmap_off": "ASHMEM_MMAP_OFF",
+    "ashmem_open_off": "ASHMEM_OPEN_OFF",
+    "ashmem_release_off": "ASHMEM_RELEASE_OFF",
+    "ashmem_show_fdinfo_off": "ASHMEM_SHOW_FDINFO_OFF",
+    "ashmem_read_iter_off": "ASHMEM_READ_ITER_OFF",
+    "configfs_read_file_off": "CONFIGFS_READ_FILE_OFF",
+    "configfs_write_bin_file_off": "CONFIGFS_WRITE_BIN_FILE_OFF",
+    "copy_splice_read_off": "COPY_SPLICE_READ_OFF",
+    "noop_llseek_off": "NOOP_LLSEEK_OFF",
+    "init_task_off": "INIT_TASK_OFF",
+    "init_uts_ns_off": "INIT_UTS_NS_OFF",
+    "empty_zero_page_off": "EMPTY_ZERO_PAGE_OFF",
+    "root_task_group_off": "ROOT_TASK_GROUP_OFF",
+    "selinux_blob_sizes_off": "SELINUX_BLOB_SIZES_OFF",
+    "selinux_enforcing_off": "SELINUX_ENFORCING_OFF",
+    "security_hook_heads_off": "SECURITY_HOOK_HEADS_OFF",
+    "kmalloc_caches_off": "KMALLOC_CACHES_OFF",
+    "anon_pipe_buf_ops_off": "ANON_PIPE_BUF_OPS_OFF",
+    "slide_random_boot_id_data_off": "SLIDE_RANDOM_BOOT_ID_DATA_OFF",
+    "slide_sysctl_bootid_off": "SLIDE_SYSCTL_BOOTID_OFF",
+    "slide_loggers_0_1_off": "SLIDE_LOGGERS_0_1_OFF",
+    "slide_nfulnl_logger_off": "SLIDE_NFULNL_LOGGER_OFF",
+    "init_cred_off": "INIT_CRED_OFF",
+    "panic_scratch_off": "PANIC_SCRATCH_OFF",
+    "dump_skip_zeroes_off": "DUMP_SKIP_ZEROES_OFF",
+}
+
+
+def load_symbols(path: str) -> Dict[str, int]:
+    syms: Dict[str, int] = {}
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "\t" in line:
+                name, _, addr = line.partition("\t")
+            else:
+                parts = line.split()
+                if len(parts) < 2:
+                    continue
+                name, addr = parts[0], parts[-1]
+            try:
+                syms[name] = int(addr, 16)
+            except ValueError:
+                continue
+    return syms
+
+
+def find_text_base(syms: Dict[str, int]) -> Tuple[int, str]:
+    for cand in ("_text", "_stext", "stext", "_head"):
+        if cand in syms:
+            return syms[cand], cand
+    funcs = [(v, k) for k, v in syms.items() if v]
+    if not funcs:
+        raise SystemExit("符号表里找不到 _text，也没有任何符号")
+    v, k = min(funcs)
+    return v, k
+
+
+def build_offsets(syms: Dict[str, int], text_base: int) -> Tuple[Dict[str, int], Dict[str, str], List[str]]:
+    offs: Dict[str, int] = {}
+    used: Dict[str, str] = {}
+    missing: List[str] = []
+    for field, candidates in SYMBOL_MAP:
+        hit = None
+        for name in candidates:
+            if name in syms:
+                hit = name
+                break
+        if hit is None:
+            offs[field] = 0
+            missing.append(field)
+        else:
+            offs[field] = syms[hit] - text_base
+            used[field] = hit
+    # 别名：SLIDE_INIT_TASK_OFF / SLIDE_ROOT_TASK_GROUP_OFF 复用
+    return offs, used, missing
+
+
+TARGET_HEADER_TEMPLATE = """#ifndef TARGET_H
+#define TARGET_H
+
+/* 由 collect_symbols.py 自动生成：{note}
+ * 内核：{uname}   _text 符号：{text_sym}=0x{text_base:016x}
+ * 未解析的符号见 symbols.json 的 missing 列表（对应值写 0，切勿当成真值）。 */
+
+#define KIMAGE_TEXT_BASE_DEFAULT 0x{text_base:016x}ULL
+
+#define P0_PAGE_OFFSET 0xffffff8000000000ULL
+#define P0_PHYS_OFFSET {phys_offset}
+#define P0_KERNEL_PHYS_LOAD {kernel_phys_load}
+#define KERNELSNITCH_IDENTITY_START 0xffffff8000000000ULL
+#define KERNELSNITCH_IDENTITY_END 0xffffff9000000000ULL
+#define DIRECT_MAP_BASE 0xffffff8000000000ULL
+#define DIRECT_MAP_END 0xffffffc000000000ULL
+#define VMEMMAP_START {vmemmap_start}
+
+#define PERF_LEAK_RETURNS_KIMAGE_BASE 1
+
+{symbol_macros}
+#define SLIDE_INIT_TASK_OFF INIT_TASK_OFF
+#define SLIDE_ROOT_TASK_GROUP_OFF ROOT_TASK_GROUP_OFF
+
+#define MM_STRUCT_SZ 0x{mm_struct_sz:03x}
+#define MM_ORDER 3
+#define PIPE_OBJS_PER_SLAB 32
+
+#define DUMP_SKIP_ZEROES (KIMAGE_TEXT_BASE + g_ksym.dump_skip_zeroes_off)
+#define STAMP_LOCK_SCRATCH_IMAGE (DUMP_SKIP_ZEROES + 0x840ULL)
+#define ROOT_BOOTSTRAP_ATTEMPTS 0
+#define ROOT_SLOT_COUNT 16
+#define ROOT_SLOT_START 0
+#define ROOT_CHILD_COMM "ionroot2"
+#define ROOT_SPAWN_AFTER_STAMP 1
+#define STAMP_FAKE_TASK_IMAGE DUMP_SKIP_ZEROES
+#define STAMP_PER_OP_LOCK_BASE_IMAGE (DUMP_SKIP_ZEROES + 0x840ULL)
+#define STAMP_PER_OP_LOCK_STRIDE 0x20ULL
+#define STAMP_PER_OP_SENTINEL_BASE_IMAGE (DUMP_SKIP_ZEROES + 0xa40ULL)
+#define STAMP_PER_OP_SENTINEL_STRIDE 0x50ULL
+#define STAMP_PER_OP_COUNT 16
+#define STAMP_BOOTSTRAP_DELAY_TICKS 14
+#define SELINUX_ZERO_PC_IMAGE (DUMP_SKIP_ZEROES + 0xfc0ULL)
+
+#define STAMP_VIA_SELECT 2
+#define STAMP_WAITER_OFF 200
+#define STAMP_PAYLOAD_BYTES 64
+#define STAMP_CONTINUOUS 0
+#define STAMP_THEN_PARK 0
+#define STAMP_SYNC_FINAL 1
+#define STAMP_TWO_PHASE 1
+#define STAMP_INLINE_RETURN 0
+#define STAMP_BURST 128
+#define STAMP_WFE_PARK 1
+#define STAMP_FINAL_SCHED_IDLE 1
+#define CONSUMER_DELAY_USEC 0
+#define CONSUMER_DELAY_TICKS 14
+#define CONSUMER_DELAY_SPINS 0
+#define ROOT_READ_MAX_ATTEMPTS 1
+#define ROOT_CHAIN_SEARCH_ROUNDS 1
+#define ROOT_CHILD_BURST 1
+#define ROOT_CHILD_SETTLE_USEC 500000
+#define ROOT_SKIP_WAIT_QUIET 1
+
+#define CONSUMER_NICE 19
+#define OWNER_NICE 10
+#define CONSUMER_INLINE 1
+
+#define LOCK_OFF 0x1000
+#define FOPS_OFF 0x2000
+#define W0_OFF 0x2400
+#define FAKE_TASK_OFF 0x3000
+
+#define WAITER_TREE_ENTRY_OFF 0x00
+#define WAITER_PI_TREE_ENTRY_OFF 0x18
+#define WAITER_TASK_OFF 0x30
+#define WAITER_LOCK_OFF 0x38
+#define WAITER_PRIO_OFF 0x40
+#define WAITER_DEADLINE_OFF 0x48
+
+#define FAKE_WAITER_PI_TREE_ENTRY_OFF WAITER_PI_TREE_ENTRY_OFF
+#define FAKE_WAITER_TASK_OFF WAITER_TASK_OFF
+#define FAKE_WAITER_LOCK_OFF WAITER_LOCK_OFF
+#define FAKE_WAITER_DEADLINE_OFF WAITER_DEADLINE_OFF
+
+/* 5.4 task_struct / cred / file_operations 布局（沿用同版本 5.4 目标；
+ * 若带 CONFIG_ 差异需按本机 vmlinux 复核） */
+#define FAKE_TASK_USAGE_OFF 0x38
+#define FAKE_TASK_PRIO_OFF 0x7c
+#define FAKE_TASK_NORMAL_PRIO_OFF 0x84
+#define FAKE_TASK_TASK_GROUP_OFF 0x310
+#define FAKE_TASK_PI_LOCK_OFF 0x814
+#define FAKE_TASK_PI_WAITERS_OFF 0x820
+#define FAKE_TASK_PI_TOP_TASK_OFF 0x830
+#define FAKE_TASK_PI_BLOCKED_ON_OFF 0x838
+
+#define CFG_PAGE_OFF 0x10
+#define CFG_NEEDS_READ_FILL_OFF 0x40
+#define CFG_BIN_BUFFER_OFF 0x48
+#define CFG_BIN_BUFFER_SIZE_OFF 0x50
+#define CFG_CB_MAX_SIZE_OFF 0x54
+
+#define TASK_PID_OFF 0x588
+#define TASK_TGID_OFF 0x58c
+#define TASK_REAL_PARENT_OFF 0x598
+#define TASK_ATOMIC_FLAGS_OFF 0x550
+#define TASK_REAL_CRED_OFF 0x738
+#define TASK_CRED_OFF 0x740
+#define TASK_COMM_OFF 0x750
+#define TASK_TASKS_OFF 0x488
+#define TASK_PID_LINK0_OFF 0x5f8
+#define TASK_THREAD_INFO_FLAGS_OFF 0x00
+#define TASK_SECCOMP_OFF 0x7f0
+
+#define CRED_UID_OFF 0x14
+#define CRED_SECUREBITS_OFF 0x34
+#define CRED_CAPS_OFF 0x38
+#define CRED_SECURITY_OFF 0x88
+#define CRED_USER_OFF 0x90
+
+#define SELINUX_CRED_BLOB_OFF 0
+#define SELINUX_CRED_OSID_OFF 0
+#define SELINUX_CRED_SID_OFF 4
+
+#define SECCOMP_MODE_OFF 0x00
+#define SECCOMP_FILTER_COUNT_OFF 0x04
+#define SECCOMP_FILTER_OFF 0x08
+#define TIF_SECCOMP_BIT 11
+#define PFA_NO_NEW_PRIVS_BIT 0
+
+#define STRUCT_PAGE_SIZE 0x40
+#define STRUCT_PAGE_COMPOUND_HEAD_OFF 0x08
+#define STRUCT_SLAB_CACHE_OFF 0x18
+#define STRUCT_PAGE_TYPE_OFF 0x30
+
+#define PIPE_BUFFER_SIZE 0x28
+#define PIPE_BUFFER_SLOTS 32
+#define PIPE_BUF_FLAG_CAN_MERGE 0x10
+
+#define FOPS_OWNER_OFF 0x00
+#define FOPS_LLSEEK_OFF 0x08
+#define FOPS_READ_OFF 0x10
+#define FOPS_WRITE_OFF 0x18
+#define FOPS_READ_ITER_OFF 0x20
+#define FOPS_WRITE_ITER_OFF 0x28
+#define FOPS_IOCTL_OFF 0x50
+#define FOPS_COMPAT_IOCTL_OFF 0x58
+#define FOPS_MMAP_OFF 0x60
+#define FOPS_OPEN_OFF 0x70
+#define FOPS_RELEASE_OFF 0x80
+#define FOPS_SPLICE_READ_OFF 0xc8
+#define FOPS_SHOW_FDINFO_OFF 0xe0
+
+#endif
+"""
+
+
+def render_target_header(offs: Dict[str, int], text_base: int, text_sym: str,
+                         note: str, uname: str, layout: Dict[str, str]) -> str:
+    lines = []
+    for field, _cands in SYMBOL_MAP:
+        macro = MACRO_BY_FIELD[field]
+        value = offs.get(field, 0)
+        comment = "" if value else "  /* 未解析：0 = 不可用 */"
+        lines.append("#define %-32s 0x%08xULL%s" % (macro, value, comment))
+    return TARGET_HEADER_TEMPLATE.format(
+        note=note, uname=uname, text_sym=text_sym, text_base=text_base,
+        phys_offset=layout.get("P0_PHYS_OFFSET", "0x40000000ULL"),
+        kernel_phys_load=layout.get("P0_KERNEL_PHYS_LOAD", "0x40080000ULL"),
+        vmemmap_start=layout.get("VMEMMAP_START", "0xfffffffeffe00000ULL"),
+        mm_struct_sz=int(layout.get("MM_STRUCT_SZ", "0x380"), 16),
+        symbol_macros="\n".join(lines) + "\n",
+    )
+
+
+def render_registry_entry(offs: Dict[str, int], text_base: int, label: str,
+                          device: str, banner: str, fingerprint: str) -> str:
+    body = ["  {",
+            '    .label = "%s",' % label,
+            '    .device_match = "%s",' % device,
+            '    .banner_match = "%s",' % banner,
+            '    .fp_match = "%s",' % fingerprint,
+            "    .ksym = {",
+            "      .kimage_text_base = 0x%016xULL," % text_base]
+    for field, _cands in SYMBOL_MAP:
+        body.append("      .%s = 0x%08xULL," % (field, offs.get(field, 0)))
+    body += ["    },", "  },"]
+    return "\n".join(body) + "\n"
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="把内核符号表转成 GhostLock 5.4 的 offsets")
+    ap.add_argument("--symbols", required=True, help="nm 风格文本（name<TAB>addr）")
+    ap.add_argument("--out-target", default="target.h")
+    ap.add_argument("--out-registry", default="registry-entry.c")
+    ap.add_argument("--out-json", default="symbols.json")
+    ap.add_argument("--uname", default="5.4.233-qgki-22709-g578111018ad8")
+    ap.add_argument("--label", default="OPPO K10 Pro 5G (PGIM10/OP529B) 13.1.0.192(CN01)")
+    ap.add_argument("--device", default="OP529B")
+    ap.add_argument("--banner", default="-g578111018ad8")
+    ap.add_argument("--fingerprint", default="PGIM10_13.1.0.192")
+    args = ap.parse_args(argv)
+
+    syms = load_symbols(args.symbols)
+    if not syms:
+        print("错误：%s 里没有解析出符号" % args.symbols, file=sys.stderr)
+        return 2
+    text_base, text_sym = find_text_base(syms)
+    offs, used, missing = build_offsets(syms, text_base)
+    note = "由 %s 生成" % os.path.basename(args.symbols)
+
+    with open(args.out_target, "w", encoding="utf-8") as f:
+        f.write(render_target_header(offs, text_base, text_sym, note, args.uname, {}))
+    with open(args.out_registry, "w", encoding="utf-8") as f:
+        f.write(render_registry_entry(offs, text_base, args.label, args.device,
+                                      args.banner, args.fingerprint))
+    report = {
+        "uname": args.uname,
+        "symbols_total": len(syms),
+        "text_symbol": text_sym,
+        "text_base": "0x%016x" % text_base,
+        "offsets": {k: "0x%08x" % v for k, v in offs.items()},
+        "resolved_from": used,
+        "missing": missing,
+    }
+    with open(args.out_json, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+    print("符号总数：%d，_text=%s=0x%016x" % (len(syms), text_sym, text_base))
+    for k in offs:
+        print("  %-32s %s  %s" % (k, report["offsets"][k], used.get(k, "（缺失）")))
+    if missing:
+        print("\n缺失 %d 项：%s（这些功能会不可用，其余照常）"
+              % (len(missing), ", ".join(missing)))
+    print("\n已写出：%s / %s / %s" % (args.out_target, args.out_registry, args.out_json))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
