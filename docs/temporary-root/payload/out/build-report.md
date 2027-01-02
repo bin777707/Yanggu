@@ -1,6 +1,6 @@
 # GhostLock54 payload build
 
-运行：https://github.com/bin777707/Yanggu/actions/runs/53239233472
+运行：https://github.com/bin777707/Yanggu/actions/runs/53239861766
 
 ## 符号标定
 ```
@@ -8,11 +8,8 @@
 ```
 ## 符号表日志（尾部 30 行）
 ```
-                             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/Yanggu/Yanggu/docs/temporary-root/payload/kallsyms_extract.py", line 59, in find_token_index
-    if 0 < data[pos + 2] < 0x40 and data[pos + 3] == 0 and pos + 512 <= len(data):
-           ~~~~^^^^^^^^^
-IndexError: index out of range
+=== 1. 自研 kallsyms 解析器（基址取自镜像里的 kallsyms_relative_base，不猜）===
+找不到 kallsyms_token_index
 kallsyms_extract 失败，走回退路线
 === 2. 安装 vmlinux-to-elf（回退路线才需要）===
 ver 1.4.0
