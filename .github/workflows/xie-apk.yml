@@ -146,8 +146,8 @@ jobs:
           exec > >(tee -a /tmp/xie-build.log) 2>&1
           set -euxo pipefail
           mkdir -p "$GITHUB_WORKSPACE/out"
-          cp /tmp/app/build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/out/颉-xie-1.0.0.apk"
-          sha256sum "$GITHUB_WORKSPACE/out/颉-xie-1.0.0.apk" | tee "$GITHUB_WORKSPACE/out/sha256.txt"
+          cp /tmp/app/build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/out/xie-1.0.0.apk"
+          sha256sum "$GITHUB_WORKSPACE/out/xie-1.0.0.apk" | tee "$GITHUB_WORKSPACE/out/sha256.txt"
           ls -l "$GITHUB_WORKSPACE/out"
 
       - name: Publish release (免登录直链)
@@ -158,21 +158,21 @@ jobs:
         run: |
           exec > >(tee -a /tmp/xie-build.log) 2>&1
           set -euxo pipefail
-          TAG="xie-v1.0.0-r${GITHUB_RUN_ID}"
+          TAG="xie-v1.0.0"
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && \
             gh release delete "$TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
           gh release create "$TAG" \
-            "$GITHUB_WORKSPACE/out/颉-xie-1.0.0.apk#颉-xie-1.0.0.apk" \
+            "$GITHUB_WORKSPACE/out/xie-1.0.0.apk" \
             "$GITHUB_WORKSPACE/out/sha256.txt#sha256.txt" \
             -R "$GITHUB_REPOSITORY" \
-            --title "颉 · 临时 Root 启动器 v1.0.0 (xie-v1.0.0-r${GITHUB_RUN_ID})" \
+            --title "颉 · 临时 Root 启动器 v1.0.0" \
             --notes "Flutter UI + 内置 Shizuku-Next(v14.0.49-next) + 本机标定的 GhostLock 5.4 载荷（PGIM10 / 5.4.233-qgki-22709-g578111018ad8）。首次运行前请先卸载官方 Shizuku。失败请在 App 内『导出诊断包到 Download』。"
 
       - uses: actions/upload-artifact@v4
         with:
           name: xie-apk-${{ github.run_id }}
           path: |
-            out/颉-xie-1.0.0.apk
+            out/xie-1.0.0.apk
             out/sha256.txt
           if-no-files-found: error
 
