@@ -209,16 +209,6 @@ class _EditorPageState extends State<EditorPage> {
     );
   }
 
-  /// 光标所在段落进入可见区域（平滑滚动），键盘弹出时光标不被遮住
-  void _revealCaret(_NoteBlock b) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final c = b.focus.context;
-      if (c != null && c.mounted) {
-        Scrollable.ensureVisible(c, duration: kMid, curve: Curves.easeOutCubic, alignment: 0.6);
-      }
-    });
-  }
-
   /// 照片插入到光标所在的位置：光标在段中间时，该段拆成前后两段，照片位于中间
   void _placeImageInNote(int k) {
     var idx = _focusedBlock == null ? -1 : blocks.indexOf(_focusedBlock!);
@@ -240,25 +230,12 @@ class _EditorPageState extends State<EditorPage> {
     _focusedBlock = blocks[blocks.indexOf(img) + 1];
   }
 
-  /// 文字段内容变化：回车拆段；段首退格与上一段合并（上一段是照片则删除照片）
+  /// 文字段内容变化：段首退格与上一段合并（上一段是照片则删除照片）；换行不拆段
   void _onNoteTextChanged(_NoteBlock b, String v) {
     final idx = blocks.indexOf(b);
     if (idx < 0) return;
     _focusedBlock = b;
-    _revealCaret(b);
-    if (v.contains('\n')) {
-      final parts = v.split('\n');
-      final head = '$kSentinel${parts.first.replaceAll(kSentinel, '')}';
-      b.ctrl!.value = TextEditingValue(text: head, selection: TextSelection.collapsed(offset: head.length));
-      b.last = head;
-      final fresh = [for (final s in parts.skip(1)) _NoteBlock.text(s)];
-      setState(() => _insertBlocks(idx + 1, fresh));
-      if (fresh.isNotEmpty) {
-        _focusedBlock = fresh.last;
-        fresh.last.focus.requestFocus();
-      }
-      return;
-    }
+    // 换行留在同一个输入框里（不再为每一行新建段落），只有照片会切开文字段
     if (!v.startsWith(kSentinel)) {
       // 哨兵被删：只有“恰好删掉开头哨兵”才算段首退格，否则（如选中后输入）补回哨兵
       if (b.last.startsWith(kSentinel) && v == b.last.substring(1) && idx > 0) {
@@ -497,7 +474,6 @@ class _EditorPageState extends State<EditorPage> {
       onChanged: (v) => _onNoteTextChanged(b, v),
       onTap: () {
         _focusedBlock = b;
-        _revealCaret(b);
       },
       style: bodyStyle(size: 16.5),
       decoration: InputDecoration(
