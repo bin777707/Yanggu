@@ -34,6 +34,6 @@
       .slide_nfulnl_logger_off = 0x02baacd8ULL,
       .init_cred_off = 0x02caf8fcULL,
       .panic_scratch_off = 0x02f1877cULL,
-      .dump_skip_zeroes_off = 0x0331b000ULL,
+      .dump_skip_zeroes_off = 0x03210000ULL,
     },
   },

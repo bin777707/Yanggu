@@ -1,6 +1,6 @@
 # GhostLock54 payload build
 
-运行：https://github.com/bin777707/Yanggu/actions/runs/53243435230
+运行：https://github.com/bin777707/Yanggu/actions/runs/53244319852
 
 ## 符号标定
 ```
@@ -35,7 +35,7 @@
   slide_nfulnl_logger_off          0x02baacd8  nfulnl_logger
   init_cred_off                    0x02caf8fc  init_cred
   panic_scratch_off                0x02f1877c  panic_blink
-  dump_skip_zeroes_off             0x0331b000  scratch: bss 空隙（ipa_fmwk_init.__key..msm_usb_bam，78156 字节，已按镜像校验为全 0）
+  dump_skip_zeroes_off             0x03210000  scratch: bss 空隙（arr_read..task_info，37560 字节，镜像里全 0）
 
 缺失 2 项：configfs_read_file_off, configfs_write_bin_file_off（这些功能会不可用，其余照常）
 
@@ -115,23 +115,23 @@ src/q3slide.c:199:28: warning: variable 'last_bucket' set but not used [-Wunused
 1 warning generated.
 
 Wrote /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
-        0  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/
-     7671  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/root.sh
-      138  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/root.bat
-        6  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/VERSION
-     8563  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/root.ps1
-      605  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/README.md
-        0  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/
-        0  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/linux/
- 11114880  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/linux/adb
-        0  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/mac/
- 19722944  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/mac/adb
-        0  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/windows/
-   108184  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinApi.dll
-    73368  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinUsbApi.dll
-  8659608  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/windows/adb.exe
-  5548360  2027-01-02 03:45   ghostlock-pgim10-v1.0.0/bin/preload
-87e174ed2e370d441d13ec62d5c1525fd7bd335dd6d18243ff18853f767b15d7  /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
+        0  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/
+     7671  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/root.sh
+      138  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/root.bat
+        6  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/VERSION
+     8563  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/root.ps1
+      605  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/README.md
+        0  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/
+        0  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/linux/
+ 11114880  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/linux/adb
+        0  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/mac/
+ 19722944  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/mac/adb
+        0  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/windows/
+   108184  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinApi.dll
+    73368  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/windows/AdbWinUsbApi.dll
+  8659608  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/windows/adb.exe
+  5548360  2027-01-02 03:55   ghostlock-pgim10-v1.0.0/bin/preload
+8e43ab52ba37813dfaa1f336505c8b9878851836ec1325d20871ca0d255522de  /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip
 == 结果 ==
 /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock
 /home/runner/work/Yanggu/Yanggu/build/payload/ghostlock/dist/ghostlock-pgim10-v1.0.0.zip

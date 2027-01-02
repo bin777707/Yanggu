@@ -29,7 +29,7 @@
   slide_nfulnl_logger_off          0x02baacd8  nfulnl_logger
   init_cred_off                    0x02caf8fc  init_cred
   panic_scratch_off                0x02f1877c  panic_blink
-  dump_skip_zeroes_off             0x0331b000  scratch: bss 空隙（ipa_fmwk_init.__key..msm_usb_bam，78156 字节，已按镜像校验为全 0）
+  dump_skip_zeroes_off             0x03210000  scratch: bss 空隙（arr_read..task_info，37560 字节，镜像里全 0）
 
 缺失 2 项：configfs_read_file_off, configfs_write_bin_file_off（这些功能会不可用，其余照常）
 
