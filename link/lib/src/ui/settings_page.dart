@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../app_info.dart';
 import '../controller.dart';
 import '../desktop_shell.dart';
 import '../diagnostics.dart';
@@ -243,11 +244,31 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            Center(
-              child: Text(
-                '涟 Link · 点对点局域网传输，不经过任何服务器',
-                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline),
+            const SectionTitle('关于'),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.info_outline_rounded),
+                    title: Text('版本 $kAppVersion（$kAppBuild）'),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  const ListTile(
+                    title: Text('产品介绍'),
+                    subtitle: Text(
+                      '涟 Link 是一款开源的局域网点对点工具，用于在电脑与手机之间传输文件、收发消息，不经过任何服务器。'
+                      '兼容 LocalSend 设备。',
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  const ListTile(
+                    title: Text('版权与致谢'),
+                    subtitle: Text(
+                      'Made by HongbinZ\n'
+                      '协议兼容参考 LocalSend 开源项目；LanChat 作者授权，其链路已并入 Link。',
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
