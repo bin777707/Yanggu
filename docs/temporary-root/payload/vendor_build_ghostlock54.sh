@@ -17,6 +17,7 @@ PROJECT=${PROJECT:-pgim10}
 GL_REPO=${GL_REPO:-https://github.com/R0rt1z2/GhostLock}
 GL_REF=${GL_REF:-5.4}
 
+case "$WORK" in /*) ;; *) WORK="$PWD/$WORK" ;; esac
 mkdir -p "$WORK"
 LOG="$WORK/build.log"
 : > "$LOG"
@@ -69,28 +70,26 @@ elif [ -d "$HOME/android-ndk-cache/android-ndk-r29" ]; then
     NDK_TRY="$HOME/android-ndk-cache/android-ndk-r29"
 fi
 
-build_with_make() {
-    say "-- make PROJECT=$PROJECT preload --"
-    make PROJECT="$PROJECT" preload 2>&1 | tee -a "$LOG"
-}
-
-build_with_dist() {
-    say "-- makedist.sh（会下载 NDK 并打包 dist/）--"
-    sh ./makedist.sh 2>&1 | tee -a "$LOG"
-}
 
 ok=0
 if [ -n "$NDK_TRY" ]; then
-    say "使用 NDK：$NDK_TRY"
-    if make PROJECT="$PROJECT" preload >>"$LOG" 2>&1; then ok=1; fi
-else
-    say "本机没有 NDK，先试 makedist.sh"
-    if sh ./makedist.sh >>"$LOG" 2>&1; then ok=1; fi
+    say "试 1：NDK_ROOT=$NDK_TRY, make PROJECT=$PROJECT preload"
+    if NDK_ROOT="$NDK_TRY" make PROJECT="$PROJECT" preload >>"$LOG" 2>&1; then
+        ok=1
+    else
+        say "  试 1 失败，日志尾部："
+        tail -15 "$LOG" | tee -a "$LOG"
+    fi
 fi
 
 if [ "$ok" -ne 1 ]; then
-    say "上面失败，再试一次 makedist.sh"
-    if sh ./makedist.sh >>"$LOG" 2>&1; then ok=1; fi
+    say "试 2：PROJECT=$PROJECT sh makedist.sh（自动下载并缓存 NDK r29）"
+    if PROJECT="$PROJECT" sh ./makedist.sh >>"$LOG" 2>&1; then
+        ok=1
+    else
+        say "  试 2 失败，日志尾部："
+        tail -25 "$LOG"
+    fi
 fi
 
 say "== 结果 =="

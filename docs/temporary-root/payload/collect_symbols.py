@@ -111,15 +111,49 @@ def load_symbols(path: str) -> Dict[str, int]:
     return syms
 
 
-def find_text_base(syms: Dict[str, int]) -> Tuple[int, str]:
+IMAGE_SPAN = 0x8000000  # 128 MiB：内核镜像（含 .data/.bss）通常落在这个范围内
+
+
+def _count_in_span(values: List[int], base: int) -> int:
+    return sum(1 for v in values if base <= v < base + IMAGE_SPAN)
+
+
+def find_text_base(syms: Dict[str, int]) -> Tuple[int, str, Dict[str, object]]:
+    """挑一个能解释最多符号的基址。
+
+    vmlinux-to-elf 对某些镜像会给出明显不可能的 `_text`（例如 0x27c4...），
+    所以这里不盲信 `_text`，而是用「落在 [base, base+128MiB) 的符号数量」来打分。
+    """
+    values = [v for v in syms.values() if v]
+    if not values:
+        raise SystemExit("符号表是空的")
+    candidates: List[Tuple[str, int]] = []
     for cand in ("_text", "_stext", "stext", "_head"):
-        if cand in syms:
-            return syms[cand], cand
-    funcs = [(v, k) for k, v in syms.items() if v]
-    if not funcs:
-        raise SystemExit("符号表里找不到 _text，也没有任何符号")
-    v, k = min(funcs)
-    return v, k
+        if cand in syms and syms[cand]:
+            candidates.append((cand, syms[cand]))
+    mn = min(values)
+    candidates.append(("min", mn))
+    for name in ("startup_64", "__primary_switched", "_stext"):
+        if name in syms and syms[name]:
+            candidates.append((name, syms[name]))
+
+    scored = []
+    for name, base in candidates:
+        score = _count_in_span(values, base)
+        scored.append((score, -base, name, base))
+    scored.sort(reverse=True)
+    score, _neg, name, base = scored[0]
+    diag = {
+        "candidate_bases": {n: "0x%x" % b for _s, _nb, n, b in scored},
+        "in_span_symbols": score,
+        "total_symbols": len(values),
+        "raw_text": "0x%x" % syms.get("_text", 0),
+        "min_value": "0x%x" % mn,
+        "max_value": "0x%x" % max(values),
+    }
+    if score < max(3, len(values) // 100):
+        raise SystemExit("找不到合理的基址（候选：%s）" % diag["candidate_bases"])
+    return base, name, diag
 
 
 def build_offsets(syms: Dict[str, int], text_base: int) -> Tuple[Dict[str, int], Dict[str, str], List[str]]:
@@ -135,9 +169,14 @@ def build_offsets(syms: Dict[str, int], text_base: int) -> Tuple[Dict[str, int],
         if hit is None:
             offs[field] = 0
             missing.append(field)
-        else:
-            offs[field] = syms[hit] - text_base
-            used[field] = hit
+            continue
+        delta = syms[hit] - text_base
+        if delta < 0 or delta >= IMAGE_SPAN:
+            offs[field] = 0
+            missing.append(field)
+            continue
+        offs[field] = delta
+        used[field] = hit
     # 别名：SLIDE_INIT_TASK_OFF / SLIDE_ROOT_TASK_GROUP_OFF 复用
     return offs, used, missing
 
@@ -349,7 +388,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not syms:
         print("错误：%s 里没有解析出符号" % args.symbols, file=sys.stderr)
         return 2
-    text_base, text_sym = find_text_base(syms)
+    text_base, text_sym, diag = find_text_base(syms)
     offs, used, missing = build_offsets(syms, text_base)
     note = "由 %s 生成" % os.path.basename(args.symbols)
 
@@ -366,12 +405,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         "offsets": {k: "0x%08x" % v for k, v in offs.items()},
         "resolved_from": used,
         "missing": missing,
+        "diagnostics": diag,
     }
     with open(args.out_json, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
-    print("符号总数：%d，_text=%s=0x%016x" % (len(syms), text_sym, text_base))
+    print("符号总数：%d，基址取自 %s = 0x%016x（落在镜像范围内的符号 %s 个）"
+          % (len(syms), text_sym, text_base, diag["in_span_symbols"]))
+    print("诊断：raw_text=%s min=%s max=%s"
+          % (diag["raw_text"], diag["min_value"], diag["max_value"]))
     for k in offs:
         print("  %-32s %s  %s" % (k, report["offsets"][k], used.get(k, "（缺失）")))
     if missing:
