@@ -62,7 +62,7 @@ class MainActivity : FlutterActivity() {
                 main.post {
                     permissionResult?.success(ok)
                     permissionResult = null
-                    emitState()
+                    emitState("idle")
                 }
             }
         }
@@ -209,7 +209,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** 内置 Shizuku-Next（分支版）安装：assets/shizuku/*.apk → Download/颉/ + 系统安装器 */
+    /** 内置 Shizuku-Next（分支版）安装：assets 里的 apk → 系统安装器（FileProvider） */
     private fun installBundledShizuku(): Map<String, Any?> {
         val m = HashMap<String, Any?>()
         try {

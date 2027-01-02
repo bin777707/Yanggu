@@ -28,7 +28,7 @@ class XieApp extends StatelessWidget {
         colorScheme: base,
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFF0E0E12),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: const Color(0xFF17171F),
           elevation: 0,
           shape: RoundedRectangleBorder(
