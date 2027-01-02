@@ -185,6 +185,8 @@ class _EditorPageState extends State<EditorPage> {
 
   /// 进入与退出的统一动效：高度展开或收缩，同时淡入淡出（下面的内容随之上移或下移）
   Widget _sizeFade(Animation<double> anim, Widget child) {
+    // 静止的段落不包动画层：滑动时每一行都是普通布局，不会各自起伏
+    if (anim.isCompleted) return child;
     final c = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
     return SizeTransition(
       sizeFactor: c,
@@ -490,6 +492,8 @@ class _EditorPageState extends State<EditorPage> {
       focusNode: b.focus,
       minLines: 1,
       maxLines: null,
+      // 段落输入框不自行滚动：手指滑动交给整篇内容的滚动
+      scrollPhysics: const NeverScrollableScrollPhysics(),
       onChanged: (v) => _onNoteTextChanged(b, v),
       onTap: () {
         _focusedBlock = b;
@@ -519,6 +523,7 @@ class _EditorPageState extends State<EditorPage> {
             key: _listKey,
             initialItemCount: blocks.length,
             shrinkWrap: true,
+            clipBehavior: Clip.none, // 不裁剪段落边缘的文字与光标
             physics: const NeverScrollableScrollPhysics(),
             itemBuilder: (ctx, i, anim) => _sizeFade(anim, _noteBlockView(i)),
           ),
