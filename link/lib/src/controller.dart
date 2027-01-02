@@ -20,14 +20,26 @@ import 'settings.dart';
 import 'window_keeper.dart';
 
 class _PendingOffer {
-  _PendingOffer(this.offer, this.completer);
+  _PendingOffer(this.offer, this.completer) : records = List<TransferRecord>.of(offer.records);
 
   final IncomingOffer offer;
-  final Completer<bool> completer;
+  final Completer<bool?> completer;
+
+  /// 当前对应的记录（同一批文件被重新发来时会替换为新记录）。
+  List<TransferRecord> records;
+
+  /// 发送方离线后挂起中；重新上线后清除。
+  bool held = false;
+
+  /// 本次确认的截止时间。
+  DateTime deadline = DateTime.now().add(kOfferConfirmWindow);
 }
 
 /// 对方离线时，发送请求先挂起等待对方重新上线，超过该时长后判定失败。
 const Duration kOfflineWaitDuration = Duration(minutes: 10);
+
+/// 对方在线时等待确认的时长；对方重新上线后也给这么长的确认窗口。
+const Duration kOfferConfirmWindow = Duration(seconds: 60);
 
 /// 等待对方上线中的文件发送：按 IP 归组。
 class _PendingSend {
@@ -761,6 +773,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     // 放到微任务里执行，确保设备已登记到列表后再重发。
     final ip = device.ip;
     scheduleMicrotask(() => _retryPendingSend(ip));
+    _onPeerBackForOffers(ip);
 
     final existing = _devices[device.key];
     if (existing != null) {
@@ -961,6 +974,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
       _preferred[offer.from.ip] = offer.from.protocol;
       _savePreferred();
     }
+    // 发送方离线时挂起的同一批文件被重新发来：沿用原来的确认框，不重复弹窗。
+    final held = _heldOfferFor(offer);
+    if (held != null) {
+      _adoptRecords(held, offer.records, peer);
+      notifyListeners();
+      // 沿用原确认框的结果；原请求的等待循环负责超时与清理。
+      return (await held.completer.future) ?? false;
+    }
     for (final r in offer.records) {
       r.peerKey = peer;
       r.protocol = offer.from.protocol;
@@ -987,17 +1008,13 @@ class LinkController extends ChangeNotifier implements LinkHost {
       }
     }
     onAttention?.call(offer.from.alias, '请求发送 ${offer.records.length} 个文件，请确认', 1);
-    final completer = Completer<bool>();
-    final pending = _PendingOffer(offer, completer);
+    final pending = _PendingOffer(offer, Completer<bool?>());
     _offers.add(pending);
     notifyListeners();
 
-    final accepted = await completer.future.timeout(
-      const Duration(seconds: 60),
-      onTimeout: () => false,
-    );
+    final accepted = await _awaitDecision(pending);
     _offers.remove(pending);
-    for (final r in offer.records) {
+    for (final r in pending.records) {
       if (!accepted && r.state == TransferState.waiting) {
         r.state = TransferState.rejected;
         r.error = '已拒绝或超时未确认';
@@ -1006,6 +1023,68 @@ class LinkController extends ChangeNotifier implements LinkHost {
     }
     notifyListeners();
     return accepted;
+  }
+
+  /// 等待用户决定。对方在线却长时间未确认：超时拒绝。对方离线：挂起，直到对方重新上线后再给一次确认窗口。
+  Future<bool> _awaitDecision(_PendingOffer p) async {
+    while (true) {
+      final left = p.deadline.difference(DateTime.now());
+      final decision = await p.completer.future.timeout(
+        left.isNegative ? Duration.zero : left,
+        onTimeout: () => null,
+      );
+      if (decision != null) return decision;
+      final now = DateTime.now();
+      if (now.isBefore(p.deadline)) continue; // 期限已被重新上线延长
+      final online = primaryFor(p.offer.from.ip)?.isOnline(now) ?? false;
+      if (online) return false;
+      // 对方离线：继续挂起，直到超过离线等待时长。
+      p.held = true;
+      p.deadline = now.add(kOfflineWaitDuration);
+    }
+  }
+
+  /// 找出同一台设备、同一批文件（名称与大小一致）且仍在挂起的请求。
+  _PendingOffer? _heldOfferFor(IncomingOffer offer) {
+    for (final p in _offers) {
+      if (!p.held || p.completer.isCompleted) continue;
+      if (peerKeyOf(p.offer.from) != peerKeyOf(offer.from)) continue;
+      if (p.records.length != offer.records.length) continue;
+      var same = true;
+      for (var i = 0; i < p.records.length; i++) {
+        if (p.records[i].fileName != offer.records[i].fileName ||
+            p.records[i].totalBytes != offer.records[i].totalBytes) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return p;
+    }
+    return null;
+  }
+
+  /// 把新请求的记录换成原挂起记录的身份（同一个 id，聊天中的文件消息仍然有效）。
+  void _adoptRecords(_PendingOffer held, List<TransferRecord> fresh, String peer) {
+    for (var i = 0; i < fresh.length && i < held.records.length; i++) {
+      final old = held.records[i];
+      final nu = fresh[i];
+      nu.id = old.id;
+      nu.peerKey = peer;
+      nu.protocol = old.protocol;
+      final idx = _transfers.indexOf(old);
+      if (idx >= 0) _transfers[idx] = nu;
+      held.records[i] = nu;
+    }
+  }
+
+  /// 发送方重新上线：挂起的请求重新给一次 60 秒的确认窗口，并提醒用户。
+  void _onPeerBackForOffers(String ip) {
+    for (final p in _offers) {
+      if (!p.held || p.completer.isCompleted || p.offer.from.ip != ip) continue;
+      p.held = false;
+      p.deadline = DateTime.now().add(kOfferConfirmWindow);
+      onAttention?.call(p.offer.from.alias, '对方已重新上线，请确认是否接收', 1);
+    }
   }
 
   /// UI 调用：对队列中的请求作出决定。

@@ -229,7 +229,7 @@ class TransferRecord {
     this.localPath,
   });
 
-  final String id;
+  String id; // 离线挂起后重发的请求会沿用原记录的 id
   final TransferDirection direction;
   String peerKey;
   final String peerName;
