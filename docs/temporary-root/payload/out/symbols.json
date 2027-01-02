@@ -32,8 +32,8 @@
     "slide_loggers_0_1_off": "0x02bb3098",
     "slide_nfulnl_logger_off": "0x02baacd8",
     "init_cred_off": "0x02caf8fc",
-    "panic_scratch_off": "0x02f09000",
-    "dump_skip_zeroes_off": "0x02f0a000"
+    "panic_scratch_off": "0x02f1877c",
+    "dump_skip_zeroes_off": "0x0334c000"
   },
   "resolved_from": {
     "random_misc_fops_off": "random_fops",
@@ -59,11 +59,11 @@
     "slide_loggers_0_1_off": "loggers",
     "slide_nfulnl_logger_off": "nfulnl_logger",
     "init_cred_off": "init_cred",
-    "panic_scratch_off": "scratch2: bss 页 selinux_state（下一符号 empty_zero_page，4096 字节空间）",
+    "panic_scratch_off": "panic_blink",
     "slide_random_boot_id_data_off": "sysctl_bootid",
     "slide_sysctl_bootid_off": "random_table+5*64+8(推算)",
     "selinux_enforcing_off": "selinux_state+1(.enforcing)",
-    "dump_skip_zeroes_off": "scratch: bss 页 empty_zero_page（下一符号 bm_pmd，4096 字节空间）"
+    "dump_skip_zeroes_off": "scratch: bss 页 radix_tree_node_cachep（下一符号 __bss_stop，12288 字节空间，位于 __bss_stop 尾部填充）"
   },
   "missing": [
     "configfs_read_file_off",
@@ -74,8 +74,7 @@
     "slide_random_boot_id_data_off": "sysctl_bootid",
     "slide_sysctl_bootid_off": "random_table+5*64+8(推算)",
     "selinux_enforcing_off": "selinux_state+1(.enforcing)",
-    "dump_skip_zeroes_off": "scratch: bss 页 empty_zero_page（下一符号 bm_pmd，4096 字节空间）",
-    "panic_scratch_off": "scratch2: bss 页 selinux_state（下一符号 empty_zero_page，4096 字节空间）"
+    "dump_skip_zeroes_off": "scratch: bss 页 radix_tree_node_cachep（下一符号 __bss_stop，12288 字节空间，位于 __bss_stop 尾部填充）"
   },
   "diagnostics": {
     "candidate_bases": {
