@@ -235,9 +235,13 @@ jobs:
           New-Item -ItemType Directory -Path $dir | Out-Null
           Copy-Item "dist/link-windows-x64.exe" $dir
           Start-Process -FilePath (Join-Path $dir "link-windows-x64.exe")
-          $main = Join-Path $dir "link\link.exe"
-          for ($i = 0; $i -lt 90 -and -not (Test-Path $main); $i++) { Start-Sleep -Seconds 1 }
-          if (-not (Test-Path $main)) { throw "启动器未解压出 link.exe" }
+          # 启动器每个版本解压到 link-<版本短号>\link.exe（避免覆盖运行中的旧版本）
+          $main = $null
+          for ($i = 0; $i -lt 90 -and $null -eq $main; $i++) {
+            Start-Sleep -Seconds 1
+            $main = Get-ChildItem -Path $dir -Filter link.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if ($null -eq $main) { throw "启动器未解压出 link.exe" }
           Start-Sleep -Seconds 3
           Get-Process -Name link -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host "冒烟测试通过"
