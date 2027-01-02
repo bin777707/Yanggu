@@ -118,14 +118,6 @@ class SettingsPage extends StatelessWidget {
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   SwitchListTile(
-                    secondary: const Icon(Icons.forum_outlined),
-                    title: const Text('LanChat 兼容'),
-                    subtitle: const Text('与 LanChat 设备互通聊天和文件'),
-                    value: s.lanchatEnabled,
-                    onChanged: (v) => controller.updateSettings(lanchatEnabled: v),
-                  ),
-                  const Divider(height: 1, indent: 16, endIndent: 16),
-                  SwitchListTile(
                     secondary: const Icon(Icons.send_to_mobile_outlined),
                     title: const Text('LocalSend 兼容'),
                     subtitle: const Text('与 LocalSend 设备互传文件（不支持聊天）'),
@@ -415,6 +407,14 @@ class _DesktopCardState extends State<_DesktopCard> {
             subtitle: const Text('登录 Windows 后直接进入托盘，等待其他设备连接'),
             value: _autoStart ?? s.launchAtLogin,
             onChanged: _autoStart == null ? null : _toggleAutoStart,
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          SwitchListTile(
+            secondary: const Icon(Icons.minimize_rounded),
+            title: const Text('启动时最小化到任务栏'),
+            subtitle: const Text('手动打开程序时不弹出窗口，直接最小化到任务栏'),
+            value: s.startMinimized,
+            onChanged: (v) => widget.controller.updateSettings(startMinimized: v),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           SwitchListTile(
@@ -807,7 +807,8 @@ class _PaletteChip extends StatelessWidget {
 
 /// 协议优先级：同一设备有多个连接方式时，按从上到下的顺序尝试，失败后换下一个。
 Future<void> _editProtocolOrder(BuildContext context, LinkController c) async {
-  final order = List<String>.from(c.settings.protocolOrder);
+  // LanChat 已并入 Link，不在列表中显示；保存时仍保留在末尾供内部回退使用。
+  final order = c.settings.protocolOrder.where((p) => p != kProtoLanChat).toList();
   final result = await showDialog<List<String>>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -862,7 +863,7 @@ Future<void> _editProtocolOrder(BuildContext context, LinkController c) async {
       ),
     ),
   );
-  if (result != null) await c.updateSettings(protocolOrder: result);
+  if (result != null) await c.updateSettings(protocolOrder: [...result, kProtoLanChat]);
 }
 
 /// 通用的字符串列表编辑框：添加（经过校验）、删除。点保存返回新列表，取消返回 null。

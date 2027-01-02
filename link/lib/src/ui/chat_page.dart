@@ -480,7 +480,7 @@ class _ChatRoomViewState extends State<ChatRoomView> {
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                         Text(
                           _isGroup
-                              ? '消息会发送给所有在线设备（Link 与 LanChat 互通）'
+                              ? '消息会发送给所有在线设备'
                               : '${device!.ip} · ${online ? '在线' : '离线'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

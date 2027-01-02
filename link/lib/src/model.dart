@@ -102,7 +102,8 @@ String protocolBadge(String protocol) {
     case kProtoLink:
       return linkBrandName();
     case kProtoLanChat:
-      return 'LanChat';
+      // LanChat 已并入 Link 链路（作者授权），不再单独显示；Link 链路本身即为双协议。
+      return linkBrandName();
     default:
       return 'LocalSend';
   }

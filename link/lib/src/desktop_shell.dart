@@ -46,6 +46,11 @@ class DesktopShell with WindowListener {
     } catch (_) {
       // 忽略：通道不可用时不影响正常启动。
     }
+    // 启动时最小化到任务栏（开机自启已直接进入托盘，不再处理）。
+    try {
+      final hidden = await _channel.invokeMethod<bool>('startedHidden') ?? false;
+      if (!hidden && settings.startMinimized) await windowManager.minimize();
+    } catch (_) {}
   }
 
   /// 右键菜单“用涟 Link 发送”（文件与文件夹，当前用户注册表，无需管理员）。

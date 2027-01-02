@@ -21,7 +21,7 @@ class LanChatEngine extends LinkEngine {
   String get protocol => kProtoLanChat;
 
   @override
-  String get label => 'LanChat 兼容引擎（广播 + TCP）';
+  String get label => 'Link 兼容引擎（广播 + TCP）';
 
   final List<String> _status = [];
   bool _running = false;
@@ -175,7 +175,7 @@ class LanChatEngine extends LinkEngine {
       host.onDeviceSeen(Device(
         id: id,
         protocol: kProtoLanChat,
-        alias: data['name'] as String? ?? 'LanChat 设备',
+        alias: data['name'] as String? ?? '未命名设备',
         ip: dg.address.address,
         port: data['port'] as int? ?? kLanChatMessagePort,
         deviceType: data['deviceType'] as String? ?? 'phone',
@@ -212,7 +212,7 @@ class LanChatEngine extends LinkEngine {
     final sender = Device(
       id: senderId,
       protocol: kProtoLanChat,
-      alias: m['senderName'] as String? ?? 'LanChat 设备',
+      alias: m['senderName'] as String? ?? '未命名设备',
       ip: remoteIp,
       port: kLanChatMessagePort,
       deviceType: 'phone',

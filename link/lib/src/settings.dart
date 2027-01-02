@@ -39,6 +39,7 @@ class LinkSettings {
     this.bleEnabled = false,
     this.closeToTray = true,
     this.launchAtLogin = false,
+    this.startMinimized = false,
   })  : protocolOrder = List<String>.from(protocolOrder ?? kDefaultProtocolOrder),
         extraSubnets = List<String>.from(extraSubnets ?? const []),
         savedPeers = List<String>.from(savedPeers ?? const []),
@@ -122,6 +123,9 @@ class LinkSettings {
   /// 电脑版：开机自启（启动后直接进入托盘）。
   bool launchAtLogin;
 
+  /// 电脑版：启动时最小化到任务栏（手动打开时生效）。
+  bool startMinimized;
+
   Map<String, dynamic> toJson() => {
         'deviceId': deviceId,
         'alias': alias,
@@ -151,6 +155,7 @@ class LinkSettings {
         'bleEnabled': bleEnabled,
         'closeToTray': closeToTray,
         'launchAtLogin': launchAtLogin,
+        'startMinimized': startMinimized,
       };
 
   static LinkSettings fromJson(Map<String, dynamic> j, LinkSettings fallback) {
@@ -183,6 +188,7 @@ class LinkSettings {
       bleEnabled: j['bleEnabled'] as bool? ?? fallback.bleEnabled,
       closeToTray: j['closeToTray'] as bool? ?? fallback.closeToTray,
       launchAtLogin: j['launchAtLogin'] as bool? ?? fallback.launchAtLogin,
+      startMinimized: j['startMinimized'] as bool? ?? fallback.startMinimized,
     );
   }
 

@@ -116,7 +116,7 @@ class ProbeTools {
       return Device(
         id: 'ip:$ip',
         protocol: kProtoLanChat,
-        alias: 'LanChat @ $ip',
+        alias: '$ip（待识别）',
         ip: ip,
         port: kLanChatMessagePort,
         deviceType: 'phone',

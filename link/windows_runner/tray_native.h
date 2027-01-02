@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,9 +35,13 @@ inline NOTIFYICONDATAW g_nid = {};
 inline UINT g_taskbar_created = 0;
 // 托盘图标添加失败时（如开机自启时任务栏尚未就绪）每隔几秒重试，直到成功或达到次数上限。
 constexpr UINT_PTR kTrayRetryTimer = 1;
+// 图标添加成功后延迟设为常驻显示（系统需要先创建对应设置项）。
+constexpr UINT_PTR kTrayPromoteTimer = 2;
 constexpr UINT kTrayRetryMs = 3000;
 constexpr int kTrayRetryMax = 200;
 inline int g_tray_retries = 0;
+// Flutter 插件的窗口消息钩子（window_manager 借此拦截关闭按钮）。运行器替换了窗口过程，必须转发。
+inline std::function<std::optional<LRESULT>(HWND, UINT, WPARAM, LPARAM)> g_top_level_hook;
 
 // 诊断日志：%LOCALAPPDATA%\Link\tray.log，便于排查托盘图标为何没有出现。
 inline void TrayLog(const std::wstring& line) {
@@ -188,12 +193,20 @@ inline void Exit() {
 }
 
 inline bool AddTrayIcon();
+inline void PromoteTrayIcon();
 
 inline LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (g_top_level_hook) {
+    if (auto handled = g_top_level_hook(hwnd, message, wparam, lparam)) return *handled;
+  }
   if (g_taskbar_created != 0 && message == g_taskbar_created) {
     // 资源管理器重启后托盘图标会丢失，需要重新添加。
     g_tray_retries = 0;
     AddTrayIcon();
+    return 0;
+  } else if (message == WM_TIMER && wparam == kTrayPromoteTimer) {
+    ::KillTimer(hwnd, kTrayPromoteTimer);
+    PromoteTrayIcon();
     return 0;
   } else if (message == WM_TIMER && wparam == kTrayRetryTimer) {
     if (AddTrayIcon() || g_tray_retries >= kTrayRetryMax) {
@@ -241,6 +254,43 @@ inline LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message, WPARAM wparam, LPAR
   return ::CallWindowProcW(g_prev_proc, hwnd, message, wparam, lparam);
 }
 
+// 当前进程的 exe 路径（托盘记录的是这个路径）。
+inline std::wstring CurrentExePath() {
+  wchar_t mod[MAX_PATH * 2] = {};
+  DWORD m = ::GetModuleFileNameW(nullptr, mod, ARRAYSIZE(mod));
+  return std::wstring(mod, m);
+}
+
+// Windows 11 默认把新托盘图标收进“^”隐藏区。这里把本程序的通知图标设为常驻显示（仅当前用户）。
+// 对应设置项由系统在图标添加后创建，因此添加成功后延迟执行。
+inline void PromoteTrayIcon() {
+  HKEY root = nullptr;
+  if (::RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\NotifyIconSettings", 0, KEY_READ, &root) !=
+      ERROR_SUCCESS) {
+    return;
+  }
+  const std::wstring self = CurrentExePath();
+  wchar_t name[256] = {};
+  for (DWORD i = 0;; ++i) {
+    DWORD len = ARRAYSIZE(name);
+    if (::RegEnumKeyExW(root, i, name, &len, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+    HKEY sub = nullptr;
+    if (::RegOpenKeyExW(root, name, 0, KEY_READ | KEY_SET_VALUE, &sub) != ERROR_SUCCESS) continue;
+    wchar_t path[MAX_PATH * 2] = {};
+    DWORD bytes = sizeof(path);
+    DWORD type = 0;
+    if (::RegQueryValueExW(sub, L"ExecutablePath", nullptr, &type, reinterpret_cast<LPBYTE>(path), &bytes) ==
+            ERROR_SUCCESS &&
+        type == REG_SZ && _wcsicmp(path, self.c_str()) == 0) {
+      DWORD one = 1;
+      ::RegSetValueExW(sub, L"IsPromoted", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&one), sizeof(one));
+      TrayLog(L"tray icon promoted to always show");
+    }
+    ::RegCloseKey(sub);
+  }
+  ::RegCloseKey(root);
+}
+
 // 添加托盘图标；成功返回 true。失败时记录原因（错误码），由调用方安排重试。
 inline bool AddTrayIcon() {
   if (g_hwnd == nullptr) return false;
@@ -251,11 +301,13 @@ inline bool AddTrayIcon() {
   g_tray_retries++;
   if (::Shell_NotifyIconW(NIM_ADD, &g_nid) == TRUE) {
     TrayLog(L"tray icon added");
+    ::SetTimer(g_hwnd, kTrayPromoteTimer, 2000, nullptr);
     return true;
   }
   // 可能已存在（如上次未正常移除），改用更新方式。
   if (::Shell_NotifyIconW(NIM_MODIFY, &g_nid) == TRUE) {
     TrayLog(L"tray icon modified (already present)");
+    ::SetTimer(g_hwnd, kTrayPromoteTimer, 2000, nullptr);
     return true;
   }
   TrayLog(L"tray icon add failed, error " + std::to_wstring(::GetLastError()) + L", retry " +

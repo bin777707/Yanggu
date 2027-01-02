@@ -473,6 +473,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     bool? bleEnabled,
     bool? closeToTray,
     bool? launchAtLogin,
+    bool? startMinimized,
     bool? vpnCompat,
     List<String>? extraSubnets,
     List<String>? savedPeers,
@@ -486,6 +487,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
     }
     if (closeToTray != null) _settings.closeToTray = closeToTray;
     if (launchAtLogin != null) _settings.launchAtLogin = launchAtLogin;
+    if (startMinimized != null) _settings.startMinimized = startMinimized;
     if (protocolOrder != null) {
       _settings.protocolOrder = List<String>.from(protocolOrder);
     }
@@ -692,7 +694,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       linkPort: port ?? kLinkPort,
       timeout: const Duration(seconds: 2),
     );
-    if (device == null) return '无法连接 $ip（Link、LanChat、LocalSend 端口都不可达）';
+    if (device == null) return '无法连接 $ip（Link、LocalSend 端口都不可达）';
     onDeviceSeen(device);
     _devices[device.key]?.pinned = true;
     notifyListeners();

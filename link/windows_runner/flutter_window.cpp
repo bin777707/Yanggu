@@ -51,6 +51,12 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  // window_manager 等插件通过 HandleTopLevelWindowProc 接收窗口消息（如拦截关闭按钮）。
+  tray_native::g_top_level_hook = [this](HWND hwnd, UINT message, WPARAM wparam,
+                                         LPARAM lparam) -> std::optional<LRESULT> {
+    if (!flutter_controller_) return std::nullopt;
+    return flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam, lparam);
+  };
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   // 拖放：顶层窗口与 Flutter 子视图都接受文件拖入。
   ::DragAcceptFiles(GetHandle(), TRUE);
@@ -86,6 +92,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  tray_native::g_top_level_hook = nullptr;
   tray_native::g_paths_callback = nullptr;
   channel_ = nullptr;
   if (flutter_controller_) {
@@ -116,6 +123,8 @@ void FlutterWindow::HandleMethodCall(
     result->Success(flutter::EncodableValue(tray_native::SetAutostart(enabled)));
   } else if (method == "isAutostart") {
     result->Success(flutter::EncodableValue(tray_native::IsAutostart()));
+  } else if (method == "startedHidden") {
+    result->Success(flutter::EncodableValue(start_hidden_));
   } else if (method == "takePaths") {
     flutter::EncodableList list;
     for (const auto& p : tray_native::g_pending_paths) {

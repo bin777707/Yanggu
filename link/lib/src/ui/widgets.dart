@@ -171,7 +171,7 @@ class ProtocolChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLink = protocol == kProtoLink;
+    final isLink = protocol == kProtoLink || protocol == kProtoLanChat;
     final color = isLink ? context.brand : Theme.of(context).colorScheme.secondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
