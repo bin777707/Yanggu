@@ -279,39 +279,36 @@ def derive_selinux(syms: Dict[str, int], text_base: int):
 
 def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int,
                  data: bytes = b"", delta=None, want: int = 2):
-    """给 GhostLock 的 stamp 找「页起点 + ≥4KiB 没人用」的 .bss 空间。
+    """给 GhostLock 的 stamp 挑一块「页起点 + ≥4KiB 没人用」的 .bss 空间。
 
-    raspite 目标用的是 fs/proc/vmcore.c 的 dump_skip_zeroes（后面整页都是零）；
-    本机 CONFIG_PROC_VMCORE=n，没这个符号，所以这里自己挑：
-      * 只接受相邻两个 .bss 符号之间的空隙；
-      * 空隙落在页边界上、且 4KiB 起步（说明是页对齐填充）；
-      * 用 linux_banner 算出的 file->VA 平移，验证该页在镜像文件里确实是全 0
-        （.bss 在文件里必然是 0，有内容说明踩到真数据了）；
-      * 优先取「刚好够用」的小空隙（越小的空隙越可能只是对齐填充）。
-    返回值里的 offset 会写进 dump_skip_zeroes_off（C 侧只把它当 scratch 基址）。
+    raspite 目标用的是 fs/proc/vmcore.c 的 dump_skip_zeroes（它后面整页都是零）；
+    本机 CONFIG_PROC_VMCORE=n，没有这个符号。这里按下面的规则自己挑：
+      * 只用类型为 b/B（.bss，可写、加载时为 0）的符号；
+      * 符号本身必须落在页边界上（说明这个对象从页首开始，页内前 4KiB 都是它的）；
+      * 下一个 .bss 符号至少在 1 页之后（说明后面确实有 ≥4KiB 空间）；
+      * 名字里带 reserve / unused / pad / scratch / zero / bss 的优先。
+    注意：.bss 不会写进内核 Image 文件，所以这里没法像 .data 那样用文件内容复核，
+    选出来的地址会同时写进 target.h 和运行时可改的 ionstack conf，方便你在机器上换。
     """
     bss = [(addr, name) for name, addr in syms.items() if types.get(name, "").lower() == "b"]
     bss.sort()
+    good_names = ("reserve", "unused", "pad", "scratch", "zero", "bss", "spare")
     cands = []
     for i, (addr, name) in enumerate(bss[:-1]):
-        nxt, nxt_name = bss[i + 1]
-        page = (addr + 0xFFF) & ~0xFFF
-        gap = nxt - page
+        if addr & 0xFFF:
+            continue
+        nxt = bss[i + 1][0]
+        gap = nxt - addr
         if gap < 0x1000 or gap > 0x20000:
             continue
-        off = page - text_base
+        off = addr - text_base
         if not (0 <= off < IMAGE_SPAN - 0x2000):
             continue
-        if data and delta is not None:
-            foff = page - delta
-            if not (0 <= foff and foff + 0x1000 <= len(data)):
-                continue
-            if any(data[foff:foff + 0x1000]):
-                continue
-        cands.append((gap, page, name, nxt_name))
+        nice = any(k in name.lower() for k in good_names)
+        cands.append((0 if nice else 1, gap, off, name, bss[i + 1][1]))
     cands.sort()
-    return [(page - text_base, "bss 空隙（%s..%s，%d 字节，镜像里全 0）" % (prev, nxt, gap))
-            for gap, page, prev, nxt in cands[:want]]
+    return [(off, "bss 页 %s（下一符号 %s，%d 字节空间）" % (name, nxt, gap))
+            for _n, gap, off, name, nxt in cands[:want]]
 
 
 def diagnose(syms: Dict[str, int], data: bytes, text_base: int) -> None:
@@ -565,6 +562,23 @@ def render_registry_entry(offs: Dict[str, int], text_base: int, label: str,
     return "\n".join(body) + "\n"
 
 
+CONF_HEADER = """# GhostLock 5.4 / pgim10 —— 运行时偏移覆盖文件
+# 用法：adb push 到 /data/local/tmp/ionstack.conf（也可用 IONSTACK_CONFIG 指定路径）
+# 所有值都是「相对 _text 的偏移」，十六进制。改这里不用重新编译载荷。
+# 键名与 src/config.h 的 struct ksym_config 一一对应。
+"""
+
+
+def render_conf(offs: Dict[str, int], text_base: int, used: Dict[str, str]) -> str:
+    out = [CONF_HEADER,
+           "# 链接期基址（仅供参考；KASLR 开着时别覆盖，载荷会自己算出运行时基址）\n",
+           "# kimage_text_base = 0x%016x\n" % text_base]
+    for field, _c in SYMBOL_MAP:
+        out.append("%s = 0x%x%s\n" % (field, offs.get(field, 0),
+                                       "" if used.get(field) else "   # 未解析"))
+    return "".join(out)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="把内核符号表转成 GhostLock 5.4 的 offsets")
     ap.add_argument("--symbols", required=True, help="nm 风格文本（name<TAB>addr）")
@@ -578,6 +592,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--fingerprint", default="PGIM10_13.1.0.192")
     ap.add_argument("--image", help="内核 Image（给了就能从镜像内容推导 boot_id/selinux/scratch）")
     ap.add_argument("--with-type", action="store_true", help="符号表带第三列类型")
+    ap.add_argument("--out-conf", help="输出运行时可改的 ionstack conf")
     ap.add_argument("--diagnose", action="store_true", help="打印 random_table 原始字节等诊断")
     args = ap.parse_args(argv)
 
@@ -645,6 +660,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         "derived": derived,
         "diagnostics": diag,
     }
+    if args.out_conf:
+        with open(args.out_conf, "w", encoding="utf-8") as f:
+            f.write(render_conf(offs, text_base, used))
     with open(args.out_json, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
@@ -658,7 +676,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if missing:
         print("\n缺失 %d 项：%s（这些功能会不可用，其余照常）"
               % (len(missing), ", ".join(missing)))
-    print("\n已写出：%s / %s / %s" % (args.out_target, args.out_registry, args.out_json))
+    print("\n已写出：%s / %s / %s%s"
+          % (args.out_target, args.out_registry, args.out_json,
+             (" / " + args.out_conf) if args.out_conf else ""))
     return 0
 
 
