@@ -1,6 +1,6 @@
 # GhostLock54 payload build
 
-运行：https://github.com/bin777707/Yanggu/actions/runs/53239861766
+运行：https://github.com/bin777707/Yanggu/actions/runs/53240681076
 
 ## 符号标定
 ```
@@ -8,17 +8,20 @@
 ```
 ## 符号表日志（尾部 30 行）
 ```
-=== 1. 自研 kallsyms 解析器（基址取自镜像里的 kallsyms_relative_base，不猜）===
-找不到 kallsyms_token_index
-kallsyms_extract 失败，走回退路线
-=== 2. 安装 vmlinux-to-elf（回退路线才需要）===
 ver 1.4.0
-=== 3. kallsyms-finder（直接输出符号表）===
+=== 3. kallsyms-finder（只借它定位各个表）===
+  | [+] Found kallsyms_num_syms at file offset 0x01ba64a4
   | [+] Null addresses overall: 0.000528028 %
   | [+] Found kallsyms_addresses at file offset 0x01a3465c
   | [+] Guessed the base address using the first_symbol_virtual_address fallback heuristic (9fadeca28c020000)
   | [+] Symbol types => ['B', 'D', 'R', 'T', 'V', 'W', 'b', 'd', 'r', 't']
   | 
+=== 3b. 用它的表偏移 + 我们自己的地址解释 ===
+[!] 粗筛命中 84407 个位置，形状匹配 74013 个，都没通过 token_table 校验
+[+] 借用日志里的表偏移：{'token_table': '0x1fa172c', 'token_index': '0x1fa1a54', 'markers': '0x1fa0b9c', 'names': '0x1ba64ac', 'num_syms': '0x1ba64a4', 'addresses': '0x1a3465c', 'nsyms_value': '0x2e3c8'}
+[!] hint 给的 token_index 0x01fa1a54 附近找不到 token_table
+找不到 kallsyms_token_index
+=== 3c. 最后兜底：直接用 kallsyms-finder 的地址（可能不准）===
 kallsyms-finder -> 189384 个符号
 === 关键符号抽样 ===
 _text	0x27c44873b50a5aeb
