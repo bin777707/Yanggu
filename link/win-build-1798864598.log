@@ -1,0 +1,9 @@
+Building Windows application...                                 
+D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\runner\flutter_window.cpp(47,17): error C2039: 'StandardMethodCodec': is not a member of 'flutter' [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\runner\link.vcxproj]
+D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\runner\flutter_window.cpp(47,17): error C3083: 'StandardMethodCodec': the symbol to the left of a '::' must be a type or a namespace [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\runner\link.vcxproj]
+D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\runner\flutter_window.cpp(47,38): error C2039: 'GetInstance': is not a member of 'flutter' [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\runner\link.vcxproj]
+D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\runner\flutter_window.cpp(47,38): error C3861: 'GetInstance': identifier not found [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\runner\link.vcxproj]
+D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\runner\flutter_window.cpp(85,26): error C3861: 'Utf8ToWide': identifier not found [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\runner\link.vcxproj]
+D:\a\Yanggu\Yanggu\link\build\flutter_win\windows\runner\flutter_window.cpp(86,25): error C3861: 'Utf8ToWide': identifier not found [D:\a\Yanggu\Yanggu\link\build\flutter_win\build\windows\x64\runner\link.vcxproj]
+Building Windows application...                                   110.9s
+Build process failed.
