@@ -175,7 +175,7 @@ jobs:
         run: |
           set -e
           python3 docs/temporary-root/payload/collect_symbols.py \
-            --symbols "$WORK/nm.txt" --with-type --image "$WORK/Image" \
+            --symbols "$WORK/nm.txt" --with-type --image "$WORK/Image" --diagnose \
             --out-target "$OUT/target.h" \
             --out-registry "$OUT/registry-entry.c" \
             --out-json "$OUT/symbols.json" 2>&1 | tee "$WORK/collect.log"

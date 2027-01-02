@@ -314,6 +314,42 @@ def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int,
             for gap, page, prev, nxt in cands[:want]]
 
 
+def diagnose(syms: Dict[str, int], data: bytes, text_base: int) -> None:
+    """把 random_table 的原始字节打出来，确认指针的编码方式和字段偏移。"""
+    import struct as _st
+
+    rt = syms.get("random_table")
+    va = syms.get("sysctl_bootid")
+    deltas = file_va_deltas(syms, data)
+    print("[诊断] linux_banner=0x%x  候选 delta=%s" % (syms.get("linux_banner", 0),
+                                                    [hex(d) for d in deltas]))
+    print("[诊断] random_table=0x%x sysctl_bootid=0x%x" % (rt or 0, va or 0))
+    if va:
+        for bias, label in ((0, "绝对地址"), (text_base, "相对镜像基址")):
+            needle = _st.pack("<Q", va - bias)
+            cnt = 0
+            pos = data.find(needle)
+            first = []
+            while pos != -1:
+                cnt += 1
+                if len(first) < 3:
+                    first.append(pos)
+                pos = data.find(needle, pos + 1)
+            print("[诊断] sysctl_bootid 按%s编码出现 %d 次 %s"
+                  % (label, cnt, [hex(x) for x in first]))
+    for delta in deltas:
+        foff = (rt or 0) - delta
+        if not (0 <= foff < len(data) - 512):
+            print("[诊断] delta=0x%x 时 random_table 文件偏移越界（0x%x）" % (delta, foff))
+            continue
+        print("[诊断] delta=0x%x random_table 文件偏移=0x%x" % (delta, foff))
+        for i in range(8):
+            row = data[foff + i * 64: foff + (i + 1) * 64]
+            qs = [_st.unpack_from("<Q", row, k)[0] for k in range(0, 64, 8)]
+            print("   [%d] " % i + " ".join("%016x" % q for q in qs[:4])
+                  + "  |  " + " ".join("%016x" % q for q in qs[4:]))
+
+
 def build_offsets(syms: Dict[str, int], text_base: int) -> Tuple[Dict[str, int], Dict[str, str], List[str]]:
     offs: Dict[str, int] = {}
     used: Dict[str, str] = {}
@@ -542,6 +578,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--fingerprint", default="PGIM10_13.1.0.192")
     ap.add_argument("--image", help="内核 Image（给了就能从镜像内容推导 boot_id/selinux/scratch）")
     ap.add_argument("--with-type", action="store_true", help="符号表带第三列类型")
+    ap.add_argument("--diagnose", action="store_true", help="打印 random_table 原始字节等诊断")
     args = ap.parse_args(argv)
 
     loaded = load_symbols(args.symbols, with_type=True)
@@ -552,6 +589,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     types = {name: (v[1] if isinstance(v, tuple) else "") for name, v in loaded.items()}
     text_base, text_sym, diag = find_text_base(syms)
     offs, used, missing = build_offsets(syms, text_base)
+
+    if args.image and args.diagnose:
+        diagnose(syms, open(args.image, "rb").read(), text_base)
 
     # 从镜像内容/结构布局推导剩下几个靠符号名拿不到的字段
     derived: Dict[str, str] = {}
