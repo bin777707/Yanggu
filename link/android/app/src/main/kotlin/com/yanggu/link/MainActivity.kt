@@ -148,7 +148,12 @@ class MainActivity : FlutterActivity() {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             // setClipData 返回 void，不能链式调用；ClipData 让部分机型稳定授予读取权限。
             intent.clipData = ClipData.newRawUri("", uri)
-            startActivity(intent)
+            try {
+                startActivity(intent)
+            } catch (e: android.content.ActivityNotFoundException) {
+                // 没有默认应用（图片等类型常见）时交给系统选择器，而不是直接失败。
+                startActivity(Intent.createChooser(intent, "打开方式"))
+            }
             true
         } catch (e: Exception) {
             false

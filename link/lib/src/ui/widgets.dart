@@ -341,13 +341,16 @@ class _TransferTileState extends State<TransferTile> {
         ? (isSend ? '等待对方确认 · 剩余 ${left}s' : '等待确认')
         : transferStateLabel(r);
 
-    // 已完成的接收记录可点击，用系统默认应用打开文件（与 LocalSend 一致）。
-    final openable = !isSend && r.state == TransferState.done && r.savedPath != null;
+    // 已完成的记录可点击，用系统默认应用打开：接收的用保存路径，发出的用原文件路径。
+    final filePath = isSend ? r.localPath : r.savedPath;
+    final openable = r.state == TransferState.done && filePath != null;
+    // Windows 额外提供“打开所在文件夹”，并在资源管理器中选中该文件。
+    final canReveal = Platform.isWindows && openable;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-       onTap: openable ? () => openReceivedFile(context, r.savedPath!) : null,
+       onTap: openable ? () => openReceivedFile(context, filePath!) : null,
        child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -380,6 +383,13 @@ class _TransferTileState extends State<TransferTile> {
                 ],
               ),
             ),
+            if (canReveal)
+              IconButton(
+                tooltip: '打开所在文件夹',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => revealReceivedFile(context, filePath!),
+                icon: const Icon(Icons.folder_open_rounded),
+              ),
             if (widget.onCancel != null && r.active)
               IconButton(
                 tooltip: waiting ? '取消发送' : '取消',
@@ -396,6 +406,15 @@ class _TransferTileState extends State<TransferTile> {
 }
 
 /// 用系统默认应用打开已接收的文件；文件被移走时给出提示。
+/// Windows：打开所在文件夹并选中文件；文件被移走时给出提示。
+Future<void> revealReceivedFile(BuildContext context, String path) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final error = await revealFileInFolder(path);
+  if (error != null) {
+    showAppToastVia(messenger, '无法打开所在文件夹：$error');
+  }
+}
+
 Future<void> openReceivedFile(BuildContext context, String path) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (!File(path).existsSync()) {
