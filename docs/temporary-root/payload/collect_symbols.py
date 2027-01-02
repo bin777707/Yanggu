@@ -228,34 +228,36 @@ def derive_boot_id(syms: Dict[str, int], data: bytes, text_base: int):
         return out
     out["slide_random_boot_id_data_off"] = (buf_va - text_base, buf_name)
 
-    hits = []
-    needle = _st.pack("<Q", buf_va)
-    pos = data.find(needle)
-    while pos != -1:
-        if 0 <= pos + 20 <= len(data) and pos >= 8:
-            maxlen = _st.unpack_from("<i", data, pos + 8)[0]
-            mode = _st.unpack_from("<H", data, pos + 12)[0]
-            if maxlen == 16 and (mode & 0o777) == 0o444:
-                hits.append(pos)
-        pos = data.find(needle, pos + 1)
-
+    # 镜像里的指针有两种存法：链接期绝对地址（H1），或「相对镜像基址」的偏移（H2，
+    # arm64 CONFIG_RELOCATABLE 的 -fpie 内核在文件里就是这种，运行时才加上基址）。
     q = data.find(b"boot_id\x00")
-    deltas = file_va_deltas(syms, data) or [None]
-    for delta in deltas:
-      for pos in hits:
-        if delta is not None:
-            # 严格校验：.procname 必须正好指向镜像里那个 "boot_id" 字符串
-            if q < 0 or _u64(data, pos - 8) != q + delta or pos + delta < text_base:
-                continue
-            off = (pos + delta) - text_base
-        elif q >= 0:
-            off = (pos + (_u64(data, pos - 8) - q)) - text_base
-        else:
-            continue
-        if 0 <= off < IMAGE_SPAN:
-            out["slide_sysctl_bootid_off"] = (off, "image:random_table[boot_id].data")
-            return out
+    deltas = file_va_deltas(syms, data)
+    debug = {"boot_id_hits": 0, "delta_tried": [hex(d) for d in deltas]}
 
+    for delta in deltas:
+        for base_bias in (0, text_base):
+            needle = _st.pack("<Q", buf_va - base_bias)
+            pos = data.find(needle)
+            while pos != -1:
+                if pos >= 8 and pos + 20 <= len(data):
+                    maxlen = _st.unpack_from("<i", data, pos + 8)[0]
+                    mode = _st.unpack_from("<H", data, pos + 12)[0]
+                    ok = maxlen == 16 and (mode & 0o777) == 0o444
+                    if ok and q >= 0:
+                        # .procname 必须正好指向镜像里那个 "boot_id" 字符串
+                        ok = _u64(data, pos - 8) == (q + delta - base_bias)
+                    if ok:
+                        debug["boot_id_hits"] += 1
+                        off = (pos + delta) - text_base
+                        if 0 <= off < IMAGE_SPAN:
+                            out["slide_sysctl_bootid_off"] = (
+                                off, "image:random_table[boot_id].data")
+                            out["_debug"] = debug
+                            return out
+                pos = data.find(needle, pos + 1)
+
+    debug["fallback"] = True
+    out["_debug"] = debug
     if "slide_sysctl_bootid_off" not in out:
         rt = syms.get("random_table")
         if rt is not None:
@@ -276,38 +278,40 @@ def derive_selinux(syms: Dict[str, int], text_base: int):
 
 
 def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int,
-                 data: bytes = b"", delta=None):
-    """给 GhostLock 的 stamp 找一块「页起点 + ≥4KiB 没人用」的 .bss 空间。
+                 data: bytes = b"", delta=None, want: int = 2):
+    """给 GhostLock 的 stamp 找「页起点 + ≥4KiB 没人用」的 .bss 空间。
 
-    raspite 目标用的是 fs/proc/vmcore.c 的 dump_skip_zeroes（后面整页都是零），
-    本机 CONFIG_PROC_VMCORE=n，没有这个符号，所以这里按「相邻 .bss 符号之间的
-    页对齐空隙」自己挑一块，并把它记录成 dump_skip_zeroes_off（C 侧只把它当
-    scratch 基址用，字段名沿用上游）。
+    raspite 目标用的是 fs/proc/vmcore.c 的 dump_skip_zeroes（后面整页都是零）；
+    本机 CONFIG_PROC_VMCORE=n，没这个符号，所以这里自己挑：
+      * 只接受相邻两个 .bss 符号之间的空隙；
+      * 空隙落在页边界上、且 4KiB 起步（说明是页对齐填充）；
+      * 用 linux_banner 算出的 file->VA 平移，验证该页在镜像文件里确实是全 0
+        （.bss 在文件里必然是 0，有内容说明踩到真数据了）；
+      * 优先取「刚好够用」的小空隙（越小的空隙越可能只是对齐填充）。
+    返回值里的 offset 会写进 dump_skip_zeroes_off（C 侧只把它当 scratch 基址）。
     """
-    best = None
     bss = [(addr, name) for name, addr in syms.items() if types.get(name, "").lower() == "b"]
     bss.sort()
+    cands = []
     for i, (addr, name) in enumerate(bss[:-1]):
         nxt, nxt_name = bss[i + 1]
         page = (addr + 0xFFF) & ~0xFFF
         gap = nxt - page
-        # 真正能用的只有「对齐填充」级别的小空隙；几 MB 的洞说明中间有别的东西
-        if gap < 0x1000 or gap > 0x40000:
+        if gap < 0x1000 or gap > 0x20000:
             continue
         off = page - text_base
         if not (0 <= off < IMAGE_SPAN - 0x2000):
             continue
         if data and delta is not None:
             foff = page - delta
-            if 0 <= foff and foff + 0x1000 <= len(data):
-                if any(data[foff:foff + 0x1000]):
-                    continue  # 文件里这块不是 0，说明不是 .bss 填充，跳过
-        if best is None or gap > best[0]:
-            best = (gap, page, name, nxt_name)
-    if best is None:
-        return None
-    gap, page, prev, nxt = best
-    return page - text_base, "bss 空隙（%s..%s，%d 字节，已按镜像校验为全 0）" % (prev, nxt, gap)
+            if not (0 <= foff and foff + 0x1000 <= len(data)):
+                continue
+            if any(data[foff:foff + 0x1000]):
+                continue
+        cands.append((gap, page, name, nxt_name))
+    cands.sort()
+    return [(page - text_base, "bss 空隙（%s..%s，%d 字节，镜像里全 0）" % (prev, nxt, gap))
+            for gap, page, prev, nxt in cands[:want]]
 
 
 def build_offsets(syms: Dict[str, int], text_base: int) -> Tuple[Dict[str, int], Dict[str, str], List[str]]:
@@ -555,7 +559,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.image:
         with open(args.image, "rb") as f:
             data = f.read()
-        for field, (value, why) in derive_boot_id(syms, data, text_base).items():
+        boot = derive_boot_id(syms, data, text_base)
+        dbg = boot.pop("_debug", None)
+        if dbg is not None:
+            derived["_boot_id_debug"] = json.dumps(dbg, ensure_ascii=False)
+        for field, (value, why) in boot.items():
             if 0 <= value < IMAGE_SPAN:
                 offs[field] = value
                 used[field] = why
@@ -565,11 +573,19 @@ def main(argv: Optional[List[str]] = None) -> int:
             offs["selinux_enforcing_off"] = sel[0]
             used["selinux_enforcing_off"] = sel[1]
             derived["selinux_enforcing_off"] = sel[1]
-        scratch = pick_scratch(syms, types, text_base, data, file_va_delta(syms, data))
-        if scratch is not None and 0 <= scratch[0] < IMAGE_SPAN - 0x2000:
-            offs["dump_skip_zeroes_off"] = scratch[0]
-            used["dump_skip_zeroes_off"] = "scratch: " + scratch[1]
-            derived["dump_skip_zeroes_off"] = "scratch: " + scratch[1]
+        deltas = file_va_deltas(syms, data)
+        scratch = pick_scratch(syms, types, text_base, data,
+                               deltas[0] if deltas else None)
+        if scratch and 0 <= scratch[0][0] < IMAGE_SPAN - 0x2000:
+            offs["dump_skip_zeroes_off"] = scratch[0][0]
+            used["dump_skip_zeroes_off"] = "scratch: " + scratch[0][1]
+            derived["dump_skip_zeroes_off"] = "scratch: " + scratch[0][1]
+            if "panic_scratch" not in syms and len(scratch) > 1:
+                # panic_scratch 在本版代码里其实用不到（被 target.h 里的宏覆盖），
+                # 但为了不留一个 .text 上的假地址，这里给它另一页 scratch。
+                offs["panic_scratch_off"] = scratch[1][0]
+                used["panic_scratch_off"] = "scratch2: " + scratch[1][1]
+                derived["panic_scratch_off"] = "scratch2: " + scratch[1][1]
     missing = [m for m in missing if not offs.get(m)]
     note = "由 %s 生成" % os.path.basename(args.symbols)
 
