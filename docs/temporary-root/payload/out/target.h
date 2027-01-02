@@ -46,8 +46,8 @@
 #define SLIDE_LOGGERS_0_1_OFF            0x02bb3098ULL
 #define SLIDE_NFULNL_LOGGER_OFF          0x02baacd8ULL
 #define INIT_CRED_OFF                    0x02caf8fcULL
-#define PANIC_SCRATCH_OFF                0x02f1877cULL
-#define DUMP_SKIP_ZEROES_OFF             0x03210000ULL
+#define PANIC_SCRATCH_OFF                0x02f09000ULL
+#define DUMP_SKIP_ZEROES_OFF             0x02f0a000ULL
 
 #define SLIDE_INIT_TASK_OFF INIT_TASK_OFF
 #define SLIDE_ROOT_TASK_GROUP_OFF ROOT_TASK_GROUP_OFF
