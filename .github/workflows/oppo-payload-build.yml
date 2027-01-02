@@ -76,32 +76,65 @@ jobs:
 
       - name: 还原内核符号表
         run: |
-          set -e
-          python3 -m pip install --quiet --upgrade pip
-          python3 -m pip install --quiet vmlinux-to-elf
-          vmlinux-to-elf --help >/dev/null 2>&1 || true
-          vmlinux-to-elf "$WORK/Image" "$WORK/vmlinux.elf" 2>&1 | tee "$WORK/kallsyms.log" || true
-          if [ ! -s "$WORK/vmlinux.elf" ]; then
-            echo "vmlinux-to-elf 没产出 ELF，尝试 --kallsyms 参数重试"
-            vmlinux-to-elf --kallsyms "$WORK/Image" "$WORK/vmlinux.elf" 2>&1 | tee -a "$WORK/kallsyms.log" || true
-          fi
-          ls -l "$WORK/vmlinux.elf" || true
+          set -uo pipefail
+          LOG="$WORK/kallsyms.log"
+          rm -f "$OUT/nm.txt" "$OUT/kallsyms.log"
 
-          if [ -s "$WORK/vmlinux.elf" ] && nm -n "$WORK/vmlinux.elf" > "$WORK/nm.raw" 2>>"$WORK/kallsyms.log"; then
-            awk 'NF>=3 {print $3"\t"$1}' "$WORK/nm.raw" > "$WORK/nm.txt"
-            echo "nm 导出 $(wc -l < "$WORK/nm.txt") 个符号" | tee -a "$WORK/kallsyms.log"
-          else
-            echo "nm 不可用/失败，退回 elf_symbols.py" | tee -a "$WORK/kallsyms.log"
-            python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" \
-              2>&1 | tee -a "$WORK/kallsyms.log"
-          fi
+          {
+            echo "=== pip ==="
+            python3 -m pip install --quiet --upgrade pip
+            python3 -m pip install --quiet vmlinux-to-elf
+            echo "vmlinux-to-elf: $(command -v vmlinux-to-elf) / ver $(python3 -m pip show vmlinux-to-elf 2>/dev/null | awk '/^Version/{print $2}')"
+            echo "nm: $(command -v nm)  file: $(command -v file)"
 
-          echo '--- 关键符号抽样 ---' | tee -a "$WORK/kallsyms.log"
-          grep -E '^(_text|_stext|init_task|init_cred|ashmem_fops|ashmem_misc|selinux_enforcing)\b' \
-            "$WORK/nm.txt" | head -12 | tee -a "$WORK/kallsyms.log" || true
-          grep -E '^_text\b' "$WORK/nm.txt" | head -2
+            echo "=== vmlinux-to-elf ==="
+            vmlinux-to-elf "$WORK/Image" "$WORK/vmlinux.elf" || echo "vmlinux-to-elf rc=$?"
+            if [ ! -s "$WORK/vmlinux.elf" ]; then
+              echo "重试：--kallsyms"
+              vmlinux-to-elf --kallsyms "$WORK/Image" "$WORK/vmlinux.elf" || echo "retry rc=$?"
+            fi
+            ls -l "$WORK/vmlinux.elf" 2>&1 || true
+            file "$WORK/vmlinux.elf" 2>&1 || true
+
+            echo "=== 抽取符号 ==="
+            ok=0
+            if [ -s "$WORK/vmlinux.elf" ] && nm -n "$WORK/vmlinux.elf" > "$WORK/nm.raw"; then
+              awk 'NF>=3 {print $3"\t"$1}' "$WORK/nm.raw" > "$WORK/nm.txt"
+              echo "nm -> $(wc -l < "$WORK/nm.txt") 行"
+              ok=1
+            else
+              echo "nm 失败（rc=$?），退回 elf_symbols.py"
+            fi
+            if [ "$ok" -eq 0 ] && [ -s "$WORK/vmlinux.elf" ]; then
+              python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" || echo "elf_symbols rc=$?"
+              [ -s "$WORK/nm.txt" ] && ok=1
+            fi
+
+            echo "=== 关键符号抽样 ==="
+            grep -E "^(_text|_stext|stext|init_task|init_cred|ashmem_fops|ashmem_misc|selinux_enforcing)[[:space:]]" \
+              "$WORK/nm.txt" 2>/dev/null | head -15 || echo "(无匹配)"
+            echo "=== 头 5 行 ==="
+            head -5 "$WORK/nm.txt" 2>/dev/null || true
+            echo "=== 尾 3 行 ==="
+            tail -3 "$WORK/nm.txt" 2>/dev/null || true
+            echo "ok=$ok"
+          } 2>&1 | tee "$LOG"
+
           cp -f "$WORK/nm.txt" "$OUT/nm.txt" 2>/dev/null || true
-          cp -f "$WORK/kallsyms.log" "$OUT/kallsyms.log" 2>/dev/null || true
+          cp -f "$LOG" "$OUT/kallsyms.log" 2>/dev/null || true
+
+          if [ ! -s "$WORK/nm.txt" ]; then
+            echo "::error::没拿到任何符号"; exit 1
+          fi
+          if ! grep -qE "^_text[[:space:]]" "$WORK/nm.txt"; then
+            echo "::error::nm.txt 里没有 _text"; exit 1
+          fi
+          TB=$(awk -F'\t' '$1=="_text"{print $2}' "$WORK/nm.txt" | head -1)
+          echo "_text=$TB"
+          case "$TB" in
+            ffffff*|ffffffff*) echo "基址形态正常" ;;
+            *) echo "::warning::_text=$TB 不像内核地址，后面会由 collect_symbols.py 复核" ;;
+          esac
 
       - name: 生成 target.h / registry 条目
         run: |
@@ -139,6 +172,11 @@ jobs:
             echo '```'
             tail -40 "$WORK/collect.log" 2>/dev/null || echo '(无)'
             echo '```'
+            echo '## 符号表日志（尾部 30 行）'
+            echo '```'
+            tail -30 "$WORK/kallsyms.log" 2>/dev/null || echo '(无)'
+            echo '```'
+            echo
             echo '## 编译'
             echo '```'
             tail -60 "$WORK/build.log" 2>/dev/null || echo '(无)'
