@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../controller.dart';
 import '../model.dart';
-import '../nearby.dart';
 import '../theme.dart';
 import 'widgets.dart';
 
