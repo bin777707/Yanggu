@@ -39,12 +39,23 @@ jobs:
           java-version: "17"
 
       - name: Fetch GhostLock payload (PGIM10 calibration)
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eux
+          exec > >(tee -a /tmp/xie-build.log) 2>&1
+          set -euxo pipefail
           gh run download "$PAYLOAD_RUN" -R "$GITHUB_REPOSITORY" -n "$PAYLOAD_ARTIFACT" -D /tmp/gl
-          find /tmp/gl -maxdepth 3 -type f -printf '%p %s\n' | sort -k2 -n | tail -12
+          # 上游 makedist 把可执行文件装在 build/<proj>/bin/preload（比 maxdepth 3 更深），
+          # 所以 artifact 里只有 dist/*.zip —— 这里统一解压并归一到 /tmp/gl/payload/preload
+          mkdir -p /tmp/gl/payload
+          while IFS= read -r z; do unzip -o -q "$z" -d /tmp/gl/unz || true; done < <(find /tmp/gl -name '*.zip')
+          PRE=$(find /tmp/gl -type f -name preload -size +1M | head -1)
+          test -n "$PRE" || { find /tmp/gl -type f -printf '%p %s\n' | sort -k2 -n | tail -20; exit 1; }
+          cp "$PRE" /tmp/gl/payload/preload
+          chmod 755 /tmp/gl/payload/preload
+          ls -l /tmp/gl/payload/preload
+          sha256sum /tmp/gl/payload/preload || true
 
       - name: Fetch Shizuku-Next (fork) apk
         env:
@@ -80,11 +91,11 @@ jobs:
 
           # ---- assets：载荷 + 分支版 Shizuku ----
           mkdir -p /tmp/app/assets/payload /tmp/app/assets/shizuku
-          PRELOAD=$(find /tmp/gl -type f -name preload | head -1)
-          test -s "$PRELOAD" || { echo "payload preload not found"; exit 1; }
-          install -m 644 "$PRELOAD" /tmp/app/assets/payload/preload
-          CONF=$(find /tmp/gl -type f -name 'ionstack-*.conf' | head -1 || true)
-          if [ -n "${CONF:-}" ]; then cp "$CONF" /tmp/app/assets/payload/ionstack-pgim10.conf; fi
+          test -s /tmp/gl/payload/preload
+          cp /tmp/gl/payload/preload /tmp/app/assets/payload/preload
+          # conf 用仓库里已提交的标定结果（bootid 推算值就在里面，随时可改）
+          cp docs/temporary-root/payload/out/ionstack-pgim10.conf \
+             /tmp/app/assets/payload/ionstack-pgim10.conf
           cp /tmp/sz/shizuku-next.apk /tmp/app/assets/shizuku/shizuku-next.apk
           printf '%s\n' "ghostlock54-pgim10@${PAYLOAD_RUN} + Shizuku-Next ${SHIZUKU_RELEASE}" \
             > /tmp/app/assets/payload/VERSION
