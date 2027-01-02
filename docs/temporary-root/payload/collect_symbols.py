@@ -176,6 +176,35 @@ def _u64(data: bytes, off: int) -> int:
     return _st.unpack_from("<Q", data, off)[0]
 
 
+def file_va_delta(syms: Dict[str, int], data: bytes):
+    """算出「镜像文件偏移 -> 内核虚拟地址」的平移量，用 linux_banner 字符串当锚点。
+
+    有了它才能把镜像里找到的字节换算成虚拟地址，并用「.bss 在文件里必须是全 0」
+    这类事实做交叉校验。
+    """
+    q = data.find(b"Linux version ")
+    banner = syms.get("linux_banner")
+    if q < 0 or banner is None:
+        return None
+    delta = banner - q
+    if not (0 <= banner - delta == q):  # 恒真，仅防溢出写法
+        return None
+    return delta
+
+
+def file_va_deltas(syms: Dict[str, int], data: bytes, limit: int = 6):
+    """linux_banner 在镜像里可能出现多次，把可能的平移量都列出来。"""
+    banner = syms.get("linux_banner")
+    if banner is None:
+        return []
+    out = []
+    pos = data.find(b"Linux version ")
+    while pos != -1 and len(out) < limit:
+        out.append(banner - pos)
+        pos = data.find(b"Linux version ", pos + 1)
+    return out
+
+
 def derive_boot_id(syms: Dict[str, int], data: bytes, text_base: int):
     """推导 boot_id 相关的两个地址。
 
@@ -211,15 +240,21 @@ def derive_boot_id(syms: Dict[str, int], data: bytes, text_base: int):
         pos = data.find(needle, pos + 1)
 
     q = data.find(b"boot_id\x00")
-    for pos in hits:
-        if q < 0:
-            break
-        procname_va = _u64(data, pos - 8)  # .procname 指向 "boot_id" 字符串
-        delta = procname_va - q            # 文件偏移 -> 虚拟地址 的平移
-        off = (pos + delta) - text_base
+    deltas = file_va_deltas(syms, data) or [None]
+    for delta in deltas:
+      for pos in hits:
+        if delta is not None:
+            # 严格校验：.procname 必须正好指向镜像里那个 "boot_id" 字符串
+            if q < 0 or _u64(data, pos - 8) != q + delta or pos + delta < text_base:
+                continue
+            off = (pos + delta) - text_base
+        elif q >= 0:
+            off = (pos + (_u64(data, pos - 8) - q)) - text_base
+        else:
+            continue
         if 0 <= off < IMAGE_SPAN:
             out["slide_sysctl_bootid_off"] = (off, "image:random_table[boot_id].data")
-            break
+            return out
 
     if "slide_sysctl_bootid_off" not in out:
         rt = syms.get("random_table")
@@ -240,7 +275,8 @@ def derive_selinux(syms: Dict[str, int], text_base: int):
     return None
 
 
-def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int):
+def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int,
+                 data: bytes = b"", delta=None):
     """给 GhostLock 的 stamp 找一块「页起点 + ≥4KiB 没人用」的 .bss 空间。
 
     raspite 目标用的是 fs/proc/vmcore.c 的 dump_skip_zeroes（后面整页都是零），
@@ -255,17 +291,23 @@ def pick_scratch(syms: Dict[str, int], types: Dict[str, str], text_base: int):
         nxt, nxt_name = bss[i + 1]
         page = (addr + 0xFFF) & ~0xFFF
         gap = nxt - page
-        if gap < 0x1000:
+        # 真正能用的只有「对齐填充」级别的小空隙；几 MB 的洞说明中间有别的东西
+        if gap < 0x1000 or gap > 0x40000:
             continue
         off = page - text_base
         if not (0 <= off < IMAGE_SPAN - 0x2000):
             continue
+        if data and delta is not None:
+            foff = page - delta
+            if 0 <= foff and foff + 0x1000 <= len(data):
+                if any(data[foff:foff + 0x1000]):
+                    continue  # 文件里这块不是 0，说明不是 .bss 填充，跳过
         if best is None or gap > best[0]:
             best = (gap, page, name, nxt_name)
     if best is None:
         return None
     gap, page, prev, nxt = best
-    return page - text_base, "bss 空隙（%s..%s，%d 字节）" % (prev, nxt, gap)
+    return page - text_base, "bss 空隙（%s..%s，%d 字节，已按镜像校验为全 0）" % (prev, nxt, gap)
 
 
 def build_offsets(syms: Dict[str, int], text_base: int) -> Tuple[Dict[str, int], Dict[str, str], List[str]]:
@@ -523,8 +565,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             offs["selinux_enforcing_off"] = sel[0]
             used["selinux_enforcing_off"] = sel[1]
             derived["selinux_enforcing_off"] = sel[1]
-        scratch = pick_scratch(syms, types, text_base)
-        if scratch is not None:
+        scratch = pick_scratch(syms, types, text_base, data, file_va_delta(syms, data))
+        if scratch is not None and 0 <= scratch[0] < IMAGE_SPAN - 0x2000:
             offs["dump_skip_zeroes_off"] = scratch[0]
             used["dump_skip_zeroes_off"] = "scratch: " + scratch[1]
             derived["dump_skip_zeroes_off"] = "scratch: " + scratch[1]
