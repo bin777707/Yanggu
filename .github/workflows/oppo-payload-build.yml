@@ -30,6 +30,11 @@ jobs:
       OUT: docs/temporary-root/payload/out
       WORK: build/payload
       DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+        # 保证 python 失败不会被 tee 吞掉
+        working-directory: .
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +42,7 @@ jobs:
 
       - name: 环境准备
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p "$OUT" "$WORK"
           df -h / | tail -1
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc 2>/dev/null || true
@@ -81,8 +86,22 @@ jobs:
             vmlinux-to-elf --kallsyms "$WORK/Image" "$WORK/vmlinux.elf" 2>&1 | tee -a "$WORK/kallsyms.log" || true
           fi
           ls -l "$WORK/vmlinux.elf" || true
-          python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" \
-            2>&1 | tee -a "$WORK/kallsyms.log" || echo "符号导出失败"
+
+          if [ -s "$WORK/vmlinux.elf" ] && nm -n "$WORK/vmlinux.elf" > "$WORK/nm.raw" 2>>"$WORK/kallsyms.log"; then
+            awk 'NF>=3 {print $3"\t"$1}' "$WORK/nm.raw" > "$WORK/nm.txt"
+            echo "nm 导出 $(wc -l < "$WORK/nm.txt") 个符号" | tee -a "$WORK/kallsyms.log"
+          else
+            echo "nm 不可用/失败，退回 elf_symbols.py" | tee -a "$WORK/kallsyms.log"
+            python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" \
+              2>&1 | tee -a "$WORK/kallsyms.log"
+          fi
+
+          echo '--- 关键符号抽样 ---' | tee -a "$WORK/kallsyms.log"
+          grep -E '^(_text|_stext|init_task|init_cred|ashmem_fops|ashmem_misc|selinux_enforcing)\b' \
+            "$WORK/nm.txt" | head -12 | tee -a "$WORK/kallsyms.log" || true
+          grep -E '^_text\b' "$WORK/nm.txt" | head -2
+          cp -f "$WORK/nm.txt" "$OUT/nm.txt" 2>/dev/null || true
+          cp -f "$WORK/kallsyms.log" "$OUT/kallsyms.log" 2>/dev/null || true
 
       - name: 生成 target.h / registry 条目
         run: |
@@ -92,6 +111,7 @@ jobs:
             --out-target "$OUT/target.h" \
             --out-registry "$OUT/registry-entry.c" \
             --out-json "$OUT/symbols.json" 2>&1 | tee "$WORK/collect.log"
+          cp -f "$WORK/collect.log" "$OUT/collect.log"
 
       - name: 编译 GhostLock 5.4（装我们的 target）
         continue-on-error: true
