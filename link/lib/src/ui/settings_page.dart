@@ -248,6 +248,27 @@ class SettingsPage extends StatelessWidget {
             Card(
               child: Column(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 20, bottom: 4),
+                    child: Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Image.asset(
+                            'assets/icon/app_icon.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   ListTile(
                     leading: const Icon(Icons.info_outline_rounded),
                     title: Text('版本 $kAppVersion（$kAppBuild）'),
@@ -258,14 +279,6 @@ class SettingsPage extends StatelessWidget {
                     subtitle: Text(
                       '涟 Link 是一款开源的局域网点对点工具，用于在电脑与手机之间传输文件、收发消息，不经过任何服务器。'
                       '兼容 LocalSend 设备。',
-                    ),
-                  ),
-                  const Divider(height: 1, indent: 16, endIndent: 16),
-                  const ListTile(
-                    title: Text('版权与致谢'),
-                    subtitle: Text(
-                      'Made by HongbinZ\n'
-                      '协议兼容参考 LocalSend 开源项目；LanChat 作者授权，其链路已并入 Link。',
                     ),
                   ),
                 ],
