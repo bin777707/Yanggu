@@ -1,0 +1,12 @@
+# 符号总数：189384
+_head	0x9fadeca28c021984
+_text	0x27c44873b50a5aeb
+pe_header	0x5308e5cc4db8b2c0
+coff_header	0xca400ac799ef13af
+optional_header	0x76201111a8ac6a0c
+_text	0x27c44873b50a5aeb
+_stext	0xf98fdd822cdbcf21
+ashmem_fops	0x00a2edc800a2ed0c
+ashmem_misc	0x026b7fb3026b7f9b
+init_task	0x026c599a026c5987
+init_cred	0x026c97d0026c97a8
