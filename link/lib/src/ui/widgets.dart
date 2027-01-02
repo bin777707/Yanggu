@@ -350,7 +350,7 @@ class _TransferTileState extends State<TransferTile> {
       margin: const EdgeInsets.symmetric(vertical: 4),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-       onTap: openable ? () => openReceivedFile(context, filePath!) : null,
+       onTap: openable ? () => openReceivedFile(context, filePath) : null,
        child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -387,7 +387,7 @@ class _TransferTileState extends State<TransferTile> {
               IconButton(
                 tooltip: '打开所在文件夹',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => revealReceivedFile(context, filePath!),
+                onPressed: () => revealReceivedFile(context, filePath),
                 icon: const Icon(Icons.folder_open_rounded),
               ),
             if (widget.onCancel != null && r.active)
