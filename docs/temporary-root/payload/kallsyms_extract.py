@@ -54,9 +54,12 @@ def find_token_index(data: bytes, start: int = 0) -> Tuple[int, int, List[bytes]
     """
     pos = data.find(b"\x00\x00", start)
     seen = 0
+    n = len(data)
     while pos != -1:
+        if pos + 1024 > n:
+            break
         # 粗筛：idx[1] 是个小的偶数偏移，idx[2] 同理
-        if 0 < data[pos + 2] < 0x40 and data[pos + 3] == 0 and pos + 512 <= len(data):
+        if 0 < data[pos + 2] < 0x40 and data[pos + 3] == 0:
             seen += 1
             idx = struct.unpack_from("<256H", data, pos)
             if idx[255] < 8192:
