@@ -36,20 +36,109 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
     showAppToast(context, text);
   }
 
-  Future<void> _sendTo(Device d) async {
+  /// 先选内容：加入待发送列表，不立即发送。
+  Future<void> _addFiles() async {
     final result = await FilePicker.platform.pickFiles(allowMultiple: true);
     if (result == null) return;
-    final files = [
-      for (final f in result.files)
-        if (f.path != null) OutgoingFile(path: f.path!, name: f.name, size: f.size),
-    ];
-    if (files.isEmpty) return;
+    final paths = [for (final f in result.files) if (f.path != null) f.path!];
+    final n = await _c.stagePaths(paths);
+    _snack(n == 0 ? '没有可添加的文件' : '已加入 $n 个文件');
+  }
+
+  Future<void> _addFolder() async {
+    final dir = await FilePicker.platform.getDirectoryPath();
+    if (dir == null) return;
+    final n = await _c.stagePaths([dir]);
+    _snack(n == 0 ? '文件夹内没有文件' : '已加入 $n 个文件');
+  }
+
+  /// 再选目标：把待发送列表发给该设备。
+  Future<void> _sendTo(Device d) async {
+    if (_c.stagedFiles.isEmpty) {
+      _snack('请先添加要发送的文件或文件夹');
+      return;
+    }
+    final count = _c.stagedFiles.length;
     try {
-      await _c.sendFiles(d, files);
-      _snack('已向 ${d.alias} 发送 ${files.length} 个文件，等待对方确认');
+      await _c.sendStagedTo(d);
+      _snack('已向 ${d.alias} 发送 $count 个文件，等待对方确认');
     } catch (e) {
       _snack('$e');
     }
+  }
+
+  Widget _stagedCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final staged = _c.stagedFiles;
+    final total = staged.fold<int>(0, (s, f) => s + f.size);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    staged.isEmpty ? '待发送' : '待发送 · ${staged.length} 个文件 · ${formatBytes(total)}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '添加文件',
+                  onPressed: _addFiles,
+                  icon: const Icon(Icons.note_add_outlined),
+                ),
+                IconButton(
+                  tooltip: '添加文件夹',
+                  onPressed: _addFolder,
+                  icon: const Icon(Icons.create_new_folder_outlined),
+                ),
+                if (staged.isNotEmpty)
+                  IconButton(
+                    tooltip: '清空',
+                    onPressed: _c.clearStaged,
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                  ),
+              ],
+            ),
+            if (staged.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 8, bottom: 4),
+                child: Text(
+                  '先选内容，再点下方设备发送；也可以把文件拖进窗口（Windows）。',
+                  style: TextStyle(color: scheme.outline, fontSize: 12.5, height: 1.5),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 180),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: staged.length,
+                  itemBuilder: (context, i) {
+                    final f = staged[i];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.only(right: 4),
+                      leading: const Icon(Icons.insert_drive_file_outlined, size: 20),
+                      title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(formatBytes(f.size), style: TextStyle(color: scheme.outline)),
+                      trailing: IconButton(
+                        tooltip: '移除',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => _c.unstageAt(i),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -67,6 +156,8 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
             _receiveCard(context),
+            const SizedBox(height: 12),
+            _stagedCard(context),
             const SizedBox(height: 12),
             if (_c.scanning) ...[
               ClipRRect(
@@ -145,6 +236,7 @@ class _TransferPageState extends State<TransferPage> with SingleTickerProviderSt
                         device: devices[i],
                         online: devices[i].isOnline(now),
                         onTap: devices[i].isOnline(now) ? () => _sendTo(devices[i]) : null,
+                        staged: _c.stagedFiles.isNotEmpty,
                       ),
                     ),
                 ],
@@ -309,11 +401,13 @@ class _DeviceCard extends StatelessWidget {
     required this.device,
     required this.online,
     this.onTap,
+    this.staged = false,
   });
 
   final Device device;
   final bool online;
   final VoidCallback? onTap;
+  final bool staged;
 
   @override
   Widget build(BuildContext context) {
@@ -338,6 +432,11 @@ class _DeviceCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 ProtocolChip(protocol: device.protocol),
+                if (staged && online)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('点击发送', style: TextStyle(fontSize: 11, color: scheme.primary)),
+                  ),
                 if (!online)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),

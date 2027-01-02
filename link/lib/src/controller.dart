@@ -1161,6 +1161,78 @@ class LinkController extends ChangeNotifier implements LinkHost {
     notifyListeners();
   }
 
+  // ---------------------------------------------------------------- 待发送
+
+  final List<OutgoingFile> _staged = [];
+
+  /// 待发送的文件（只读副本）。文件与文件夹（展开为文件）都先放在这里，再选择发送目标。
+  List<OutgoingFile> get stagedFiles => List.unmodifiable(_staged);
+
+  int? _pendingTab;
+
+  /// 请求界面切换到某个模块（如拖入文件、从右键菜单进入时切到“传输”）。
+  void requestTab(int index) {
+    _pendingTab = index;
+    notifyListeners();
+  }
+
+  int? takePendingTab() {
+    final t = _pendingTab;
+    _pendingTab = null;
+    return t;
+  }
+
+  /// 加入待发送列表。文件夹会展开为其中的全部文件，名称以“文件夹名_相对路径”保存（不保留目录层级）。
+  /// 返回实际新增的文件数。
+  Future<int> stagePaths(Iterable<String> paths) async {
+    var added = 0;
+    final seen = {for (final f in _staged) f.path};
+    for (final raw in paths) {
+      final p = raw.trim();
+      if (p.isEmpty) continue;
+      final type = await FileSystemEntity.type(p);
+      if (type == FileSystemEntityType.file) {
+        if (seen.add(p)) {
+          _staged.add(OutgoingFile(path: p, name: _baseName(p), size: await File(p).length()));
+          added++;
+        }
+      } else if (type == FileSystemEntityType.directory) {
+        final root = _baseName(p);
+        await for (final e in Directory(p).list(recursive: true, followLinks: false)) {
+          if (e is! File || !seen.add(e.path)) continue;
+          final rel = e.path.substring(p.length).replaceAll(RegExp(r'[\\/]+'), '_').replaceFirst(RegExp('^_+'), '');
+          _staged.add(OutgoingFile(path: e.path, name: '${root}_$rel', size: await e.length()));
+          added++;
+        }
+      }
+    }
+    if (added > 0) notifyListeners();
+    return added;
+  }
+
+  void unstageAt(int index) {
+    if (index < 0 || index >= _staged.length) return;
+    _staged.removeAt(index);
+    notifyListeners();
+  }
+
+  void clearStaged() {
+    if (_staged.isEmpty) return;
+    _staged.clear();
+    notifyListeners();
+  }
+
+  static String _baseName(String path) {
+    final parts = path.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty);
+    return parts.isEmpty ? path : parts.last;
+  }
+
+  /// 把待发送列表发给某台设备（列表保留，便于发给多台设备）。
+  Future<void> sendStagedTo(Device d) async {
+    if (_staged.isEmpty) throw StateError('请先添加要发送的文件');
+    await sendFiles(d, List.of(_staged));
+  }
+
   /// 向某台设备发送文件。按协议优先级发送；若请求在传输开始前失败，自动换下一个协议重试。
   Future<void> sendFiles(Device d, List<OutgoingFile> files) async {
     final candidates = candidatesFor(d.ip).where((c) => _engineFor(c.protocol).running).toList();

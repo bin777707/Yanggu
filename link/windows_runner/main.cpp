@@ -28,10 +28,26 @@ bool HasArgument(const std::vector<std::string>& args, const char* name) {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t* command_line, _In_ int show_command) {
+  std::vector<std::string> args = GetCommandLineArguments();
+  // 命令行中不以 "-" 开头的参数视为文件路径（发送到、右键菜单、双击关联）。
+  std::vector<std::wstring> paths;
+  for (const auto& arg : args) {
+    if (!arg.empty() && arg[0] != '-') paths.push_back(tray_native::Utf8ToWide(arg));
+  }
+
   HANDLE mutex = ::CreateMutexW(nullptr, TRUE, kSingleInstanceMutex);
   if (mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
-    HWND existing = ::FindWindowW(kFlutterWindowClass, nullptr);
-    tray_native::RestoreWindow(existing);
+    // 已有实例：等它的窗口就绪（多选时资源管理器可能同时启动多次），再转交路径或唤起窗口。
+    HWND existing = nullptr;
+    for (int i = 0; i < 50 && existing == nullptr; ++i) {
+      existing = ::FindWindowW(kFlutterWindowClass, nullptr);
+      if (existing == nullptr) ::Sleep(100);
+    }
+    if (!paths.empty()) {
+      tray_native::SendPaths(existing, paths);
+    } else {
+      tray_native::RestoreWindow(existing);
+    }
     ::CloseHandle(mutex);
     return EXIT_SUCCESS;
   }
@@ -39,8 +55,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
-  std::vector<std::string> args = GetCommandLineArguments();
   const bool autostart = HasArgument(args, "--autostart");
+  tray_native::g_pending_paths = paths;
   project.set_dart_entrypoint_arguments(std::move(args));
 
   FlutterWindow window(project);

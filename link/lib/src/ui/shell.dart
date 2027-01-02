@@ -42,6 +42,8 @@ class _LinkShellState extends State<LinkShell> {
   }
 
   void _maybeShowOffer() {
+    final tab = widget.controller.takePendingTab();
+    if (tab != null && mounted && tab != _index) setState(() => _index = tab);
     if (_dialogOpen || !mounted) return;
     final offer = widget.controller.currentOffer;
     if (offer == null) return;

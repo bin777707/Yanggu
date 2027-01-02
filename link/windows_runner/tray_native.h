@@ -7,7 +7,9 @@
 #include <shellapi.h>
 #include <wchar.h>
 
+#include <functional>
 #include <string>
+#include <vector>
 
 #include "resource.h"
 
@@ -29,6 +31,109 @@ inline WNDPROC g_prev_proc = nullptr;
 inline HWND g_hwnd = nullptr;
 inline NOTIFYICONDATAW g_nid = {};
 inline UINT g_taskbar_created = 0;
+// 把文件路径发给已运行实例时使用的 WM_COPYDATA 标记（"LINK"）。
+constexpr ULONG_PTR kPathsCopyDataTag = 0x4C494E4B;
+// 通道回调：收到路径（拖入、右键/发送到、二次启动）时交给 Dart；Dart 未就绪时先暂存。
+inline std::function<void(const std::vector<std::wstring>&)> g_paths_callback;
+inline std::vector<std::wstring> g_pending_paths;
+inline WNDPROC g_child_prev = nullptr;
+// 右键菜单文字：用涟 Link 发送
+constexpr wchar_t kSendMenuText[] = L"\u7528\u6D9F Link \u53D1\u9001";
+constexpr wchar_t kSendMenuFileKey[] = L"Software\\Classes\\*\\shell\\LinkSend";
+constexpr wchar_t kSendMenuDirKey[] = L"Software\\Classes\\Directory\\shell\\LinkSend";
+
+inline std::wstring Utf8ToWide(const std::string& text) {
+  if (text.empty()) return L"";
+  int length = ::MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0);
+  std::wstring out(static_cast<size_t>(length), L'\0');
+  ::MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), out.data(), length);
+  return out;
+}
+
+inline std::string WideToUtf8(const std::wstring& text) {
+  if (text.empty()) return "";
+  int length = ::WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0,
+                                     nullptr, nullptr);
+  std::string out(static_cast<size_t>(length), '\0');
+  ::WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), out.data(), length, nullptr,
+                        nullptr);
+  return out;
+}
+
+// 路径交给 Dart；若通道尚未就绪（冷启动）则暂存，由 Dart 启动后通过 takePaths 取走。
+inline void EmitPaths(const std::vector<std::wstring>& paths) {
+  if (paths.empty()) return;
+  if (g_paths_callback) {
+    g_paths_callback(paths);
+  } else {
+    g_pending_paths.insert(g_pending_paths.end(), paths.begin(), paths.end());
+  }
+}
+
+// 拖放：读取 HDROP 中的全部路径。
+inline void HandleDrop(HDROP drop) {
+  std::vector<std::wstring> paths;
+  const UINT count = ::DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+  for (UINT i = 0; i < count; ++i) {
+    const UINT len = ::DragQueryFileW(drop, i, nullptr, 0);
+    std::wstring path(len + 1, L'\0');
+    ::DragQueryFileW(drop, i, path.data(), len + 1);
+    path.resize(len);
+    paths.push_back(path);
+  }
+  ::DragFinish(drop);
+  if (g_hwnd != nullptr) ::ShowWindow(g_hwnd, SW_RESTORE);
+  EmitPaths(paths);
+}
+
+// 以双 NUL 结尾的宽字符串形式拆分路径。
+inline std::vector<std::wstring> SplitNul(const std::wstring& data) {
+  std::vector<std::wstring> out;
+  std::wstring cur;
+  for (wchar_t c : data) {
+    if (c == L'\0') {
+      if (!cur.empty()) out.push_back(cur);
+      cur.clear();
+    } else {
+      cur.push_back(c);
+    }
+  }
+  if (!cur.empty()) out.push_back(cur);
+  return out;
+}
+
+// 二次启动时把路径发给已运行实例（WM_COPYDATA）。
+inline void SendPaths(HWND target, const std::vector<std::wstring>& paths) {
+  if (target == nullptr || paths.empty()) return;
+  std::wstring data;
+  for (const auto& p : paths) {
+    data += p;
+    data.push_back(L'\0');
+  }
+  COPYDATASTRUCT cds = {};
+  cds.dwData = kPathsCopyDataTag;
+  cds.cbData = static_cast<DWORD>(data.size() * sizeof(wchar_t));
+  cds.lpData = data.data();
+  DWORD_PTR result = 0;
+  ::SendMessageTimeoutW(target, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&cds), SMTO_ABORTIFHUNG, 5000,
+                        &result);
+}
+
+// Flutter 子窗口也接受拖放（拖放落在子视图上时由它收到 WM_DROPFILES）。
+inline LRESULT CALLBACK ChildWndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (message == WM_DROPFILES) {
+    HandleDrop(reinterpret_cast<HDROP>(wparam));
+    return 0;
+  }
+  return ::CallWindowProcW(g_child_prev, hwnd, message, wparam, lparam);
+}
+
+inline void HookDrop(HWND child) {
+  if (child == nullptr) return;
+  ::DragAcceptFiles(child, TRUE);
+  LONG_PTR prev = ::SetWindowLongPtrW(child, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&ChildWndProc));
+  if (prev != 0) g_child_prev = reinterpret_cast<WNDPROC>(prev);
+}
 
 // 显示并激活主窗口（托盘隐藏、最小化时都会恢复）。
 inline void RestoreWindow(HWND hwnd) {
@@ -78,6 +183,18 @@ inline LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         return 0;
       default:
         return 0;
+    }
+  } else if (message == WM_DROPFILES) {
+    HandleDrop(reinterpret_cast<HDROP>(wparam));
+    return 0;
+  } else if (message == WM_COPYDATA) {
+    const auto* cds = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (cds != nullptr && cds->dwData == kPathsCopyDataTag && cds->lpData != nullptr) {
+      const auto* chars = static_cast<const wchar_t*>(cds->lpData);
+      std::wstring data(chars, cds->cbData / sizeof(wchar_t));
+      RestoreWindow(hwnd);
+      EmitPaths(SplitNul(data));
+      return TRUE;
     }
   } else if (message == WM_COMMAND) {
     switch (LOWORD(wparam)) {
@@ -136,7 +253,7 @@ inline void Flash() {
 }
 
 // 开机自启命令：优先使用单文件启动器的路径（由启动器通过环境变量传入），否则使用本程序路径。
-inline std::wstring AutostartCommand() {
+inline std::wstring LaunchExe() {
   std::wstring exe;
   wchar_t env[MAX_PATH * 2] = {};
   DWORD n = ::GetEnvironmentVariableW(L"LINK_LAUNCHER", env, ARRAYSIZE(env));
@@ -147,7 +264,60 @@ inline std::wstring AutostartCommand() {
     DWORD m = ::GetModuleFileNameW(nullptr, mod, ARRAYSIZE(mod));
     exe.assign(mod, m);
   }
-  return L"\"" + exe + L"\" --autostart";
+  return exe;
+}
+
+inline std::wstring AutostartCommand() {
+  return L"\"" + LaunchExe() + L"\" --autostart";
+}
+
+inline bool SetRegString(HKEY key, const wchar_t* name, const std::wstring& value) {
+  return ::RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                          static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+
+// 右键菜单（仅当前用户，无需管理员）：文件与文件夹的 “用涟 Link 发送”。
+// MultiSelectModel=Player 让资源管理器对多选项只启动一次，并把全部路径通过 %* 传入。
+inline bool SetSendMenuKey(const wchar_t* subkey, bool enabled) {
+  if (!enabled) {
+    LSTATUS rc = ::RegDeleteTreeW(HKEY_CURRENT_USER, subkey);
+    return rc == ERROR_SUCCESS || rc == ERROR_FILE_NOT_FOUND;
+  }
+  const std::wstring exe = LaunchExe();
+  HKEY key = nullptr;
+  if (::RegCreateKeyExW(HKEY_CURRENT_USER, subkey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) !=
+      ERROR_SUCCESS) {
+    return false;
+  }
+  SetRegString(key, nullptr, kSendMenuText);
+  SetRegString(key, L"MultiSelectModel", L"Player");
+  SetRegString(key, L"Icon", exe);
+  ::RegCloseKey(key);
+
+  const std::wstring cmdKey = std::wstring(subkey) + L"\\command";
+  HKEY cmd = nullptr;
+  if (::RegCreateKeyExW(HKEY_CURRENT_USER, cmdKey.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &cmd,
+                        nullptr) != ERROR_SUCCESS) {
+    return false;
+  }
+  bool ok = SetRegString(cmd, nullptr, L"\"" + exe + L"\" %*");
+  ::RegCloseKey(cmd);
+  return ok;
+}
+
+inline bool SetSendMenu(bool enabled) {
+  bool a = SetSendMenuKey(kSendMenuFileKey, enabled);
+  bool b = SetSendMenuKey(kSendMenuDirKey, enabled);
+  return a && b;
+}
+
+inline bool IsSendMenu() {
+  HKEY key = nullptr;
+  if (::RegOpenKeyExW(HKEY_CURRENT_USER, kSendMenuFileKey, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
+    return false;
+  }
+  ::RegCloseKey(key);
+  return true;
 }
 
 inline bool SetAutostart(bool enabled) {

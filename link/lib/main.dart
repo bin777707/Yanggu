@@ -22,6 +22,11 @@ Future<void> main() async {
   // 电脑版：收到消息或请求时闪烁任务栏、弹出通知，隐藏在托盘时唤起主窗口。
   gDesktopShell = DesktopShell(settings, () => store.save(settings));
   controller.onAttention = (title, body) => unawaited(gDesktopShell?.attention(title, body));
+  // 拖入窗口、右键/发送到或二次启动带来的文件：加入待发送列表，并切到“传输”页。
+  gDesktopShell?.onPaths = (paths) async {
+    await controller.stagePaths(paths);
+    controller.requestTab(1);
+  };
   runApp(LinkApp(controller: controller));
   // 屏幕方向与桌面图标在后台同步，不阻塞首屏。
   unawaited(applyPlatformAppearance(settings));

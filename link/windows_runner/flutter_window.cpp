@@ -3,6 +3,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include <optional>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "tray_native.h"
@@ -51,6 +52,9 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  // 拖放：顶层窗口与 Flutter 子视图都接受文件拖入。
+  ::DragAcceptFiles(GetHandle(), TRUE);
+  tray_native::HookDrop(flutter_controller_->view()->GetNativeWindow());
 
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "link/desktop",
@@ -60,6 +64,16 @@ bool FlutterWindow::OnCreate() {
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
         HandleMethodCall(call, std::move(result));
       });
+
+  // 路径（拖入、右键/发送到、二次启动）推送给 Dart 的 openPaths。
+  tray_native::g_paths_callback = [this](const std::vector<std::wstring>& paths) {
+    if (!channel_) return;
+    flutter::EncodableList list;
+    for (const auto& p : paths) {
+      list.push_back(flutter::EncodableValue(tray_native::WideToUtf8(p)));
+    }
+    channel_->InvokeMethod("openPaths", std::make_unique<flutter::EncodableValue>(list));
+  };
 
   // 第一帧绘制完成后再显示窗口，避免启动时闪出空白窗口；开机自启时保持隐藏。
   flutter_controller_->engine()->SetNextFrameCallback([this]() {
@@ -72,6 +86,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  tray_native::g_paths_callback = nullptr;
   channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -101,6 +116,18 @@ void FlutterWindow::HandleMethodCall(
     result->Success(flutter::EncodableValue(tray_native::SetAutostart(enabled)));
   } else if (method == "isAutostart") {
     result->Success(flutter::EncodableValue(tray_native::IsAutostart()));
+  } else if (method == "takePaths") {
+    flutter::EncodableList list;
+    for (const auto& p : tray_native::g_pending_paths) {
+      list.push_back(flutter::EncodableValue(tray_native::WideToUtf8(p)));
+    }
+    tray_native::g_pending_paths.clear();
+    result->Success(flutter::EncodableValue(list));
+  } else if (method == "setSendMenu") {
+    bool enabled = args ? BoolArg(*args, "enabled") : false;
+    result->Success(flutter::EncodableValue(tray_native::SetSendMenu(enabled)));
+  } else if (method == "isSendMenu") {
+    result->Success(flutter::EncodableValue(tray_native::IsSendMenu()));
   } else {
     result->NotImplemented();
   }

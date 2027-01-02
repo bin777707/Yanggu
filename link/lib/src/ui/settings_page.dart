@@ -339,16 +339,50 @@ class _DesktopCard extends StatefulWidget {
 
 class _DesktopCardState extends State<_DesktopCard> {
   bool? _autoStart;
+  bool? _sendMenu;
+  bool? _sendTo;
 
   @override
   void initState() {
     super.initState();
     _loadAutoStart();
+    _loadSendItems();
   }
 
   Future<void> _loadAutoStart() async {
     final v = await gDesktopShell?.isAutoStartEnabled() ?? false;
     if (mounted) setState(() => _autoStart = v);
+  }
+
+  Future<void> _loadSendItems() async {
+    final shell = gDesktopShell;
+    final menu = await shell?.isSendMenuEnabled() ?? false;
+    final sendTo = await shell?.isSendToEnabled() ?? false;
+    if (!mounted) return;
+    setState(() {
+      _sendMenu = menu;
+      _sendTo = sendTo;
+    });
+  }
+
+  Future<void> _toggleSendMenu(bool v) async {
+    final ok = await gDesktopShell?.setSendMenuEnabled(v) ?? false;
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _sendMenu = v);
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('设置右键菜单失败')));
+    }
+  }
+
+  Future<void> _toggleSendTo(bool v) async {
+    final ok = await gDesktopShell?.setSendToEnabled(v) ?? false;
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _sendTo = v);
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('创建“发送到”快捷方式失败')));
+    }
   }
 
   Future<void> _toggleAutoStart(bool v) async {
@@ -381,6 +415,28 @@ class _DesktopCardState extends State<_DesktopCard> {
             subtitle: const Text('登录 Windows 后直接进入托盘，等待其他设备连接'),
             value: _autoStart ?? s.launchAtLogin,
             onChanged: _autoStart == null ? null : _toggleAutoStart,
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          SwitchListTile(
+            secondary: const Icon(Icons.ios_share_rounded),
+            title: const Text('资源管理器右键“用涟 Link 发送”'),
+            subtitle: const Text('选中文件或文件夹后右键发送；程序未运行时会自动启动，内容进入待发送列表'),
+            value: _sendMenu ?? false,
+            onChanged: _sendMenu == null ? null : _toggleSendMenu,
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          SwitchListTile(
+            secondary: const Icon(Icons.send_rounded),
+            title: const Text('“发送到”菜单中添加涟 Link'),
+            subtitle: const Text('在资源管理器右键 → 发送到 → 用涟 Link 发送'),
+            value: _sendTo ?? false,
+            onChanged: _sendTo == null ? null : _toggleSendTo,
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          const ListTile(
+            leading: Icon(Icons.info_outline_rounded),
+            title: Text('拖入窗口发送'),
+            subtitle: Text('把文件或文件夹直接拖到涟 Link 窗口，会加入“待发送”列表，再点选设备即可'),
           ),
         ],
       ),
