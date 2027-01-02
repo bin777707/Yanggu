@@ -84,8 +84,9 @@ class Device {
   /// 只有 Link 与 LanChat 支持文字消息；LocalSend 只用于传输文件。
   bool get supportsChat => protocol != kProtoLocalSend;
 
-  bool isOnline(DateTime now) =>
-      pinned || now.difference(lastSeen) < const Duration(seconds: 30);
+  /// 手动添加的设备只是不会被移除；在线状态仍按最近一次收到对方的消息（或心跳）判断，
+  /// 否则对方已断开时仍显示在线，发送会失败。
+  bool isOnline(DateTime now) => now.difference(lastSeen) < const Duration(seconds: 30);
 }
 
 /// Link 协议的显示名：Android 系统语言为中文时显示“涟”，其余情况显示 “Link”。

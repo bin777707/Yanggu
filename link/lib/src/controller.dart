@@ -173,7 +173,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
       for (final d in _devices.values.toList()) {
         if (d.protocol != kProtoLink || d.isPlaceholder) continue;
         if (now.difference(d.lastSeen) < const Duration(seconds: 8)) continue;
-        final fresh = await ProbeTools.probeLink(d.ip, port: d.port);
+        final fresh = await ProbeTools.probeLink(d.ip, port: d.port, timeout: const Duration(seconds: 2));
         if (fresh != null && fresh.id == d.id) onDeviceSeen(fresh);
       }
     } finally {
@@ -678,6 +678,11 @@ class LinkController extends ChangeNotifier implements LinkHost {
     if (device == null) return '无法连接 $ip（Link、LocalSend 端口都不可达）';
     onDeviceSeen(device);
     _devices[device.key]?.pinned = true;
+    // 主动告诉对方本机的存在（丢包时隔几秒再发一次），对方随即回应，双方都能看到对方。
+    if (device.protocol == kProtoLink) {
+      _native.announceTo(ip, port: device.port);
+      Timer(const Duration(seconds: 3), () => _native.announceTo(ip, port: device.port));
+    }
     notifyListeners();
     return '已添加 ${device.alias}';
   }
@@ -1469,9 +1474,14 @@ class LinkController extends ChangeNotifier implements LinkHost {
     // 只保留在线且优先级最高的一项，避免同一设备出现两张卡片。
     final seenIds = <String>{};
     final list = <Device>[];
-    for (final ip in ips) {
-      final d = primaryFor(ip);
-      if (d == null) continue;
+    // 先挑出每个地址的代表，再按在线优先去重，保证同一设备保留的是在线的那一项。
+    final reps = [for (final ip in ips) if (primaryFor(ip) case final d?) d]
+      ..sort((a, b) {
+        final oa = a.isOnline(now) ? 0 : 1;
+        final ob = b.isOnline(now) ? 0 : 1;
+        return oa.compareTo(ob);
+      });
+    for (final d in reps) {
       if (!seenIds.add('${d.protocol}:${d.id}')) continue;
       list.add(d);
     }

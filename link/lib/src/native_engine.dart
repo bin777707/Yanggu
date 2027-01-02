@@ -165,6 +165,9 @@ class NativeEngine extends LinkEngine {
     }
   }
 
+  /// 主动向指定地址发送一次公告，让对方立即认识本机（手动添加 IP 时使用，单向网络也能双向建立）。
+  void announceTo(String ip, {int port = kLinkPort}) => _unicastAnnounce(InternetAddress(ip), port);
+
   void _unicastAnnounce(InternetAddress to, int port) {
     final udp = _udp;
     final host = _host;
