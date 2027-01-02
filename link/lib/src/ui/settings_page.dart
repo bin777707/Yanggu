@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../controller.dart';
+import '../desktop_shell.dart';
 import '../diagnostics.dart';
 import '../model.dart';
 import '../net_utils.dart';
@@ -100,6 +101,10 @@ class SettingsPage extends StatelessWidget {
                 onTap: () => _pickSaveDir(context),
               ),
             ),
+            if (DesktopShell.supported) ...[
+              const SectionTitle('桌面'),
+              _DesktopCard(controller: controller),
+            ],
             const SectionTitle('连接方式'),
             Card(
               child: Column(
@@ -322,6 +327,67 @@ class _DiagnosticsDialog extends StatelessWidget {
 }
 
 /// 聊天记录设置：开关、保留策略、占用与清空。
+/// 电脑版：关闭到托盘与开机自启。
+class _DesktopCard extends StatefulWidget {
+  const _DesktopCard({required this.controller});
+
+  final LinkController controller;
+
+  @override
+  State<_DesktopCard> createState() => _DesktopCardState();
+}
+
+class _DesktopCardState extends State<_DesktopCard> {
+  bool? _autoStart;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAutoStart();
+  }
+
+  Future<void> _loadAutoStart() async {
+    final v = await gDesktopShell?.isAutoStartEnabled() ?? false;
+    if (mounted) setState(() => _autoStart = v);
+  }
+
+  Future<void> _toggleAutoStart(bool v) async {
+    final ok = await gDesktopShell?.setAutoStart(v) ?? false;
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _autoStart = v);
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('设置开机自启失败')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.controller.settings;
+    return Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.minimize_rounded),
+            title: const Text('关闭窗口时最小化到托盘'),
+            subtitle: const Text('程序继续在后台接收连接；点击托盘图标即可打开，收到消息时会自动弹出'),
+            value: s.closeToTray,
+            onChanged: (v) => widget.controller.updateSettings(closeToTray: v),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          SwitchListTile(
+            secondary: const Icon(Icons.power_settings_new_rounded),
+            title: const Text('开机自启'),
+            subtitle: const Text('登录 Windows 后直接进入托盘，等待其他设备连接'),
+            value: _autoStart ?? s.launchAtLogin,
+            onChanged: _autoStart == null ? null : _toggleAutoStart,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HistoryCard extends StatefulWidget {
   const _HistoryCard({required this.controller});
 

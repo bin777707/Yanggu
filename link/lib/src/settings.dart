@@ -37,6 +37,8 @@ class LinkSettings {
     List<String>? savedPeers,
     Map<String, String>? preferredProtocols,
     this.bleEnabled = false,
+    this.closeToTray = true,
+    this.launchAtLogin = false,
   })  : protocolOrder = List<String>.from(protocolOrder ?? kDefaultProtocolOrder),
         extraSubnets = List<String>.from(extraSubnets ?? const []),
         savedPeers = List<String>.from(savedPeers ?? const []),
@@ -114,6 +116,12 @@ class LinkSettings {
   /// 蓝牙 BLE 近场发现（仅 Android）：广播本机地址，并接收附近设备的广播。
   bool bleEnabled;
 
+  /// 电脑版：关闭窗口时最小化到托盘，程序继续运行以接收连接。
+  bool closeToTray;
+
+  /// 电脑版：开机自启（启动后直接进入托盘）。
+  bool launchAtLogin;
+
   Map<String, dynamic> toJson() => {
         'deviceId': deviceId,
         'alias': alias,
@@ -141,6 +149,8 @@ class LinkSettings {
         'savedPeers': savedPeers,
         'preferredProtocols': preferredProtocols,
         'bleEnabled': bleEnabled,
+        'closeToTray': closeToTray,
+        'launchAtLogin': launchAtLogin,
       };
 
   static LinkSettings fromJson(Map<String, dynamic> j, LinkSettings fallback) {
@@ -171,6 +181,8 @@ class LinkSettings {
       savedPeers: _strList(j['savedPeers']) ?? fallback.savedPeers,
       preferredProtocols: _strMap(j['preferredProtocols']) ?? fallback.preferredProtocols,
       bleEnabled: j['bleEnabled'] as bool? ?? fallback.bleEnabled,
+      closeToTray: j['closeToTray'] as bool? ?? fallback.closeToTray,
+      launchAtLogin: j['launchAtLogin'] as bool? ?? fallback.launchAtLogin,
     );
   }
 
@@ -197,6 +209,17 @@ class LinkSettingsStore {
   static Future<String> defaultSaveDir() async {
     final sep = Platform.pathSeparator;
     if (Platform.isAndroid) {
+      // 优先保存到公共下载目录，文件管理器可直接看到；不可写时退回应用外部目录。
+      const publicDir = '/storage/emulated/0/Download/Link';
+      try {
+        await Directory(publicDir).create(recursive: true);
+        final probe = File('$publicDir${sep}.write_test');
+        await probe.writeAsString('ok');
+        await probe.delete();
+        return publicDir;
+      } catch (_) {
+        // 无权限写入公共目录，使用应用外部目录。
+      }
       final ext = await getExternalStorageDirectory();
       final base = ext?.path ?? (await getApplicationDocumentsDirectory()).path;
       return '$base${sep}Link';
@@ -233,6 +256,10 @@ class LinkSettingsStore {
       if (await file.exists()) {
         final j = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         final loaded = LinkSettings.fromJson(j, fallback);
+        // 旧版本把接收目录放在应用私有目录（Android/data 下），迁移到公共下载目录。
+        if (Platform.isAndroid && loaded.saveDir.contains('/Android/data/')) {
+          loaded.saveDir = fallback.saveDir;
+        }
         await save(loaded);
         return loaded;
       }

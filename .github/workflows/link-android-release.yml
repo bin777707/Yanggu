@@ -191,6 +191,8 @@ jobs:
           sed -i 's/L"link"/L"\\u6D9F Link"/g' build/flutter_win/windows/runner/main.cpp
           grep -n 'u6D9F' build/flutter_win/windows/runner/main.cpp || true
           cp -r lib assets pubspec.yaml build/flutter_win/
+          # 桌面原生层：托盘、通知、任务栏闪烁、开机自启（替换模板的 runner 源文件）
+          cp windows_runner/main.cpp windows_runner/flutter_window.cpp windows_runner/flutter_window.h windows_runner/tray_native.h build/flutter_win/windows/runner/
           # 应用图标：exe 与窗口、任务栏图标
           cp launcher/windows/app_icon.ico build/flutter_win/windows/runner/resources/app_icon.ico
           cd build/flutter_win

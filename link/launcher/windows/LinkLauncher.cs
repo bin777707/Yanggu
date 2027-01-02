@@ -17,7 +17,7 @@ internal static class Program
     private const string StampFile = ".build-id";
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         try
         {
@@ -38,7 +38,11 @@ internal static class Program
             {
                 WorkingDirectory = appDir,
                 UseShellExecute = false,
+                // 透传启动参数（如开机自启的 --autostart）。
+                Arguments = JoinArgs(args),
             };
+            // 把启动器自身路径交给主程序，开机自启项据此指向单文件 exe。
+            psi.EnvironmentVariables["LINK_LAUNCHER"] = Application.ExecutablePath;
             Process.Start(psi);
             return 0;
         }
@@ -47,6 +51,18 @@ internal static class Program
             MessageBox.Show("涟 Link 启动失败：\n" + ex.Message, "涟 Link", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    private static string JoinArgs(string[] args)
+    {
+        var parts = new string[args.Length];
+        for (int i = 0; i < args.Length; i++)
+        {
+            string a = args[i] ?? string.Empty;
+            bool plain = a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0;
+            parts[i] = plain ? a : "\"" + a.Replace("\"", "\\\"") + "\"";
+        }
+        return string.Join(" ", parts);
     }
 
     private static void Extract(string appDir)

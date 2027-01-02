@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'src/controller.dart';
+import 'src/desktop_shell.dart';
 import 'src/platform_appearance.dart';
 import 'src/settings.dart';
 import 'src/theme.dart';
@@ -18,11 +19,15 @@ Future<void> main() async {
   final support = await getApplicationSupportDirectory();
   final historyDir = Directory('${support.path}${Platform.pathSeparator}history');
   final controller = LinkController(store: store, settings: settings, historyDir: historyDir);
+  // 电脑版：收到消息或请求时闪烁任务栏、弹出通知，隐藏在托盘时唤起主窗口。
+  gDesktopShell = DesktopShell(settings, () => store.save(settings));
+  controller.onAttention = (title, body) => unawaited(gDesktopShell?.attention(title, body));
   runApp(LinkApp(controller: controller));
   // 屏幕方向与桌面图标在后台同步，不阻塞首屏。
   unawaited(applyPlatformAppearance(settings));
   // 电脑版：恢复上次的窗口大小与位置（失败时保持系统默认窗口）。
   unawaited(_initWindow(store, settings));
+  unawaited(gDesktopShell?.start());
   // 引擎在后台启动，界面先显示出来。
   unawaited(controller.start());
 }

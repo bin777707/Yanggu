@@ -1,0 +1,97 @@
+#include "flutter_window.h"
+
+#include <optional>
+
+#include "flutter/generated_plugin_registrant.h"
+#include "tray_native.h"
+#include "utils.h"
+
+namespace {
+
+std::string StringArg(const flutter::EncodableMap& map, const char* key) {
+  auto it = map.find(flutter::EncodableValue(std::string(key)));
+  if (it == map.end()) return "";
+  const auto* value = std::get_if<std::string>(&it->second);
+  return value ? *value : "";
+}
+
+bool BoolArg(const flutter::EncodableMap& map, const char* key) {
+  auto it = map.find(flutter::EncodableValue(std::string(key)));
+  if (it == map.end()) return false;
+  const auto* value = std::get_if<bool>(&it->second);
+  return value ? *value : false;
+}
+
+}  // namespace
+
+FlutterWindow::FlutterWindow(const flutter::DartProject& project) : project_(project) {}
+
+FlutterWindow::~FlutterWindow() {}
+
+bool FlutterWindow::OnCreate() {
+  if (!Win32Window::OnCreate()) {
+    return false;
+  }
+
+  RECT frame = GetClientArea();
+  flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
+      frame.right - frame.left, frame.bottom - frame.top, project_);
+  if (!flutter_controller_->engine() || !flutter_controller_->view()) {
+    return false;
+  }
+  RegisterPlugins(flutter_controller_->engine());
+  SetChildContent(flutter_controller_->view()->GetNativeWindow());
+
+  channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "link/desktop",
+      &flutter::StandardMethodCodec::GetInstance());
+  channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        HandleMethodCall(call, std::move(result));
+      });
+
+  // 第一帧绘制完成后再显示窗口，避免启动时闪出空白窗口；开机自启时保持隐藏。
+  flutter_controller_->engine()->SetNextFrameCallback([this]() {
+    if (!start_hidden_) {
+      ::ShowWindow(GetHandle(), SW_SHOW);
+    }
+  });
+  flutter_controller_->ForceRedraw();
+  return true;
+}
+
+void FlutterWindow::OnDestroy() {
+  channel_ = nullptr;
+  if (flutter_controller_) {
+    flutter_controller_ = nullptr;
+  }
+  Win32Window::OnDestroy();
+}
+
+void FlutterWindow::HandleMethodCall(
+    const flutter::MethodCall<flutter::EncodableValue>& call,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  const std::string& method = call.method_name();
+  const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+
+  if (method == "show") {
+    tray_native::RestoreWindow(GetHandle());
+    result->Success();
+  } else if (method == "flash") {
+    tray_native::Flash();
+    result->Success();
+  } else if (method == "notify") {
+    std::wstring title = Utf8ToWide(args ? StringArg(*args, "title") : "");
+    std::wstring body = Utf8ToWide(args ? StringArg(*args, "body") : "");
+    tray_native::Notify(title, body);
+    result->Success();
+  } else if (method == "setAutostart") {
+    bool enabled = args ? BoolArg(*args, "enabled") : false;
+    result->Success(flutter::EncodableValue(tray_native::SetAutostart(enabled)));
+  } else if (method == "isAutostart") {
+    result->Success(flutter::EncodableValue(tray_native::IsAutostart()));
+  } else {
+    result->NotImplemented();
+  }
+}

@@ -27,6 +27,18 @@ class _PendingOffer {
   final Completer<bool> completer;
 }
 
+/// 对方离线时，发送请求先挂起等待对方重新上线，超过该时长后判定失败。
+const Duration kOfflineWaitDuration = Duration(minutes: 10);
+
+/// 等待对方上线中的文件发送：按 IP 归组。
+class _PendingSend {
+  _PendingSend(this.ip, this.records, this.timer);
+
+  final String ip;
+  final List<TransferRecord> records;
+  Timer timer;
+}
+
 /// 应用的中枢：管理引擎生命周期、设备列表、会话消息、文件传输与本地历史。
 class LinkController extends ChangeNotifier implements LinkHost {
   LinkController({
@@ -54,6 +66,10 @@ class LinkController extends ChangeNotifier implements LinkHost {
   final Map<String, int> _unread = {};
   final List<TransferRecord> _transfers = [];
   final List<_PendingOffer> _offers = [];
+  final Map<String, _PendingSend> _pendingSends = {};
+
+  /// 需要提醒用户时调用（收到消息或文件请求）。桌面端用于闪烁任务栏、弹出通知、从托盘唤起。
+  void Function(String title, String body)? onAttention;
   List<String> _localIps = [];
 
   /// 本地历史存储；keepHistory 关闭时为 null。
@@ -455,6 +471,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
     int? maxMessagesPerConv,
     List<String>? protocolOrder,
     bool? bleEnabled,
+    bool? closeToTray,
+    bool? launchAtLogin,
     bool? vpnCompat,
     List<String>? extraSubnets,
     List<String>? savedPeers,
@@ -466,6 +484,8 @@ class LinkController extends ChangeNotifier implements LinkHost {
       _settings.bleEnabled = bleEnabled;
       bleChanged = true;
     }
+    if (closeToTray != null) _settings.closeToTray = closeToTray;
+    if (launchAtLogin != null) _settings.launchAtLogin = launchAtLogin;
     if (protocolOrder != null) {
       _settings.protocolOrder = List<String>.from(protocolOrder);
     }
@@ -767,6 +787,9 @@ class LinkController extends ChangeNotifier implements LinkHost {
   void onDeviceSeen(Device device) {
     if (device.id == identity.id || device.id == cachedLsFingerprint) return;
     if (_localIps.contains(device.ip) || _selfAddrs.contains(device.ip)) return;
+    // 放到微任务里执行，确保设备已登记到列表后再重发。
+    final ip = device.ip;
+    scheduleMicrotask(() => _retryPendingSend(ip));
 
     final existing = _devices[device.key];
     if (existing != null) {
@@ -952,6 +975,10 @@ class LinkController extends ChangeNotifier implements LinkHost {
       _unread[message.conv] = (_unread[message.conv] ?? 0) + 1;
     }
     notifyListeners();
+    onAttention?.call(
+      from.alias,
+      message.type == 'file' ? '发来文件：${message.fileName ?? ''}' : (message.text ?? ''),
+    );
   }
 
   @override
@@ -987,6 +1014,7 @@ class LinkController extends ChangeNotifier implements LinkHost {
         _unread[peer] = (_unread[peer] ?? 0) + 1;
       }
     }
+    onAttention?.call(offer.from.alias, '请求发送 ${offer.records.length} 个文件，请确认');
     final completer = Completer<bool>();
     final pending = _PendingOffer(offer, completer);
     _offers.add(pending);
@@ -1027,6 +1055,13 @@ class LinkController extends ChangeNotifier implements LinkHost {
   void cancelTransfer(String id) {
     final r = transferById(id);
     if (r == null || r.direction != TransferDirection.send || !r.active) return;
+    if (_dropPendingRecord(r)) {
+      r.state = TransferState.failed;
+      r.error = '已取消';
+      _history?.saveTransfer(r);
+      notifyListeners();
+      return;
+    }
     final protocol = r.protocol.isEmpty ? kProtoLanChat : r.protocol;
     _engineFor(protocol).cancelTransfer(r);
     notifyListeners();
@@ -1186,14 +1221,88 @@ class LinkController extends ChangeNotifier implements LinkHost {
       }
       notifyListeners();
     }
+    // 连接不上（对方可能离线）：挂起等待对方重新上线，不立即报错。
+    final unreachable = [
+      for (final r in records)
+        if (r.state == TransferState.failed &&
+            r.doneBytes == 0 &&
+            !r.cancelRequested &&
+            !(r.error ?? '').startsWith('对方返回'))
+          r,
+    ];
+    if (unreachable.isNotEmpty) {
+      _waitForPeer(candidates.first.ip, unreachable);
+    }
     for (final r in records) {
-      if (r.state == TransferState.waiting) {
+      if (r.state == TransferState.waiting && !_isPendingRecord(r)) {
         r.state = TransferState.failed;
         r.error = '所有连接方式均失败';
         _history?.saveTransfer(r);
       }
     }
     notifyListeners();
+  }
+
+  bool _isPendingRecord(TransferRecord r) =>
+      _pendingSends.values.any((p) => p.records.contains(r));
+
+  /// 把记录挂起，等待对方上线。超时后统一判定失败。
+  void _waitForPeer(String ip, List<TransferRecord> recs) {
+    for (final r in recs) {
+      r.state = TransferState.waiting;
+      r.error = '对方离线，等待其上线…';
+    }
+    final existing = _pendingSends.remove(ip);
+    final all = [...?existing?.records, ...recs];
+    existing?.timer.cancel();
+    final timer = Timer(kOfflineWaitDuration, () => _expirePendingSend(ip));
+    _pendingSends[ip] = _PendingSend(ip, all, timer);
+    notifyListeners();
+  }
+
+  /// 对方重新上线：立即重发挂起的文件请求（对方会弹出确认框）。
+  void _retryPendingSend(String ip) {
+    final p = _pendingSends.remove(ip);
+    if (p == null) return;
+    p.timer.cancel();
+    final live = p.records.where((r) => r.state == TransferState.waiting && !r.cancelRequested).toList();
+    if (live.isEmpty) return;
+    final candidates = candidatesFor(ip).where((c) => _engineFor(c.protocol).running).toList();
+    if (candidates.isEmpty) {
+      _waitForPeer(ip, live);
+      return;
+    }
+    for (final r in live) {
+      r.error = null;
+    }
+    notifyListeners();
+    unawaited(_runFileSend(candidates, live));
+  }
+
+  void _expirePendingSend(String ip) {
+    final p = _pendingSends.remove(ip);
+    if (p == null) return;
+    for (final r in p.records) {
+      if (r.state != TransferState.waiting) continue;
+      r.state = TransferState.failed;
+      r.error = '对方长时间未上线';
+      _history?.saveTransfer(r);
+    }
+    notifyListeners();
+  }
+
+  /// 从挂起队列中移除一条记录（用户取消时）。返回是否在队列中。
+  bool _dropPendingRecord(TransferRecord r) {
+    for (final entry in _pendingSends.entries.toList()) {
+      if (!entry.value.records.contains(r)) continue;
+      entry.value.records.remove(r);
+      if (entry.value.records.isEmpty) {
+        entry.value.timer.cancel();
+        _pendingSends.remove(entry.key);
+      }
+      return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- 查询

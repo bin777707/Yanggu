@@ -38,8 +38,9 @@ abstract class LinkHost {
 /// 某条消息是否属于与 peerId 的会话（消息同步的核对范围）。
 /// 只看消息 id 与设备 id，不依赖会话键：两端对同一设备的会话键并不相同。
 /// 文件气泡只记录本机文件路径，不参与同步，因此只核对文字消息。
+/// 文字消息与文件消息（仅消息本身，不含文件内容）都参与核对。
 bool isChatWithPeer(ChatMessage m, String peerId) =>
-    m.type == 'text' &&
+    (m.type == 'text' || m.type == 'file') &&
     (m.targetId == kGroupId ||
         (m.outgoing && m.targetId == peerId) ||
         (!m.outgoing && m.senderId == peerId));

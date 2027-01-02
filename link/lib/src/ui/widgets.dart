@@ -337,8 +337,11 @@ class _TransferTileState extends State<TransferTile> {
     final total = acceptWaitSeconds(r);
     final left = (total - DateTime.now().difference(r.startedAt).inSeconds).clamp(0, total).toInt();
 
+    // 对方离线时 error 携带挂起提示（如“对方离线，等待其上线…”），优先显示。
     final label = waiting
-        ? (isSend ? '等待对方确认 · 剩余 ${left}s' : '等待确认')
+        ? (r.error != null
+            ? r.error!
+            : (isSend ? '等待对方确认 · 剩余 ${left}s' : '等待确认'))
         : transferStateLabel(r);
 
     // 已完成的记录可点击，用系统默认应用打开：接收的用保存路径，发出的用原文件路径。
