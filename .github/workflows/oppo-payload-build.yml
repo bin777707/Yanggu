@@ -98,15 +98,31 @@ jobs:
 
             echo "=== 抽取符号 ==="
             ok=0
-            if [ -s "$WORK/vmlinux.elf" ] && nm -n "$WORK/vmlinux.elf" > "$WORK/nm.raw"; then
-              awk 'NF>=3 {print $3"\t"$1}' "$WORK/nm.raw" > "$WORK/nm.txt"
-              echo "nm -> $(wc -l < "$WORK/nm.txt") 行"
-              ok=1
+            if kallsyms-finder "$WORK/Image" --output "$WORK/syms.raw" \
+                 >"$WORK/kf.stdout" 2>"$WORK/kf.stderr"; then
+              echo "kallsyms-finder 成功（stderr $(wc -l < "$WORK/kf.stderr") 行）"
+              tail -6 "$WORK/kf.stderr" | sed 's/^/  | /'
+              awk 'NF>=3 {printf "%s\t0x%s\n", $3, $1}' "$WORK/syms.raw" > "$WORK/nm.txt"
+              echo "kallsyms-finder -> $(wc -l < "$WORK/nm.txt") 个符号"
+              [ -s "$WORK/nm.txt" ] && ok=1
             else
-              echo "nm 失败（rc=$?），退回 elf_symbols.py"
+              echo "kallsyms-finder 失败，尾部："
+              tail -12 "$WORK/kf.stderr" 2>/dev/null | sed 's/^/  | /'
             fi
             if [ "$ok" -eq 0 ] && [ -s "$WORK/vmlinux.elf" ]; then
-              python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" || echo "elf_symbols rc=$?"
+              echo "退回 nm(vmlinux.elf)"
+              if nm -n "$WORK/vmlinux.elf" > "$WORK/nm.raw"; then
+                awk 'NF>=3 {print $3"\t"$1}' "$WORK/nm.raw" > "$WORK/nm.txt"
+                echo "nm -> $(wc -l < "$WORK/nm.txt") 个符号"
+                [ -s "$WORK/nm.txt" ] && ok=1
+              else
+                echo "nm 失败 rc=$?"
+              fi
+            fi
+            if [ "$ok" -eq 0 ] && [ -s "$WORK/vmlinux.elf" ]; then
+              echo "退回 elf_symbols.py"
+              python3 docs/temporary-root/payload/elf_symbols.py "$WORK/vmlinux.elf" --out "$WORK/nm.txt" \
+                || echo "elf_symbols rc=$?"
               [ -s "$WORK/nm.txt" ] && ok=1
             fi
 
@@ -120,7 +136,14 @@ jobs:
             echo "ok=$ok"
           } 2>&1 | tee "$LOG"
 
-          cp -f "$WORK/nm.txt" "$OUT/nm.txt" 2>/dev/null || true
+          {
+            echo "# 符号总数：$(wc -l < "$WORK/nm.txt" 2>/dev/null || echo 0)"
+            echo "# 前 5 行 / 末 3 行"
+            head -5 "$WORK/nm.txt" 2>/dev/null
+            tail -3 "$WORK/nm.txt" 2>/dev/null
+          } > "$OUT/nm-sample.txt" 2>/dev/null || true
+          grep -E "^(_text|_stext|init_task|init_cred|ashmem_fops|ashmem_misc|selinux_)[[:space:]]" \
+            "$WORK/nm.txt" 2>/dev/null | head -20 >> "$OUT/nm-sample.txt" || true
           cp -f "$LOG" "$OUT/kallsyms.log" 2>/dev/null || true
 
           if [ ! -s "$WORK/nm.txt" ]; then
